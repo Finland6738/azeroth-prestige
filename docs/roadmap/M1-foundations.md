@@ -56,8 +56,9 @@
 - Spec: ADR 0011, SPEC-10 §20.1
 - Scope: `Tests/run_tests.py`, `Tests/lib/` (assert, harness), `Tests/mock/` (core, clock, frames, timers, chat and addon messages with lockdown, group, client info, encoding, secret values) adapted from Accord; `/reload` simulation; `Tests/test_addon.lua`, `Tests/test_locales.lua` (ADR 0010 point 7), `Tests/test_features.lua`.
 - Done when:
-  - [ ] `python -X utf8 Tests/run_tests.py` runs locally and in CI, and the CI job installs lupa and fetches the libraries.
-  - [ ] The locale test fails on a missing key, a placeholder mismatch or an unknown key (proved by its own cases).
+  - [x] `python -X utf8 Tests/run_tests.py` runs locally and in CI, and the CI job installs lupa and fetches the libraries.
+  - [x] The locale test fails on a missing key, a placeholder mismatch or an unknown key (proved by its own cases).
+  - *Done:* the runner, `Tests/lib/` and `Tests/mock/` (with the new `90_secrets.lua`) adapted from Accord, `/reload` and relog through a fake disk, and `test_addon.lua`, `test_locales.lua`, `test_features.lua` and `test_mock.lua`; CI and *Long tests* always run the suite. Nameplates, auras and the mocks of the trackers arrive with the steps that use them; the network simulator with M4. Nothing needs the real client; what the mock assumes about it is not confirmed.
 - Tests: the above.
 - Docs: CONTRIBUTING §4, CHANGELOG.
 - Real client: nothing.

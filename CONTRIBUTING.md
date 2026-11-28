@@ -63,11 +63,33 @@ The script replaces the `AzerothPrestige` folder in AddOns and never touches you
 
 ```
 python -I -X utf8 tools/check_docs.py
-python -m pip install lupa==2.8            # once, from M1.3
-python -X utf8 Tests/run_tests.py          # all offline tests, from M1.3
+python -m pip install lupa==2.8            # once
+python -X utf8 Tests/run_tests.py          # all offline tests
 ```
 
-`check_docs.py` checks relative links, the wiki sidebar, links and Italian twins, the ADR index, personal data (emails, personal paths, and the names listed in your git-ignored `tools/local.ini`, see `tools/local.example.ini`), your git identity, LF line endings and the changelog; the addon (`tools/check_addon.py`: TOC fields, listed files, the same locale keys in every language) and what the release package would contain (`tools/check_package.py`). The offline tests run Lua 5.1 through lupa on a mock client ([ADR 0011](docs/adr/0011-offline-tests-with-lupa-and-a-mock-client.md)); `python -X utf8 Tests/run_tests.py <text>` runs only the tests whose name contains the text, `--long` adds the long scenarios. **No change without a test.**
+`check_docs.py` checks relative links, the wiki sidebar, links and Italian twins, the ADR index, personal data (emails, personal paths, and the names listed in your git-ignored `tools/local.ini`, see `tools/local.example.ini`), your git identity, LF line endings and the changelog; the addon (`tools/check_addon.py`: TOC fields, listed files, the same locale keys in every language) and what the release package would contain (`tools/check_package.py`). CI runs both commands on every pull request. **No change without a test.**
+
+### The offline tests
+
+`Tests/run_tests.py` runs the addon in Lua 5.1 (through lupa) on a mock WoW client ([ADR 0011](docs/adr/0011-offline-tests-with-lupa-and-a-mock-client.md)): it reads the TOC, loads the real libraries and the addon files in the client's order, logs in and runs every `Tests/test_*.lua`, each test on a freshly built client. When the libraries are missing it downloads them itself (`tools/fetch_libs.py`). Run it without `-I`, so that Python finds a lupa installed for your user.
+
+| Option | Effect |
+| --- | --- |
+| `<text>` | only the tests whose `file > group > test` name contains the text |
+| `-v` | a traceback under every failure |
+| `--long` | also the long scenarios (or `AZPRES_LONG=1`); none exists before M4 |
+
+Exit code 0 means every test passed, 1 that a test failed or none ran, 2 that the harness could not start. If the WoW Forever API dump is next to the repository (`../WoW-Addons/docs/api.json`, or the path in `AZPRES_API_DUMP`), the mock also rejects event names the client does not have; CI runs without it, and the dump is never copied into the repository.
+
+Writing a test:
+
+- `describe`, `it`, `before_boot` and the assertions are listed at the top of `Tests/lib/assert.lua`. `NS` is the addon's private namespace, `Mock` the fake client, and the game's globals are plain globals.
+- `before_boot(function(M) ... end)` sets up the client before the addon loads: `M.player.locale = "itIT"`, `M.features = { network = true }` (feature switches), `M.SetSavedVariables{ ... }` (saved data on the fake disk). `T.boot(fn)` does the same inside a test.
+- `Mock.Advance(seconds)` moves time; `Mock.Fire(event, ...)` fires a game event; `Mock.Slash("/azp help")` types a command; `Mock.Reload()` is a `/reload` and `Mock.Relog(away, change)` a new login, also with another character. Saved data goes through the fake disk as text, and a value the client could not save fails the test.
+- Restrictions and secrets: `Mock.SetCombat`, `Mock.StartEncounter`, `Mock.SetInstance`, `Mock.chat.lockdown`, `Mock.group.Set`, `Mock.SECRET` and `Mock.HideReturns("UnitLevel")`. Each file of `Tests/mock/` lists at its top what it imitates and its controls.
+- A Lua error that the client's error handler would show fails the test, unless the test expected it and called `Mock.ClearErrors()`.
+- A function the mock lacks is missing on purpose: add it to the file of its area, after checking it in the API dump, and cover it in `Tests/test_mock.lua`.
+- A new locale key, placeholder or language is checked by `Tests/test_locales.lua`; a composed key family is listed there. The step that completes a milestone lists it in `Tests/test_features.lua` when it turns its switches on.
 
 ## 5. Git, issues and pull requests
 
