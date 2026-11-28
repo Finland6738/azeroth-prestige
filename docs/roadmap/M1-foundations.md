@@ -98,8 +98,9 @@
 - Spec: SPEC-02 §6.3-§6.5, §8.1-§8.2, §8.7
 - Scope: `Data/Ladder.lua` (22 tiers × 4 divisions from the formula, the 7 apex thresholds, Global × 4; Q2, Q11), `Domain/Scoring.lua` (pure: rank from PP, PP to the next division, GP with the variety bonus, DR multipliers, cap remaining, the low-level divisor, `floor`).
 - Done when:
-  - [ ] The thresholds equal the table of §6.3 (all 88 values) and the Global ones are × 4.
-  - [ ] The examples of §6.4 and §8.7 and the cases A12, A14, A15b, A16 pass.
+  - [x] The thresholds equal the table of §6.3 (all 88 values) and the Global ones are × 4.
+  - [x] The examples of §6.4 and §8.7 and the cases A12, A14, A15b, A16 pass.
+  - *Done:* `Data/Ladder.lua` computes the 88 thresholds from the formula of §6.3 (they equal the table: no discrepancy), the Global ladder × 4, the 7 apex ranks (field `threshold`) with Q2 (`DIVISIONS`) and Q11 (`LEGEND_THRESHOLD`) at their single point. `Domain/Scoring.lua` is pure: `Rank`, `GlobalPrestige` (in whole numbers, so 0.05 never loses a point to the rounding), `LowLevelDivisor`, `DR`, `CapRemaining` (new) and `EventPoints` with the chain of SPEC-04 §10.7 (a bad raw value gives `BAD_POINTS`). SPEC-01 §9.7.9-§9.7.10, SPEC-02 §6.4 and SPEC-04 §10.7 updated. Nothing in the real client was needed.
 - Tests: `test_ladder.lua`, `test_scoring.lua`.
 - Docs: SPEC-02 if anything changed, CHANGELOG.
 - Real client: nothing.

@@ -245,13 +245,13 @@ Le milestone successive possono aggiungere campi facoltativi (ad esempio i tassi
 **Catena di calcolo** (`Scoring.EventPoints`, la forma esatta di §8.1). Per un evento `ev` con la sua regola:
 
 1. Regola assente → 0, `why = "UNKNOWN_RULE"`; regola `off` → 0, `why = "OFF"`.
-2. `raw = points(c)` in `pcall`; un risultato non numerico, negativo, infinito o `NaN` vale 0 (con un `Log.Warn`).
+2. `raw = points(c)` in `pcall`; un errore o un risultato non numerico, negativo, infinito o `NaN` vale 0, `why = "BAD_POINTS"` (con un `Log.Warn`).
 3. `ev.why` già deciso all'aggiunta (`BOOST:*`, `ALT`) → 0.
 4. `lowLevel` e `c.pl − c.l ≥ LOW_LEVEL_GAP` → `raw / (c.pl − c.l)`.
 5. Con `family`: `occorrenza` = 1 + gli eventi **contati** (`why` nil) della stessa chiave `ruleId:soggetto` con lo stesso indice di finestra (`c.dy`, o `WeekIndex(c.dy)`) e prima di `ev` in ordine `(t, id)`. Oltre `perKey`, o con `maxCount` eventi contati della regola nella finestra → 0, `why = "LIMIT"`. Altrimenti `× DR[min(occorrenza, 5)]`.
 6. Con `cap`: `min(pp, cap − PP già contati della regola nella finestra)`; se il risultato è 0, `why = "CAP"`.
 7. `pp = floor(pp)`.
 
-Gli eventi annullati (`BOOST`, `ALT`, `OFF`, `LIMIT`, `CAP`) non consumano DR né cap. La catena dipende solo dall'evento, dalla sua `rv` e dagli eventi precedenti della stessa finestra, tutti salvati: il ricalcolo dà sempre lo stesso risultato, in locale e nei peer.
+Gli eventi annullati (`BOOST`, `ALT`, `OFF`, `BAD_POINTS`, `LIMIT`, `CAP`) non consumano DR né cap. La catena dipende solo dall'evento, dalla sua `rv` e dagli eventi precedenti della stessa finestra, tutti salvati: il ricalcolo dà sempre lo stesso risultato, in locale e nei peer.
 
 `Ruleset.Validate` (usato da `Tests/test_ruleset.lua`) rifiuta: `cat` o `boost` sconosciuti; `points` che non è una funzione; `window`, `cap`, `perKey` o `maxCount` senza `family`; `family` senza `window`; una famiglia fuori dall'elenco di §8.2; un `ruleId` che non è nel catalogo di [SPEC-03](SPEC-03-activity-catalog.md).

@@ -396,27 +396,36 @@ Ladder.CATEGORY_NAMES = { VAN = "Vanguard", DEL = "Delver", ... }   -- nomi prop
 Ladder.TIERS = { { id = "WOOD", name = "Wood" }, ..., { id = "DRAGONITE", name = "Dragonite" } }   -- 22
 Ladder.DIVISIONS = { "IV", "III", "II", "I" }    -- IV = ingresso, I = vertice (Q2)
 Ladder.STEPS = 88   Ladder.GLOBAL_FACTOR = 4   Ladder.SEATS = 100
-Ladder.APEX = { { id = "MASTER", name = "Master", min = 263460 }, ..., { id = "LEGEND", name = "Legend", min = 1000000 } }
-                                                 -- dal più basso al più alto; soglia di Legend: Q11
-Ladder.Threshold(step, global) -> PP         -- soglia dello step 1..88 con la formula di §6.3 (× 4 se global)
-Ladder.StepOf(pp, global) -> 1..88
-Ladder.StepInfo(step) -> tierIndex, divisionIndex, tierId
-Ladder.ApexFor(pp, global) -> list           -- gli id apex con soglia ≤ pp (i posti si assegnano in M6)
+Ladder.LEGEND_THRESHOLD = 1000000             -- Q11, punto unico (Global: × 4)
+Ladder.APEX = { { id = "MASTER", name = "Master", threshold = 263460 }, ...,
+                { id = "LEGEND", name = "Legend", threshold = Ladder.LEGEND_THRESHOLD } }   -- dal più basso al più alto
+Ladder.THRESHOLDS = { 0, 100, 210, ... }      -- le 88 soglie di categoria, calcolate al caricamento
+Ladder.Threshold(step, global) -> PP         -- soglia dello step 1..88 con la formula di §6.3 (× 4 se global); nil, "BAD_STEP"
+Ladder.StepOf(pp, global) -> 1..88           -- nil, "BAD_PP" se pp non è un numero finito ≥ 0
+Ladder.StepInfo(step) -> tierIndex, divisionIndex, tierId   -- nil, "BAD_STEP"
+Ladder.ApexFor(pp, global) -> list           -- gli id apex con soglia ≤ pp (i posti si assegnano in M6); nil, "BAD_PP"
 Ladder.SILVER_IV_STEP = 29                   -- per il bonus varietà di §6.4
 ```
 
-Lo step 1 è Wood IV (soglia 0), lo step 88 è Dragonite I. `peak` salva gli step ([SPEC-04 §10.1](SPEC-04-data-model.md)).
+Lo step 1 è Wood IV (soglia 0), lo step 88 è Dragonite I. `peak` salva gli step ([SPEC-04 §10.1](SPEC-04-data-model.md)). Le soglie si arrotondano alla decina più vicina (metà per eccesso) e coincidono con la tabella di §6.3, che `Tests/test_ladder.lua` riporta per intero. Il campo degli apex si chiama `threshold` e non `min`: `test_compat` segnala i nomi delle funzioni del client anche come chiavi. `Config.CATEGORIES` e `Config.MAX_STEP` (caricati prima, in `Core/`) restano uguali a `Ladder.CATEGORIES` e `Ladder.STEPS`, e un test lo controlla.
 
 #### 9.7.10 `Domain/Scoring.lua` (M1.6)
 
 ```lua
-Scoring.Rank(pp, global) -> { step, tier, division, threshold, nextThreshold, toNext }   -- nextThreshold nil a Dragonite I
-Scoring.GlobalPrestige(points) -> gp, n      -- §6.4: floor(Σ PP × (1 + 0.05 × n)), n = categorie con PP ≥ Silver IV
-Scoring.LowLevelDivisor(pl, l, gap) -> d     -- pl − l se ≥ gap, altrimenti 1 (§8.7)
+Scoring.Rank(pp, global) -> { step, tier, tierIndex, division, divisionIndex, threshold, nextThreshold, toNext }
+                                             -- tier = id del tier, division = "IV" … "I"; nextThreshold nil e toNext 0
+                                             -- a Dragonite I; nil, "BAD_PP"
+Scoring.GlobalPrestige(points) -> gp, n      -- §6.4: floor(Σ PP × (20 + n) / 20), n = categorie con PP ≥ Silver IV;
+                                             -- points per categoria (char.points) o lista nell'ordine di CATEGORIES (pts)
+Scoring.LowLevelDivisor(pl, l, gap) -> d     -- pl − l se ≥ gap (default 10), altrimenti 1; 1 se manca un livello (§8.7)
 Scoring.DR(occurrence, steps) -> m           -- 1ª = 1, 2ª = 0.75, 3ª = 0.5, 4ª = 0.25, dalla 5ª 0.10 (§8.2)
-Scoring.EventPoints(rule, raw, ctx, s) -> pp, why   -- la catena di §8.1 (SPEC-04 §10.7);
-                                             -- s = { voidWhy, occurrence, counted, capUsed }, why nil se i punti contano
+Scoring.CapRemaining(cap, used) -> pp        -- cap − used, mai sotto 0; math.huge senza cap
+Scoring.EventPoints(rule, raw, ctx, s) -> pp, why   -- la catena di §8.1 (SPEC-04 §10.7); raw è un numero, una funzione
+                                             -- (ctx) o nil (rule.points); s = { voidWhy, occurrence, counted, capUsed,
+                                             -- dr, gap }, why nil se i punti contano
 ```
+
+`dr` e `gap` sono le costanti `DR` e `LOW_LEVEL_GAP` del ruleset (M1.7); finché mancano valgono `Scoring.DR_STEPS` e `Scoring.LOW_LEVEL_GAP`. Il GP si calcola con numeri interi perché `Σ × 1.15` in virgola mobile può dare 23 666,999… e perdere un punto con `floor`.
 
 #### 9.7.11 `Domain/Ruleset.lua` e `Data/Ruleset_v1.lua` (M1.7)
 

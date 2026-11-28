@@ -112,6 +112,7 @@ N  = numero di categorie con PP ≥ 6 850 (Silver IV), da 0 a 8  →  bonus mass
 
 - **Somma con bonus varietà**: premia chi gioca più stili senza penalizzare gli specialisti.
 - Il bonus è calcolato sui PP attuali, quindi il GP resta monotono: N può solo crescere.
+- Il calcolo usa numeri interi, `floor(Σ × (20 + N) / 20)`, così l'arrotondamento in virgola mobile di 0.05 non toglie mai un punto (`Domain/Scoring.lua`, M1.6).
 - Ladder identica nella forma, con **tutte le soglie × 4**.
 - ✅ Gli **apex Global** funzionano come quelli di categoria: 7 apex × 100 posti, con soglie × 4 (Master ≥ 1 053 840 GP … Legend ≥ 4 000 000 GP). Il Legend Global ha il titolo "Legend of Azeroth", il più prestigioso del sistema.
 

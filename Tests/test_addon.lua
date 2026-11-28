@@ -30,6 +30,8 @@ describe("loading", function()
 			"AzerothPrestige/Core/Scheduler.lua",
 			"AzerothPrestige/Core/Restrictions.lua",
 			"AzerothPrestige/Core/Config.lua",
+			"AzerothPrestige/Data/Ladder.lua",
+			"AzerothPrestige/Domain/Scoring.lua",
 		}
 		local last = 0
 		for _, name in ipairs(files) do
