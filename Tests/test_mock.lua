@@ -537,6 +537,83 @@ describe("nameplates and auras", function()
 	end)
 end)
 
+
+describe("the player's target and what plates target (M1.9)", function()
+	it("follows target and targettarget through the plates", function()
+		Mock.nameplates.Set{ { level = 27, target = "nameplate2" }, { level = 50, player = true, target = "target" },
+			{ level = 40, player = true, target = "player", combat = false, inGroup = true } }
+		falsy(UnitExists("target"), "no target yet")
+		Mock.nameplates.SetTarget(1)
+		truthy(UnitExists("target"))
+		eq(UnitLevel("target"), 27)
+		truthy(UnitIsUnit("target", "nameplate1"))
+		truthy(UnitIsUnit("targettarget", "nameplate2"))
+		eq(UnitLevel("targettarget"), 50)
+		truthy(UnitIsPlayer("targettarget"))
+		truthy(UnitIsUnit("nameplate2target", "target"), "plate 2 targets the player's target")
+		falsy(UnitIsUnit("nameplate2target", "player"))
+		truthy(UnitIsUnit("nameplate3target", "player"))
+		truthy(UnitAffectingCombat("nameplate2"))
+		falsy(UnitAffectingCombat("nameplate3"))
+		falsy(UnitInParty("nameplate2"))
+		truthy(UnitInParty("nameplate3"))
+		Mock.nameplates.SetTarget(nil)
+		falsy(UnitIsUnit("nameplate2target", "target"))
+		falsy(UnitExists("targettarget"))
+		truthy(UnitIsUnit("player", "player"), "the other units keep their answers")
+		raises(function() Mock.nameplates.SetTarget(9) end, "no plate")
+	end)
+
+	it("drops the target when its plate goes", function()
+		Mock.nameplates.Set{ { level = 27 } }
+		Mock.nameplates.SetTarget(1)
+		Mock.nameplates.Set{}
+		falsy(UnitExists("target"))
+	end)
+end)
+
+describe("the quest log and the reputation list (M1.9)", function()
+	it("answers the quest log and fires its events", function()
+		local fired = {}
+		local frame = CreateFrame("Frame")
+		frame:RegisterEvent("QUEST_LOG_UPDATE")
+		frame:RegisterEvent("UNIT_QUEST_LOG_CHANGED")
+		frame:SetScript("OnEvent", function(_, event, unit) fired[#fired + 1] = event .. (unit and (":" .. unit) or "") end)
+		Mock.quests.Set{ { header = true, questID = 0 }, { questID = 812, level = 30, objectives = { { numRequired = 8 } } } }
+		deepEq({ C_QuestLog.GetNumQuestLogEntries() }, { 2, 1 })
+		truthy(C_QuestLog.GetInfo(1).isHeader)
+		eq(C_QuestLog.GetInfo(2).questID, 812)
+		isNil(C_QuestLog.GetInfo(3))
+		Mock.quests.Progress(812, 1, 8)
+		local o = C_QuestLog.GetQuestObjectives(812)[1]
+		deepEq({ o.numFulfilled, o.numRequired, o.finished }, { 8, 8, true })
+		truthy(C_QuestLog.IsOnQuest(812))
+		Mock.quests.Remove(812)
+		falsy(C_QuestLog.IsOnQuest(812))
+		deepEq(C_QuestLog.GetQuestObjectives(812), {})
+		deepEq(fired, { "QUEST_LOG_UPDATE", "UNIT_QUEST_LOG_CHANGED:player", "QUEST_LOG_UPDATE", "QUEST_LOG_UPDATE" })
+		raises(function() Mock.quests.Progress(1, 1, 1) end, "no quest")
+	end)
+
+	it("answers the reputation list and fires UPDATE_FACTION", function()
+		local n = 0
+		local frame = CreateFrame("Frame")
+		frame:RegisterEvent("UPDATE_FACTION")
+		frame:SetScript("OnEvent", function() n = n + 1 end)
+		Mock.reputation.Set{ { factionID = 69, standing = 3000 } }
+		eq(C_Reputation.GetNumFactions(), 1)
+		Mock.reputation.Gain(69, 250)
+		eq(C_Reputation.GetFactionDataByIndex(1).currentStanding, 3250)
+		isNil(C_Reputation.GetFactionDataByIndex(2))
+		eq(n, 2)
+	end)
+
+	it("keeps the log through a /reload", function()
+		Mock.quests.Set{ { questID = 5, objectives = { { numFulfilled = 1, numRequired = 3 } } } }
+		Mock.Reload()
+		eq(C_QuestLog.GetQuestObjectives(5)[1].numFulfilled, 1)
+	end)
+end)
 describe("secret values", function()
 	it("are recognised by issecretvalue and the access functions", function()
 		local s = Mock.SECRET

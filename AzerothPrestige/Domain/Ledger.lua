@@ -5,7 +5,8 @@
 --
 -- The saved data is AzerothPrestigeCharDB (Core/Config.lua): ledger, compact, oneTime, points, peak, rv. The core is
 -- pure: the functions take the time as an argument and never call the game. Only Record (for the trackers) and
--- Start read the client, through ns.Compat (the server time, the realm's date, the player's level).
+-- Start read the client, through ns.Compat (the server time, the realm's date, the player's level) and ns.Boost (the
+-- context fields pl and gmx and the anti-boost verdict, SPEC-02 §8.6).
 --
 -- What stays in memory (rebuilt from the saved data at Start, after a /reload too):
 --   ids        the eventIds of the ledger (duplicates are dropped: "DUP")
@@ -372,11 +373,14 @@ local function realmDay(t, now)
 	return today + mathFloor(t / DAY) - mathFloor(now / DAY)
 end
 
--- For the trackers: builds the event and adds it. t = opts.t or the server time, rv = Ruleset.Current(), c.pl = the
--- player's level, c.gmx = c.pl unless given (Domain/Boost.lua gives the group's highest level, M1.9), c.dy for a rule
--- with a window, why = opts.why for an anti-boost verdict ("BOOST:*") or "ALT" when the counterpart c.o is one of the
--- account's characters (§8.5). opts = { t, tl (default 1, §11.2), w, src, why }. Returns the stored event, or nil and
--- the reason (those of Append, "NO_CHARKEY", "NO_HASH").
+-- For the trackers: builds the event and adds it. t = opts.t or the server time, rv = Ruleset.Current(); c.pl = the
+-- player's level and c.gmx = the group's highest level (Domain/Boost.lua, §8.6.3) unless given, c.gmx = c.pl for a
+-- backfill event (src "BF"); c.dy for a rule with a window. why = opts.why for an anti-boost verdict ("BOOST:*") the
+-- tracker decided, else the verdict of Boost:Judge on the current state (§8.6.2; never for backfill), else "ALT" when
+-- the counterpart c.o is one of the account's characters (§8.5). opts = { t, tl (default 1, §11.2), w, src, why, span }
+-- where span tells Boost what the rule's kind needs: { from, to } of an encounter, bossVoid of a run, quest, faction,
+-- giver (the level of a trade partner who gave you something, A4). Returns the stored event, or nil and the reason
+-- (those of Append, "NO_CHARKEY", "NO_HASH").
 function Ledger:Record(ruleId, k, c, opts)
 	opts = type(opts) == "table" and opts or {}
 	if readOnly() then return reject("READONLY", { r = ruleId }) end
@@ -387,11 +391,19 @@ function Ledger:Record(ruleId, k, c, opts)
 	local rv = ns.Ruleset.Current() or 1
 	local rule = ns.Ruleset.Rule(rv, ruleId)
 	local ctx = type(c) == "table" and copy(c) or {}
+	local Boost = ns.Boost
+	local backfill = opts.src == "BF"
 	if ctx.pl == nil then ctx.pl = ns.Compat.Player.Level() end
-	if ctx.gmx == nil then ctx.gmx = ctx.pl end
+	if ctx.gmx == nil then
+		ctx.gmx = ctx.pl
+		if Boost and not backfill then ctx.gmx = Boost:Context(ctx.pl).gmx end
+	end
 	if rule and rule.family and ctx.dy == nil then ctx.dy = realmDay(t, now) end
 	local why
 	if type(opts.why) == "string" and opts.why:find("^BOOST:%w+$") then why = opts.why end
+	if not why and Boost and not backfill and rule then
+		why = Boost:Judge(rule, { t = t, k = k, c = ctx, src = opts.src }, opts.span)
+	end
 	if not why and rule and rule.counterpart and type(ctx.o) == "string" and ns.Config:IsMyChar(ctx.o) then
 		why = "ALT"
 	end

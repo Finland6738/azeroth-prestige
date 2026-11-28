@@ -28,9 +28,9 @@ AzerothPrestigeCharDB = {
   },
   oneTime = { ["PAT_FLIGHT:node:23"] = 1764190000 },   -- chiavi una tantum consumate → momento del consumo
   boost = {                                 -- stato anti-boost che deve sopravvivere a /reload (§8.6)
-    spans  = { { a = 1764199000, b = 1764199240, g = "A1" } },   -- intervalli BOOSTED delle ultime 24 h
-    quests = { [812] = 1764199100 },        -- questID con un obiettivo avanzato mentre eri BOOSTED
-    reps   = { [69] = 1764199200 },         -- factionID con reputazione guadagnata mentre eri BOOSTED
+    spans  = { { a = 1764199000, b = 1764199240, g = "A1" } },   -- intervalli BOOSTED (a ≤ t < b; b nil se aperto)
+    quests = { [812] = { t = 1764199100, g = "A1" } },   -- questID con un obiettivo avanzato mentre eri BOOSTED
+    reps   = { [69] = { t = 1764199200, g = "G" } },     -- factionID con reputazione guadagnata mentre eri BOOSTED
   },
   bad = { },                                -- voci del ledger danneggiate, messe da parte (max 100), mai contate né cancellate
   settings = { },                           -- impostazioni del personaggio (M3, M4)
@@ -49,7 +49,7 @@ AzerothPrestigeCharDB = {
 | `ledger` | lista di eventi | §10.4. `Ledger` la tiene ordinata per `(t, id)`; un `id` ripetuto o un secondo evento della stessa chiave una tantum (dati modificati a mano) va in `bad` con `"DUP"` o `"ONCE"` al ricalcolo |
 | `compact` | mappa | `n` eventi, `pp` totali, `pv` = PP con `tl ≥ 2` (per il `vr`, §11.4), `t1`/`t2` = primo e ultimo evento. Un aggregato con chiave non stringa o campi non numerici va in `bad` (`"BAD_AGGREGATE"`) |
 | `oneTime` | mappa | Chiave `ruleId:soggetto` (§10.5) → `t`. Una chiave consumata non si libera mai (anche se annullata per boost, Q13): un `t` non valido diventa `0` e la chiave resta consumata; una chiave non stringa va in `bad` |
-| `boost` | tabella | `spans` più vecchi di 24 h si tolgono al login; `quests` si tolgono al turn-in o all'abbandono; `reps` allo standing successivo. Config controlla solo che le tre tabelle esistano; le voci le controlla `Boost` (M1.9) |
+| `boost` | tabella | `spans` chiusi da più di 24 h si tolgono al login, e ne restano al massimo 200; `quests` si tolgono al turn-in o all'abbandono, `reps` allo standing successivo, al massimo 200 per tabella (si tolgono le più vecchie); ogni flag tiene `t` e il trigger `g`. Config controlla solo che le tre tabelle esistano; le voci le controlla `Boost.Prune` al login (M1.9): una voce non valida si toglie |
 | `bad` | lista | Voce `{ why, at, from, e }`: il motivo (`"BAD_ID"`, `"BAD_RULE"`, `"BAD_TIME"`, … di `Config.ValidateEvent`, `"BAD_INDEX"` per una voce fuori dalla lista, `"NOT_TABLE"` per una tabella di dati di tipo sbagliato), il momento, da dove viene (`"ledger"`, `"oneTime"`, `"compact"`, `"char.ledger"`, …) e il valore com'era. Resta per il debug; oltre 100 voci si scarta la più vecchia |
 | `settings` | tabella | Vuota in M1 |
 

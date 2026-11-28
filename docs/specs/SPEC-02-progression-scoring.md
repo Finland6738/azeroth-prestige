@@ -219,13 +219,15 @@ Il modulo `Domain/Boost.lua` mantiene uno stato `BOOSTED` per il giocatore. Ogni
 | **G — In gruppo** | Un membro del gruppo o raid ha `UnitLevel ≥ livello_giocatore + 10`. Vale ovunque si trovi il membro, anche lontano o offline. Controllo a `GROUP_ROSTER_UPDATE`, `UNIT_LEVEL`, `PLAYER_LEVEL_UP` | Finché quel membro resta nel gruppo |
 | **A1 — Assist in combattimento** | Giocatore **fuori gruppo** di livello +10, in combattimento, che bersaglia il tuo bersaglio o te: scansione dei token `nameplateN` con `UnitIsUnit("nameplateNtarget", "target")` o `"player"` | Fino a 60 s dopo l'ultimo segnale (🟡) |
 | **A2 — Tanking per te** | Il tuo bersaglio (mob o nemico) sta attaccando un giocatore fuori gruppo di livello +10: `UnitIsUnit("targettarget", unit)` | Fino a 60 s dopo l'ultimo segnale |
-| **A3 — Buff e cure in azione** | Un'aura su di te applicata **mentre sei in combattimento** (o nei 60 s prima) da un giocatore fuori gruppo di livello +10: `UNIT_AURA` + `sourceUnit` dell'aura 🔍 | Fino a 60 s dopo l'applicazione |
+| **A3 — Buff e cure in azione** | Un'aura su di te applicata **mentre sei in combattimento** (o nei 60 s prima) da un giocatore fuori gruppo di livello +10: `UNIT_AURA` + `sourceUnit` dell'aura 🔍. Un'aura dei 60 s prima conta quando inizia il combattimento | Fino a 60 s dopo l'applicazione (o dopo l'inizio del combattimento) |
 | **A4 — Trade** | Trade completato in cui ricevi oggetti o oro da un giocatore di livello +10 | Solo l'evento di quel trade (es. `MER_TRADE`) |
 
 Note sul rilevamento del livello:
 
 - Per un'unità ostile molto più alta, `UnitLevel` restituisce `-1` (livello "??"). `-1` viene trattato come "+10" 🔍 V19.
-- Con il level cap a 60, un giocatore di livello ≥ 51 non può avere nessuno 10 livelli sopra: per lui la regola è di fatto inattiva.
+- Con il level cap a 60, un giocatore di livello ≥ 51 non può avere nessuno 10 livelli sopra: per lui la regola è spenta, anche con un `-1`. Quando arriva al 51 le finestre ancora aperte si chiudono.
+- Un membro il cui livello è secret o ignoto non attiva G: senza una prova i punti non si annullano ([Q25](SPEC-11-risks-open-questions.md)). Il contesto dell'evento (`c.gmx`) dice comunque il livello più alto letto.
+- Una finestra di 60 s copre i secondi da `t` a `t + 59`; uno stato G finisce nel secondo in cui il membro esce (o il suo livello scende), e un evento di quel secondo, dopo il cambio, conta.
 
 Un buff ricevuto **fuori dal combattimento** (es. un buff di passaggio in città) **non** attiva lo stato. Questo evita di bloccare i punti per la lunga durata del buff.
 
@@ -235,17 +237,19 @@ Un buff ricevuto **fuori dal combattimento** (es. un buff di passaggio in città
 | --- | --- |
 | Boss encounter (`DEL_BOSS*`, `DEL_FIRST_KILL`) | BOOSTED in un qualsiasi momento tra `ENCOUNTER_START` ed `ENCOUNTER_END` |
 | Clear e full clear di un'istanza | Almeno un boss della run è stato annullato per boost |
-| Quest (`ADV_QUEST*`, `ADV_STORY`) | BOOSTED al turn-in, **oppure** un obiettivo della quest è avanzato mentre eri BOOSTED. Gli avanzamenti si tracciano con `QUEST_LOG_UPDATE` / `UNIT_QUEST_LOG_CHANGED` e un flag per questID |
-| Reputazione (`ADV_REP_STANDING`) | Lo standing è stato raggiunto con guadagni di reputazione avvenuti mentre eri BOOSTED |
+| Quest (`ADV_QUEST*`, `ADV_STORY`) | BOOSTED al turn-in, **oppure** un obiettivo della quest è avanzato mentre eri BOOSTED. Gli avanzamenti si tracciano con `QUEST_LOG_UPDATE` / `UNIT_QUEST_LOG_CHANGED`, confrontando il progresso degli obiettivi con quello letto quando lo stato è iniziato, e un flag per questID (tolto al turn-in o all'abbandono) |
+| Reputazione (`ADV_REP_STANDING`) | Lo standing è stato raggiunto con guadagni di reputazione avvenuti mentre eri BOOSTED (`UPDATE_FACTION`, un flag per fazione tolto allo standing successivo) |
 | PvP (`VAN_*`) | BOOSTED alla fine del match, all'HK o alla fine del duello |
 | Esplorazione (`PAT_*`) | BOOSTED al momento della scoperta, del flight path o del segreto |
 | Artisan, Merchant, Diplomat, Steward | BOOSTED al momento dell'evento (craft, vendita, check-in, Commendation ricevuta, ecc.) |
+
+Il tracker passa a `Ledger:Record` quello che il tipo richiede (inizio e fine dell'encounter, il boss annullato della run, la quest, la fazione, il livello di chi ti ha dato qualcosa nel trade): il verdetto lo dà `Domain/Boost.lua` ([SPEC-01 §9.7.14](SPEC-01-platform-architecture.md)).
 
 **Eventi una tantum annullati:** restano **consumati**. Il gioco non permette di riscoprire una zona o di riconsegnare una quest, quindi la prima volta fatta con un boost non si recupera. Per questo la UI avvisa in modo molto visibile ([§14.8](SPEC-08-ui-badges.md)).
 
 #### 8.6.3 Verificabilità
 
-- Il trigger **G** è **ricalcolabile dai peer**: ogni evento salva nel contesto il livello del giocatore e il livello massimo del gruppo (`c.pl`, `c.gmx`). Un profilo con eventi a punti pieni che violano G viene marcato `Flagged`.
+- Il trigger **G** è **ricalcolabile dai peer**: ogni evento salva nel contesto il livello del giocatore e il livello massimo del gruppo, giocatore compreso (`c.pl`, `c.gmx`; `c.gmx = -1` se c'era un "??"). Un evento viola G se `c.pl ≤ 50` e `c.gmx ≥ c.pl + 10` o `c.gmx = -1`. Un profilo con eventi a punti pieni che violano G viene marcato `Flagged` (`Boost.Violations`). Il client stesso annulla con `BOOST:G` ogni evento il cui contesto viola G, quindi un profilo onesto non ne ha mai.
 - I trigger **A1–A4** sono euristici e locali: il client registra l'esito, i peer non possono verificarlo.
 
 > Limite dichiarato: senza combat log (bloccato dalle restrizioni Midnight) non si vedono le cure dirette senza aura e gli aiuti da giocatori fuori dal raggio delle nameplate. La regola blocca in modo affidabile il boost in gruppo, che è il caso più comune, e la maggior parte degli aiuti visibili da fuori gruppo.

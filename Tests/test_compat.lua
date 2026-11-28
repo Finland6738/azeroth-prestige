@@ -20,6 +20,7 @@ local function accessors()
 		{ "Unit.AffectingCombat", function() return C.Unit.AffectingCombat("party1") end },
 		{ "NamePlates.Units", C.NamePlates.Units }, { "Auras.HelpfulOnPlayer", C.Auras.HelpfulOnPlayer },
 		{ "Instance.Info", C.Instance.Info },
+		{ "Quests.Progress", C.Quests.Progress }, { "Reputation.Standings", C.Reputation.Standings },
 		{ "Time.Server", C.Time.Server }, { "Time.Monotonic", C.Time.Monotonic }, { "Time.RealmDate", C.Time.RealmDate },
 		{ "Timer.After", function() return C.Timer.After(1, function() end) end },
 		{ "Timer.NewTicker", function()
@@ -67,6 +68,8 @@ local function busy()
 	Mock.group.Set{ members = { { name = "Ally", level = 60 }, { name = "Far", level = -1 } } }
 	Mock.nameplates.Set{ { level = 58, player = true, target = "player" }, { level = 12 } }
 	Mock.auras.Set{ { auraInstanceID = 7, sourceUnit = "party1" }, { auraInstanceID = 9 } }
+	Mock.quests.Set{ { header = true }, { questID = 812, objectives = { { numFulfilled = 2, numRequired = 8 } } } }
+	Mock.reputation.Set{ { factionID = 69, standing = 3000 } }
 	Mock.SetInstance("party")
 end
 
@@ -257,6 +260,24 @@ describe("the accessors", function()
 			{ auraInstanceID = 9, sourceUnit = Mock.SECRET }, { auraInstanceID = 10 } }
 		deepEq(NS.Compat.Auras.HelpfulOnPlayer(), { { auraInstanceID = 7, sourceUnit = "party1" },
 			{ auraInstanceID = 9 }, { auraInstanceID = 10 } })
+	end)
+
+	it("read the quest progress and the reputation standings", function()
+		Mock.quests.Set{ { header = true, questID = 0 }, { questID = 812, objectives = { { numFulfilled = 3, numRequired = 8 } } },
+			{ questID = 813, objectives = { { numFulfilled = 5, numRequired = 5 }, { numFulfilled = 0, numRequired = 1 } } },
+			{ questID = 814 } }
+		deepEq(NS.Compat.Quests.Progress(), { [812] = 3, [813] = 6, [814] = 0 }, "a finished objective counts one more")
+		Mock.reputation.Set{ { factionID = 69, standing = 3000 }, { factionID = 1, header = true }, { factionID = 72 } }
+		deepEq(NS.Compat.Reputation.Standings(), { [69] = 3000, [72] = 0 })
+		Mock.HideReturns("C_QuestLog.GetQuestObjectives")
+		deepEq(NS.Compat.Quests.Progress(), {}, "a quest whose objectives are secret is left out")
+		local original = C_Reputation.GetFactionDataByIndex
+		C_Reputation.GetFactionDataByIndex = function(i)
+			local data = original(i)
+			if data and i == 1 then data.currentStanding = Mock.SECRET end
+			return data
+		end
+		deepEq(NS.Compat.Reputation.Standings(), { [72] = 0 }, "a secret standing is left out")
 	end)
 
 	it("read the instance", function()

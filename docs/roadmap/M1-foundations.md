@@ -140,8 +140,9 @@
 - Spec: SPEC-02 §8.6 (all), §8.7
 - Scope: `Domain/Boost.lua`: the BOOSTED state with trigger G (group levels, `-1` as +10), A1-A4 as hooks fed by Compat (A1/A2 scan at 2 Hz only in combat, outside instances, player level ≤ 50), the 60 s window (Q12), voiding per event kind (§8.6.2), the quest-progress flags, `why = "BOOST:G"`; one-time events consumed (Q13); the context fields `pl` and `gmx` on every event.
 - Done when:
-  - [ ] A15, A16, A17, A18, A19 pass offline.
-  - [ ] A player of level 51 or more is never BOOSTED.
+  - [x] A15, A16, A17, A18, A19 pass offline.
+  - [x] A player of level 51 or more is never BOOSTED.
+  - *Done:* `Domain/Boost.lua`: a pure core (spans `a ≤ t < b` with their trigger, `GroupTrigger` with `-1` as +10 and unknown members skipped, new Q25, `Signal` with the 60 s window of Q12, `WasBoosted` for encounters, `Verdict` per kind of §8.6.2, `ViolatesG` and `Violations` for the peers' check of A19, `Prune`) and an adapter: G from the roster and the levels, the A1/A2 nameplate scan at 2 Hz through the Scheduler only in combat, outside instances and at level ≤ 50, A3 from new auras in combat or in the 60 s before it (a buff in town sets nothing), A4 per trade, the quest and reputation flags taken from the progress seen while BOOSTED, `BOOST_CHANGED`, state saved in `char.boost` (survives `/reload`), everything closed at level 51. `Ledger:Record` takes `c.pl`/`c.gmx` and the verdict from Boost (`opts.span`), never for backfill; a voided one-time event stays consumed (Q13). `Compat.Quests` and `Compat.Reputation` are new; the mock gained the player's target, plate combat and group flags, the quest log and the reputation list (`68_quests.lua`). SPEC-01 §9.7.5, §9.7.13, §9.7.14, SPEC-02 §8.6, SPEC-04 §10.1 updated. A1-A3 detection, the quest log and reputation APIs were not run in the real client.
 - Tests: `test_boost.lua`.
 - Docs: SPEC-02 if anything changed, CHANGELOG.
 - Real client: A1-A3 detection (M1 checklist).

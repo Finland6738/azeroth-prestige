@@ -312,6 +312,10 @@ Compat.NamePlates.Units() -> list           -- i token "nameplateN" attivi (C_Na
                                             -- namePlateUnitToken di FrameXML; le nameplate forbidden restano fuori 🔍 V3)
 Compat.Auras.HelpfulOnPlayer() -> list      -- { auraInstanceID, sourceUnit o nil } per aura 🔍 V20
 Compat.Instance.Info() -> inInstance, instanceType   -- "none" | "party" | "raid" | "pvp" | "arena" | "scenario"; nil, nil se ignoto
+Compat.Quests.Progress() -> { [questID] = n }        -- (M1.9) obiettivi soddisfatti, +1 per obiettivo finito; una quest
+                                            -- con id o numeri secret resta fuori (C_QuestLog 🔍 V6)
+Compat.Reputation.Standings() -> { [factionID] = standing }   -- (M1.9) le righe che la lista mostra (un header chiuso
+                                            -- nasconde le sue 🔍); header senza reputazione e righe secret fuori
 
 Compat.Time.Server() -> secondi UTC         -- GetServerTime()
 Compat.Time.Monotonic() -> secondi          -- GetTime()
@@ -474,10 +478,11 @@ Ledger.WeekIndex(dy) -> wk                   -- settimana che inizia il lunedì 
 Ledger:Start()                               -- indici in memoria dal CharDB, Recompute, timer della compattazione
 Ledger:Record(ruleId, k, c, opts) -> ev | nil, reason
                                              -- per i tracker: t = Compat.Time.Server(), rv = Ruleset.Current(),
-                                             -- c.pl = Compat.Player.Level(), c.gmx = c.pl (Boost lo dà in M1.9),
-                                             -- c.dy dal calendario del realm se la regola ha una famiglia, why di boost
-                                             -- (opts.why "BOOST:*") e anti-alt ("ALT" se c.o è in myChars);
-                                             -- opts = { t, tl (default 1, §11.2), w, src, why };
+                                             -- c.pl = Compat.Player.Level(), c.gmx = Boost:Context(c.pl).gmx (c.pl per
+                                             -- il backfill), c.dy dal calendario del realm se la regola ha una famiglia;
+                                             -- why: opts.why "BOOST:*" del tracker, altrimenti Boost:Judge (mai per il
+                                             -- backfill), altrimenti anti-alt ("ALT" se c.o è in myChars);
+                                             -- opts = { t, tl (default 1, §11.2), w, src, why, span } (span: §9.7.14);
                                              -- reason in più: "NO_CHARKEY" | "NO_HASH"
 Ledger:Append(ev, now) -> ok, reason         -- un evento completo (test, backfill); now facoltativo (orizzonte);
                                              -- reason: "DUP" | "ONCE" | "READONLY" | "STALE" | "BAD_EVENT" | "NOT_LOADED"
@@ -502,31 +507,65 @@ Dopo ogni aggiunta accettata in fondo al ledger: `LEDGER_APPENDED`, poi `POINTS_
 #### 9.7.14 `Domain/Boost.lua` (M1.9)
 
 ```lua
--- nucleo puro
-Boost.LEVEL_GAP = 10   Boost.ASSIST_WINDOW = 60 (Q12)   Boost.SCAN_HZ = 2   Boost.SCAN_MAX_LEVEL = 50
-Boost.New() -> state
-Boost.GroupTrigger(pl, levels) -> bool       -- G: un membro con livello ≥ pl + 10 o -1 (🔍 V19); mai con pl ≥ 51
-Boost.Signal(state, trigger, now)            -- A1, A2, A3: attivo fino a now + ASSIST_WINDOW
+-- nucleo puro (il tempo è un argomento; un valore secret si salta, mai letto)
+Boost.LEVEL_GAP = 10   Boost.ASSIST_WINDOW = 60 (Q12)   Boost.SCAN_HZ = 2   Boost.MAX_LEVEL = 50
+Boost.SCAN_MAX_LEVEL = 50   Boost.HORIZON = 1 giorno   Boost.MAX_SPANS = 200   Boost.MAX_FLAGS = 200
+Boost.TRIGGERS = { "G", "A1", "A2", "A3", "A4" }   -- l'ordine di priorità quando ne valgono più d'uno
+Boost.New() -> state                         -- { spans, quests, reps }: la forma di CharDB.boost (SPEC-04 §10.1)
+Boost.IsFarAbove(pl, level) -> bool          -- level ≥ pl + 10 o -1 (🔍 V19); sempre false con pl ignoto o pl ≥ 51
+Boost.GroupTrigger(pl, levels) -> bool       -- G: un membro IsFarAbove; false (secret, ignoto) si salta (Q25)
+Boost.ContextFields(pl, levels) -> pl, gmx   -- gmx = il livello più alto del gruppo, giocatore compreso (pl da solo,
+                                             -- -1 se c'è un "??")
+Boost.Signal(state, trigger, now) -> bool    -- A1, A2, A3: attivo per ASSIST_WINDOW s; dentro la finestra la allunga
+Boost.SetGroup(state, on, now)               -- G: apre uno span senza fine, o chiude quello aperto a now
+Boost.EndAll(state, now)                     -- chiude tutto (il giocatore arriva al 51)
 Boost.IsBoosted(state, now) -> bool, trigger
-Boost.WasBoosted(state, from, to) -> bool, trigger   -- dagli intervalli registrati (encounter: da START a END)
-Boost.Verdict(state, rule, ev, span) -> why | nil    -- "BOOST:G" | "BOOST:A1" … "BOOST:A4", secondo rule.boost (§8.6.2)
-Boost.ContextFields(pl, levels) -> pl, gmx   -- gmx = il livello più alto del gruppo (pl da solo, -1 se c'è un "??")
+Boost.WasBoosted(state, from, to) -> bool, trigger   -- uno span ha toccato [from, to] (encounter: da START a END)
+Boost.FlagQuest(state, questID, now, trigger)   Boost.FlagRep(state, factionID, now, trigger)   -- il primo resta
+Boost.Verdict(state, rule, ev, span) -> why | nil    -- "BOOST:G" … "BOOST:A4" secondo rule.boost (§8.6.2), vedi sotto
+Boost.ViolatesG(c) -> bool                   -- il contesto di un evento viola G: ciò che ricalcola un peer (§8.6.3)
+Boost.Violations(events) -> ids              -- gli eventi a punti (pp > 0, senza why, non backfill) che violano G: un
+                                             -- profilo con almeno uno è Flagged per i peer (A19; i livelli di fiducia
+                                             -- arrivano con SPEC-05 in M4/M5)
+Boost.Prune(state, now) -> n                 -- al login: span chiusi da più di HORIZON, voci non valide, oltre i limiti
 
 -- adattatore
-Boost:Start()                                -- GROUP_ROSTER_UPDATE, UNIT_LEVEL, PLAYER_LEVEL_UP, PLAYER_REGEN_DISABLED/ENABLED,
-                                             -- UNIT_AURA("player"), QUEST_LOG_UPDATE, UNIT_QUEST_LOG_CHANGED, UPDATE_FACTION;
-                                             -- scansione A1/A2 a 2 Hz solo in combattimento, fuori dalle istanze, pl ≤ 50
-Boost:Now() -> bool, trigger
-Boost:Context() -> { pl, gmx }               -- i campi di contesto di ogni evento
+Boost:Start()                                -- GROUP_ROSTER_UPDATE, UNIT_LEVEL (party/raid), PLAYER_LEVEL_UP,
+                                             -- PLAYER_ENTERING_WORLD, ZONE_CHANGED_NEW_AREA, UNIT_AURA("player"),
+                                             -- QUEST_LOG_UPDATE, UNIT_QUEST_LOG_CHANGED("player"), UPDATE_FACTION;
+                                             -- il combattimento da RESTRICTIONS_CHANGED("combat"); scansione A1/A2 a
+                                             -- 2 Hz (Scheduler, tag "boost.scan") solo in combattimento, fuori dalle
+                                             -- istanze, pl ≤ 50; timer "boost" alla fine della finestra
+Boost:Now() -> bool, trigger                 -- mai a livello 51 o più
+Boost:Context(pl) -> { pl, gmx }             -- i campi di contesto di ogni evento (pl facoltativo: quello del tracker)
 Boost:Span(from, to) -> bool, trigger        -- WasBoosted sullo stato corrente
+Boost:Judge(rule, ev, span) -> why | nil     -- Verdict sullo stato corrente (lo chiama Ledger:Record)
 Boost:QuestTainted(questID) -> bool          -- un obiettivo è avanzato mentre eri BOOSTED
 Boost:RepTainted(factionID) -> bool
-Boost:ClearQuest(questID)                    -- dopo il turn-in o l'abbandono
+Boost:ClearQuest(questID)                    -- dopo il turn-in o l'abbandono (tracker di M2)
+Boost:ClearRep(factionID)                    -- dopo lo standing successivo registrato (tracker di M2)
 Boost:TradeFrom(level) -> why | nil          -- A4
+Boost.State() -> state                       -- lo stato vivo (test, /azp debug): non va modificato da fuori
 Boost:DebugLines()
 ```
 
-Gli intervalli BOOSTED e i flag di quest e reputazione sono salvati nel CharDB (`boost`, [SPEC-04 §10.1](SPEC-04-data-model.md)), così sopravvivono a `/reload` e logout. Ogni cambio di stato emette `BOOST_CHANGED(boosted, trigger)`.
+Uno span copre i secondi `a ≤ t < b`: un segnale a `t` copre da `t` a `t + 59`, e uno span G chiuso a `t` non copre più `t` (un evento dello stesso secondo, dopo l'uscita del membro, conta). `Verdict` (`ev = { t, c, k, src }`, `span` dal tracker, tutto facoltativo):
+
+| Prima di tutto | Risultato |
+| --- | --- |
+| `c.pl ≥ 51` oppure `src = "BF"` (backfill, §8.6.3) | mai annullato |
+| `ViolatesG(c)` | `"BOOST:G"`: nessun evento contato viola G, quindi i peer non trovano violazioni nei profili onesti |
+| `span.giver` (il livello di chi ti ha dato oggetti o oro in un trade) IsFarAbove | `"BOOST:A4"` |
+
+| `rule.boost` | Annullato se |
+| --- | --- |
+| `instant` | BOOSTED a `ev.t` |
+| `encounter` | uno span ha toccato `[span.from, span.to]` (`ENCOUNTER_START`…`ENCOUNTER_END`; senza `to` fino a `ev.t`, senza `from` a `ev.t`) |
+| `run` | `span.bossVoid` è il `"BOOST:*"` di un boss della run, oppure BOOSTED a `ev.t` |
+| `quest` | BOOSTED a `ev.t`, oppure la quest (`span.quest`, o il `k` `q:<id>` / `qr:<id>@…`) ha il flag |
+| `rep` | BOOSTED a `ev.t`, oppure la fazione `span.faction` ha il flag |
+
+Gli span e i flag di quest e reputazione sono salvati nel CharDB (`boost`, [SPEC-04 §10.1](SPEC-04-data-model.md)), così sopravvivono a `/reload` e logout; in sola lettura (o prima di Config) lo stato vive solo nella sessione. Al login `Start` pulisce (`Prune`), chiude lo span G lasciato aperto dalla sessione prima e lo riapre se il gruppo lo richiede ancora. I flag si prendono così: quando lo stato diventa BOOSTED `Boost` legge il progresso delle quest e gli standing (`Compat.Quests.Progress`, `Compat.Reputation.Standings`); a ogni `QUEST_LOG_UPDATE`, `UNIT_QUEST_LOG_CHANGED` o `UPDATE_FACTION` mentre lo è, ogni quest il cui progresso è salito e ogni fazione il cui standing è salito riceve il flag del trigger attivo; un ultimo confronto quando lo stato finisce. Una quest presa mentre eri BOOSTED non riceve il flag per quello che aveva già. Ogni cambio di `(boosted, trigger)` emette `BOOST_CHANGED(boosted, trigger)`. A livello 51 (`PLAYER_LEVEL_UP`) tutti gli span ancora aperti si chiudono.
 
 #### 9.7.15 `Core/Diagnostics.lua` e `Core/Commands.lua` (M1.10)
 
@@ -612,7 +651,7 @@ Copie indipendenti ([ADR 0013](../adr/0013-reuse-azeroth-accord-and-unspoken-fou
 | `Tests/run_tests.py`, `Tests/lib/assert.lua`, `Tests/lib/harness.lua` | stessi nomi | M1.3 | Nome dell'addon e variabili d'ambiente `AZPRES_*`; niente `csv.lua` finché non serve |
 | `Tests/mock/00_core`, `10_clock`, `20_frames`, `25_frames_more`, `30_timers`, `40_chat`, `60_client`, `65_group`, `66_classes`, `70_encoding` | stessi nomi | M1.3 | `40_chat`: messaggi addon con lockdown e throttle; `60_client`: locale, realm normalizzato, tipo di realm, trial; `65_group`: livelli dei membri (anche `-1` e secret); nuovo `90_secrets.lua` (secret values, `issecretvalue`, `canaccessvalue`, restrizioni forzate). Non si copiano gilda, club, calendario, LFG, professioni, banca, oggetti, borse e community: arrivano con i tracker che li usano (M2, M5) |
 | `Tests/test_addon.lua`, `test_locales.lua`, `test_features.lua`, `test_mock.lua` | stessi nomi | M1.3 | Le regole di §9.10 e gli switch di §9.9 |
-| `Core/Compat.lua` | `Core/Compat.lua` | M1.4 | Restano `Resolve`, `Call`, i secret values, `Player`, il tempo e i timer; si tolgono gilda, club, LFG, professioni, banca di gilda, calendario, BattleTag e canali; le restrizioni della chat passano a `Restrictions.lua`; si aggiungono `Client`, `Group.MemberLevels`, `Unit`, `NamePlates`, `Auras`, `Instance` (§9.7.5) |
+| `Core/Compat.lua` | `Core/Compat.lua` | M1.4 | Restano `Resolve`, `Call`, i secret values, `Player`, il tempo e i timer; si tolgono gilda, club, LFG, professioni, banca di gilda, calendario, BattleTag e canali; le restrizioni della chat passano a `Restrictions.lua`; si aggiungono `Client`, `Group.MemberLevels`, `Unit`, `NamePlates`, `Auras`, `Instance`, poi `Quests` e `Reputation` in M1.9 (§9.7.5) |
 | `Core/Bus.lua` | `Core/EventBus.lua` | M1.4 | Gli eventi di §9.8 e il controllo `Bus.EVENTS`; il resto identico |
 | — (in Accord stanno dentro `Compat`) | `Core/Log.lua`, `Core/Scheduler.lua`, `Core/Restrictions.lua` | M1.4 | Nuovi, costruiti sulle funzioni di Accord per timer, restrizioni della chat e lockdown |
 | `Core/Config.lua` | `Core/Config.lua` | M1.5 | Campo `schema` (non `schemaVersion`); le variabili e i default di SPEC-04 §10; niente token, tabelle per gilda né viste; `myChars` e `charKey`; regole di validazione degli eventi del ledger e tabella `bad`; caricamento, migrazioni, sola lettura e `--@debug@` identici |

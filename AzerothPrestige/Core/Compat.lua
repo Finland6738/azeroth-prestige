@@ -4,7 +4,7 @@
 -- Adapted from Azeroth Accord (Core/Compat.lua), same owner, GPL-3.0 (ADR 0013): Resolve, Call, the secret values,
 -- Player, the time and the timers come from there; guild, club, LFG, professions, guild bank, calendar, BattleTag and
 -- channels are left out; the chat restrictions moved to Core/Restrictions.lua; Client, Group.MemberLevels, Unit,
--- NamePlates, Auras and Instance are new.
+-- NamePlates, Auras, Instance, Quests and Reputation are new.
 --
 -- Every API used is listed in Compat.API, and Tests/test_compat.lua checks each path against the WoW Forever API dump
 -- (../WoW-Addons/docs/api.json, read only, ADR 0002); the paths the dump lacks are marked `absent`. The M0 probe results
@@ -47,6 +47,11 @@ Compat.API = {
 	{ id = "NamePlates.Units", path = "C_NamePlate.GetNamePlates", note = "the token is the FrameXML field namePlateUnitToken 🔍 V3" },
 	{ id = "Auras.HelpfulOnPlayer", path = "C_UnitAuras.GetAuraDataByIndex", note = "🔍 V20" },
 	{ id = "Instance.Info", path = "IsInInstance" },
+	{ id = "Quests.Progress", path = "C_QuestLog.GetNumQuestLogEntries", note = "🔍 V6" },
+	{ id = "Quests.Progress", path = "C_QuestLog.GetInfo", note = "🔍 V6" },
+	{ id = "Quests.Progress", path = "C_QuestLog.GetQuestObjectives", note = "🔍 V6" },
+	{ id = "Reputation.Standings", path = "C_Reputation.GetNumFactions", note = "collapsed headers hide rows 🔍" },
+	{ id = "Reputation.Standings", path = "C_Reputation.GetFactionDataByIndex", note = "collapsed headers hide rows 🔍" },
 	{ id = "Time.Server", path = "GetServerTime" },
 	{ id = "Time.Monotonic", path = "GetTime" },
 	{ id = "Time.RealmDate", path = "C_DateAndTime.GetCurrentCalendarTime", note = "the realm's calendar 🔍" },
@@ -386,6 +391,56 @@ function Instance.Info()
 	local inside, kind = values[1], str(values[2])
 	if inside == nil or not INSTANCE_TYPES[kind or ""] then return nil, nil end
 	return inside and true or false, kind
+end
+
+---------------------------------------------------------------------------------------------------------------------
+-- Quest log and reputation (the anti-boost flags of SPEC-02 §8.6.2)
+---------------------------------------------------------------------------------------------------------------------
+local Quests = {}
+Compat.Quests = Quests
+Quests.MAX = 50   -- more rows than the quest log can hold (25 quests and their headers)
+
+-- The progress of every quest in the log: { [questID] = the objectives fulfilled, each finished objective counting one
+-- more }. A quest whose id, or an objective whose numbers, are secret or unreadable is left out (its progress is not
+-- known) 🔍 V6. Headers are skipped.
+function Quests.Progress()
+	local out = {}
+	local n = num(first("C_QuestLog.GetNumQuestLogEntries")) or 0
+	for i = 1, min(n, Quests.MAX) do
+		local info = first("C_QuestLog.GetInfo", i)
+		local id = num(field(info, "questID"))
+		if id and id > 0 and field(info, "isHeader") ~= true then
+			local objectives = first("C_QuestLog.GetQuestObjectives", id)
+			local total, readable = 0, type(objectives) == "table" and not IsSecret(objectives)
+			for j = 1, readable and 20 or 0 do
+				local o = field(objectives, j)
+				if o == nil then break end
+				local done = num(field(o, "numFulfilled"))
+				if not done then readable = false break end
+				total = total + done + (field(o, "finished") == true and 1 or 0)
+			end
+			if readable then out[id] = total end
+		end
+	end
+	return out
+end
+
+local Reputation = {}
+Compat.Reputation = Reputation
+Reputation.MAX = 300
+
+-- { [factionID] = currentStanding } of the factions the reputation list shows (a collapsed header hides its rows 🔍);
+-- headers without reputation and unreadable rows are left out.
+function Reputation.Standings()
+	local out = {}
+	local n = num(first("C_Reputation.GetNumFactions")) or 0
+	for i = 1, min(n, Reputation.MAX) do
+		local data = first("C_Reputation.GetFactionDataByIndex", i)
+		local id, standing = num(field(data, "factionID")), num(field(data, "currentStanding"))
+		local header = field(data, "isHeader") == true and field(data, "isHeaderWithRep") ~= true
+		if id and id > 0 and standing and not header then out[id] = standing end
+	end
+	return out
 end
 
 ---------------------------------------------------------------------------------------------------------------------
