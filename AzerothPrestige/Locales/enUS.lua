@@ -15,7 +15,49 @@ L["WARN_READ_ONLY"] = "Your saved data comes from a newer version of Azeroth Pre
 -- Help
 L["HELP_HEADER"] = "Commands (/azp or /prestige):"
 L["HELP_HELP"] = "show this list"
+L["HELP_STATS"] = "your points and ranks"
+L["HELP_DEBUG"] = "a report to copy into a bug report"
+L["HELP_SIM"] = "add simulated events: <ruleId> [1-50], or clear"
 
 -- Commands
 L["CMD_UNKNOWN"] = "Unknown command '%s'. Type /azp help."
 L["CMD_DEV_ONLY"] = "The command '%s' exists only in development builds."
+L["CMD_DEBUG_TITLE"] = "Diagnostic report (Ctrl+C to copy, Esc to close)"
+L["CMD_DEBUG_OPENED"] = "Diagnostic report opened: press Ctrl+C to copy it. It holds no character or realm names."
+L["CMD_DEBUG_CHAT"] = "The copy window could not open: the diagnostic report is in the chat above. It holds no character or realm names."
+L["CMD_SIM_USAGE"] = "Usage: /azp sim <ruleId> [1-50], or /azp sim clear"
+L["CMD_SIM_UNKNOWN_RULE"] = "Unknown rule '%s'."
+L["CMD_SIM_DONE"] = "Simulated %s: %d event(s) added, %d PP."
+L["CMD_SIM_VOID"] = "%d of them give 0 points: %s."
+L["CMD_SIM_FAILED"] = "Simulation refused: %s."
+L["CMD_SIM_CLEARED"] = "Removed %d simulated event(s)."
+
+-- /azp stats
+L["STATS_HEADER"] = "Your Prestige:"
+L["STATS_CATEGORY"] = "%s (%s): %s %s, %d PP; %d PP to %s %s"
+L["STATS_CATEGORY_TOP"] = "%s (%s): %s %s, %d PP; the highest division"
+L["STATS_GLOBAL"] = "Global Prestige: %s %s, %d; %d to %s %s; categories at Silver IV or above: %d"
+L["STATS_GLOBAL_TOP"] = "Global Prestige: %s %s, %d; the highest division; categories at Silver IV or above: %d"
+L["STATS_LEDGER"] = "Ledger: %d event(s), %d summary(ies) of old events; saved data about %d KB"
+
+-- Categories
+L["CAT_VAN_DESC"] = "player versus player"
+L["CAT_DEL_DESC"] = "dungeons and raids"
+L["CAT_PAT_DESC"] = "exploration"
+L["CAT_ADV_DESC"] = "quests and reputation"
+L["CAT_DIP_DESC"] = "helping other players"
+L["CAT_ART_DESC"] = "professions"
+L["CAT_MER_DESC"] = "trade"
+L["CAT_STE_DESC"] = "leading and organising"
+
+-- Why an event gives 0 points
+L["WHY_BOOST_G"] = "a group member is 10 or more levels above you"
+L["WHY_BOOST_A1"] = "a much higher level player was fighting at your side"
+L["WHY_BOOST_A2"] = "your target was attacking a much higher level player"
+L["WHY_BOOST_A3"] = "a much higher level player buffed or healed you in combat"
+L["WHY_BOOST_A4"] = "a much higher level player gave you items or gold in a trade"
+L["WHY_ALT"] = "the other player is one of your own characters"
+L["WHY_CAP"] = "the points limit of the period is reached"
+L["WHY_LIMIT"] = "the count limit of the period is reached"
+L["WHY_OFF"] = "this activity is switched off"
+L["WHY_UNKNOWN_RULE"] = "the rule is not known to this version"

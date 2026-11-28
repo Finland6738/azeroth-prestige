@@ -2,7 +2,7 @@
 
 *English: [[Installation|Installation]]*
 
-> **Stato: in sviluppo.** Non è ancora uscita nessuna versione e per ora l'addon non conta nulla: risponde solo a `/azp help`. Non è ancora stato caricato nel gioco vero.
+> **Stato: in sviluppo.** Non è ancora uscita nessuna versione e per ora l'addon non conta nulla di ciò che fai nel gioco: risponde solo ai suoi [[comandi|Commands-it]]. Non è ancora stato caricato nel gioco vero.
 
 Azeroth Prestige è solo per **World of Warcraft: Forever** (Interface 16001).
 

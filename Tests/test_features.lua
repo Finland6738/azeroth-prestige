@@ -153,6 +153,9 @@ local function m1Behaviour()
 			deepEq(Mock.PlainOutput(), {
 				"Azeroth Prestige: Commands (/azp or /prestige):",
 				"Azeroth Prestige: /azp help - show this list",
+				"Azeroth Prestige: /azp stats - your points and ranks",
+				"Azeroth Prestige: /azp debug - a report to copy into a bug report",
+				"Azeroth Prestige: /azp sim - add simulated events: <ruleId> [1-50], or clear",
 			})
 			falsy(output():find("coming", 1, true))
 		end)

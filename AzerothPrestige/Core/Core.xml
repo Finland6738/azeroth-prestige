@@ -9,4 +9,6 @@
 	<Script file="Restrictions.lua"/>
 	<Script file="Hash.lua"/>
 	<Script file="Config.lua"/>
+	<Script file="Diagnostics.lua"/>
+	<Script file="Commands.lua"/>
 </Ui>

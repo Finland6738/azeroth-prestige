@@ -154,7 +154,8 @@
 - Spec: SPEC-10 §20.2, SPEC-01 §9.6
 - Scope: `/azp stats` (points, rank and next division per category, GP, ledger size), `/azp debug` (copy box with version, client, locale, realm type, restrictions, sizes, last errors; no names), `/azp sim <ruleId> [n]` only in debug mode (events with `tl = 0`, never sent), `Core/Diagnostics.lua` adapted from Accord.
 - Done when:
-  - [ ] Every command answers in English and Italian; `sim` is refused outside debug mode.
+  - [x] Every command answers in English and Italian; `sim` is refused outside debug mode.
+  - *Done:* `Core/Commands.lua` (`stats` with a short category description, rank, PP, next division, GP and ledger size; `debug`; `sim <ruleId> [1-50]` and `sim clear`, development builds only, through `Ledger:Record` with `tl = 0` and `src = "SIM"`) and `Core/Diagnostics.lua` adapted from Accord (error handler and buffer, `CleanError`, `Redact` of names, realms and GUIDs on every line, report, plain copy box with a chat fallback); `Compat` gained the error handler and plain frames; `CAT_<ID>_DESC` and `WHY_<REASON>` strings added. SPEC-01 §9.7.5, §9.7.15, §9.8, §9.10, §9.11 updated. The commands and the copy box were not run in the real client.
 - Tests: `test_commands.lua`, `test_diagnostics.lua`.
 - Docs: wiki *Commands* (both languages), CHANGELOG.
 - Real client: the commands in game.

@@ -13,7 +13,11 @@ local SAME = { ADDON_TITLE = true }
 -- The only keys the code composes (SPEC-01 §9.10): { prefix, suffix, { values } }. Every member must exist in English.
 -- The step that adds a family adds it here: CAT_<ID>_DESC with the categories (M1.6, M1.10), WHY_<REASON> with the
 -- reasons of the ledger (M1.9).
-local FAMILIES = {}
+local FAMILIES = {
+	{ "CAT_", "_DESC", { "VAN", "DEL", "PAT", "ADV", "DIP", "ART", "MER", "STE" } },
+	{ "WHY_", "", { "BOOST_G", "BOOST_A1", "BOOST_A2", "BOOST_A3", "BOOST_A4", "ALT", "CAP", "LIMIT", "OFF",
+		"UNKNOWN_RULE" } },
+}
 
 -- The rules --------------------------------------------------------------------------------------------------------
 

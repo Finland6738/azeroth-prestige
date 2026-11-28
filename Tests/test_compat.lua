@@ -29,6 +29,10 @@ local function accessors()
 			return h
 		end },
 		{ "Chat.Line", function() return C.Chat.Line("a line") end },
+		{ "Player.RealmName", C.Player.RealmName }, { "Errors.Handler", C.Errors.Handler },
+		{ "Errors.SetHandler", function() return C.Errors.SetHandler(function() end) end },
+		{ "UI.CreateFrame", function() return C.UI.CreateFrame("Frame") ~= nil end },
+		{ "UI.Parent", function() return C.UI.Parent() ~= nil end },
 	}
 end
 

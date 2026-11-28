@@ -58,6 +58,10 @@ Compat.API = {
 	{ id = "Timer.After", path = "C_Timer.NewTimer" },
 	{ id = "Timer.NewTicker", path = "C_Timer.NewTicker" },
 	{ id = "Chat.Line", path = "DEFAULT_CHAT_FRAME", absent = true, note = "a FrameXML global" },
+	{ id = "Errors.Handler", path = "geterrorhandler" },
+	{ id = "Errors.SetHandler", path = "seterrorhandler" },
+	{ id = "UI.CreateFrame", path = "CreateFrame" },
+	{ id = "UI.Parent", path = "UIParent", absent = true, note = "a FrameXML global" },
 	{ id = "Restrictions.combat", path = "InCombatLockdown" },
 	{ id = "Restrictions.encounter", path = "C_InstanceEncounter.IsEncounterInProgress" },
 	{ id = "Restrictions.chatLockdown", path = "C_ChatInfo.InChatMessagingLockdown", note = "🔍 V5" },
@@ -192,6 +196,11 @@ function Player.Realm()
 	v = str(first("GetRealmName"))
 	if v then v = str((v:gsub("[%s%-']", ""))) end
 	return v
+end
+
+-- The realm's name as it is shown, spaces included (only to hide it in the debug report), or nil.
+function Player.RealmName()
+	return str(first("GetRealmName"))
 end
 
 -- "Name-Realm", the key of the character (SPEC-04 §10), or nil when either part is unknown.
@@ -498,4 +507,38 @@ function Chat.Line(text)
 	if type(add) == "function" and pcall(add, frame, text) then return true end
 	print(text)
 	return false
+end
+
+---------------------------------------------------------------------------------------------------------------------
+-- The error handler and plain frames (Core/Diagnostics.lua)
+---------------------------------------------------------------------------------------------------------------------
+Compat.Errors = {}
+
+-- The client's current Lua error handler, or nil.
+function Compat.Errors.Handler()
+	local fn = first("geterrorhandler")
+	if type(fn) == "function" then return fn end
+	return nil
+end
+
+-- Installs fn as the Lua error handler. false when fn is not a function or the client refuses.
+function Compat.Errors.SetHandler(fn)
+	if type(fn) ~= "function" then return false end
+	return (Compat.Call("seterrorhandler", fn)) == AVAILABLE
+end
+
+Compat.UI = {}
+
+-- A new unnamed frame of the kind (a template optional), or nil when the client cannot build it.
+function Compat.UI.CreateFrame(kind, parent, template)
+	local frame = first("CreateFrame", kind, nil, parent, template)
+	if type(frame) == "table" then return frame end
+	return nil
+end
+
+-- The frame new windows attach to, or nil.
+function Compat.UI.Parent()
+	local frame = Resolve("UIParent")
+	if type(frame) == "table" then return frame end
+	return nil
 end

@@ -296,6 +296,7 @@ Compat.Readable(v) -> bool                  -- non secret (nil compreso)
 
 Compat.Player.Name()  Compat.Player.Realm()   -- realm da GetNormalizedRealmName()
 Compat.Player.CharKey() -> "Nome-Realm" | nil
+Compat.Player.RealmName()                   -- (M1.10) il nome del realm come si mostra: solo per nasconderlo in /azp debug
 Compat.Player.GUID()  .Level()  .MaxLevel()  .ClassID()  .Faction()   -- Faction: "A" | "H"; MaxLevel: 60 se il client non lo dice
 Compat.Player.IsTrial() -> bool | nil       -- IsTrialAccount() o IsVeteranTrialAccount(); nil se non si sa
 
@@ -323,6 +324,8 @@ Compat.Time.RealmDate() -> { year, month, day }   -- calendario del realm (C_Dat
                                             -- altrimenti la data UTC di Time.Server()
 Compat.Timer.After(s, fn) -> handle | nil   Compat.Timer.NewTicker(s, fn) -> handle | nil   -- usati solo da Scheduler
 Compat.Chat.Line(text)                      -- una riga nella chat frame di default
+Compat.Errors.Handler() -> fn | nil   Compat.Errors.SetHandler(fn) -> bool            -- (M1.10) l'error handler Lua
+Compat.UI.CreateFrame(kind, parent, template) -> frame | nil   Compat.UI.Parent()     -- (M1.10) frame senza nome
 Compat.API                                  -- { { id, path, note, absent } }: le API usate, per il controllo sul dump;
                                             -- absent = true per quelle che il dump non ha (DEFAULT_CHAT_FRAME)
 ```
@@ -570,21 +573,33 @@ Gli span e i flag di quest e reputazione sono salvati nel CharDB (`boost`, [SPEC
 #### 9.7.15 `Core/Diagnostics.lua` e `Core/Commands.lua` (M1.10)
 
 ```lua
-Diagnostics.Install()                        -- raccoglie gli errori Lua dei file dell'addon (buffer di 10)
+Diagnostics.Install() -> bool                -- avvolge l'error handler (una volta, al caricamento) e raccoglie gli errori
+                                             -- Lua dei file dell'addon (buffer di 10); il precedente li riceve comunque
 Diagnostics.Record(message)   Diagnostics.Errors()   Diagnostics.ClearErrors()
-Diagnostics.CleanError(message) -> text      -- senza cartelle del PC, una riga, lunghezza massima
-Diagnostics.Redact(text) -> text             -- i charKey noti (myChars, testimoni) diventano <name>
-Diagnostics.Collect() -> sections            -- le sezioni di addon:AddDebugSection
-Diagnostics.Report() -> text                 -- testo inglese, non tradotto (ADR 0010 punto 7)
-Diagnostics.Show()                           -- un riquadro semplice da copiare (il tema arriva in M3)
+Diagnostics.CleanError(message) -> text      -- senza cartelle del PC né nomi degli account WTF, una riga, 300 caratteri
+Diagnostics.Redact(text) -> text             -- i charKey noti (myChars, controparti e testimoni del ledger) e il nome
+                                             -- diventano <name>, i realm <realm>, i GUID dei giocatori <guid>
+Diagnostics.Collect() -> sections            -- { { title, lines } }: prima gli ultimi errori, poi le sezioni di
+                                             -- addon:AddDebugSection; ogni riga passa da Redact, una sezione che
+                                             -- fallisce lo dice
+Diagnostics.Report() -> text                 -- intestazione (versione e build, client, Interface, locale, tipo di realm,
+                                             -- switch accesi) e le sezioni; testo inglese, non tradotto (ADR 0010
+                                             -- punto 7), tagliato a 30 000 caratteri
+Diagnostics.Show() -> bool                   -- un riquadro semplice da copiare (il tema arriva in M3); false se il
+                                             -- client non lo costruisce e il rapporto va in chat
+Diagnostics.Box() -> frame | nil             -- il riquadro, dopo il primo Show
+
+Commands.SIM_MAX = 50
+Commands.StatsLines() -> list                -- le righe di /azp stats, tradotte
+Commands.Stats()   Commands.Debug()   Commands.Sim(args)
 ```
 
 | Comando | Cosa fa | Chi |
 | --- | --- | --- |
 | `/azp`, `/azp help` | Elenco dei comandi | tutti (M1.2) |
-| `/azp stats` | Per categoria: rank, PP, PP alla divisione successiva; GP e `N`; eventi del ledger, chiavi di `compact` e dimensione stimata dei SavedVariables (§10.3) | tutti |
-| `/azp debug` | Report: versione, client, Interface, locale, tipo di realm, restrizioni, switch, schemi e sola lettura, dimensioni, stato BOOSTED, listener del bus, timer, ultimi avvisi ed errori. Nessun nome | tutti |
-| `/azp sim <ruleId> [n]` | `n` eventi (1–50, default 1) della regola, con il contesto `sample` della regola, `tl = 0`, `src = "SIM"`, mai trasmessi | solo build di sviluppo (Q22) |
+| `/azp stats` | Per categoria: descrizione breve, rank, PP, PP alla divisione successiva; GP e `N`; eventi del ledger, chiavi di `compact` e dimensione stimata dei SavedVariables (§10.3) | tutti |
+| `/azp debug` | Report: versione, client, Interface, locale, tipo di realm, switch, ultimi errori, restrizioni, schemi e sola lettura, dimensioni, stato BOOSTED, listener del bus, timer, ultimi avvisi. Nessun nome | tutti |
+| `/azp sim <ruleId> [n]` | `n` eventi (1–50, default 1) della regola, registrati con `Ledger:Record` (quindi con verdetto anti-boost, DR e limiti veri), ciascuno con un soggetto diverso (`sim:<ora>-<numero>`), il contesto `sample` della regola, `tl = 0`, `src = "SIM"`, mai trasmessi. Risponde con eventi aggiunti e PP, il motivo di quelli a 0 punti (`WHY_<MOTIVO>`) e il codice di quelli rifiutati | solo build di sviluppo (Q22) |
 | `/azp sim clear` | Toglie dal ledger gli eventi `SIM` e ricalcola | solo build di sviluppo (Q22) |
 
 ### 9.8 Eventi del bus interno (M1)
@@ -593,17 +608,17 @@ Regole: nome in `UPPER_SNAKE`, nella forma `<AREA>_<FATTO>` al passato; argoment
 
 | Evento | Argomenti | Emesso da | Ascoltato da (M1, poi) |
 | --- | --- | --- | --- |
-| `CONFIG_LOADED` | `readOnly` (bool) | `Config:Load` | `Ledger`, `Diagnostics` |
+| `CONFIG_LOADED` | `readOnly` (bool) | `Config:Load` | `Ledger` |
 | `CONFIG_CHANGED` | `path` | `Config:Set` | UI (M3) |
-| `CORE_READY` | — | `Init`, dopo le funzioni di avvio | `Commands`; tracker (M2), rete (M4) |
+| `CORE_READY` | — | `Init`, dopo le funzioni di avvio | tracker (M2), rete (M4) |
 | `RESTRICTIONS_CHANGED` | `key`, `value` (`key`: `combat`, `encounter`, `chatLockdown`, `restrictedMap`, `trial`) | `Restrictions` | `Boost`; coda di invio (M4), celebrazioni (M3) |
 | `BOOST_CHANGED` | `boosted`, `trigger` | `Boost` | avviso di [§14.8](SPEC-08-ui-badges.md) (M3) |
 | `LEDGER_APPENDED` | `ev` | `Ledger` | cronologia (M3), attestazioni (M4) |
-| `LEDGER_REJECTED` | `reason`, `ruleId` | `Ledger` | `Diagnostics` (contatori) |
+| `LEDGER_REJECTED` | `reason`, `ruleId` | `Ledger` | nessuno in M1 (i contatori di `/azp debug` sono in `Ledger.rejected`) |
 | `POINTS_CHANGED` | `cat`, `old`, `new` | `Ledger` | profilo e `profileVersion` (M4), UI (M3) |
 | `PROMOTION` | `cat` (o `"GP"`), `fromStep`, `toStep`, `t` | `Ledger` | celebrazioni (M3); uno per categoria e uno per il Global, anche per un salto di più step |
 | `LEDGER_RECOMPUTED` | `points` | `Ledger:Recompute` | UI (M3); solo quando il ricalcolo ha cambiato qualcosa (punti, `peak`, `pp` salvati) |
-| `LEDGER_COMPACTED` | `moved` | `Ledger:Compact` | `Diagnostics` |
+| `LEDGER_COMPACTED` | `moved` | `Ledger:Compact` | nessuno in M1 (`Ledger.lastCompact`) |
 
 Le callback dell'API pubblica di §19.2 (`PROMOTION`, `PROFILE_UPDATED`, `LEGEND_CHANGED`) sono un'altra cosa: arrivano in M7 e si appoggiano a questi eventi.
 
@@ -635,7 +650,7 @@ Le callback dell'API pubblica di §19.2 (`PROMOTION`, `PROFILE_UPDATED`, `LEGEND
 - Il codice legge `L["CHIAVE"]` con chiavi letterali. Le sole chiavi composte sono le famiglie `CAT_<ID>_DESC` (le 8 categorie) e `WHY_<MOTIVO>`, elencate in `Tests/test_locales.lua`.
 - Nomi di categorie, tier e apex **non** sono chiavi: sono nomi propri inglesi in `Data/Ladder.lua` (ADR 0010 punto 3). Le divisioni restano numeri romani.
 - Il report di `/azp debug` e il log non sono tradotti.
-- Chiavi di M1 (gli step possono aggiungerne seguendo queste regole): `ADDON_TITLE`, `WARN_NOT_FOREVER`, `WARN_READ_ONLY`, `HELP_HEADER`, `HELP_HELP`, `HELP_STATS`, `HELP_DEBUG`, `HELP_SIM`, `CMD_UNKNOWN`, `CMD_DEV_ONLY`, `CMD_SIM_USAGE`, `CMD_SIM_UNKNOWN_RULE`, `CMD_SIM_DONE`, `CMD_SIM_CLEARED`, `STATS_HEADER`, `STATS_CATEGORY`, `STATS_CATEGORY_TOP`, `STATS_GLOBAL`, `STATS_LEDGER`, `CAT_VAN_DESC` … `CAT_STE_DESC`, `WHY_BOOST_G` … `WHY_BOOST_A4`, `WHY_ALT`, `WHY_CAP`, `WHY_LIMIT`, `WHY_OFF`, `WHY_UNKNOWN_RULE`.
+- Chiavi di M1 (gli step possono aggiungerne seguendo queste regole): `ADDON_TITLE`, `WARN_NOT_FOREVER`, `WARN_READ_ONLY`, `HELP_HEADER`, `HELP_HELP`, `HELP_STATS`, `HELP_DEBUG`, `HELP_SIM`, `CMD_UNKNOWN`, `CMD_DEV_ONLY`, `CMD_DEBUG_TITLE`, `CMD_DEBUG_OPENED`, `CMD_DEBUG_CHAT`, `CMD_SIM_USAGE`, `CMD_SIM_UNKNOWN_RULE`, `CMD_SIM_DONE`, `CMD_SIM_VOID`, `CMD_SIM_FAILED`, `CMD_SIM_CLEARED`, `STATS_HEADER`, `STATS_CATEGORY`, `STATS_CATEGORY_TOP`, `STATS_GLOBAL`, `STATS_GLOBAL_TOP`, `STATS_LEDGER`, `CAT_VAN_DESC` … `CAT_STE_DESC`, `WHY_BOOST_G` … `WHY_BOOST_A4`, `WHY_ALT`, `WHY_CAP`, `WHY_LIMIT`, `WHY_OFF`, `WHY_UNKNOWN_RULE`.
 
 ### 9.11 File presi da Azeroth Accord
 
@@ -656,7 +671,7 @@ Copie indipendenti ([ADR 0013](../adr/0013-reuse-azeroth-accord-and-unspoken-fou
 | — (in Accord stanno dentro `Compat`) | `Core/Log.lua`, `Core/Scheduler.lua`, `Core/Restrictions.lua` | M1.4 | Nuovi, costruiti sulle funzioni di Accord per timer, restrizioni della chat e lockdown |
 | `Core/Config.lua` | `Core/Config.lua` | M1.5 | Campo `schema` (non `schemaVersion`); le variabili e i default di SPEC-04 §10; niente token, tabelle per gilda né viste; `myChars` e `charKey`; regole di validazione degli eventi del ledger e tabella `bad`; caricamento, migrazioni, sola lettura e `--@debug@` identici |
 | `Core/Hash.lua` | `Core/Hash.lua` | M1.8 | Restano `SHA256`, `ToHex`, `SHA256Hex`, `Short`, `Fast`; si tolgono HMAC e i byte casuali (nessun segreto in M1) |
-| `Core/Diagnostics.lua` | `Core/Diagnostics.lua` | M1.10 | Le sezioni di §9.7.15; `Redact` usa `myChars` e i testimoni; un riquadro di copia semplice al posto del box del tema |
+| `Core/Diagnostics.lua` | `Core/Diagnostics.lua` | M1.10 | Le sezioni di §9.7.15; `Redact` usa `myChars`, controparti, testimoni, realm e GUID e passa su ogni riga; un riquadro di copia semplice al posto del box del tema; il client si legge tramite `Compat` |
 
 Non si copiano in M1: `Core/Demo.lua`, `Core/Role.lua`, `Data/*` di Accord, `Net/*` (Codec e trasporto arrivano in M4), il kit di interfaccia (M3) e il simulatore di rete `Tests/sim/` (M4).
 

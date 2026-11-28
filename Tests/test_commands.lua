@@ -1,0 +1,256 @@
+-- Core/Commands.lua (M1.10, SPEC-01 §9.7.15, SPEC-10 §20.2, SPEC-11 Q22): /azp stats, /azp debug and /azp sim in
+-- English and in Italian, the refusal of sim outside development builds, the simulated events (tl = 0, src = "SIM",
+-- kept through /reload without duplicates, left out of the digest, removed by sim clear) and the exit criterion of
+-- milestone M1. New in Azeroth Prestige.
+local function output() return table.concat(Mock.PlainOutput(), "\n") end
+
+-- Types a command and returns what the addon printed for it.
+local function run(line)
+	Mock.ClearOutput()
+	truthy(Mock.Slash(line), line)
+	return output()
+end
+
+local function ledger() return AzerothPrestigeCharDB.ledger end
+
+local function lines()
+	local out = {}
+	for _, line in ipairs(Mock.PlainOutput()) do out[#out + 1] = (line:gsub("^Azeroth Prestige: ", "")) end
+	return out
+end
+
+describe("/azp help", function()
+	it("lists stats, debug and sim in a development build", function()
+		local text = run("/azp help")
+		contains(text, "/azp stats - your points and ranks")
+		contains(text, "/azp debug - a report to copy into a bug report")
+		contains(text, "/azp sim - add simulated events: <ruleId> [1-50], or clear")
+	end)
+
+	it("leaves sim out of a release build", function()
+		NS.Config.DEV = false
+		local text = run("/azp help")
+		contains(text, "/azp stats")
+		contains(text, "/azp debug")
+		falsy(text:find("/azp sim", 1, true))
+	end)
+end)
+
+describe("/azp stats", function()
+	it("prints the eight categories, the Global Prestige and the ledger of a new character", function()
+		run("/azp stats")
+		local got = lines()
+		eq(#got, 11)
+		eq(got[1], "Your Prestige:")
+		eq(got[2], "Vanguard (player versus player): Wood IV, 0 PP; 100 PP to Wood III")
+		eq(got[3], "Delver (dungeons and raids): Wood IV, 0 PP; 100 PP to Wood III")
+		eq(got[9], "Steward (leading and organising): Wood IV, 0 PP; 100 PP to Wood III")
+		eq(got[10], "Global Prestige: Wood IV, 0; 400 to Wood III; categories at Silver IV or above: 0")
+		contains(got[11], "Ledger: 0 event(s), 0 summary(ies) of old events; saved data about ")
+		for i, cat in ipairs(NS.Ladder.CATEGORIES) do contains(got[i + 1], NS.Ladder.CATEGORY_NAMES[cat]) end
+	end)
+
+	it("shows the points, the rank and the next division", function()
+		AzerothPrestigeCharDB.points.DEL = 150
+		run("/azp stats")
+		eq(lines()[3], "Delver (dungeons and raids): Wood III, 150 PP; 60 PP to Wood II")
+		eq(lines()[10], "Global Prestige: Wood IV, 150; 250 to Wood III; categories at Silver IV or above: 0")
+	end)
+
+	it("names the highest division when there is no next one", function()
+		for _, cat in ipairs(NS.Ladder.CATEGORIES) do AzerothPrestigeCharDB.points[cat] = 2000000 end
+		run("/azp stats")
+		eq(lines()[2], "Vanguard (player versus player): Dragonite I, 2000000 PP; the highest division")
+		contains(lines()[10], "Global Prestige: Dragonite I, 22400000; the highest division")
+		contains(lines()[10], "Silver IV or above: 8")
+	end)
+
+	it("answers in read-only mode and without errors before any saved data", function()
+		T.boot(function(M) M.SetSavedVariables{ AzerothPrestigeCharDB = { schema = 99 } } end)
+		contains(run("/azp stats"), "Your Prestige:")
+		NS.Config.db.char = nil
+		contains(run("/azp stats"), "Ledger: 0 event(s)")
+		eq(#Mock.errors, 0)
+	end)
+end)
+
+describe("/azp sim", function()
+	it("adds events through the ledger, never trusted, and says what they gave", function()
+		local text = run("/azp sim DEL_BOSS 5")
+		eq(#ledger(), 5)
+		local seen, total = {}, 0
+		for _, ev in ipairs(ledger()) do
+			eq(ev.r, "DEL_BOSS")
+			eq(ev.src, "SIM")
+			eq(ev.tl, 0)
+			eq(ev.c.l, 55, "the rule's sample context")
+			falsy(seen[ev.id], "distinct ids")
+			seen[ev.id] = true
+			total = total + ev.pp
+		end
+		eq(total, 275)
+		eq(AzerothPrestigeCharDB.points.DEL, 275)
+		contains(text, "Simulated DEL_BOSS: 5 event(s) added, 275 PP.")
+		falsy(text:find("0 points", 1, true))
+		eq(NS.Ledger:Digest().n, 0, "SIM events never enter the digest (Q22)")
+		isNil(NS.Ruleset.Rule(1, "DEL_BOSS").sample.dy, "the rule's sample is not changed")
+	end)
+
+	it("keeps the events through /reload without duplicates (M1 exit criterion)", function()
+		run("/azp sim DEL_BOSS 5")
+		local ids = {}
+		for i, ev in ipairs(ledger()) do ids[i] = ev.id end
+		Mock.Reload()
+		eq(#ledger(), 5)
+		for i, ev in ipairs(ledger()) do eq(ev.id, ids[i]) end
+		Mock.Reload()
+		eq(#ledger(), 5)
+		eq(AzerothPrestigeCharDB.points.DEL, 275)
+		contains(run("/azp stats"), "Delver (dungeons and raids): Wood II, 275 PP;")
+		contains(output(), "Ledger: 5 event(s)")
+	end)
+
+	it("adds new events on every run, in the same second too and after a /reload in it", function()
+		run("/azp sim DEL_BOSS 3")
+		run("/azp sim DEL_BOSS 3")
+		eq(#ledger(), 6)
+		Mock.Reload()
+		contains(run("/azp sim DEL_BOSS 3"), "3 event(s) added")
+		eq(#ledger(), 9)
+	end)
+
+	it("adds one event by default and reads the rule id whatever its case", function()
+		contains(run("/azp SIM del_boss"), "Simulated DEL_BOSS: 1 event(s) added, 55 PP.")
+		eq(#ledger(), 1)
+	end)
+
+	it("takes 50 events at most", function()
+		contains(run("/azp sim PAT_AREA 50"), "50 event(s) added, 1250 PP.")
+		eq(#ledger(), 50)
+	end)
+
+	it("says the usage for bad arguments and adds nothing", function()
+		for _, line in ipairs({ "/azp sim", "/azp sim DEL_BOSS 0", "/azp sim DEL_BOSS 51", "/azp sim DEL_BOSS -1",
+			"/azp sim DEL_BOSS 2.5", "/azp sim DEL_BOSS x", "/azp sim DEL_BOSS 1e1", "/azp sim DEL_BOSS 1 2",
+			"/azp sim clear 3" }) do
+			contains(run(line), "Usage: /azp sim <ruleId> [1-50], or /azp sim clear", line)
+		end
+		eq(#ledger(), 0)
+	end)
+
+	it("refuses an unknown rule, with the pipe doubled", function()
+		Mock.ClearOutput()
+		Mock.Slash("/azp sim no|pe")
+		contains(Mock.output[1], "Unknown rule 'no||pe'.")
+		eq(#ledger(), 0)
+	end)
+
+	it("says why events give 0 points", function()
+		local text = run("/azp sim VAN_MIL_OBJ 2")
+		contains(text, "2 event(s) added, 0 PP.")
+		contains(text, "2 of them give 0 points: this activity is switched off.")
+	end)
+
+	it("is judged by the anti-boost rules like a real event", function()
+		Mock.player.level = 30
+		Mock.group.Set{ members = { { name = "Far", level = 60 } } }
+		local text = run("/azp sim PAT_AREA")
+		contains(text, "1 event(s) added, 0 PP.")
+		contains(text, "1 of them give 0 points: a group member is 10 or more levels above you.")
+	end)
+
+	it("says why it was refused when the saved data is read-only", function()
+		T.boot(function(M) M.SetSavedVariables{ AzerothPrestigeCharDB = { schema = 99 } } end)
+		local text = run("/azp sim DEL_BOSS 2")
+		contains(text, "0 event(s) added, 0 PP.")
+		contains(text, "Simulation refused: READONLY x2.")
+		contains(run("/azp sim clear"), "Simulation refused: READONLY.")
+	end)
+
+	it("clear removes the simulated events and recomputes, keeping the others", function()
+		truthy(NS.Ledger:Record("PAT_AREA", "area:1", {}))
+		run("/azp sim DEL_BOSS 5")
+		run("/azp sim PAT_AREA 2")
+		contains(run("/azp sim CLEAR"), "Removed 7 simulated event(s).")
+		eq(#ledger(), 1)
+		eq(AzerothPrestigeCharDB.points.DEL, 0)
+		eq(AzerothPrestigeCharDB.points.PAT, 25)
+		eq(AzerothPrestigeCharDB.peak.DEL, 1)
+		Mock.Reload()
+		eq(#ledger(), 1)
+		contains(run("/azp sim clear"), "Removed 0 simulated event(s).")
+	end)
+
+	it("is refused outside development builds, and does nothing", function()
+		run("/azp sim DEL_BOSS 1")
+		NS.Config.DEV = false
+		for _, line in ipairs({ "/azp sim DEL_BOSS 5", "/azp sim clear", "/azp sim" }) do
+			eq(run(line), "Azeroth Prestige: The command 'sim' exists only in development builds.")
+		end
+		eq(#ledger(), 1)
+		-- a direct call is refused too
+		Mock.ClearOutput()
+		NS.Commands.Sim({ "DEL_BOSS", "5" })
+		contains(output(), "exists only in development builds")
+		eq(#ledger(), 1)
+	end)
+end)
+
+describe("/azp debug", function()
+	it("opens the copy box with the report and says so", function()
+		contains(run("/azp debug"), "Diagnostic report opened: press Ctrl+C to copy it. It holds no character or realm names.")
+		local box = NS.Diagnostics.Box()
+		truthy(box:IsShown())
+		contains(box.edit:GetText(), "Azeroth Prestige diagnostics")
+		eq(#Mock.errors, 0)
+	end)
+
+	it("prints the report in the chat when the box cannot be built", function()
+		CreateFrame = function() error("no frames") end
+		local text = run("/azp debug")
+		contains(text, "Azeroth Prestige: Azeroth Prestige diagnostics")
+		contains(text, "The copy window could not open: the diagnostic report is in the chat above.")
+		eq(#Mock.errors, 0)
+	end)
+end)
+
+describe("an Italian client", function()
+	before_boot(function(M) M.player.locale = "itIT" end)
+
+	it("lists the commands in Italian", function()
+		local text = run("/azp help")
+		contains(text, "/azp stats - i tuoi punti e i tuoi rank")
+		contains(text, "/azp debug - un rapporto da copiare in una segnalazione")
+		contains(text, "/azp sim - aggiunge eventi simulati: <ruleId> [1-50], oppure clear")
+	end)
+
+	it("answers stats in Italian, with the English names of categories and tiers", function()
+		run("/azp stats")
+		local got = lines()
+		eq(got[1], "Il tuo Prestigio:")
+		eq(got[3], "Delver (spedizioni e incursioni): Wood IV, 0 PP; mancano 100 PP a Wood III")
+		eq(got[10], "Global Prestige: Wood IV, 0; mancano 400 a Wood III; categorie a Silver IV o più: 0")
+		contains(got[11], "Registro: eventi 0, riepiloghi di eventi vecchi 0; dati salvati circa ")
+		for _, cat in ipairs(NS.Ladder.CATEGORIES) do AzerothPrestigeCharDB.points[cat] = 2000000 end
+		contains(run("/azp stats"), "la divisione più alta")
+	end)
+
+	it("answers sim in Italian", function()
+		contains(run("/azp sim DEL_BOSS 5"), "Simulazione di DEL_BOSS: eventi aggiunti 5, PP 275.")
+		contains(run("/azp sim clear"), "Eventi simulati rimossi: 5.")
+		contains(run("/azp sim"), "Uso: /azp sim <ruleId> [1-50], oppure /azp sim clear")
+		contains(run("/azp sim boh"), "Regola sconosciuta 'boh'.")
+		contains(run("/azp sim VAN_MIL_OBJ"), "Di questi, 1 danno 0 punti: questa attività è spenta.")
+		NS.Config.DEV = false
+		contains(run("/azp sim clear"), "Il comando 'sim' esiste solo nelle build di sviluppo.")
+	end)
+
+	it("answers debug in Italian, with an English report", function()
+		contains(run("/azp debug"), "Rapporto diagnostico aperto: premi Ctrl+C per copiarlo.")
+		contains(NS.Diagnostics.Box().edit:GetText(), "Azeroth Prestige diagnostics")
+		contains(NS.Diagnostics.Box().edit:GetText(), "locale: itIT")
+		T.boot()
+		CreateFrame = function() error("no frames") end
+		contains(run("/azp debug"), "La finestra di copia non si è aperta")
+	end)
+end)

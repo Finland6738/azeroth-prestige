@@ -31,6 +31,8 @@ describe("loading", function()
 			"AzerothPrestige/Core/Restrictions.lua",
 			"AzerothPrestige/Core/Hash.lua",
 			"AzerothPrestige/Core/Config.lua",
+			"AzerothPrestige/Core/Diagnostics.lua",
+			"AzerothPrestige/Core/Commands.lua",
 			"AzerothPrestige/Data/Ladder.lua",
 			"AzerothPrestige/Data/Ruleset_v1.lua",
 			"AzerothPrestige/Domain/Ruleset.lua",
