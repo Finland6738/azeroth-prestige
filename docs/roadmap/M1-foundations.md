@@ -126,8 +126,9 @@
 - Spec: SPEC-02 §8.4, SPEC-04 §10.1, §10.3, SPEC-05 §11.2
 - Scope: `Domain/Ledger.lua`: append with `eventId` (hash, 60 s bucket, one-time keys without time), duplicates dropped, `oneTime` set, day and week caps, compaction of events older than 30 days or beyond 5 000 into `compact`, full recompute from ledger plus `compact`, `peak` never decreasing, a digest for the network (M4), the promotion events on the bus.
 - Done when:
-  - [ ] A2 (no duplicate after `/reload`) and A12 pass; compaction keeps totals identical.
-  - [ ] Points and peaks never go down across recompute, compaction and migration.
+  - [x] A2 (no duplicate after `/reload`) and A12 pass; compaction keeps totals identical.
+  - [x] Points and peaks never go down across recompute, compaction and migration.
+  - *Done:* `Core/Hash.lua` (from Accord, without HMAC and random bytes) and `Domain/Ledger.lua`: `Record` and `Append` with the `eventId` of SPEC-04 §10.5 (`DUP`, `ONCE`, `STALE` before the horizon or the newest compacted event, `READONLY`, `BAD_EVENT`), points from the ruleset chain with day and week counters (Monday weeks, Q23) rebuilt at every login, out-of-order events scored again, compaction past 30 days or 5 000 events (never the last 8 days nor SIM events) with a timer only when needed, a recompute at login that never lowers points or peaks and keeps the stored pp of windows cut by the compaction, `PROMOTION` once per category and Global, `ClearSim` (Q22) and the digest. `test_ledger.lua` (6 000 events, `/reload`, A2, A12, migration) and `test_hash.lua`; two tests of `test_config.lua` adapted to the recompute at login. SPEC-01 §9.7.12-§9.7.13, §9.8 and SPEC-04 §10.1, §10.3, §10.5, new §10.8 updated. Nothing in the real client was needed.
 - Tests: `test_ledger.lua` (thousands of events, compaction, recompute, promotions).
 - Docs: SPEC-04, CHANGELOG.
 - Real client: nothing.

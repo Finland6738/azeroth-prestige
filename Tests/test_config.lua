@@ -90,7 +90,9 @@ end)
 
 describe("/reload", function()
 	it("keeps what the session wrote and finds nothing to fix", function()
-		local ev = { id = "9f3a0c1d2b4e5f60", t = GetServerTime(), r = "DEL_BOSS", k = "enc:1234", pp = 55, rv = 1, tl = 1 }
+		-- A whole event: the login recomputes it (Domain/Ledger.lua, M1.8), and the chain gives the same 55.
+		local ev = { id = "9f3a0c1d2b4e5f60", t = GetServerTime(), r = "DEL_BOSS", k = "enc:1234",
+			c = { l = 55, pl = 55, gmx = 55 }, pp = 55, rv = 1, tl = 1 }
 		AzerothPrestigeCharDB.ledger[1] = ev
 		AzerothPrestigeCharDB.points.DEL = 55
 		AzerothPrestigeCharDB.oneTime["PAT_FLIGHT:node:23"] = GetServerTime()
@@ -141,7 +143,9 @@ describe("an older schema (fake 0, Tests/fixtures/*_schema_0.lua)", function()
 
 	it("keeps every value: points, peaks, settings, the characters already known", function()
 		local char = AzerothPrestigeCharDB
-		deepEq(char.points, { VAN = 0, DEL = 120, PAT = 15, ADV = 40, DIP = 0, ART = 0, MER = 0, STE = 0 })
+		-- The recompute at login (M1.8) scores the PAT_FLIGHT event again (60, not the 15 saved), and keeps ADV at 40
+		-- although no event explains it: points never go down (SPEC-04 §10.6 point 6).
+		deepEq(char.points, { VAN = 0, DEL = 120, PAT = 60, ADV = 40, DIP = 0, ART = 0, MER = 0, STE = 0 })
 		eq(char.peak.DEL, 3)
 		eq(char.peak.GP, 2)
 		eq(char.createdAt, 1764000000, "createdAt is never changed")

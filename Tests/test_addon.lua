@@ -29,11 +29,13 @@ describe("loading", function()
 			"AzerothPrestige/Core/Compat.lua",
 			"AzerothPrestige/Core/Scheduler.lua",
 			"AzerothPrestige/Core/Restrictions.lua",
+			"AzerothPrestige/Core/Hash.lua",
 			"AzerothPrestige/Core/Config.lua",
 			"AzerothPrestige/Data/Ladder.lua",
 			"AzerothPrestige/Data/Ruleset_v1.lua",
 			"AzerothPrestige/Domain/Ruleset.lua",
 			"AzerothPrestige/Domain/Scoring.lua",
+			"AzerothPrestige/Domain/Ledger.lua",
 		}
 		local last = 0
 		for _, name in ipairs(files) do

@@ -207,7 +207,7 @@ Domain\Domain.xml         Ruleset, Scoring, Boost, Ledger
 
 1. `ADDON_LOADED` → `addon:OnInitialize()` → `Config:Load()` (migrazioni, sola lettura) → `CONFIG_LOADED`.
 2. `PLAYER_LOGIN` → `addon:OnEnable()` → controllo Forever (avviso `WARN_NOT_FOREVER` una volta) → `Config:RegisterCharacter(now)` → le funzioni di avvio (`Restrictions:Start`, `Boost:Start`, `Ledger:Start`, …) → `CORE_READY`.
-3. `Ledger:Start` rinvia di 10 s la compattazione (§17).
+3. `Ledger:Start` ricostruisce gli indici, ricalcola i punti dal CharDB e rinvia di 10 s la compattazione quando c'è qualcosa da compattare (§17, [SPEC-04 §10.3](SPEC-04-data-model.md)).
 
 | Step | Modulo | File | Responsabilità |
 | --- | --- | --- | --- |
@@ -458,33 +458,46 @@ Hash.Short(msg, n) -> hex                    -- i primi n caratteri esadecimali 
 Hash.Fast(s) -> intero a 32 bit              -- non crittografico: solo per i digest di rete (M4)
 ```
 
+Modulo puro: la libreria `bit` del client si legge alla chiamata, quindi un client senza di essa fa fallire una chiamata (`nil, "no bit library"`), mai l'addon. `Tests/test_hash.lua` prova i vettori di FIPS 180-2.
+
 #### 9.7.13 `Domain/Ledger.lua` (M1.8)
 
 ```lua
-Ledger.EventId(charKey, ruleId, k, t, once) -> 16 hex    -- SPEC-04 §10.5
-Ledger.Subject(k) -> string                  -- la parte di k prima di "#"
-Ledger.DayIndex(date) -> dy                  -- giorni dal 1970-01-01 della data { year, month, day }
-Ledger.WeekIndex(dy) -> wk                   -- settimana che inizia il lunedì (Q23)
-Ledger:Start()                               -- indici in memoria dal CharDB; compattazione dopo 10 s
+Ledger.BUCKET = 60   Ledger.HORIZON = 30 giorni   Ledger.MAX_EVENTS = 5000   Ledger.KEEP = 8 giorni
+Ledger.COMPACT_DELAY = 10   Ledger.COMPACT_EVERY = 1 giorno            -- SPEC-04 §10.3
+Ledger.EventId(charKey, ruleId, k, t, once) -> 16 hex | nil  -- SPEC-04 §10.5; nil se manca una parte o il bit
+Ledger.Subject(k) -> string                  -- la parte di k prima di "#" ("" per nil)
+Ledger.Key(ruleId, k) -> "ruleId:soggetto"   -- la chiave di oneTime, di compact e del DR
+Ledger.CategoryOf(ruleId) -> cat | nil       -- il prefisso del ruleId
+Ledger.DayIndex(date) -> dy                  -- giorni dal 1970-01-01 della data { year, month, day }; nil se non valida
+Ledger.WeekIndex(dy) -> wk                   -- settimana che inizia il lunedì (Q23): floor((dy + 3) / 7)
+Ledger:Start()                               -- indici in memoria dal CharDB, Recompute, timer della compattazione
 Ledger:Record(ruleId, k, c, opts) -> ev | nil, reason
                                              -- per i tracker: t = Compat.Time.Server(), rv = Ruleset.Current(),
-                                             -- c.pl e c.gmx da Boost, c.dy se la regola ha una finestra, why di boost e
-                                             -- anti-alt; opts = { t, tl (default 1, §11.2), w, src }
-Ledger:Append(ev) -> ok, reason              -- un evento completo (test, backfill); reason: "DUP" | "ONCE" | "READONLY" |
-                                             -- "STALE" | "BAD_EVENT"
-Ledger:Recompute() -> points                 -- da compact + ledger; non abbassa mai points né peak (SPEC-04 §10.6)
-Ledger:Compact(now) -> moved                 -- SPEC-04 §10.3
+                                             -- c.pl = Compat.Player.Level(), c.gmx = c.pl (Boost lo dà in M1.9),
+                                             -- c.dy dal calendario del realm se la regola ha una famiglia, why di boost
+                                             -- (opts.why "BOOST:*") e anti-alt ("ALT" se c.o è in myChars);
+                                             -- opts = { t, tl (default 1, §11.2), w, src, why };
+                                             -- reason in più: "NO_CHARKEY" | "NO_HASH"
+Ledger:Append(ev, now) -> ok, reason         -- un evento completo (test, backfill); now facoltativo (orizzonte);
+                                             -- reason: "DUP" | "ONCE" | "READONLY" | "STALE" | "BAD_EVENT" | "NOT_LOADED"
+Ledger:Recompute(opts) -> points             -- da compact + ledger; non abbassa mai points né peak (SPEC-04 §10.6, §10.8);
+                                             -- opts = { t, allowLower } (allowLower solo per ClearSim)
+Ledger:Compact(now) -> moved                 -- SPEC-04 §10.3; 0, "READONLY" in sola lettura
+Ledger:ScheduleCompaction(now)               -- il timer "ledger" di §10.3
+Ledger:ClearSim() -> removed | nil, reason   -- solo build di sviluppo (Q22): toglie gli eventi SIM, libera le loro
+                                             -- chiavi una tantum e ricalcola con allowLower; "NOT_DEV" | "READONLY"
 Ledger:Points()   Ledger:Peak()              -- copie
 Ledger:GP() -> gp, n
 Ledger:IsConsumed(ruleId, subject) -> bool   -- già nel set oneTime
-Ledger:Iterate(filter) -> iteratore          -- eventi dal più recente; filter = { cat, ruleId, why }
+Ledger:Iterate(filter) -> iteratore          -- eventi dal più recente; filter = { cat, ruleId, why } (why = false: contati)
 Ledger:Size() -> { events, compact, oneTime, bad }
-Ledger:Digest() -> { n, h }                  -- n = eventi + chiavi di compact, h = Hash.Short degli id e dei pp in ordine;
-                                             -- il formato di rete è di M4.1 (SPEC-06)
+Ledger:Digest() -> { n, h } | nil            -- SPEC-04 §10.8; il formato di rete è di M4.1 (SPEC-06)
 Ledger:DebugLines()
+Ledger.rejected   Ledger.lowered   Ledger.lastCompact   -- contatori della sessione per /azp debug
 ```
 
-Dopo ogni aggiunta accettata: `LEDGER_APPENDED`, poi `POINTS_CHANGED` per la categoria (se i punti cambiano), poi `PROMOTION` per ogni step nuovo oltre `peak`, della categoria e del Global. In sola lettura `Record` e `Append` rispondono `READONLY` e non contano nulla; il giocatore lo legge una volta per sessione (`WARN_READ_ONLY`).
+Dopo ogni aggiunta accettata in fondo al ledger: `LEDGER_APPENDED`, poi `POINTS_CHANGED` per la categoria (se i punti cambiano), poi `PROMOTION` per la categoria e per il Global se il loro `peak` sale: **un evento per ognuno**, dallo step di prima a quello nuovo, anche quando salta più step. Un evento aggiunto prima di eventi già presenti (stessa finestra, ordine `(t, id)`) fa girare `Recompute`, che emette `POINTS_CHANGED` e `PROMOTION` per quello che cambia. Ogni rifiuto emette `LEDGER_REJECTED`. In sola lettura `Record` e `Append` rispondono `READONLY` e non contano nulla; il giocatore lo legge una volta per sessione (`WARN_READ_ONLY`).
 
 #### 9.7.14 `Domain/Boost.lua` (M1.9)
 
@@ -549,8 +562,8 @@ Regole: nome in `UPPER_SNAKE`, nella forma `<AREA>_<FATTO>` al passato; argoment
 | `LEDGER_APPENDED` | `ev` | `Ledger` | cronologia (M3), attestazioni (M4) |
 | `LEDGER_REJECTED` | `reason`, `ruleId` | `Ledger` | `Diagnostics` (contatori) |
 | `POINTS_CHANGED` | `cat`, `old`, `new` | `Ledger` | profilo e `profileVersion` (M4), UI (M3) |
-| `PROMOTION` | `cat` (o `"GP"`), `fromStep`, `toStep`, `t` | `Ledger` | celebrazioni (M3) |
-| `LEDGER_RECOMPUTED` | `points` | `Ledger:Recompute` | UI (M3) |
+| `PROMOTION` | `cat` (o `"GP"`), `fromStep`, `toStep`, `t` | `Ledger` | celebrazioni (M3); uno per categoria e uno per il Global, anche per un salto di più step |
+| `LEDGER_RECOMPUTED` | `points` | `Ledger:Recompute` | UI (M3); solo quando il ricalcolo ha cambiato qualcosa (punti, `peak`, `pp` salvati) |
 | `LEDGER_COMPACTED` | `moved` | `Ledger:Compact` | `Diagnostics` |
 
 Le callback dell'API pubblica di §19.2 (`PROMOTION`, `PROFILE_UPDATED`, `LEGEND_CHANGED`) sono un'altra cosa: arrivano in M7 e si appoggiano a questi eventi.

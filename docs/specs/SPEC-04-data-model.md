@@ -44,9 +44,9 @@ AzerothPrestigeCharDB = {
 | `guid` | stringa o nil | Aggiornato a ogni login in cui è leggibile |
 | `createdAt` | intero | Scritto una volta sola; serve ai controlli di plausibilità (§11.5) |
 | `rv` | intero | `Ruleset.Current()` al momento dell'ultimo evento |
-| `points` | 8 interi | Ricalcolabili dal ledger (§10.6): un ricalcolo non li abbassa mai. Un numero con decimali o negativo si arrotonda per difetto e si porta a ≥ 0; un valore non numerico torna a 0 |
+| `points` | 8 interi | Ricalcolati dal ledger e da `compact` a ogni login (`Ledger:Start`, §10.8): un ricalcolo non li abbassa mai. Un numero con decimali o negativo si arrotonda per difetto e si porta a ≥ 0; un valore non numerico torna a 0 |
 | `peak` | 9 step | Lo step più alto mai raggiunto per categoria e per il Global (§6.5). Lo stato apex è a parte (M6). Un numero fuori da 1..88 si riporta nell'intervallo, un valore non numerico torna a 1 |
-| `ledger` | lista di eventi | §10.4 |
+| `ledger` | lista di eventi | §10.4. `Ledger` la tiene ordinata per `(t, id)`; un `id` ripetuto o un secondo evento della stessa chiave una tantum (dati modificati a mano) va in `bad` con `"DUP"` o `"ONCE"` al ricalcolo |
 | `compact` | mappa | `n` eventi, `pp` totali, `pv` = PP con `tl ≥ 2` (per il `vr`, §11.4), `t1`/`t2` = primo e ultimo evento. Un aggregato con chiave non stringa o campi non numerici va in `bad` (`"BAD_AGGREGATE"`) |
 | `oneTime` | mappa | Chiave `ruleId:soggetto` (§10.5) → `t`. Una chiave consumata non si libera mai (anche se annullata per boost, Q13): un `t` non valido diventa `0` e la chiave resta consumata; una chiave non stringa va in `bad` |
 | `boost` | tabella | `spans` più vecchi di 24 h si tolgono al login; `quests` si tolgono al turn-in o all'abbandono; `reps` allo standing successivo. Config controlla solo che le tre tabelle esistano; le voci le controlla `Boost` (M1.9) |
@@ -118,7 +118,11 @@ Nomi riservati, con la forma indicativa sotto (definitiva negli step M4.1 e M6.1
 | `witnessLog` | 90 giorni | Pulizia al login |
 | SavedVariables totali | < 15 MB | Monitorato con `/azp stats` |
 
-**Compattazione** (`Ledger:Compact(now)`, 10 s dopo il login e poi una volta al giorno di gioco): sposta in `compact` gli eventi con `t < now − 30 giorni` e, se ne restano più di 5 000, i più vecchi fino a tornare a 5 000, senza toccare quelli degli ultimi 8 giorni. Ogni evento spostato aggiunge `n = 1`, il suo `pp`, il suo `pp` a `pv` se `tl ≥ 2`, e allarga `t1`/`t2` della chiave `ruleId:soggetto`. I `pp` si conservano come sono stati calcolati (§10.7): compattare non cambia i totali, e i test lo provano.
+**Compattazione** (`Ledger:Compact(now)`): sposta in `compact` gli eventi con `t < now − 30 giorni` e, se ne restano più di 5 000, i più vecchi fino a tornare a 5 000, senza toccare quelli degli ultimi 8 giorni. Ogni evento spostato aggiunge `n = 1`, il suo `pp`, il suo `pp` a `pv` se `tl ≥ 2`, e allarga `t1`/`t2` della chiave `ruleId:soggetto`. I `pp` si conservano come sono stati calcolati (§10.7): compattare non cambia i totali, e i test lo provano (anche con 6 000 eventi). Gli eventi `SIM` non si compattano mai: `/azp sim clear` deve poterli togliere (Q22).
+
+**Quando gira**: un solo timer (`"ledger"`, `Ledger:ScheduleCompaction`). Al login parte dopo 10 s se c'è già qualcosa da compattare (l'evento più vecchio ha più di 30 giorni, o ci sono più di 5 000 eventi e il più vecchio ha più di 8 giorni), altrimenti dopo un giorno di gioco; dopo ogni giro si riarma. Con il ledger vuoto non c'è nessun timer: lo arma il primo evento.
+
+**Il segno d'acqua** (`watermark`) è il `t2` più recente di `compact`, cioè l'ultimo evento compattato. Un evento con `t ≤ watermark` potrebbe essere un doppione di un evento compattato, di cui l'`id` non c'è più: `Append` lo rifiuta come `"STALE"`, come gli eventi oltre l'orizzonte di 30 giorni. Le finestre di DR e cap che contengono eventi compattati hanno perso eventi: il ricalcolo tiene i `pp` salvati degli eventi fino a `watermark + 8 giorni` (§10.8).
 
 ### 10.4 Evento del ledger
 
@@ -178,7 +182,9 @@ id     = Hash.Short(charKey .. "\31" .. ruleId .. "\31" .. k .. "\31" .. bucket,
 - L'**occorrenza** (`#…`) distingue due eventi reali dello stesso soggetto nello stesso minuto, solo quando il gioco dà un identificativo naturale (il contatore HK lifetime, il `castGUID` di un craft). Un tracker non usa mai un contatore locale che ripartirebbe da capo dopo un `/reload`.
 - Il tracker usa come `t` l'ora dell'evento di gioco. Se non può (uno stato letto di nuovo dopo un `/reload`), la regola deve essere `once` o avere un'occorrenza naturale.
 
-**Duplicati**: `Ledger:Append` scarta un evento il cui `id` è già nel ledger (`"DUP"`) o la cui chiave una tantum è già in `oneTime` (`"ONCE"`): copre `/reload`, reconnect e doppia ricezione, anche dopo la compattazione. Rifiuta anche gli eventi più vecchi dell'orizzonte di compattazione (`"STALE"`, 30 giorni), salvo il backfill delle regole una tantum.
+**Duplicati**: `Ledger:Append` scarta un evento il cui `id` è già nel ledger (`"DUP"`) o la cui chiave una tantum è già in `oneTime` (`"ONCE"`): copre `/reload`, reconnect e doppia ricezione, anche dopo la compattazione. Lo stesso evento una tantum ripetuto ha lo stesso `id` e dà `"DUP"`; un'altra occorrenza dello stesso soggetto, o lo stesso evento dopo la compattazione, dà `"ONCE"`. Rifiuta anche gli eventi più vecchi dell'orizzonte di compattazione (`"STALE"`: `t < now − 30 giorni` o `t ≤ watermark`, §10.3), salvo il backfill delle regole una tantum (`src = "BF"` di una regola `once` e `backfill`).
+
+**Che cosa calcola `Append`**: valida l'evento con `Config.ValidateEvent` (`"BAD_EVENT"` altrimenti) e ne salva una copia. Mette i default `rv = Ruleset.Current()`, `tl = 1`, `c = {}`; un evento `SIM` ha sempre `tl = 0`. Una regola con famiglia senza `c.dy` valido riceve il giorno UTC `floor(t / 86400)` (`Record` usa invece il calendario del realm). `pp` e `why` arrivati con l'evento **non** contano: `pp` si calcola con la catena di §10.7 e resta solo un `why` deciso all'aggiunta (`"BOOST:*"`, `"ALT"`). Un evento una tantum consuma la sua chiave anche se annullato (Q13).
 
 ### 10.6 Contratto delle migrazioni
 
@@ -193,7 +199,7 @@ id     = Hash.Short(charKey .. "\31" .. ruleId .. "\31" .. k .. "\31" .. bucket,
    - `schema` > `Config.SCHEMA` (dati scritti da una versione più nuova) → **sola lettura** (`"NEWER_SCHEMA"`): si lavora su una copia, l'originale non viene mai riscritto. Le due variabili sono indipendenti: un CharDB più nuovo lascia scrivibile l'account, e viceversa.
 4. Dopo le migrazioni: i default mancanti si aggiungono senza sovrascrivere nulla; i valori di tipo sbagliato tornano al default e finiscono in `Config.issues`; gli eventi del ledger non validi vanno in `bad` (§10.1). Nulla viene cancellato.
 5. In sola lettura `Config:Set`, `Ledger:Record` e `Ledger:Append` rispondono `"READONLY"`; i punti si mostrano ma non cambiano; `WARN_READ_ONLY` lo dice al giocatore una volta per sessione, al login (`Config:WarnReadOnly`), e `/azp debug` dice quale variabile e perché. `RegisterCharacter` scrive solo nella copia: per la sessione la regola anti-alt conosce comunque il personaggio.
-6. Una migrazione **non abbassa mai** `points`, `peak`, `oneTime`, `apexReigns` né i regni dell'albo ([ADR 0003](../adr/0003-points-recomputed-from-events.md), [ADR 0006](../adr/0006-embedded-ace3-savedvariables-and-schema-versions.md)). Dopo il caricamento `Ledger:Recompute()` ricalcola i punti; se una categoria risultasse più bassa del valore salvato, il valore salvato resta, il fatto va nel log e in `/azp debug` (è un difetto da correggere con un nuovo ruleset, mai togliendo punti). L'unica eccezione è `/azp sim clear` nelle build di sviluppo (Q22).
+6. Una migrazione **non abbassa mai** `points`, `peak`, `oneTime`, `apexReigns` né i regni dell'albo ([ADR 0003](../adr/0003-points-recomputed-from-events.md), [ADR 0006](../adr/0006-embedded-ace3-savedvariables-and-schema-versions.md)). Dopo il caricamento `Ledger:Recompute()` ricalcola i punti (§10.8); se una categoria risultasse più bassa del valore salvato, il valore salvato resta, il fatto va nel log e in `/azp debug` (è un difetto da correggere con un nuovo ruleset, mai togliendo punti). L'unica eccezione è `/azp sim clear` nelle build di sviluppo (Q22).
 7. **Quando serve un nuovo schema**: aggiungere un campo con un default **non** richiede una migrazione; cambiare il significato o la forma di un campo esistente, spostare o rinominare dati sì. Ogni nuovo schema aggiunge il suo passo, una fixture `Tests/fixtures/<scope>_schema_<n−1>.lua` (una tabella dopo `return`, letta dai test con `T.fixture(nome)`) e un caso in `Tests/test_config.lua`, e aggiorna questa sezione e il CHANGELOG. Lo schema 1 ha le fixture `account_schema_0.lua` e `char_schema_0.lua`.
 8. Il passo `0 → 1` non trasforma nulla: i dati senza schema passano dalla validazione del punto 4.
 
@@ -268,3 +274,20 @@ Le milestone successive possono aggiungere campi facoltativi (ad esempio i tassi
 Gli eventi annullati (`BOOST`, `ALT`, `OFF`, `BAD_POINTS`, `LIMIT`, `CAP`) non consumano DR né cap. La catena dipende solo dall'evento, dalla sua `rv` e dagli eventi precedenti della stessa finestra, tutti salvati: il ricalcolo dà sempre lo stesso risultato, in locale e nei peer.
 
 `Ruleset.Validate` (usato da `Tests/test_ruleset.lua`) rifiuta: `cat` o `boost` sconosciuti, o un `ruleId` che non inizia con la sua categoria; un campo sconosciuto o del tipo sbagliato; `points` che non è una funzione, o che non dà un numero ≥ 0 per il `sample`; `window`, `cap`, `perKey`, `maxCount` o `commend` senza `family`; `family` senza `window`; una famiglia fuori dall'elenco di §8.2, o una regola in una famiglia che §8.2 non le assegna (`Ruleset.FAMILIES`: `DUEL` = `VAN_DUEL_*`, `CRAFT` = `ART_CRAFT` e `ART_CRAFT_FOR_OTHER`, `TRADE` = `MER_*`, `COMMEND` = `DIP_COMMEND`, `DIP_MENTOR`, `STE_COMMEND`); `cap`, `perKey`, `maxCount` che non sono interi ≥ 1; costanti mancanti o fuori misura. Con il catalogo (gli id letti da [SPEC-03](SPEC-03-activity-catalog.md) dal test), anche un `ruleId` che non è nel catalogo e un id del catalogo che manca dal ruleset.
+
+### 10.8 Ricalcolo, promozioni e digest (M1.8)
+
+**Ricalcolo** (`Ledger:Recompute`, a ogni login dopo il caricamento, dopo un evento aggiunto fuori ordine e dopo `/azp sim clear`). Parte dai `pp` di `compact` (la categoria è il prefisso del `ruleId`) e percorre il ledger in ordine `(t, id)` con la catena di §10.7, ciascun evento con la sua `rv`:
+
+1. un `id` già visto o una chiave una tantum già vista → l'evento va in `bad` (`"DUP"`, `"ONCE"`);
+2. gli eventi con `t ≤ watermark + 8 giorni` (§10.3) tengono il `pp` e il `why` salvati: le loro finestre possono aver perso eventi nella compattazione, e ricalcolarli darebbe di più. Gli altri ricevono di nuovo `pp` e `why` dalla catena (un `pp` modificato a mano torna quello giusto);
+3. ogni evento contato (`why` nil) entra nei contatori della sua finestra (occorrenze per soggetto, eventi e PP della regola);
+4. una chiave una tantum che manca in `oneTime` si aggiunge (non se ne toglie mai una).
+
+Per ogni categoria: se il totale è **più basso** del valore salvato, il valore salvato resta, con una riga di `Log.Warn` e la categoria in `Ledger.lowered` (`/azp debug`); altrimenti `points` prende il totale, con `POINTS_CHANGED`. Poi i `peak` salgono agli step dei punti, con `PROMOTION`. `LEDGER_RECOMPUTED` arriva solo se qualcosa è cambiato. In sola lettura il ricalcolo restituisce i totali e non scrive nulla. L'unica eccezione al "mai più bassi" è `Ledger:ClearSim` (Q22): toglie gli eventi `SIM`, libera le chiavi una tantum che avevano consumato e ricalcola con `allowLower`, così punti e `peak` tornano quelli degli eventi veri.
+
+**Contatori in memoria**: `Ledger:Start` ricostruisce dal CharDB gli `id` del ledger e i contatori delle finestre (dai `pp` e `why` salvati), così dopo un `/reload` i doppioni restano scartati e DR e cap continuano dal punto in cui erano. Un evento aggiunto in fondo al ledger usa i contatori; un evento con `(t, id)` precedente all'ultimo conta gli eventi della sua finestra che lo precedono e fa girare il ricalcolo, perché cambia DR e cap degli eventi successivi della stessa finestra.
+
+**Promozioni**: `PROMOTION(cat, fromStep, toStep, t)` una volta per la categoria che sale e una per il Global (`cat = "GP"`, soglie × 4), anche quando un evento fa saltare più step; `fromStep` è il `peak` di prima. La coda e la combinazione delle celebrazioni sono di M3 (Q4).
+
+**Digest** (`Ledger:Digest()`, per la rete di M4): `n` = gli eventi del ledger (senza i `SIM`) più le chiavi di `compact`; `h` = `Hash.Short(…, 16)` del testo fatto di una riga `"id:pp"` per ogni evento non `SIM` in ordine `(t, id)`, poi una riga `"chiave:n:pp"` per ogni aggregato di `compact` in ordine di chiave, separate da `"\n"`. Il formato in rete lo fissa M4.1 ([SPEC-06](SPEC-06-network-protocol.md)).

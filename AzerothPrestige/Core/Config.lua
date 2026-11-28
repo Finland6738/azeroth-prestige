@@ -227,6 +227,8 @@ local function setAside(db, from, why, value, now)
 	end
 end
 
+Config.SetAside = setAside   -- Domain/Ledger.lua sets aside the duplicates its recompute finds (M1.8)
+
 local function optionalString(v, maxLen) return v == nil or (type(v) == "string" and #v <= (maxLen or 64)) end
 local function optionalNumber(v) return v == nil or isFinite(v) end
 local function optionalTable(v) return v == nil or type(v) == "table" end
