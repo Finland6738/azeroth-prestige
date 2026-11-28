@@ -18,7 +18,8 @@ Tests/test_*.lua, each test on a freshly built client. The libraries are the rea
 (tools/fetch_libs.py downloads the versions pinned in .pkgmeta; this script runs it when they are missing).
 
 The WoW Forever API dump is optional (environment variable AZPRES_API_DUMP, or ../WoW-Addons/docs/api.json): with it
-the mock rejects event names the client does not have. It is only read, never copied (ADR 0002).
+the mock rejects event names the client does not have, and the tests see the names of its functions (T.apiDump). It is
+only read, never copied (ADR 0002).
 """
 import json
 import os
@@ -136,6 +137,29 @@ def load_events():
     return sorted(n for n in names if n) or None
 
 
+def load_api_names():
+    """Paths of the functions and namespaces of the Forever client ("UnitName", "C_ChatInfo",
+    "C_ChatInfo.InChatMessagingLockdown"), or None when the API dump is not available. Tests/test_compat.lua checks the
+    paths of Compat.API against them."""
+    if not os.path.isfile(API_DUMP):
+        return None
+    with open(API_DUMP, encoding="utf-8") as f:
+        dump = json.load(f)
+    names = set()
+    for name, value in (dump.get("globals") or {}).items():
+        names.add(name)
+        if isinstance(value, list):
+            names.update(f"{name}.{member}" for member in value if isinstance(member, str))
+    for system in dump.get("systems", []):
+        namespace = system.get("namespace")
+        if namespace:
+            names.add(namespace)
+        for function in system.get("functions", []):
+            if function.get("name"):
+                names.add(f"{namespace}.{function['name']}" if namespace else function["name"])
+    return sorted(names) or None
+
+
 def b(text):
     return text.encode("utf-8")
 
@@ -197,6 +221,7 @@ def main(argv):
     if not test_files:
         die("No Tests/test_*.lua files found")
     events = load_events()
+    api_names = load_api_names()
 
     # encoding=None: Lua strings are bytes, so binary data (compressed payloads) passes through untouched.
     lua = lua51.LuaRuntime(encoding=None, unpack_returned_tuples=True, register_eval=False, register_builtins=False)
@@ -229,6 +254,7 @@ def main(argv):
         b"mockFiles": lua_files(mock_files),
         b"testFiles": lua_files(test_files),
         b"events": lua.table_from({b(e): True for e in events}) if events else None,
+        b"apiNames": lua.table_from({b(n): True for n in api_names}) if api_names else None,
         b"filter": b(flt),
         b"verbose": verbose,
         b"long": long_runs,

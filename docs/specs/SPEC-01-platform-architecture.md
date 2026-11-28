@@ -262,11 +262,13 @@ I valori sono costanti della build: nessun comando li cambia in gioco. I test li
 ```lua
 Log.Debug(area, fmt, ...)   Log.Info(area, fmt, ...)   Log.Warn(area, fmt, ...)   Log.Error(area, fmt, ...)
 Log.Lines(n, minLevel) -> list   -- le ultime n righe (buffer circolare di 200) dal livello minLevel in su
-Log.Counts() -> { debug, info, warn, error }
-Log.echo                         -- true: le righe compaiono anche in chat (default: Config.DEV)
+Log.Counts() -> { debug, info, warn, error }   -- righe scritte dal login, anche quelle uscite dal buffer
+Log.Clear()                      -- svuota buffer e contatori
+Log.echo                         -- true: le righe compaiono anche in chat; false: mai; nil (default): come Config.DEV
+Log:DebugLines()
 ```
 
-`area` è il nome del modulo (`"Ledger"`), `fmt` una stringa inglese per `string.format`. Chi scrive nel log non mette mai nomi di giocatori: solo id, `ruleId`, conteggi. `Log.Error` passa anche il testo a `Diagnostics.Record`.
+`area` è il nome del modulo (`"Ledger"`), `fmt` una stringa inglese per `string.format`. Chi scrive nel log non mette mai nomi di giocatori: solo id, `ruleId`, conteggi. `Log.Error` passa anche il testo a `Diagnostics.Record`. Una riga non solleva mai errori: un formato sbagliato dà il formato seguito dagli argomenti, un argomento secret diventa `<secret>`, una tabella o una funzione il suo tipo.
 
 #### 9.7.4 `Core/EventBus.lua` (M1.4)
 
@@ -279,7 +281,7 @@ ns.Bus:DebugLines()
 ns.Bus.EVENTS                         -- { [nome] = true }: gli eventi di §9.8
 ```
 
-`On` o `Emit` con un nome fuori da `Bus.EVENTS` scrive un `Log.Warn`; nei test è un errore. L'errore di un listener non ferma gli altri e finisce nel report di debug.
+`On` o `Emit` con un nome fuori da `Bus.EVENTS` scrive un `Log.Warn` e mette il nome in `Bus.unknown` (gli ultimi 10); l'harness dei test fa fallire il test che lascia un nome lì, così nei test è un errore. L'errore di un listener non ferma gli altri, va in `Log.Error` e finisce nel report di debug (gli ultimi 10 in `Bus.errors`, il totale in `Bus.errorCount`).
 
 #### 9.7.5 `Core/Compat.lua` (M1.4)
 
@@ -288,25 +290,28 @@ L'unica porta verso le API del gioco. Ogni chiamata è protetta: un'API mancante
 ```lua
 Compat.Resolve(path) -> value | nil         -- "C_ChatInfo.InChatMessagingLockdown" → la funzione o nil, senza errori
 Compat.Call(path, ...) -> state, ...        -- state: "available" | "missing" | "error" | "restricted"; ogni valore secret → nil
-Compat.IsSecret(v) -> bool                  -- issecretvalue, letto a ogni chiamata
-Compat.Readable(v) -> bool                  -- canaccessvalue (o non secret)
+Compat.Run(fn, ...) -> state, ...           -- la stessa protezione per una funzione già in mano (Restrictions.SafeGet)
+Compat.IsSecret(v) -> bool                  -- issecretvalue o canaccessvalue falso, letti a ogni chiamata; un loro errore = secret
+Compat.Readable(v) -> bool                  -- non secret (nil compreso)
 
 Compat.Player.Name()  Compat.Player.Realm()   -- realm da GetNormalizedRealmName()
 Compat.Player.CharKey() -> "Nome-Realm" | nil
-Compat.Player.GUID()  .Level()  .MaxLevel()  .ClassID()  .Faction()   -- Faction: "A" | "H"
+Compat.Player.GUID()  .Level()  .MaxLevel()  .ClassID()  .Faction()   -- Faction: "A" | "H"; MaxLevel: 60 se il client non lo dice
 Compat.Player.IsTrial() -> bool | nil       -- IsTrialAccount() o IsVeteranTrialAccount(); nil se non si sa
 
 Compat.Client.Locale()  .Build()  .Interface()
-Compat.Client.RealmType() -> "normal" | "pvp" | "rp" | "rppvp" | "hardcore" | nil     -- 🔍 V17
+Compat.Client.RealmType() -> "normal" | "pvp" | "rp" | "rppvp" | "hardcore" | nil     -- 🔍 V17: per ora solo
+                                            -- "hardcore" (C_GameRules.IsHardcoreActive) o nil
 
 Compat.Group.InGroup()  .InRaid()
 Compat.Group.Units() -> list                -- "party1".."party4" o "raid1".."raid40", senza il giocatore
 Compat.Group.MemberLevels() -> list         -- un elemento per membro: livello, -1 ("??") o false (secret, ignoto) 🔍 V19
 
 Compat.Unit.Level(unit)  .IsPlayer(unit)  .IsUnit(a, b)  .InMyGroup(unit)  .AffectingCombat(unit)  -- nil se secret 🔍 V21
-Compat.NamePlates.Units() -> list           -- i token "nameplateN" attivi
+Compat.NamePlates.Units() -> list           -- i token "nameplateN" attivi (C_NamePlate.GetNamePlates, campo
+                                            -- namePlateUnitToken di FrameXML; le nameplate forbidden restano fuori 🔍 V3)
 Compat.Auras.HelpfulOnPlayer() -> list      -- { auraInstanceID, sourceUnit o nil } per aura 🔍 V20
-Compat.Instance.Info() -> inInstance, instanceType   -- "none" | "party" | "raid" | "pvp" | "arena" | "scenario"
+Compat.Instance.Info() -> inInstance, instanceType   -- "none" | "party" | "raid" | "pvp" | "arena" | "scenario"; nil, nil se ignoto
 
 Compat.Time.Server() -> secondi UTC         -- GetServerTime()
 Compat.Time.Monotonic() -> secondi          -- GetTime()
@@ -314,8 +319,11 @@ Compat.Time.RealmDate() -> { year, month, day }   -- calendario del realm (C_Dat
                                             -- altrimenti la data UTC di Time.Server()
 Compat.Timer.After(s, fn) -> handle | nil   Compat.Timer.NewTicker(s, fn) -> handle | nil   -- usati solo da Scheduler
 Compat.Chat.Line(text)                      -- una riga nella chat frame di default
-Compat.API                                  -- { { id, path, note } }: le API usate, per il controllo sul dump
+Compat.API                                  -- { { id, path, note, absent } }: le API usate, per il controllo sul dump;
+                                            -- absent = true per quelle che il dump non ha (DEFAULT_CHAT_FRAME)
 ```
+
+Le tabelle del client (aure, calendario, nameplate) si leggono campo per campo: un campo secret diventa `nil` e il resto resta leggibile. `Tests/test_compat.lua` chiama ogni accessore con ogni API di `Compat.API` che restituisce secret, che va in errore o che manca, e controlla che nessuno sollevi un errore né restituisca un valore secret; controlla anche che i file dell'addon fuori da `Compat.lua` e `Init.lua` (caricato prima) non nominino funzioni del client presenti nel dump. `addon:Print` scrive con `Compat.Chat.Line`.
 
 #### 9.7.6 `Core/Scheduler.lua` (M1.4)
 
@@ -325,10 +333,11 @@ Scheduler.Every(seconds, fn, tag) -> handle | nil    -- ripetuto, fermato da Can
 Scheduler.Debounce(tag, seconds, fn)                 -- un solo timer per tag: una nuova chiamata sposta la scadenza
 Scheduler.Cancel(handle)   Scheduler.CancelTag(tag)
 Scheduler.Count() -> n                               -- timer attivi
+Scheduler.Has(tag) -> bool                           -- c'è un timer attivo con questo tag
 Scheduler:DebugLines()
 ```
 
-Solo `C_Timer` tramite `Compat.Timer`, mai `OnUpdate` permanenti (§17). Ogni callback gira in `pcall`; un errore va in `Log.Error`. Se il client non ha timer le funzioni restituiscono `nil` e il chiamante fa a meno della funzione.
+Solo `C_Timer` tramite `Compat.Timer`, mai `OnUpdate` permanenti (§17). Ogni callback gira in `pcall`; un errore va in `Log.Error` (un `Every` continua). Argomenti sbagliati (secondi negativi o non numerici, `Every` con 0, `fn` non funzione) e un client senza timer danno `nil`: il chiamante fa a meno della funzione.
 
 #### 9.7.7 `Core/Restrictions.lua` (M1.4)
 
@@ -336,6 +345,8 @@ Solo `C_Timer` tramite `Compat.Timer`, mai `OnUpdate` permanenti (§17). Ogni ca
 Restrictions:Start()
 Restrictions.State() -> { combat, encounter, chatLockdown, restrictedMap, instanceType, trial }   -- una copia
 Restrictions.InCombat()  .InEncounter()  .ChatLockdown()  .RestrictedMap()  .IsTrial()
+Restrictions.AnyActive() -> bool            -- combattimento, encounter, mappa ristretta o lockdown
+Restrictions.Refresh()                      -- rilegge tutto dal client (al PLAYER_ENTERING_WORLD e ai cambi di zona)
 Restrictions.SafeGet(fn, ...) -> ...        -- i valori di fn(...) in pcall: ogni valore secret diventa nil, un errore dà nil
 Restrictions.OutOfCombat(tag, fn)           -- subito fuori dal combattimento, altrimenti al PLAYER_REGEN_ENABLED (una per tag)
 Restrictions:DebugLines()
@@ -344,7 +355,10 @@ Restrictions:DebugLines()
 - Eventi ascoltati: `PLAYER_REGEN_DISABLED`/`ENABLED`, `ENCOUNTER_START`/`END`, `PLAYER_ENTERING_WORLD`, `ZONE_CHANGED_NEW_AREA`, `ADDON_RESTRICTION_STATE_CHANGED` 🔍 V5.
 - `restrictedMap` è vero in dungeon e raid (`instanceType` `party` o `raid`); se valga anche nei battleground lo dice V5 🔍.
 - Il chat lockdown non ha un evento affidabile 🔍 V5: mentre combattimento, encounter, mappa ristretta o lockdown sono attivi, un ticker di 1 s rilegge `C_ChatInfo.InChatMessagingLockdown()` e si ferma quando tutto torna falso.
-- Ogni cambio emette `RESTRICTIONS_CHANGED(key, value)`.
+- Il combattimento segue gli eventi (durante `PLAYER_REGEN_DISABLED` `InCombatLockdown()` può ancora dire falso); `Refresh` rilegge `InCombatLockdown()`, `C_InstanceEncounter.IsEncounterInProgress()`, l'istanza e il trial, così dopo un `/reload` in un encounter lo stato è giusto. Una risposta secret o mancante lascia il valore che c'era.
+- Il lockdown che il client non dice in modo leggibile (secret o errore) conta come lockdown, il lato sicuro; un'API mancante conta come nessun lockdown (decideranno i risultati dell'invio, M4) 🔍 V5.
+- Un evento che il client non ha viene saltato con un `Log.Warn` (il client vero solleva un errore alla registrazione).
+- Ogni cambio emette `RESTRICTIONS_CHANGED(key, value)`, una volta per cambio; `instanceType` non è una chiave del bus (lo segue `restrictedMap`).
 - `Compat` usa la stessa logica di `SafeGet` per le API che espone: il codice fuori da `Compat` non chiama mai il client direttamente (§9.6).
 
 #### 9.7.8 `Core/Config.lua` (M1.5)

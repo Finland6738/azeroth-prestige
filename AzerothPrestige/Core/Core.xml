@@ -2,4 +2,9 @@
 	<!-- Load order of SPEC-01 §9.7; a step adds its file here. -->
 	<Script file="Init.lua"/>
 	<Script file="Features.lua"/>
+	<Script file="Log.lua"/>
+	<Script file="EventBus.lua"/>
+	<Script file="Compat.lua"/>
+	<Script file="Scheduler.lua"/>
+	<Script file="Restrictions.lua"/>
 </Ui>

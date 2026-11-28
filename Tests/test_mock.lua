@@ -491,6 +491,52 @@ describe("the client", function()
 	end)
 end)
 
+describe("nameplates and auras", function()
+	it("hand out the plates that are not forbidden, with their unit tokens", function()
+		eq(#C_NamePlate.GetNamePlates(), 0)
+		Mock.nameplates.Set{ { level = 60, player = true, target = "player" }, { level = 3, forbidden = true } }
+		local plates = C_NamePlate.GetNamePlates()
+		eq(#plates, 1)
+		eq(plates[1].namePlateUnitToken, "nameplate1")
+		eq(#C_NamePlate.GetNamePlates(true), 2)
+		eq(C_NamePlate.GetNamePlateForUnit("nameplate1"), plates[1])
+		isNil(C_NamePlate.GetNamePlateForUnit("nameplate2"))
+		truthy(C_NamePlate.GetNamePlateForUnit("nameplate2", true):IsForbidden())
+		eq(Mock.fired[#Mock.fired][1], "NAME_PLATE_UNIT_ADDED")
+	end)
+
+	it("answer the unit functions for plate tokens and their targets", function()
+		Mock.nameplates.Set{ { level = 58, player = true, target = "player" }, { level = 12 } }
+		truthy(UnitExists("nameplate1"))
+		falsy(UnitExists("nameplate3"))
+		eq(UnitLevel("nameplate2"), 12)
+		truthy(UnitIsPlayer("nameplate1"))
+		falsy(UnitIsPlayer("nameplate2"))
+		truthy(UnitIsUnit("nameplate1target", "player"))
+		falsy(UnitIsUnit("nameplate2target", "player"), "a plate without a target")
+		truthy(UnitIsUnit("nameplate2", "nameplate2"))
+		falsy(UnitIsUnit("nameplate1", "nameplate2"))
+		eq(UnitLevel("player"), 60, "other units keep their answers")
+	end)
+
+	it("keep the plates across a reload", function()
+		Mock.nameplates.Set{ { level = 9 } }
+		Mock.Reload()
+		eq(C_NamePlate.GetNamePlates()[1].namePlateUnitToken, "nameplate1")
+	end)
+
+	it("list the auras on the player by filter, with their source", function()
+		Mock.auras.Set{ { auraInstanceID = 5, sourceUnit = "party1" }, { auraInstanceID = 6, harmful = true },
+			{ auraInstanceID = 7, sourceUnit = Mock.SECRET } }
+		eq(C_UnitAuras.GetAuraDataByIndex("player", 1, "HELPFUL").sourceUnit, "party1")
+		eq(C_UnitAuras.GetAuraDataByIndex("player", 2, "HELPFUL").auraInstanceID, 7)
+		truthy(issecretvalue(C_UnitAuras.GetAuraDataByIndex("player", 2, "HELPFUL").sourceUnit))
+		isNil(C_UnitAuras.GetAuraDataByIndex("player", 3, "HELPFUL"))
+		eq(C_UnitAuras.GetAuraDataByIndex("player", 1, "HARMFUL").auraInstanceID, 6)
+		isNil(C_UnitAuras.GetAuraDataByIndex("target", 1, "HELPFUL"))
+	end)
+end)
+
 describe("secret values", function()
 	it("are recognised by issecretvalue and the access functions", function()
 		local s = Mock.SECRET

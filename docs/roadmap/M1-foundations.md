@@ -70,8 +70,9 @@
 - Spec: SPEC-01 §3.2, §9.2 (`Core`, `Restrictions`), §9.6
 - Scope: `Core/Compat.lua` (every game API through one place, `pcall` on 🔍 APIs, the dump checked), `Core/Restrictions.lua` (combat, encounter, chat lockdown, restricted map, trial; `SafeGet(fn, ...)` with `issecretvalue`/`canaccessvalue` returning `nil`), `Core/Log.lua`, `Core/EventBus.lua` (internal pub/sub), `Core/Scheduler.lua` (`C_Timer` only, no permanent `OnUpdate`).
 - Done when:
-  - [ ] A secret value never raises: every accessor returns `nil` and the caller skips.
-  - [ ] Restrictions state changes are published on the bus.
+  - [x] A secret value never raises: every accessor returns `nil` and the caller skips.
+  - [x] Restrictions state changes are published on the bus.
+  - *Done:* `Core/Log.lua`, `Core/EventBus.lua` (adapted from Accord's `Bus.lua`, with `Bus.EVENTS`), `Core/Compat.lua` (adapted from Accord: `Compat.API` lists every API used and the tests check it against the dump and that no other module calls the client), `Core/Scheduler.lua` and `Core/Restrictions.lua`; `addon:Print` goes through `Compat.Chat.Line`. The tests call every accessor with every API secret, failing and missing. The mock gained nameplates and auras (`67_units.lua`); the harness gives the tests the dump's names and fails a test that uses an event outside `Bus.EVENTS`. SPEC-01 §9.7.3-§9.7.7 completed with what the code added. Nothing was loaded in the real client.
 - Tests: `test_compat.lua`, `test_restrictions.lua` (secret values, lockdown, trial), `test_bus.lua`.
 - Docs: SPEC-01 if anything changed, CHANGELOG.
 - Real client: secret values and lockdown states (in the M1 checklist).

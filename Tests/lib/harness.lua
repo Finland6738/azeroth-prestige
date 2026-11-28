@@ -288,6 +288,10 @@ local testEnv = setmetatable({ T = T, Mock = Mock }, {
 	__newindex = function(_, key, value) E[key] = value end,
 })
 
+-- The function and namespace paths of the WoW Forever API dump ({ ["C_Timer.After"] = true, ... }), or nil when the dump
+-- is not next to the repository (CI): a test that needs it logs that it was skipped.
+T.apiDump = cfg.apiNames
+
 -- true when the long scenarios run too (run_tests.py --long, or AZPRES_LONG=1; the "Long tests" workflow): a test
 -- checks it and logs that it was skipped otherwise.
 T.long = cfg.long == true
@@ -325,6 +329,12 @@ local function runTest(fullName, setups, fn, totals)
 			local extra = #errors > 1 and (" (+" .. (#errors - 1) .. " more)") or ""
 			error("Lua error caught by the client's error handler" .. extra .. ": " .. errors[1].message .. "\n"
 				.. errors[1].trace, 0)
+		end
+		-- An event name outside Bus.EVENTS is a warning in the game and an error here (SPEC-01 §9.7.4); a test that
+		-- uses one on purpose empties NS.Bus.unknown.
+		local bus = Mock.ns and Mock.ns.Bus
+		if bus and type(bus.unknown) == "table" and #bus.unknown > 0 then
+			error("the bus was used with an event that is not in Bus.EVENTS: " .. table.concat(bus.unknown, ", "), 0)
 		end
 	end, handler)
 	if ok then

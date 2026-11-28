@@ -24,6 +24,11 @@ describe("loading", function()
 			"AzerothPrestige/Locales/itIT.lua",
 			"AzerothPrestige/Core/Init.lua",
 			"AzerothPrestige/Core/Features.lua",
+			"AzerothPrestige/Core/Log.lua",
+			"AzerothPrestige/Core/EventBus.lua",
+			"AzerothPrestige/Core/Compat.lua",
+			"AzerothPrestige/Core/Scheduler.lua",
+			"AzerothPrestige/Core/Restrictions.lua",
 		}
 		local last = 0
 		for _, name in ipairs(files) do
@@ -207,10 +212,11 @@ describe("slash commands", function()
 
 	it("keeps one debug section per title", function()
 		local first, second = function() return { "a" } end, function() return { "b" } end
+		local before = #NS.addon.debugSections   -- the sections of the Core modules (Log, Events, Timers, ...)
 		NS.addon:AddDebugSection("Part", first)
 		NS.addon:AddDebugSection("Part", second)
-		eq(#NS.addon.debugSections, 1)
-		eq(NS.addon.debugSections[1].linesFn, second)
+		eq(#NS.addon.debugSections, before + 1)
+		eq(NS.addon.debugSections[before + 1].linesFn, second)
 	end)
 end)
 

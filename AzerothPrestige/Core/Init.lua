@@ -34,7 +34,9 @@ end
 -- colours belong to the theme of M3).
 function addon:Print(text)
 	local line = L["ADDON_TITLE"] .. ": " .. tostring(text)
-	if DEFAULT_CHAT_FRAME then
+	if ns.Compat then
+		ns.Compat.Chat.Line(line)   -- Core/Compat.lua loads after this file; Print runs only once the addon is loaded
+	elseif DEFAULT_CHAT_FRAME then
 		DEFAULT_CHAT_FRAME:AddMessage(line)
 	else
 		print(line)
