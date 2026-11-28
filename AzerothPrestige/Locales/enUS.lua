@@ -10,6 +10,7 @@ L["ADDON_TITLE"] = "Azeroth Prestige"
 
 -- Warnings
 L["WARN_NOT_FOREVER"] = "This addon is built for WoW Forever (Interface 16001); this client was not recognised, so some features may not work."
+L["WARN_READ_ONLY"] = "Your saved data comes from a newer version of Azeroth Prestige, or could not be updated: your points are shown but nothing is changed or saved until you update the addon."
 
 -- Help
 L["HELP_HEADER"] = "Commands (/azp or /prestige):"

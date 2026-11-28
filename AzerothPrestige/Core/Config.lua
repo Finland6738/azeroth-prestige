@@ -1,0 +1,728 @@
+-- Config: the two SavedVariables, schema 1, defaults, validation, migrations, read-only mode and the account's own
+-- characters (SPEC-01 §9.7.8, SPEC-04 §10.1, §10.2, §10.6, ADR 0006). Lua 5.1.
+-- Adapted from Azeroth Accord (Core/Config.lua), same owner, GPL-3.0 (ADR 0013): the load, the migration runner, the
+-- read-only copy, the rules by path, Get / Set, EstimateSize and the debug block come from there. Changed: the
+-- field is `schema` (not `schemaVersion`), the variables and defaults are those of SPEC-04 §10, the ledger events are
+-- validated and the broken ones set aside in `bad`, `myChars` and the character key are new; the account token, the
+-- per-guild tables and the views are left out.
+--
+--   AzerothPrestigeDB      (account)   = { schema, myChars[charKey], settings }
+--   AzerothPrestigeCharDB  (character) = { schema, charKey, guid, createdAt, rv, points, peak, ledger, compact,
+--                                         oneTime, boost, bad, settings }
+--
+-- Load() runs at ADDON_LOADED (Init's OnInitialize). Data without a schema or with an older one is migrated on a copy
+-- and put back into the same table when every step worked; data from a NEWER schema (or a failed migration) is never
+-- rewritten: the addon works on a copy and refuses writes (Config:IsReadOnly). Missing defaults are added, values of
+-- the wrong type are reset (or set aside in `bad`) and listed in Config.issues; nothing saved is thrown away.
+-- RegisterCharacter() runs at PLAYER_LOGIN (Init's OnEnable). Game data is read through ns.Compat only; the issues and
+-- the debug lines never hold a character name.
+local ADDON, ns = ...
+local Config = {}
+ns.Config, ns.modules = Config, ns.modules or {}
+ns.modules.Config = Config
+
+local type, pairs, ipairs, pcall, tostring, next, select = type, pairs, ipairs, pcall, tostring, next, select
+local mathFloor, huge, mathMax, mathMin = math.floor, math.huge, math.max, math.min
+local tsort, concat, remove = table.sort, table.concat, table.remove
+
+Config.SCHEMA = 1
+
+-- Development build (SPEC-11 Q22). A checkout of the repository is one; the BigWigs packager comments out the block
+-- between the debug markers below in every packaged build, so a release has DEV = false (tools/check_package.py).
+Config.DEV = false
+--@debug@
+Config.DEV = true
+--@end-debug@
+
+Config.VARIABLES = { account = "AzerothPrestigeDB", char = "AzerothPrestigeCharDB" }
+Config.SCOPES = { "account", "char" }   -- the load order: the account first, then the character (SPEC-04 §10.6)
+
+-- The 8 categories in the fixed order of SPEC-02 (Data/Ladder.lua, M1.6, keeps the same order), and the ladder steps.
+Config.CATEGORIES = { "VAN", "DEL", "PAT", "ADV", "DIP", "ART", "MER", "STE" }
+Config.MAX_STEP = 88        -- 22 tiers x 4 divisions (SPEC-02 §6.4)
+Config.MAX_BAD = 100        -- entries kept in char.bad (SPEC-04 §10.3)
+Config.MAX_ISSUES = 50      -- Config.issues keeps the first ones; the rest are only counted
+
+local function categories(value)
+	local t = {}
+	for _, cat in ipairs(Config.CATEGORIES) do t[cat] = value end
+	return t
+end
+
+local peakDefault = categories(1)
+peakDefault.GP = 1
+
+Config.defaults = {
+	account = {
+		schema = Config.SCHEMA,
+		myChars = {},        -- [charKey] = { guid, firstSeen, lastSeen, publicAlt, renamedTo }: the anti-alt rule (§8.5)
+		settings = {},       -- the account's settings (M3)
+	},
+	char = {
+		schema = Config.SCHEMA,
+		-- charKey, guid, createdAt: nil until RegisterCharacter at the first login
+		rv = 1,
+		points = categories(0),   -- integers >= 0, a cache of the recompute (Domain/Ledger.lua, M1.8)
+		peak = peakDefault,       -- ladder step 1..88 per category and for the Global, never lower
+		ledger = {},              -- the events of SPEC-04 §10.4
+		compact = {},             -- ["ruleId:subject"] = { n, pp, pv, t1, t2 }
+		oneTime = {},             -- ["ruleId:subject"] = time it was used
+		boost = { spans = {}, quests = {}, reps = {} },   -- the anti-boost state (Domain/Boost.lua, M1.9)
+		bad = {},                 -- { why, at, from, e }: data that failed the validation, kept for debugging
+		settings = {},            -- the character's settings (M3, M4)
+	},
+}
+
+-- Rules by path (scope first). type: boolean | number | string | table | timestamp. number: minimum, maximum, integer, and
+-- clamp = true (a finite number out of range or with a fraction is floored and clamped instead of reset: points and
+-- peaks are never lowered for a rounding). string: pattern, maxLen. optional: nil is allowed. A value that breaks its
+-- rule is reset to its default (nil for optional values); with keepBad = true the old value goes to char.bad first.
+-- timestamp: an integer epoch >= 0; one in the future is clamped to now.
+Config.rules = {
+	["account.schema"] = { type = "number", minimum = 0, integer = true },
+	["account.myChars"] = { type = "table" },
+	["account.settings"] = { type = "table" },
+	["char.schema"] = { type = "number", minimum = 0, integer = true },
+	["char.charKey"] = { type = "string", optional = true, pattern = "^[^%-]+%-[^%-]+$", maxLen = 64 },
+	["char.guid"] = { type = "string", optional = true, maxLen = 64 },
+	["char.createdAt"] = { type = "timestamp", optional = true },
+	["char.rv"] = { type = "number", minimum = 1, integer = true },
+	["char.points"] = { type = "table" },
+	["char.peak"] = { type = "table" },
+	["char.ledger"] = { type = "table", keepBad = true },
+	["char.compact"] = { type = "table", keepBad = true },
+	["char.oneTime"] = { type = "table", keepBad = true },
+	["char.boost"] = { type = "table", keepBad = true },
+	["char.boost.spans"] = { type = "table", keepBad = true },
+	["char.boost.quests"] = { type = "table", keepBad = true },
+	["char.boost.reps"] = { type = "table", keepBad = true },
+	["char.bad"] = { type = "table" },
+	["char.settings"] = { type = "table" },
+}
+for _, cat in ipairs(Config.CATEGORIES) do
+	Config.rules["char.points." .. cat] = { type = "number", minimum = 0, integer = true, clamp = true }
+	Config.rules["char.peak." .. cat] = { type = "number", minimum = 1, maximum = Config.MAX_STEP, integer = true, clamp = true }
+end
+Config.rules["char.peak.GP"] = { type = "number", minimum = 1, maximum = Config.MAX_STEP, integer = true, clamp = true }
+
+-- Migrations (SPEC-04 §10.6): Config.migrations[scope][n](db, now) brings a table from schema n - 1 to n. Each step is
+-- pure (no game API, no other module, the time only as the argument) and idempotent. Schema 1 is the first one: data
+-- without a schema counts as 0 and only needs the defaults and the validation, so step 1 changes nothing.
+Config.migrations = {
+	account = { [1] = function(db, now) end },
+	char = { [1] = function(db, now) end },
+}
+
+Config.issues = {}          -- the problems found by the last Load (English, no names)
+Config.issueCount = 0       -- all of them, also those past MAX_ISSUES
+Config.readOnly = {}        -- readOnly[scope] = "NEWER_SCHEMA" | "MIGRATION_FAILED": writes refused, never saved
+Config.db = {}              -- Config.db.account / Config.db.char: the tables the addon works on
+Config.found = {}           -- found[scope] = the schema found in the saved data (0 for none or damaged)
+
+local function L() return ns.L or {} end
+
+---------------------------------------------------------------------------------------------------------------------
+-- Helpers
+---------------------------------------------------------------------------------------------------------------------
+local function copy(value, seen)
+	if type(value) ~= "table" then return value end
+	seen = seen or {}
+	if seen[value] then return seen[value] end
+	local out = {}
+	seen[value] = out
+	for k, v in pairs(value) do out[copy(k, seen)] = copy(v, seen) end
+	return out
+end
+Config.Copy = copy
+
+local function issue(text)
+	Config.issueCount = Config.issueCount + 1
+	if #Config.issues < Config.MAX_ISSUES then Config.issues[#Config.issues + 1] = text end
+	if ns.Log then ns.Log.Warn("Config", "%s", text) end
+end
+
+local function isFinite(v)
+	return type(v) == "number" and v == v and v ~= huge and v ~= -huge
+end
+
+local function isEpoch(v)
+	return isFinite(v) and v >= 0 and v == mathFloor(v)
+end
+
+local function serverNow()
+	local t = ns.Compat and ns.Compat.Time.Server()
+	return isEpoch(t) and t or 0
+end
+
+local function split(path)
+	local parts = {}
+	for part in tostring(path):gmatch("[^.]+") do parts[#parts + 1] = part end
+	return parts
+end
+
+-- The table that holds `path` (below the scope root) and the key: nil when a parent is missing or not a table.
+local function locate(root, parts, from)
+	local node = root
+	for i = from, #parts - 1 do
+		node = node[parts[i]]
+		if type(node) ~= "table" then return nil end
+	end
+	return node, parts[#parts]
+end
+
+-- nil when `value` satisfies `rule`, else the reason. Timestamps are checked for shape only (clamping is separate).
+local function violation(rule, value)
+	if value == nil then return (not rule.optional) and "missing" or nil end
+	local t = rule.type
+	if t == "timestamp" then
+		if not isEpoch(value) then return "not an epoch" end
+		return nil
+	end
+	if type(value) ~= t then return "expected " .. t .. ", got " .. type(value) end
+	if t == "number" then
+		if not isFinite(value) then return "not a finite number" end
+		if rule.integer and value ~= mathFloor(value) then return "not an integer" end
+		if rule.minimum and value < rule.minimum then return "below " .. rule.minimum end
+		if rule.maximum and value > rule.maximum then return "above " .. rule.maximum end
+	elseif t == "string" then
+		if rule.maxLen and #value > rule.maxLen then return "too long" end
+		if rule.pattern and not value:find(rule.pattern) then return "bad format" end
+	end
+	return nil
+end
+Config.Violation = violation
+
+local function defaultAt(scope, parts)
+	local node = Config.defaults[scope]
+	for i = 2, #parts do
+		if type(node) ~= "table" then return nil end
+		node = node[parts[i]]
+	end
+	return copy(node)
+end
+
+-- Fills what is missing from `defaults`, recursively; an existing value is never overwritten.
+local function mergeDefaults(db, defaults)
+	for k, v in pairs(defaults) do
+		if db[k] == nil then
+			db[k] = copy(v)
+		elseif type(v) == "table" and type(db[k]) == "table" then
+			mergeDefaults(db[k], v)
+		end
+	end
+end
+Config.MergeDefaults = mergeDefaults
+
+---------------------------------------------------------------------------------------------------------------------
+-- Validation (SPEC-04 §10.6 point 4)
+---------------------------------------------------------------------------------------------------------------------
+-- Sets a value aside in char.bad: { why, at, from, e }. Past MAX_BAD the oldest entry goes, with a log line.
+local function setAside(db, from, why, value, now)
+	if type(db.bad) ~= "table" then db.bad = {} end
+	local bad = db.bad
+	bad[#bad + 1] = { why = why, at = now, from = from, e = value }
+	while #bad > Config.MAX_BAD do
+		remove(bad, 1)
+		if ns.Log then ns.Log.Warn("Config", "char.bad: dropped the oldest entry (more than %d)", Config.MAX_BAD) end
+	end
+end
+
+local function optionalString(v, maxLen) return v == nil or (type(v) == "string" and #v <= (maxLen or 64)) end
+local function optionalNumber(v) return v == nil or isFinite(v) end
+local function optionalTable(v) return v == nil or type(v) == "table" end
+
+-- A ledger event of SPEC-04 §10.4: true, or false and the reason ("NOT_TABLE", "BAD_ID", ...). Domain/Ledger.lua
+-- (M1.8) uses it before an append too.
+function Config.ValidateEvent(ev)
+	if type(ev) ~= "table" then return false, "NOT_TABLE" end
+	if type(ev.id) ~= "string" or ev.id == "" or #ev.id > 64 then return false, "BAD_ID" end
+	if type(ev.r) ~= "string" or ev.r == "" or #ev.r > 64 then return false, "BAD_RULE" end
+	if not isEpoch(ev.t) then return false, "BAD_TIME" end
+	if not optionalString(ev.k) then return false, "BAD_KEY" end
+	if not optionalTable(ev.c) then return false, "BAD_CONTEXT" end
+	if not optionalNumber(ev.pp) or (ev.pp and ev.pp < 0) then return false, "BAD_POINTS" end
+	if ev.rv ~= nil and not (isEpoch(ev.rv) and ev.rv >= 1) then return false, "BAD_RULESET" end
+	if ev.tl ~= nil and not (isEpoch(ev.tl) and ev.tl <= 3) then return false, "BAD_TRUST" end
+	if not optionalTable(ev.w) or not optionalString(ev.why) or not optionalString(ev.src) then
+		return false, "BAD_FIELD"
+	end
+	return true
+end
+
+-- The ledger stays a list in its saved order: valid events keep their place, the others go to bad.
+local function sanitizeLedger(db, now)
+	local ledger, keys = db.ledger, {}
+	for k in pairs(ledger) do keys[#keys + 1] = k end
+	local numeric, other = {}, {}
+	for _, k in ipairs(keys) do
+		if isEpoch(k) and k >= 1 then numeric[#numeric + 1] = k else other[#other + 1] = k end
+	end
+	tsort(numeric)
+	local kept, moved = {}, 0
+	for _, k in ipairs(numeric) do
+		local ev = ledger[k]
+		local ok, why = Config.ValidateEvent(ev)
+		if ok then kept[#kept + 1] = ev else setAside(db, "ledger", why, ev, now); moved = moved + 1 end
+	end
+	for _, k in ipairs(other) do
+		setAside(db, "ledger", "BAD_INDEX", ledger[k], now)
+		moved = moved + 1
+	end
+	local holes = #numeric > 0 and numeric[#numeric] ~= #numeric
+	if moved > 0 or holes then
+		for k in pairs(ledger) do ledger[k] = nil end
+		for i, ev in ipairs(kept) do ledger[i] = ev end
+	end
+	if moved > 0 then issue(("char.ledger: %d broken event(s) set aside in char.bad"):format(moved)) end
+	if holes then issue("char.ledger: gaps in the list closed, the order kept") end
+end
+
+-- oneTime: ["ruleId:subject"] = time. A used key is never freed (SPEC-11 Q13): a bad time becomes 0, still used.
+local function sanitizeOneTime(db, now)
+	local fixed, moved = 0, 0
+	for key, t in pairs(db.oneTime) do
+		if type(key) ~= "string" then
+			db.oneTime[key] = nil
+			setAside(db, "oneTime", "BAD_KEY", { k = key, t = t }, now)
+			moved = moved + 1
+		elseif not isEpoch(t) then
+			db.oneTime[key] = 0
+			fixed = fixed + 1
+		elseif t > now and now > 0 then
+			db.oneTime[key] = now
+			fixed = fixed + 1
+		end
+	end
+	if fixed > 0 then issue(("char.oneTime: %d time(s) fixed, the keys stay used"):format(fixed)) end
+	if moved > 0 then issue(("char.oneTime: %d entry(ies) with a bad key set aside in char.bad"):format(moved)) end
+end
+
+-- compact: ["ruleId:subject"] = { n, pp, pv, t1, t2 }; a broken aggregate goes to bad.
+local function sanitizeCompact(db, now)
+	local moved = 0
+	for key, agg in pairs(db.compact) do
+		local ok = type(key) == "string" and type(agg) == "table" and isEpoch(agg.n) and isFinite(agg.pp)
+			and agg.pp >= 0 and optionalNumber(agg.pv) and optionalNumber(agg.t1) and optionalNumber(agg.t2)
+		if not ok then
+			db.compact[key] = nil
+			setAside(db, "compact", "BAD_AGGREGATE", { k = key, v = agg }, now)
+			moved = moved + 1
+		end
+	end
+	if moved > 0 then issue(("char.compact: %d broken aggregate(s) set aside in char.bad"):format(moved)) end
+end
+
+-- myChars: [charKey] = { guid, firstSeen, lastSeen, publicAlt, renamedTo }. An entry under a key that is a string is
+-- repaired, never dropped (it would open a hole in the anti-alt rule); a key that is not a string cannot be a character.
+local function sanitizeMyChars(db, now)
+	local fixed, dropped = 0, 0
+	for key, entry in pairs(db.myChars) do
+		if type(key) ~= "string" or key == "" then
+			db.myChars[key] = nil
+			dropped = dropped + 1
+		else
+			local changed = false
+			if type(entry) ~= "table" then entry = {}; db.myChars[key] = entry; changed = true end
+			if not optionalString(entry.guid) then entry.guid = nil; changed = true end
+			if not optionalString(entry.renamedTo) then entry.renamedTo = nil; changed = true end
+			for _, field in ipairs({ "firstSeen", "lastSeen" }) do
+				if not isEpoch(entry[field]) then
+					entry[field] = 0; changed = true
+				elseif now > 0 and entry[field] > now then
+					entry[field] = now; changed = true
+				end
+			end
+			if type(entry.publicAlt) ~= "boolean" then
+				changed = changed or entry.publicAlt ~= nil
+				entry.publicAlt = false
+			end
+			if changed then fixed = fixed + 1 end
+		end
+	end
+	if fixed > 0 then issue(("account.myChars: %d entry(ies) repaired"):format(fixed)) end
+	if dropped > 0 then issue(("account.myChars: %d entry(ies) with a key that is not a character dropped"):format(dropped)) end
+end
+
+local function sortedRulePaths(scope)
+	local paths, prefix = {}, scope .. "."
+	for path in pairs(Config.rules) do
+		if path:sub(1, #prefix) == prefix then paths[#paths + 1] = path end
+	end
+	tsort(paths, function(a, b)   -- parents first, so a reset parent is validated again below
+		local da, db = select(2, a:gsub("%.", "")), select(2, b:gsub("%.", ""))
+		if da ~= db then return da < db end
+		return a < b
+	end)
+	return paths
+end
+
+-- Brings `db` (the working table of `scope`) within the rules. Returns the number of problems found.
+function Config.Sanitize(scope, db, now)
+	local before = Config.issueCount
+	now = isEpoch(now) and now or serverNow()
+	if scope == "char" and type(db.bad) ~= "table" then
+		if db.bad ~= nil then issue("char.bad: reset (expected table, got " .. type(db.bad) .. ")") end
+		db.bad = {}
+	end
+	for _, path in ipairs(sortedRulePaths(scope)) do
+		local rule = Config.rules[path]
+		local parts = split(path)
+		local parent, key = locate(db, parts, 2)
+		if parent then
+			local value = parent[key]
+			local why = violation(rule, value)
+			if why and rule.clamp and isFinite(value) then
+				local fixed = mathFloor(value)
+				if rule.minimum then fixed = mathMax(rule.minimum, fixed) end
+				if rule.maximum then fixed = mathMin(rule.maximum, fixed) end
+				parent[key] = fixed
+				issue(path .. ": clamped (" .. why .. ")")
+			elseif why then
+				if rule.keepBad and value ~= nil and scope == "char" then
+					setAside(db, path, "NOT_TABLE", value, now)
+				end
+				parent[key] = defaultAt(scope, parts)
+				issue(path .. ": reset (" .. why .. ")")
+			elseif rule.type == "timestamp" and value and now > 0 and value > now then
+				parent[key] = now
+				issue(path .. ": future time clamped")
+			end
+		end
+	end
+	if scope == "account" then
+		sanitizeMyChars(db, now)
+	else
+		sanitizeLedger(db, now)
+		sanitizeOneTime(db, now)
+		sanitizeCompact(db, now)
+		if #db.bad > Config.MAX_BAD then
+			issue(("char.bad: %d entries, the oldest beyond %d dropped"):format(#db.bad, Config.MAX_BAD))
+			while #db.bad > Config.MAX_BAD do remove(db.bad, 1) end
+		end
+	end
+	return Config.issueCount - before
+end
+
+---------------------------------------------------------------------------------------------------------------------
+-- Load and migrations (SPEC-04 §10.6)
+---------------------------------------------------------------------------------------------------------------------
+-- The schema of a saved table: an integer >= 0, 0 when absent, nil when damaged.
+local function schemaOf(raw)
+	local v = raw.schema
+	if v == nil then return 0 end
+	if isEpoch(v) then return v end
+	return nil
+end
+
+local function isEmpty(t) return next(t) == nil end
+
+-- The first value a migration lowered (points, peak, oneTime: never lowered, SPEC-04 §10.6 point 6), or nil.
+function Config.Lowered(before, after)
+	if type(before) ~= "table" then return nil end
+	if type(after) ~= "table" then return "the whole table" end
+	for _, field in ipairs({ "points", "peak" }) do
+		local old, new = before[field], after[field]
+		if type(old) == "table" then
+			for k, v in pairs(old) do
+				local w = type(new) == "table" and new[k] or nil
+				if isFinite(v) and not (isFinite(w) and w >= v) then return field .. "." .. tostring(k) end
+			end
+		end
+	end
+	if type(before.oneTime) == "table" then
+		for k in pairs(before.oneTime) do
+			if type(after.oneTime) ~= "table" or after.oneTime[k] == nil then return "oneTime" end
+		end
+	end
+	return nil
+end
+
+-- Runs the steps from + 1 .. target on `db` (a copy). Returns true, or false and the reason.
+local function migrate(scope, db, from, target, now)
+	local steps = Config.migrations[scope] or {}
+	local before = scope == "char" and copy(db) or nil
+	for n = from + 1, target do
+		local step = steps[n]
+		if type(step) ~= "function" then return false, "step " .. n .. " is missing" end
+		local ok, err = pcall(step, db, now)
+		if not ok then return false, "step " .. n .. " failed: " .. tostring(err):sub(1, 100) end
+		db.schema = n
+	end
+	local lowered = before and Config.Lowered(before, db)
+	if lowered then return false, "it lowered " .. lowered end
+	return true
+end
+Config.Migrate = migrate
+
+local function loadScope(scope, now)
+	local var = Config.VARIABLES[scope]
+	local raw = _G[var]
+	local target = Config.SCHEMA
+	Config.readOnly[scope] = nil
+	local work
+
+	if type(raw) ~= "table" then
+		if raw ~= nil then issue(var .. ": not a table (" .. type(raw) .. "), replaced by the defaults") end
+		raw = {}
+		_G[var] = raw
+	end
+	if isEmpty(raw) then   -- a fresh install
+		Config.found[scope] = target
+		raw.schema = target
+		work = raw
+	else
+		local version = schemaOf(raw)
+		if version == nil then
+			issue(var .. ": damaged schema, treated as 0")
+			version = 0
+		elseif raw.schema == nil then
+			issue(var .. ": no schema, treated as 0")
+		end
+		Config.found[scope] = version
+
+		if version > target then
+			-- A newer addon wrote this: read it, never rewrite it. All the work happens on a copy.
+			Config.readOnly[scope] = "NEWER_SCHEMA"
+			issue(("%s: schema %d is newer than %d, read-only"):format(var, version, target))
+			work = copy(raw)
+		elseif version < target then
+			local trial = copy(raw)
+			local ok, why = migrate(scope, trial, version, target, now)
+			if ok then
+				-- every step worked: the result goes back into the same table, which keeps its identity
+				for k in pairs(raw) do raw[k] = nil end
+				for k, v in pairs(trial) do raw[k] = v end
+				work = raw
+				if ns.Log then ns.Log.Info("Config", "%s: migrated from schema %d to %d", var, version, target) end
+			else
+				Config.readOnly[scope] = "MIGRATION_FAILED"
+				issue(var .. ": migration " .. why .. ", read-only")
+				work = copy(raw)
+			end
+		else
+			work = raw
+		end
+	end
+
+	mergeDefaults(work, Config.defaults[scope])
+	Config.Sanitize(scope, work, now)
+	Config.db[scope] = work
+end
+
+-- Loads both variables (ADDON_LOADED). Safe to call again (tests, /reload): a second run finds nothing to change.
+-- Returns true when no problem was found; emits CONFIG_LOADED(readOnly).
+function Config:Load()
+	Config.issues, Config.issueCount = {}, 0
+	Config.warned = nil
+	local now = serverNow()
+	for _, scope in ipairs(Config.SCOPES) do loadScope(scope, now) end
+	Config.loaded = true
+	if ns.Bus then ns.Bus:Emit("CONFIG_LOADED", Config:IsReadOnly()) end
+	return Config.issueCount == 0
+end
+
+-- true when `scope` is read-only; with no scope, when at least one of the two is.
+function Config:IsReadOnly(scope)
+	if scope then return Config.readOnly[scope] ~= nil end
+	return Config.readOnly.account ~= nil or Config.readOnly.char ~= nil
+end
+
+-- The working tables (copies when read-only), nil before Load.
+function Config:Account() return Config.db.account end
+function Config:Char() return Config.db.char end
+
+---------------------------------------------------------------------------------------------------------------------
+-- Get / Set by path: "char.settings.featuredCategory"
+---------------------------------------------------------------------------------------------------------------------
+function Config:Get(path)
+	if type(path) ~= "string" then return nil end
+	local parts = split(path)
+	local node = Config.db[parts[1]]
+	for i = 2, #parts do
+		if type(node) ~= "table" then return nil end
+		node = node[parts[i]]
+	end
+	return node
+end
+
+-- Validated write of a setting: only below "account.settings." or "char.settings.", and only a path with a rule in
+-- Config.rules (each setting brings its own rule with its milestone; M1 has none). The data fields belong to their
+-- modules (Ledger, Boost), which write them directly. Returns true, or false and "BAD_PATH" | "READONLY" | "BAD_VALUE".
+function Config:Set(path, value)
+	if type(path) ~= "string" then return false, "BAD_PATH" end
+	local parts = split(path)
+	local scope = parts[1]
+	if not Config.db[scope] or #parts < 3 or parts[2] ~= "settings" then return false, "BAD_PATH" end
+	local rule = Config.rules[concat(parts, ".")]
+	if not rule then return false, "BAD_PATH" end
+	if Config.readOnly[scope] then return false, "READONLY" end
+	if (ns.Compat and ns.Compat.IsSecret(value)) or violation(rule, value) then return false, "BAD_VALUE" end
+	local parent, leaf = locate(Config.db[scope], parts, 2)
+	if not parent then return false, "BAD_PATH" end
+	if rule.type == "timestamp" and value then value = mathMin(value, serverNow()) end
+	parent[leaf] = value
+	if ns.Bus then ns.Bus:Emit("CONFIG_CHANGED", concat(parts, ".")) end
+	return true
+end
+
+---------------------------------------------------------------------------------------------------------------------
+-- The character key and the account's own characters (SPEC-02 §8.5, SPEC-04 §10.2)
+---------------------------------------------------------------------------------------------------------------------
+-- "Name-NormalizedRealm" (SPEC-02 §6.1), or nil when a part is missing or cannot be a part of a key. The realm loses
+-- its spaces, hyphens and apostrophes, as GetNormalizedRealmName does; the name is taken as it is.
+function Config.CharKey(name, realm)
+	if type(name) ~= "string" or type(realm) ~= "string" then return nil end
+	if ns.Compat and (ns.Compat.IsSecret(name) or ns.Compat.IsSecret(realm)) then return nil end
+	realm = realm:gsub("[%s%-']", "")
+	if name == "" or realm == "" or name:find("[%s%-]") then return nil end
+	local key = name .. "-" .. realm
+	if #key > 64 then return nil end
+	return key
+end
+
+-- The key of the character playing: what the client says at login, else the one saved in the CharDB (the realm
+-- name may be missing on Forever 🔍), else nil.
+function Config:MyCharKey()
+	if Config.myKey then return Config.myKey end
+	local Player = ns.Compat and ns.Compat.Player
+	local key = Player and Config.CharKey(Player.Name(), Player.Realm())
+	if key then return key end
+	local char = Config.db.char
+	return char and char.charKey or nil
+end
+
+-- PLAYER_LOGIN: writes the character's entry in myChars (guid, firstSeen once, lastSeen) and the CharDB's charKey, guid
+-- and createdAt (once). A rename keeps the old entry, marked renamedTo: found by the GUID, or by the charKey the CharDB
+-- had. Returns true, or false and "NOT_LOADED" | "NO_CHARKEY". In read-only mode it writes the working copies only,
+-- so the anti-alt rule still knows this character during the session.
+function Config:RegisterCharacter(now)
+	local account, char = Config.db.account, Config.db.char
+	if not account or not char then return false, "NOT_LOADED" end
+	now = isEpoch(now) and now or serverNow()
+	Config.myKey = nil
+	local key = Config:MyCharKey()
+	if not key then
+		issue("character key unknown at login: myChars not updated")
+		return false, "NO_CHARKEY"
+	end
+	local Player = ns.Compat and ns.Compat.Player
+	local guid = Player and Player.GUID() or nil
+	if type(guid) ~= "string" or #guid > 64 then guid = nil end
+	if guid then char.guid = guid end
+	guid = char.guid
+
+	local myChars = account.myChars
+	local function renamed(oldKey)
+		local old = myChars[oldKey]
+		if oldKey ~= key and type(old) == "table" and old.renamedTo == nil then old.renamedTo = key end
+	end
+	if char.charKey and char.charKey ~= key then renamed(char.charKey) end
+	if guid then
+		for otherKey, entry in pairs(myChars) do
+			if type(entry) == "table" and entry.guid == guid then renamed(otherKey) end
+		end
+	end
+
+	local entry = myChars[key]
+	if type(entry) ~= "table" then
+		entry = { firstSeen = now, publicAlt = false }
+		myChars[key] = entry
+	end
+	if guid and entry.guid ~= guid then
+		entry.renamedTo = nil   -- a new character took a name this account used before
+		entry.guid = guid
+	end
+	if not isEpoch(entry.firstSeen) or entry.firstSeen == 0 then entry.firstSeen = now end
+	entry.lastSeen = now
+	if type(entry.publicAlt) ~= "boolean" then entry.publicAlt = false end
+
+	char.charKey = key
+	if not isEpoch(char.createdAt) then char.createdAt = now end
+	Config.myKey = key
+	return true
+end
+
+-- The anti-alt rule (SPEC-02 §8.5): true when `x`, a charKey or a GUID, is one of this account's characters, renamed
+-- ones included.
+function Config:IsMyChar(x)
+	if type(x) ~= "string" or x == "" then return false end
+	if ns.Compat and ns.Compat.IsSecret(x) then return false end
+	local account = Config.db.account
+	local myChars = account and account.myChars
+	if type(myChars) ~= "table" then return false end
+	if type(myChars[x]) == "table" then return true end
+	for _, entry in pairs(myChars) do
+		if type(entry) == "table" and entry.guid == x then return true end
+	end
+	return false
+end
+
+-- Once per session, at login: the read-only warning (SPEC-04 §10.6 point 5).
+function Config:WarnReadOnly()
+	if Config.warned or not Config:IsReadOnly() then return false end
+	Config.warned = true
+	if ns.addon and L()["WARN_READ_ONLY"] then ns.addon:Print(L()["WARN_READ_ONLY"]) end
+	return true
+end
+
+---------------------------------------------------------------------------------------------------------------------
+-- Sizes (/azp stats, /azp debug) and the debug report
+---------------------------------------------------------------------------------------------------------------------
+-- An estimate of the bytes a value takes in the saved file: keys, values and punctuation, as the client writes it.
+function Config.EstimateSize(value, seen)
+	local t = type(value)
+	if t == "string" then return #value + 2 end
+	if t == "number" then return 8 end
+	if t == "boolean" then return 5 end
+	if t ~= "table" then return 0 end
+	seen = seen or {}
+	if seen[value] then return 0 end
+	seen[value] = true
+	local total = 2
+	for k, v in pairs(value) do
+		total = total + Config.EstimateSize(k, seen) + Config.EstimateSize(v, seen) + 4
+	end
+	return total
+end
+
+local function count(t)
+	local n = 0
+	if type(t) == "table" then for _ in pairs(t) do n = n + 1 end end
+	return n
+end
+
+-- English lines without player names: schemas, read-only state, sizes, counts and the issues.
+function Config:DebugLines()
+	local lines = {}
+	for _, scope in ipairs(Config.SCOPES) do
+		local db = Config.db[scope]
+		local why = Config.readOnly[scope]
+		lines[#lines + 1] = ("%s: schema found %s, current %d, about %.1f KB%s"):format(Config.VARIABLES[scope],
+			tostring(Config.found[scope]), Config.SCHEMA, (db and Config.EstimateSize(db) or 0) / 1024,
+			why and (" - READ-ONLY (" .. (why == "NEWER_SCHEMA" and "newer schema" or "migration failed")
+				.. "), never rewritten") or "")
+	end
+	local account, char = Config.db.account or {}, Config.db.char or {}
+	local renamed = 0
+	for _, entry in pairs(account.myChars or {}) do
+		if type(entry) == "table" and entry.renamedTo then renamed = renamed + 1 end
+	end
+	lines[#lines + 1] = ("Own characters: %d (%d renamed); this one %s"):format(count(account.myChars), renamed,
+		Config.myKey and "registered" or "not registered")
+	lines[#lines + 1] = ("Character: %d event(s), %d aggregate(s), %d one-time key(s), %d set aside"):format(
+		count(char.ledger), count(char.compact), count(char.oneTime), count(char.bad))
+	lines[#lines + 1] = ("Development build: %s"):format(Config.DEV and "yes" or "no")
+	lines[#lines + 1] = Config.issueCount == 0 and "Saved data: no problems" or
+		("Saved data: %d problem(s) fixed or noted:"):format(Config.issueCount)
+	for i, text in ipairs(Config.issues) do
+		if i > 15 then lines[#lines + 1] = "  ..." break end
+		lines[#lines + 1] = "  " .. text
+	end
+	return lines
+end
+
+ns.OnEnable(function() Config:WarnReadOnly() end)
+
+if ns.addon and ns.addon.AddDebugSection then
+	ns.addon:AddDebugSection("Saved data", function() return Config:DebugLines() end)
+end

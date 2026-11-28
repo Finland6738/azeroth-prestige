@@ -370,17 +370,23 @@ Config.DEV                                  -- true in un checkout, false nei pa
 Config.defaults, Config.migrations          -- SPEC-04 §10.1, §10.2, §10.6
 Config:Load() -> ok                         -- ADDON_LOADED: entrambe le variabili; emette CONFIG_LOADED(readOnly)
 Config:IsReadOnly(scope) -> bool            -- "account", "char", o nil = almeno una delle due
+Config.readOnly[scope]                      -- nil, "NEWER_SCHEMA" o "MIGRATION_FAILED"; Config.found[scope] = lo schema trovato
 Config:Account()   Config:Char()            -- le tabelle di lavoro (copie, se in sola lettura)
 Config:Get(path)                            -- "char.settings.featuredCategory"
 Config:Set(path, value) -> ok, reason       -- emette CONFIG_CHANGED(path); "READONLY", "BAD_PATH", "BAD_VALUE"
 Config.CharKey(name, realm) -> "Nome-Realm" | nil
-Config:MyCharKey()
-Config:RegisterCharacter(now)               -- PLAYER_LOGIN: myChars, guid, firstSeen/lastSeen, charKey e createdAt del CharDB
+Config:MyCharKey()                          -- quella del client, altrimenti quella salvata nel CharDB, altrimenti nil 🔍
+Config:RegisterCharacter(now) -> ok, reason -- PLAYER_LOGIN: myChars, guid, firstSeen/lastSeen, charKey e createdAt del CharDB;
+                                            -- "NOT_LOADED", "NO_CHARKEY"
 Config:IsMyChar(charKeyOrGuid) -> bool      -- regola anti-alt (§8.5)
-Config.issues                               -- i problemi trovati al caricamento (inglese, senza nomi)
+Config:WarnReadOnly() -> bool               -- WARN_READ_ONLY una volta per sessione (al login, con ns.OnEnable)
+Config.ValidateEvent(ev) -> ok, reason      -- un evento di SPEC-04 §10.4: "NOT_TABLE", "BAD_ID", "BAD_RULE", "BAD_TIME", …
+Config.issues, Config.issueCount            -- i problemi trovati al caricamento (inglese, senza nomi; i primi 50, e il totale)
 Config.EstimateSize(value) -> byte          -- stima delle dimensioni salvate (/azp stats, /azp debug)
 Config:DebugLines()
 ```
+
+`Config:Set` scrive solo le impostazioni (`account.settings.*`, `char.settings.*`) che hanno una regola in `Config.rules`: ogni impostazione porta la sua regola con la sua milestone, e M1 non ne ha. I campi di dati appartengono ai loro moduli (`Ledger`, `Boost`), che li scrivono direttamente. `Init` chiama `Config:RegisterCharacter(Compat.Time.Server())` al `PLAYER_LOGIN`, dopo il controllo Forever e prima delle funzioni di avvio. Nelle build di sviluppo (`Config.DEV`, anche nei test offline, che caricano il checkout) il log va anche in chat (§9.7.3).
 
 #### 9.7.9 `Data/Ladder.lua` (M1.6)
 

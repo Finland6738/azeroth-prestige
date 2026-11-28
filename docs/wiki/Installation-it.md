@@ -23,6 +23,8 @@ Le librerie che servono sono dentro lo zip. Non è richiesto nessun altro addon.
 
 ## Aggiornare e rimuovere
 
-Per aggiornare, sostituisci la cartella `AzerothPrestige` con quella nuova. Per rimuovere l'addon, cancella quella cartella. I dati salvati stanno a parte, nella cartella `WTF` del gioco.
+Per aggiornare, sostituisci la cartella `AzerothPrestige` con quella nuova. Per rimuovere l'addon, cancella quella cartella. I dati salvati stanno a parte, nella cartella `WTF` del gioco: i dati dell'account (i tuoi personaggi, le impostazioni) sono condivisi da tutti i personaggi dell'account, e ogni personaggio ha i suoi punti e la sua cronologia. Un aggiornamento converte da solo i dati salvati quando il loro formato cambia.
+
+Se torni a una versione più vecchia dopo che una più nuova ha salvato i tuoi dati, la versione vecchia non li capisce e non li tocca: mostra i tuoi punti ma non cambia e non salva nulla, e lo dice una volta in chat ("I tuoi dati salvati vengono da una versione più nuova di Azeroth Prestige…"). Reinstalla la versione più nuova per andare avanti.
 
 [[Torna alla pagina iniziale|Home-it]]

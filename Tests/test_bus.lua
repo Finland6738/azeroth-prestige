@@ -241,6 +241,7 @@ describe("the log", function()
 	end)
 
 	it("echoes to the chat only when asked (by default in development builds)", function()
+		NS.Config.DEV = false
 		Mock.ClearOutput()
 		NS.Log.Info("Test", "quiet")
 		eq(#Mock.output, 0)
@@ -248,7 +249,7 @@ describe("the log", function()
 		NS.Log.Info("Test", "loud")
 		contains(Mock.PlainOutput()[1], "INFO Test: loud")
 		NS.Log.echo = nil
-		NS.Config = { DEV = true }
+		NS.Config.DEV = true
 		NS.Log.Warn("Test", "dev")
 		eq(#Mock.output, 2)
 		NS.Log.echo = false

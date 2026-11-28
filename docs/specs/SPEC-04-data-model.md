@@ -40,17 +40,17 @@ AzerothPrestigeCharDB = {
 | Campo | Tipo | Regola |
 | --- | --- | --- |
 | `schema` | intero | `Config.SCHEMA` (§10.6) |
-| `charKey` | stringa | Se al login cambia (rename 🔍), il nuovo valore sostituisce il vecchio e `myChars` tiene entrambi (§10.2) |
+| `charKey` | stringa | Se al login cambia (rename 🔍), il nuovo valore sostituisce il vecchio e `myChars` tiene entrambi (§10.2). Se il client non dà il realm 🔍, `Config:MyCharKey()` usa quello salvato qui; senza nessuno dei due `RegisterCharacter` non registra nulla (`"NO_CHARKEY"`, un problema in `Config.issues`) |
 | `guid` | stringa o nil | Aggiornato a ogni login in cui è leggibile |
 | `createdAt` | intero | Scritto una volta sola; serve ai controlli di plausibilità (§11.5) |
 | `rv` | intero | `Ruleset.Current()` al momento dell'ultimo evento |
-| `points` | 8 interi | Ricalcolabili dal ledger (§10.6): un ricalcolo non li abbassa mai |
-| `peak` | 9 step | Lo step più alto mai raggiunto per categoria e per il Global (§6.5). Lo stato apex è a parte (M6) |
+| `points` | 8 interi | Ricalcolabili dal ledger (§10.6): un ricalcolo non li abbassa mai. Un numero con decimali o negativo si arrotonda per difetto e si porta a ≥ 0; un valore non numerico torna a 0 |
+| `peak` | 9 step | Lo step più alto mai raggiunto per categoria e per il Global (§6.5). Lo stato apex è a parte (M6). Un numero fuori da 1..88 si riporta nell'intervallo, un valore non numerico torna a 1 |
 | `ledger` | lista di eventi | §10.4 |
-| `compact` | mappa | `n` eventi, `pp` totali, `pv` = PP con `tl ≥ 2` (per il `vr`, §11.4), `t1`/`t2` = primo e ultimo evento |
-| `oneTime` | mappa | Chiave `ruleId:soggetto` (§10.5) → `t`. Una chiave consumata non si libera mai (anche se annullata per boost, Q13) |
-| `boost` | tabella | `spans` più vecchi di 24 h si tolgono al login; `quests` si tolgono al turn-in o all'abbandono; `reps` allo standing successivo |
-| `bad` | lista | Una voce che non supera la validazione (manca `id`, `r` o `t`, tipi sbagliati) viene spostata qui con il motivo; resta per il debug |
+| `compact` | mappa | `n` eventi, `pp` totali, `pv` = PP con `tl ≥ 2` (per il `vr`, §11.4), `t1`/`t2` = primo e ultimo evento. Un aggregato con chiave non stringa o campi non numerici va in `bad` (`"BAD_AGGREGATE"`) |
+| `oneTime` | mappa | Chiave `ruleId:soggetto` (§10.5) → `t`. Una chiave consumata non si libera mai (anche se annullata per boost, Q13): un `t` non valido diventa `0` e la chiave resta consumata; una chiave non stringa va in `bad` |
+| `boost` | tabella | `spans` più vecchi di 24 h si tolgono al login; `quests` si tolgono al turn-in o all'abbandono; `reps` allo standing successivo. Config controlla solo che le tre tabelle esistano; le voci le controlla `Boost` (M1.9) |
+| `bad` | lista | Voce `{ why, at, from, e }`: il motivo (`"BAD_ID"`, `"BAD_RULE"`, `"BAD_TIME"`, … di `Config.ValidateEvent`, `"BAD_INDEX"` per una voce fuori dalla lista, `"NOT_TABLE"` per una tabella di dati di tipo sbagliato), il momento, da dove viene (`"ledger"`, `"oneTime"`, `"compact"`, `"char.ledger"`, …) e il valore com'era. Resta per il debug; oltre 100 voci si scarta la più vecchia |
 | `settings` | tabella | Vuota in M1 |
 
 Nomi riservati (aggiunti dalla loro milestone con un default): `apexReigns` (M6, la forma di §6.5), `celebrationQueue` (M3, §15), `profileVersion` (M4, intero monotono), `hc` (M5, §13.5), `settings.featuredCategory` e `settings.hideMyBadge` (M3/M4).
@@ -70,7 +70,8 @@ AzerothPrestigeDB = {
 }
 ```
 
-- `Config:RegisterCharacter(now)` aggiorna la voce del personaggio a ogni login. Se il GUID è già registrato con un'altra chiave, la voce vecchia riceve `renamedTo` e resta: un rename non apre un buco nella regola anti-alt.
+- `Config:RegisterCharacter(now)` aggiorna la voce del personaggio a ogni login (`firstSeen` una volta sola, `lastSeen` ogni volta). Se il GUID è già registrato con un'altra chiave, o il `charKey` del CharDB era un altro, la voce vecchia riceve `renamedTo` e resta: un rename non apre un buco nella regola anti-alt. Le SavedVariables per personaggio seguono il nome, quindi dopo un rename il CharDB è nuovo e il collegamento lo dà il GUID 🔍. Se un nuovo personaggio prende un nome già usato dall'account, con un altro GUID, la voce torna sua (nuovo `guid`, niente `renamedTo`).
+- Una voce di `myChars` con chiave stringa non si cancella mai: i campi di tipo sbagliato tornano al default (`firstSeen`/`lastSeen` a `0` se non validi, `publicAlt` a falso). Una chiave che non è una stringa non può essere un personaggio e si toglie, con un problema.
 - `Config:IsMyChar(x)` accetta un `charKey` o un GUID e controlla tutte le voci, anche quelle rinominate.
 - `publicAlt` è falso di default; lo usa il collegamento pubblico degli alt (§6.1, M4).
 
@@ -175,14 +176,15 @@ id     = Hash.Short(charKey .. "\31" .. ruleId .. "\31" .. k .. "\31" .. bucket,
 2. `Config.migrations[scope][n]` (`scope` = `"account"` o `"char"`) porta una tabella dallo schema `n − 1` allo schema `n`. È una funzione **pura** (niente API di WoW, niente altri moduli, il tempo solo come argomento) e **idempotente**.
 3. `Config:Load()` carica prima l'account e poi il personaggio. Per ciascuno:
    - variabile assente o tabella vuota → installazione nuova: i default dello schema corrente, senza problemi registrati;
+   - variabile che non è una tabella → sostituita dai default, con un problema (non c'è nulla da leggere);
    - `schema` assente in una tabella non vuota → schema 0, con un problema in `Config.issues`;
    - `schema` danneggiato (non intero, negativo) → schema 0, con un problema;
-   - `schema` < `Config.SCHEMA` → i passi `schema + 1 … SCHEMA` girano su una **copia**; se tutti riescono, il contenuto della copia sostituisce quello originale **nella stessa tabella** (le SavedVariables tengono la loro identità); se un passo fallisce, l'originale resta intatto e l'addon va in **sola lettura** su quella variabile;
-   - `schema` > `Config.SCHEMA` (dati scritti da una versione più nuova) → **sola lettura**: si lavora su una copia, l'originale non viene mai riscritto.
+   - `schema` < `Config.SCHEMA` → i passi `schema + 1 … SCHEMA` girano su una **copia**; se tutti riescono, il contenuto della copia sostituisce quello originale **nella stessa tabella** (le SavedVariables tengono la loro identità); se un passo manca, solleva un errore o abbassa `points`, `peak` o `oneTime` (punto 6, controllato da `Config.Lowered`), l'originale resta intatto e l'addon va in **sola lettura** su quella variabile (`Config.readOnly[scope] = "MIGRATION_FAILED"`);
+   - `schema` > `Config.SCHEMA` (dati scritti da una versione più nuova) → **sola lettura** (`"NEWER_SCHEMA"`): si lavora su una copia, l'originale non viene mai riscritto. Le due variabili sono indipendenti: un CharDB più nuovo lascia scrivibile l'account, e viceversa.
 4. Dopo le migrazioni: i default mancanti si aggiungono senza sovrascrivere nulla; i valori di tipo sbagliato tornano al default e finiscono in `Config.issues`; gli eventi del ledger non validi vanno in `bad` (§10.1). Nulla viene cancellato.
-5. In sola lettura `Config:Set`, `Ledger:Record` e `Ledger:Append` rispondono `"READONLY"`; i punti si mostrano ma non cambiano; `WARN_READ_ONLY` lo dice al giocatore una volta per sessione e `/azp debug` dice quale variabile e perché.
+5. In sola lettura `Config:Set`, `Ledger:Record` e `Ledger:Append` rispondono `"READONLY"`; i punti si mostrano ma non cambiano; `WARN_READ_ONLY` lo dice al giocatore una volta per sessione, al login (`Config:WarnReadOnly`), e `/azp debug` dice quale variabile e perché. `RegisterCharacter` scrive solo nella copia: per la sessione la regola anti-alt conosce comunque il personaggio.
 6. Una migrazione **non abbassa mai** `points`, `peak`, `oneTime`, `apexReigns` né i regni dell'albo ([ADR 0003](../adr/0003-points-recomputed-from-events.md), [ADR 0006](../adr/0006-embedded-ace3-savedvariables-and-schema-versions.md)). Dopo il caricamento `Ledger:Recompute()` ricalcola i punti; se una categoria risultasse più bassa del valore salvato, il valore salvato resta, il fatto va nel log e in `/azp debug` (è un difetto da correggere con un nuovo ruleset, mai togliendo punti). L'unica eccezione è `/azp sim clear` nelle build di sviluppo (Q22).
-7. **Quando serve un nuovo schema**: aggiungere un campo con un default **non** richiede una migrazione; cambiare il significato o la forma di un campo esistente, spostare o rinominare dati sì. Ogni nuovo schema aggiunge il suo passo, una fixture `Tests/fixtures/<scope>_schema_<n−1>.lua` e un caso in `Tests/test_config.lua`, e aggiorna questa sezione e il CHANGELOG.
+7. **Quando serve un nuovo schema**: aggiungere un campo con un default **non** richiede una migrazione; cambiare il significato o la forma di un campo esistente, spostare o rinominare dati sì. Ogni nuovo schema aggiunge il suo passo, una fixture `Tests/fixtures/<scope>_schema_<n−1>.lua` (una tabella dopo `return`, letta dai test con `T.fixture(nome)`) e un caso in `Tests/test_config.lua`, e aggiorna questa sezione e il CHANGELOG. Lo schema 1 ha le fixture `account_schema_0.lua` e `char_schema_0.lua`.
 8. Il passo `0 → 1` non trasforma nulla: i dati senza schema passano dalla validazione del punto 4.
 
 | Schema | Step | Account | Personaggio |

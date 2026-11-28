@@ -29,6 +29,7 @@ describe("loading", function()
 			"AzerothPrestige/Core/Compat.lua",
 			"AzerothPrestige/Core/Scheduler.lua",
 			"AzerothPrestige/Core/Restrictions.lua",
+			"AzerothPrestige/Core/Config.lua",
 		}
 		local last = 0
 		for _, name in ipairs(files) do
@@ -45,12 +46,12 @@ describe("loading", function()
 		truthy(addon:IsEnabled(), "enabled after PLAYER_LOGIN")
 	end)
 
-	it("creates no global of its own (SPEC-01 §9.7)", function()
+	it("creates no global of its own but the two SavedVariables (SPEC-01 §9.7)", function()
 		local own = {}
 		for _, name in ipairs(Mock.NewGlobals()) do
 			if not name:find("^SLASH_ACECONSOLE_") then own[#own + 1] = name end
 		end
-		deepEq(own, {})
+		deepEq(own, { "AzerothPrestigeCharDB", "AzerothPrestigeDB" }, "a fresh install creates both")
 		isNil(AzerothPrestige)
 	end)
 
@@ -191,6 +192,7 @@ describe("slash commands", function()
 
 	it("hides and refuses development commands outside development builds", function()
 		local ran = 0
+		NS.Config.DEV = false   -- what the packager makes of Core/Config.lua in a release
 		NS.addon:RegisterCommand("secretly", function() ran = ran + 1 end, "HELP_HELP", { dev = true })
 		Mock.Slash("/azp help")
 		falsy(output():find("/azp secretly", 1, true))
@@ -202,7 +204,7 @@ describe("slash commands", function()
 
 	it("lists and runs them in a development build", function()
 		local ran = 0
-		NS.Config = { DEV = true }
+		eq(NS.Config.DEV, true, "a checkout is a development build")
 		NS.addon:RegisterCommand("secretly", function() ran = ran + 1 end, "HELP_HELP", { dev = true })
 		Mock.Slash("/azp help")
 		contains(output(), "/azp secretly - show this list")
@@ -286,12 +288,13 @@ describe("/reload", function()
 		eq(#Mock.errors, 0)
 	end)
 
-	it("forgets a variable that was nil at logout", function()
+	it("forgets a variable that was nil at logout: the next load is a fresh install", function()
 		AzerothPrestigeDB = { x = 1 }
 		Mock.Reload()
 		AzerothPrestigeDB = nil
 		Mock.Reload()
-		isNil(AzerothPrestigeDB)
+		isNil(AzerothPrestigeDB.x)
+		eq(AzerothPrestigeDB.schema, 1)
 	end)
 
 	it("keeps the world: clock, player and group", function()
@@ -343,7 +346,8 @@ describe("/reload", function()
 		AzerothPrestigeCharDB = { owner = "Testchar" }
 		Mock.Relog(3600, function() Mock.player.name = "Altchar" end)
 		eq(AzerothPrestigeDB.shared, 1)
-		isNil(AzerothPrestigeCharDB)
+		isNil(AzerothPrestigeCharDB.owner, "a fresh per-character variable")
+		eq(AzerothPrestigeCharDB.charKey, "Altchar-TestRealm")
 		AzerothPrestigeCharDB = { owner = "Altchar" }
 		AzerothPrestigeDB.shared = 2
 		local now = GetServerTime()
@@ -355,9 +359,10 @@ describe("/reload", function()
 
 	it("a test can put saved data on disk before the addon loads", function()
 		T.boot(function(M)
-			M.SetSavedVariables{ AzerothPrestigeDB = { schema = 0 }, AzerothPrestigeCharDB = { schema = 99 } }
+			M.SetSavedVariables{ AzerothPrestigeDB = { schema = 1, settings = { kept = true } },
+				AzerothPrestigeCharDB = { schema = 99 } }
 		end)
-		eq(AzerothPrestigeDB.schema, 0)
+		eq(AzerothPrestigeDB.settings.kept, true)
 		eq(AzerothPrestigeCharDB.schema, 99)
 		contains(raises(function() Mock.SetSavedVariables{ OtherDB = {} } end), "does not declare")
 	end)

@@ -296,6 +296,19 @@ T.apiDump = cfg.apiNames
 -- checks it and logs that it was skipped otherwise.
 T.long = cfg.long == true
 
+-- A saved table of Tests/fixtures/<name>.lua (SPEC-04 §10.6 point 7: the data of an older schema), a fresh copy at
+-- every call. The file is a plain table literal after `return`, evaluated with no globals at all.
+T.fixture = function(name)
+	if type(name) ~= "string" or not name:find("^[%w_]+$") then error("T.fixture: bad name " .. tostring(name), 2) end
+	local path = cfg.fixturesDir .. "/" .. name .. ".lua"
+	local ok, source = pcall(readSource, path)
+	if not ok then error("T.fixture: cannot read Tests/fixtures/" .. name .. ".lua", 2) end
+	local chunk, err = loadstring(source, "@Tests/fixtures/" .. name .. ".lua")
+	if not chunk then error(err, 2) end
+	setfenv(chunk, {})
+	return chunk()
+end
+
 local currentSetups = {}
 T.log = function(...)
 	local parts = { ... }

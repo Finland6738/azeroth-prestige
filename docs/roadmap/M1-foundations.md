@@ -84,11 +84,12 @@
 - Spec: SPEC-04 §10.1-§10.2, ADR 0006, SPEC-02 §8.5 (`myChars`)
 - Scope: `Core/Config.lua`: defaults, schema 1 of both variables, the migration runner, read-only mode for a newer schema, `charKey` (`Name-NormalizedRealm`) and GUID, registration in `myChars` at login.
 - Done when:
-  - [ ] A fresh install, a `/reload`, an older schema (fake 0) and a newer schema (fake 99, read-only) behave as specified.
-  - [ ] `myChars` lists every character of the account that logged in.
+  - [x] A fresh install, a `/reload`, an older schema (fake 0) and a newer schema (fake 99, read-only) behave as specified.
+  - [x] `myChars` lists every character of the account that logged in.
+  - *Done:* `Core/Config.lua`, adapted from Accord: the defaults and validation of schema 1 (broken ledger events, aggregates and one-time keys set aside in `bad`, never deleted), the migration runner on a copy (a step that fails, is missing or lowers points, peaks or one-time keys leaves the data intact and read-only), read-only mode for a newer schema, `Config.CharKey`, `RegisterCharacter` at login with renames kept through the GUID, `IsMyChar`, `Set` for settings with a rule, `WARN_READ_ONLY` once per session and the `--@debug@` `Config.DEV`. Fixtures of schema 0 in `Tests/fixtures/`, read with the new `T.fixture`. The tests now run as a development build. Nothing was loaded in the real client.
 - Tests: `test_config.lua` with the `/reload` simulation.
 - Docs: SPEC-04, CHANGELOG.
-- Real client: account-wide variables shared by characters of the same account.
+- Real client: account-wide variables shared by characters of the same account; the realm name on Forever (the character key); the per-character data after a rename (in the M1 checklist).
 
 ### M1.6 — Ladder and Scoring
 - Branch: `step/m1-6-ladder-scoring`

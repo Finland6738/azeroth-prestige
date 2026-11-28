@@ -125,6 +125,11 @@ function addon:OnEnable()   -- PLAYER_LOGIN
 		self.warnedNotForever = true
 		self:Print(L["WARN_NOT_FOREVER"])
 	end
+	-- The character enters myChars before any module starts (SPEC-01 §9.7, life cycle point 2).
+	if ns.Config and ns.Config.RegisterCharacter and ns.Compat then
+		local ok, err = pcall(ns.Config.RegisterCharacter, ns.Config, ns.Compat.Time.Server())
+		if not ok and geterrorhandler then geterrorhandler()(err) end
+	end
 	for _, start in ipairs(ns.onEnable or {}) do
 		local ok, err = pcall(start)
 		if not ok and geterrorhandler then geterrorhandler()(err) end

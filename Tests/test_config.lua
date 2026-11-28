@@ -1,0 +1,579 @@
+-- Core/Config.lua (M1.5): the two SavedVariables, schema 1, defaults, validation, migrations, read-only mode, the
+-- character key and myChars (SPEC-01 §9.7.8, SPEC-04 §10.1, §10.2, §10.6, SPEC-02 §8.5). New in Azeroth Prestige; the
+-- cases follow Azeroth Accord's Tests/test_config.lua (same owner, GPL-3.0, ADR 0013).
+-- Saved data goes on the fake disk in before_boot (Mock.SetSavedVariables): the harness restores it before
+-- ADDON_LOADED, as the client does. Mock.Reload() is a /reload, Mock.Relog() a logout and a login.
+local KEY, GUID = "Testchar-TestRealm", "Player-1-0000A001"
+
+local function C() return NS.Config end
+local function issuesText() return table.concat(C().issues, "\n") end
+local function output() return table.concat(Mock.PlainOutput(), "\n") end
+
+-- Load again with a listener of CONFIG_LOADED; returns Load's result and the readOnly argument of the event.
+local function reload()
+	local seen
+	local fn = function(readOnly) seen = readOnly end
+	NS.Bus:On("CONFIG_LOADED", fn)
+	local ok = C():Load()
+	NS.Bus:Off("CONFIG_LOADED", fn)
+	return ok, seen
+end
+
+describe("a fresh install", function()
+	it("creates both variables with schema 1 and every default, without problems", function()
+		eq(AzerothPrestigeDB.schema, 1)
+		eq(AzerothPrestigeCharDB.schema, 1)
+		eq(C().SCHEMA, 1)
+		eq(C().issueCount, 0)
+		deepEq(C().issues, {})
+		falsy(C():IsReadOnly())
+		deepEq(AzerothPrestigeDB.settings, {})
+		local char = AzerothPrestigeCharDB
+		eq(char.rv, 1)
+		deepEq(char.points, { VAN = 0, DEL = 0, PAT = 0, ADV = 0, DIP = 0, ART = 0, MER = 0, STE = 0 })
+		deepEq(char.peak, { VAN = 1, DEL = 1, PAT = 1, ADV = 1, DIP = 1, ART = 1, MER = 1, STE = 1, GP = 1 })
+		deepEq(char.ledger, {})
+		deepEq(char.compact, {})
+		deepEq(char.oneTime, {})
+		deepEq(char.boost, { spans = {}, quests = {}, reps = {} })
+		deepEq(char.bad, {})
+		deepEq(char.settings, {})
+	end)
+
+	it("works on the saved tables themselves, and the defaults are copies", function()
+		eq(C():Account(), AzerothPrestigeDB)
+		eq(C():Char(), AzerothPrestigeCharDB)
+		ne(AzerothPrestigeCharDB.points, C().defaults.char.points)
+		AzerothPrestigeCharDB.points.DEL = 5
+		eq(C().defaults.char.points.DEL, 0)
+	end)
+
+	it("registers the character at login: charKey, GUID, createdAt and the myChars entry", function()
+		local now = GetServerTime()
+		eq(AzerothPrestigeCharDB.charKey, KEY)
+		eq(AzerothPrestigeCharDB.guid, GUID)
+		eq(AzerothPrestigeCharDB.createdAt, now)
+		deepEq(AzerothPrestigeDB.myChars, { [KEY] = { guid = GUID, firstSeen = now, lastSeen = now, publicAlt = false } })
+		eq(C():MyCharKey(), KEY)
+	end)
+
+	it("stays quiet: nothing printed, nothing logged above debug", function()
+		eq(#Mock.output, 0)
+		eq(NS.Log.Counts().warn, 0)
+		eq(NS.Log.Counts().error, 0)
+	end)
+
+	it("emits CONFIG_LOADED(false), and a second Load changes nothing", function()
+		local ok, readOnly = reload()
+		truthy(ok)
+		eq(readOnly, false)
+		eq(C().issueCount, 0)
+		eq(C():Account(), AzerothPrestigeDB)
+	end)
+
+	it("treats an empty table like a missing one", function()
+		T.boot(function(M) M.SetSavedVariables{ AzerothPrestigeDB = {}, AzerothPrestigeCharDB = {} } end)
+		eq(C().issueCount, 0)
+		eq(AzerothPrestigeDB.schema, 1)
+		eq(AzerothPrestigeCharDB.schema, 1)
+	end)
+
+	it("replaces a variable that is not a table, with a problem noted", function()
+		T.boot(function(M) M.SetSavedVariables{ AzerothPrestigeDB = "garbage", AzerothPrestigeCharDB = 7 } end)
+		eq(type(AzerothPrestigeDB), "table")
+		eq(AzerothPrestigeCharDB.schema, 1)
+		contains(issuesText(), "AzerothPrestigeDB: not a table (string), replaced by the defaults")
+		contains(issuesText(), "AzerothPrestigeCharDB: not a table (number), replaced by the defaults")
+		falsy(C():IsReadOnly())
+	end)
+end)
+
+describe("/reload", function()
+	it("keeps what the session wrote and finds nothing to fix", function()
+		local ev = { id = "9f3a0c1d2b4e5f60", t = GetServerTime(), r = "DEL_BOSS", k = "enc:1234", pp = 55, rv = 1, tl = 1 }
+		AzerothPrestigeCharDB.ledger[1] = ev
+		AzerothPrestigeCharDB.points.DEL = 55
+		AzerothPrestigeCharDB.oneTime["PAT_FLIGHT:node:23"] = GetServerTime()
+		Mock.Reload()
+		eq(C().issueCount, 0)
+		deepEq(AzerothPrestigeCharDB.ledger, { ev })
+		eq(AzerothPrestigeCharDB.points.DEL, 55)
+		notNil(AzerothPrestigeCharDB.oneTime["PAT_FLIGHT:node:23"])
+		eq(C():Char(), AzerothPrestigeCharDB)
+	end)
+
+	it("is idempotent: a second /reload saves exactly the same text", function()
+		Mock.Reload()
+		local first = Mock.savedText
+		Mock.Reload()
+		deepEq(Mock.savedText, first)
+	end)
+
+	it("keeps createdAt and firstSeen, and moves lastSeen", function()
+		local start = GetServerTime()
+		Mock.Advance(120)
+		local later = GetServerTime()
+		truthy(later > start)
+		Mock.Reload()
+		eq(AzerothPrestigeCharDB.createdAt, start)
+		eq(AzerothPrestigeDB.myChars[KEY].firstSeen, start)
+		eq(AzerothPrestigeDB.myChars[KEY].lastSeen, later)
+	end)
+end)
+
+describe("an older schema (fake 0, Tests/fixtures/*_schema_0.lua)", function()
+	before_boot(function(M)
+		M.SetSavedVariables{ AzerothPrestigeDB = T.fixture("account_schema_0"),
+			AzerothPrestigeCharDB = T.fixture("char_schema_0") }
+	end)
+
+	it("migrates both variables to schema 1 in the same tables, not read-only", function()
+		eq(AzerothPrestigeDB.schema, 1)
+		eq(AzerothPrestigeCharDB.schema, 1)
+		eq(C().found.account, 0)
+		eq(C().found.char, 0)
+		falsy(C():IsReadOnly())
+		eq(C():Account(), AzerothPrestigeDB)
+		eq(C():Char(), AzerothPrestigeCharDB)
+		contains(issuesText(), "AzerothPrestigeDB: no schema, treated as 0")
+		contains(issuesText(), "AzerothPrestigeCharDB: no schema, treated as 0")
+	end)
+
+	it("keeps every value: points, peaks, settings, the characters already known", function()
+		local char = AzerothPrestigeCharDB
+		deepEq(char.points, { VAN = 0, DEL = 120, PAT = 15, ADV = 40, DIP = 0, ART = 0, MER = 0, STE = 0 })
+		eq(char.peak.DEL, 3)
+		eq(char.peak.GP, 2)
+		eq(char.createdAt, 1764000000, "createdAt is never changed")
+		eq(AzerothPrestigeDB.settings.kept, "yes")
+		notNil(AzerothPrestigeDB.myChars["Oldmain-TestRealm"])
+		eq(AzerothPrestigeDB.myChars["Oldalt-TestRealm"].publicAlt, false, "a missing publicAlt gets its default")
+		notNil(AzerothPrestigeDB.myChars[KEY], "and the character playing is added")
+	end)
+
+	it("sets the broken event aside in bad, keeps the others in order", function()
+		local char = AzerothPrestigeCharDB
+		eq(#char.ledger, 2)
+		eq(char.ledger[1].r, "DEL_BOSS")
+		eq(char.ledger[2].r, "PAT_FLIGHT")
+		eq(#char.bad, 1)
+		eq(char.bad[1].why, "BAD_RULE")
+		eq(char.bad[1].from, "ledger")
+		eq(char.bad[1].e.id, "a1c07e9b33d21f08")
+		contains(issuesText(), "char.ledger: 1 broken event(s) set aside in char.bad")
+	end)
+
+	it("never frees a one-time key: a bad time becomes 0", function()
+		eq(AzerothPrestigeCharDB.oneTime["PAT_FLIGHT:node:23"], 1764207200)
+		eq(AzerothPrestigeCharDB.oneTime["PAT_FLIGHT:node:24"], 0)
+		deepEq(AzerothPrestigeCharDB.compact["DEL_BOSS:enc:1200"], { n = 2, pp = 65, pv = 0, t1 = 1763000000, t2 = 1763100000 })
+	end)
+
+	it("after a /reload the data is schema 1 and nothing more is found", function()
+		Mock.Reload()
+		eq(C().issueCount, 0)
+		eq(C().found.char, 1)
+		eq(#AzerothPrestigeCharDB.bad, 1)
+	end)
+end)
+
+describe("a damaged schema", function()
+	for _, value in ipairs({ "one", -1, 1.5 }) do
+		it("treats schema " .. tostring(value) .. " as 0, with a problem", function()
+			T.boot(function(M)
+				M.SetSavedVariables{ AzerothPrestigeCharDB = { schema = value, points = { DEL = 9 } } }
+			end)
+			eq(AzerothPrestigeCharDB.schema, 1)
+			eq(C().found.char, 0)
+			contains(issuesText(), "AzerothPrestigeCharDB: damaged schema, treated as 0")
+			eq(AzerothPrestigeCharDB.points.DEL, 9)
+			falsy(C():IsReadOnly())
+		end)
+	end
+end)
+
+describe("a newer schema (fake 99)", function()
+	local ACCOUNT = { schema = 99, myChars = { ["Other-TestRealm"] = { guid = "Player-1-0000C001" } },
+		futureThing = { a = 1 } }
+	local CHAR = { schema = 99, points = { DEL = "a new shape" }, ledger = { { newer = true } } }
+	before_boot(function(M) M.SetSavedVariables{ AzerothPrestigeDB = ACCOUNT, AzerothPrestigeCharDB = CHAR } end)
+
+	it("goes read-only on both variables and works on copies", function()
+		truthy(C():IsReadOnly())
+		truthy(C():IsReadOnly("account"))
+		truthy(C():IsReadOnly("char"))
+		eq(C().readOnly.char, "NEWER_SCHEMA")
+		ne(C():Account(), AzerothPrestigeDB)
+		ne(C():Char(), AzerothPrestigeCharDB)
+		contains(issuesText(), "AzerothPrestigeDB: schema 99 is newer than 1, read-only")
+	end)
+
+	it("never touches the saved tables, not even the login registration", function()
+		deepEq(AzerothPrestigeDB, ACCOUNT)
+		deepEq(AzerothPrestigeCharDB, CHAR)
+		notNil(C():Account().myChars[KEY], "the copy knows the character for this session")
+		truthy(C():IsMyChar(KEY))
+	end)
+
+	it("saves back exactly the text it found, /reload after /reload", function()
+		local account = Mock.world.disk.account.AzerothPrestigeDB
+		Mock.Reload()
+		eq(Mock.world.disk.account.AzerothPrestigeDB, account)
+		Mock.Reload()
+		eq(Mock.world.disk.account.AzerothPrestigeDB, account)
+		deepEq(AzerothPrestigeCharDB, CHAR)
+	end)
+
+	it("refuses writes with READONLY", function()
+		C().rules["char.settings.test"] = { type = "boolean" }
+		local ok, why = C():Set("char.settings.test", true)
+		falsy(ok)
+		eq(why, "READONLY")
+		C().rules["char.settings.test"] = nil
+	end)
+
+	it("warns the player once per session, in their language", function()
+		contains(output(), "Azeroth Prestige: Your saved data comes from a newer version of Azeroth Prestige")
+		Mock.ClearOutput()
+		falsy(C():WarnReadOnly())
+		NS.addon:OnEnable()
+		falsy(output():find("newer version", 1, true))
+	end)
+
+	it("says which variable and why in the debug lines", function()
+		local text = table.concat(C():DebugLines(), "\n")
+		contains(text, "AzerothPrestigeDB: schema found 99, current 1")
+		contains(text, "READ-ONLY (newer schema), never rewritten")
+	end)
+
+	it("emits CONFIG_LOADED(true)", function()
+		local _, readOnly = reload()
+		eq(readOnly, true)
+	end)
+end)
+
+describe("only the character variable newer", function()
+	before_boot(function(M) M.SetSavedVariables{ AzerothPrestigeCharDB = { schema = 99 } } end)
+
+	it("keeps the account writable", function()
+		truthy(C():IsReadOnly("char"))
+		falsy(C():IsReadOnly("account"))
+		truthy(C():IsReadOnly())
+		notNil(AzerothPrestigeDB.myChars[KEY], "the account variable registers the character")
+		eq(AzerothPrestigeCharDB.schema, 99)
+		isNil(AzerothPrestigeCharDB.charKey, "the character variable is not written")
+	end)
+end)
+
+describe("the migration runner", function()
+	-- A step 2 for the test: Config.SCHEMA moves to 2 and Load runs again on the schema 1 data; the other scope gets a
+	-- step that changes nothing.
+	local function withStep(scope, step)
+		C().SCHEMA = 2
+		C().migrations.account[2] = function() end
+		C().migrations.char[2] = function() end
+		C().migrations[scope][2] = step
+		return reload()
+	end
+
+	it("runs a step on a copy and puts the result back into the same table", function()
+		local saved = AzerothPrestigeCharDB
+		local ran = 0
+		withStep("char", function(db, now)
+			ran = ran + 1
+			ne(db, saved, "the step works on a copy")
+			eq(now, GetServerTime(), "the time is an argument")
+			db.settings.moved = true
+		end)
+		eq(ran, 1)
+		eq(AzerothPrestigeCharDB, saved)
+		eq(AzerothPrestigeCharDB.schema, 2)
+		eq(AzerothPrestigeCharDB.settings.moved, true)
+		falsy(C():IsReadOnly())
+	end)
+
+	it("leaves the original intact and goes read-only when a step fails", function()
+		AzerothPrestigeCharDB.points.DEL = 30
+		local before = C().Copy(AzerothPrestigeCharDB)
+		local _, readOnly = withStep("char", function(db) db.points.DEL = 99; error("boom") end)
+		eq(readOnly, true)
+		eq(C().readOnly.char, "MIGRATION_FAILED")
+		deepEq(AzerothPrestigeCharDB, before)
+		eq(C():Char().points.DEL, 30, "the working copy is the unmigrated data")
+		contains(issuesText(), "AzerothPrestigeCharDB: migration step 2 failed")
+		falsy(C():IsReadOnly("account"))
+	end)
+
+	it("refuses a step that lowers points, peaks or one-time keys", function()
+		AzerothPrestigeCharDB.points.DEL = 30
+		AzerothPrestigeCharDB.oneTime["PAT_FLIGHT:node:23"] = 1
+		withStep("char", function(db) db.points.DEL = 10 end)
+		eq(C().readOnly.char, "MIGRATION_FAILED")
+		eq(AzerothPrestigeCharDB.points.DEL, 30)
+		contains(issuesText(), "it lowered points.DEL")
+		withStep("char", function(db) db.oneTime = {} end)
+		contains(issuesText(), "it lowered oneTime")
+		withStep("char", function(db) db.peak.GP = 0 end)
+		contains(issuesText(), "it lowered peak.GP")
+	end)
+
+	it("needs every step: a missing one means read-only", function()
+		withStep("account", nil)
+		eq(C().readOnly.account, "MIGRATION_FAILED")
+		contains(issuesText(), "step 2 is missing")
+		eq(AzerothPrestigeDB.schema, 1)
+	end)
+
+	it("has a pure, idempotent step 1 for both scopes", function()
+		for _, scope in ipairs({ "account", "char" }) do
+			local db = T.fixture(scope .. "_schema_0")
+			local copy = C().Copy(db)
+			C().migrations[scope][1](db, 0)
+			C().migrations[scope][1](db, 0)
+			deepEq(db, copy, scope)
+		end
+	end)
+end)
+
+describe("validation", function()
+	it("resets values of the wrong type and clamps numbers out of range", function()
+		T.boot(function(M)
+			M.SetSavedVariables{ AzerothPrestigeCharDB = { schema = 1, rv = 0, settings = 5,
+				points = { DEL = "lots", ADV = 12.7, PAT = -3 }, peak = { DEL = 200, GP = 0.5 } } }
+		end)
+		local char = AzerothPrestigeCharDB
+		eq(char.rv, 1)
+		deepEq(char.settings, {})
+		eq(char.points.DEL, 0)
+		eq(char.points.ADV, 12, "a fraction is floored, not reset")
+		eq(char.points.PAT, 0)
+		eq(char.peak.DEL, 88)
+		eq(char.peak.GP, 1)
+		contains(issuesText(), "char.points.DEL: reset (expected number, got string)")
+		contains(issuesText(), "char.peak.DEL: clamped (above 88)")
+	end)
+
+	it("sets a data table of the wrong type aside in bad before resetting it", function()
+		T.boot(function(M)
+			M.SetSavedVariables{ AzerothPrestigeCharDB = { schema = 1, ledger = "x", boost = { spans = 3 } } }
+		end)
+		local char = AzerothPrestigeCharDB
+		deepEq(char.ledger, {})
+		deepEq(char.boost.spans, {})
+		eq(#char.bad, 2)
+		local from = { char.bad[1].from, char.bad[2].from }
+		table.sort(from)
+		deepEq(from, { "char.boost.spans", "char.ledger" })
+	end)
+
+	it("closes gaps in the ledger and sets aside entries that are not in the list", function()
+		local ev = function(id) return { id = id, t = 1764200000, r = "DEL_BOSS" } end
+		T.boot(function(M)
+			M.SetSavedVariables{ AzerothPrestigeCharDB = { schema = 1,
+				ledger = { [1] = ev("a"), [3] = ev("b"), [5] = ev("c"), x = ev("d") } } }
+		end)
+		local ledger = AzerothPrestigeCharDB.ledger
+		deepEq({ #ledger, ledger[1].id, ledger[2].id, ledger[3].id }, { 3, "a", "b", "c" })
+		eq(AzerothPrestigeCharDB.bad[1].why, "BAD_INDEX")
+	end)
+
+	it("keeps at most 100 entries in bad, dropping the oldest", function()
+		local bad = {}
+		for i = 1, 105 do bad[i] = { why = "BAD_ID", at = i } end
+		T.boot(function(M)
+			M.SetSavedVariables{ AzerothPrestigeCharDB = { schema = 1, bad = bad, ledger = { { t = 1 } } } }
+		end)
+		local kept = AzerothPrestigeCharDB.bad
+		eq(#kept, 100)
+		eq(kept[1].at, 7, "106 entries with the new one: the 6 oldest go")
+		eq(kept[100].why, "BAD_ID")
+		eq(kept[100].from, "ledger", "the newest entry is the one set aside at this load")
+	end)
+
+	it("clamps a creation time in the future to now", function()
+		T.boot(function(M)
+			M.SetSavedVariables{ AzerothPrestigeCharDB = { schema = 1, createdAt = 4000000000 } }
+		end)
+		eq(AzerothPrestigeCharDB.createdAt, GetServerTime())
+		contains(issuesText(), "char.createdAt: future time clamped")
+	end)
+
+	it("repairs myChars entries and drops keys that cannot be a character", function()
+		T.boot(function(M)
+			M.SetSavedVariables{ AzerothPrestigeDB = { schema = 1, myChars = {
+				["Broken-TestRealm"] = true,
+				["Odd-TestRealm"] = { guid = 5, firstSeen = "x", lastSeen = 4000000000, publicAlt = "no" },
+				[42] = { guid = "Player-1-0000D001" } } } }
+		end)
+		local m = AzerothPrestigeDB.myChars
+		deepEq(m["Broken-TestRealm"], { firstSeen = 0, lastSeen = 0, publicAlt = false })
+		deepEq(m["Odd-TestRealm"], { firstSeen = 0, lastSeen = GetServerTime(), publicAlt = false })
+		isNil(m[42])
+		contains(issuesText(), "account.myChars: 2 entry(ies) repaired")
+		falsy(issuesText():find("Broken", 1, true), "the issues hold no character name")
+	end)
+
+	it("validates a ledger event (Config.ValidateEvent)", function()
+		local V = C().ValidateEvent
+		local good = { id = "9f3a0c1d2b4e5f60", t = 1764200000, r = "DEL_BOSS", k = "enc:1", c = { pl = 5 }, pp = 3,
+			rv = 1, tl = 0, src = "SIM" }
+		truthy(V(good))
+		local function why(change)
+			local ev = C().Copy(good)
+			for k, v in pairs(change) do ev[k] = v end
+			return select(2, V(ev))
+		end
+		eq(select(2, V("x")), "NOT_TABLE")
+		eq(why({ id = "" }), "BAD_ID")
+		eq(why({ r = 5 }), "BAD_RULE")
+		eq(why({ t = -1 }), "BAD_TIME")
+		eq(why({ t = 1.5 }), "BAD_TIME")
+		eq(why({ k = {} }), "BAD_KEY")
+		eq(why({ c = "x" }), "BAD_CONTEXT")
+		eq(why({ pp = -1 }), "BAD_POINTS")
+		eq(why({ rv = 0 }), "BAD_RULESET")
+		eq(why({ tl = 4 }), "BAD_TRUST")
+		eq(why({ why = 3 }), "BAD_FIELD")
+	end)
+end)
+
+describe("Get and Set", function()
+	it("reads by path", function()
+		eq(C():Get("char.points.DEL"), 0)
+		eq(C():Get("account.schema"), 1)
+		isNil(C():Get("char.nothing.here"))
+		isNil(C():Get(nil))
+	end)
+
+	it("writes only settings that have a rule, and emits CONFIG_CHANGED", function()
+		local changed = {}
+		NS.Bus:On("CONFIG_CHANGED", function(path) changed[#changed + 1] = path end)
+		eq(select(2, C():Set("char.points.DEL", 5)), "BAD_PATH", "data fields belong to their modules")
+		eq(select(2, C():Set("char.settings.unknown", 1)), "BAD_PATH", "M1 has no setting")
+		eq(select(2, C():Set("nowhere.settings.x", 1)), "BAD_PATH")
+		eq(select(2, C():Set(42, 1)), "BAD_PATH")
+		C().rules["account.settings.sound"] = { type = "boolean" }
+		eq(select(2, C():Set("account.settings.sound", "yes")), "BAD_VALUE")
+		eq(select(2, C():Set("account.settings.sound", Mock.SECRET)), "BAD_VALUE")
+		truthy(C():Set("account.settings.sound", true))
+		eq(AzerothPrestigeDB.settings.sound, true)
+		deepEq(changed, { "account.settings.sound" })
+		C().rules["account.settings.sound"] = nil
+	end)
+end)
+
+describe("the character key", function()
+	it("is Name-NormalizedRealm (Config.CharKey)", function()
+		local K = C().CharKey
+		eq(K("Thrall", "Forever"), "Thrall-Forever")
+		eq(K("Jaina", "Argent Dawn"), "Jaina-ArgentDawn")
+		eq(K("Rexxar", "Azjol-Nerub"), "Rexxar-AzjolNerub")
+		eq(K("Vol'jin", "Kel'Thuzad"), "Vol'jin-KelThuzad")
+		isNil(K("", "Forever"))
+		isNil(K("Thrall", " "))
+		isNil(K("Thrall-Forever", "Forever"))
+		isNil(K(nil, "Forever"))
+		isNil(K("Thrall", Mock.SECRET))
+		isNil(K(string.rep("a", 60), "Forever"))
+	end)
+
+	it("falls back to the saved one when the client gives no realm (🔍)", function()
+		Mock.Relog(60, function() Mock.player.realm = "" end)
+		isNil(AzerothPrestigeCharDB.charKey, "a new per-character slot, and no key from the client")
+		local ok, why = C():RegisterCharacter(GetServerTime())
+		falsy(ok)
+		eq(why, "NO_CHARKEY")
+		contains(issuesText(), "character key unknown at login")
+		AzerothPrestigeCharDB.charKey = KEY
+		truthy(C():RegisterCharacter(GetServerTime()))
+		eq(C():MyCharKey(), KEY)
+	end)
+
+	it("refuses to register before Load", function()
+		local db = C().db
+		C().db = {}
+		eq(select(2, C():RegisterCharacter(0)), "NOT_LOADED")
+		C().db = db
+	end)
+end)
+
+describe("myChars", function()
+	it("lists every character of the account that logged in, shared by all of them", function()
+		local first = GetServerTime()
+		Mock.Relog(3600, function() Mock.player.name = "Altchar"; Mock.player.guid = "Player-1-0000A002" end)
+		Mock.Relog(3600, function() Mock.player.name = "Thirdchar"; Mock.player.guid = "Player-1-0000A003" end)
+		Mock.Relog(60, function() Mock.player.name = "Testchar"; Mock.player.guid = GUID end)
+		local m = AzerothPrestigeDB.myChars
+		local keys = {}
+		for k in pairs(m) do keys[#keys + 1] = k end
+		table.sort(keys)
+		deepEq(keys, { "Altchar-TestRealm", "Testchar-TestRealm", "Thirdchar-TestRealm" })
+		eq(m[KEY].firstSeen, first)
+		eq(m[KEY].lastSeen, first + 7260)
+		eq(m["Altchar-TestRealm"].guid, "Player-1-0000A002")
+		eq(m["Thirdchar-TestRealm"].lastSeen, first + 7200)
+		for _, k in ipairs(keys) do truthy(C():IsMyChar(k), k) end
+		truthy(C():IsMyChar("Player-1-0000A003"))
+		falsy(C():IsMyChar("Stranger-TestRealm"))
+		falsy(C():IsMyChar("Player-1-0000FFFF"))
+		falsy(C():IsMyChar(nil))
+		falsy(C():IsMyChar(Mock.SECRET))
+	end)
+
+	it("keeps a renamed character, found by its GUID", function()
+		Mock.Relog(60, function() Mock.player.name = "Newname" end)
+		local m = AzerothPrestigeDB.myChars
+		eq(m[KEY].renamedTo, "Newname-TestRealm")
+		eq(m["Newname-TestRealm"].guid, GUID)
+		truthy(C():IsMyChar(KEY), "the old name still counts")
+		truthy(C():IsMyChar("Newname-TestRealm"))
+		local text = table.concat(C():DebugLines(), "\n")
+		contains(text, "Own characters: 2 (1 renamed); this one registered")
+		falsy(text:find("Newname", 1, true), "the debug lines hold no character name")
+	end)
+
+	it("keeps a renamed character, found by the key the CharDB had", function()
+		AzerothPrestigeDB.myChars["Before-TestRealm"] = { firstSeen = 1, lastSeen = 2, publicAlt = false }
+		AzerothPrestigeCharDB.charKey = "Before-TestRealm"
+		AzerothPrestigeCharDB.guid = nil
+		Mock.player.guid = nil
+		truthy(C():RegisterCharacter(GetServerTime()))
+		eq(AzerothPrestigeDB.myChars["Before-TestRealm"].renamedTo, KEY)
+		eq(AzerothPrestigeCharDB.charKey, KEY)
+	end)
+
+	it("gives an old name back to a new character with another GUID", function()
+		AzerothPrestigeDB.myChars[KEY].renamedTo = "Gone-TestRealm"
+		AzerothPrestigeDB.myChars[KEY].guid = "Player-1-0000E001"
+		Mock.Reload()
+		local entry = AzerothPrestigeDB.myChars[KEY]
+		isNil(entry.renamedTo)
+		eq(entry.guid, GUID)
+	end)
+end)
+
+describe("the development build", function()
+	it("is on in a checkout and off once the packager comments out the debug block", function()
+		eq(C().DEV, true)
+		local source = Mock.ReadSource("AzerothPrestige/Core/Config.lua")
+		local packaged = source:gsub("%-%-@debug@", "--[==[@debug@"):gsub("%-%-@end%-debug@", "--@end-debug@]==]")
+		local chunk = assert(loadstring(packaged))
+		local ns = { OnEnable = function() end }
+		chunk("AzerothPrestige", ns)
+		eq(ns.Config.DEV, false)
+	end)
+end)
+
+describe("sizes", function()
+	it("estimates the saved size of a value", function()
+		local E = C().EstimateSize
+		eq(E("abc"), 5)
+		eq(E(1), 8)
+		eq(E(true), 5)
+		eq(E({}), 2)
+		eq(E({ a = 1 }), 2 + 3 + 8 + 4)
+		local loop = {}
+		loop.self = loop
+		truthy(E(loop) > 0, "a cycle does not loop forever")
+	end)
+end)
