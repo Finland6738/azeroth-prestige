@@ -247,6 +247,7 @@ def main(argv):
         b"addonName": b(ADDON_NAME),
         b"assertPath": b(os.path.join(HERE, "lib", "assert.lua")),
         b"fixturesDir": b(os.path.join(HERE, "fixtures")),
+        b"docsDir": b(os.path.join(ROOT, "docs")),
         b"tocFields": lua.table_from({b(k): b(v) for k, v in fields.items()}),
         b"accountVars": lua_list(toc_variables("SavedVariables")),
         b"charVars": lua_list(toc_variables("SavedVariablesPerCharacter")),

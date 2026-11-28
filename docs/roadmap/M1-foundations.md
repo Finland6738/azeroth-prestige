@@ -112,8 +112,9 @@
 - Spec: SPEC-02 §8.1, SPEC-03 §7 (all rule ids), ADR 0003
 - Scope: `Data/Ruleset_v1.lua` with every `ruleId` of SPEC-03 (points functions, one-time flags, families with DR and caps, windows), `APEX_MIN_VR` (Q10); `Domain/Ruleset.lua` (lookup by `rv`, unknown rule → 0 and logged); a test that every rule of SPEC-03 exists.
 - Done when:
-  - [ ] Every rule id of SPEC-03 is in the ruleset with its values; DR and caps only on the families of §8.2.
-  - [ ] An event with `rv = 1` gives the same points whatever newer ruleset is loaded.
+  - [x] Every rule id of SPEC-03 is in the ruleset with its values; DR and caps only on the families of §8.2.
+  - [x] An event with `rv = 1` gives the same points whatever newer ruleset is loaded.
+  - *Done:* `Data/Ruleset_v1.lua` has the 54 rules of SPEC-03 §7.1-§7.8 with their points functions, one-time flags, anti-boost kinds, backfill flags and a sample each, the families with DR and limits only where §8.2 puts them, `VAN_MIL_OBJ` present but off (Q17), no trash rule (Q9) and `APEX_MIN_VR = 0.6` (Q10). `Domain/Ruleset.lua`: lookup by `rv`, `Current`, `Points` (an unknown rule or `rv` gives 0 and a warning), `Constant`, `Validate` against the ids that `test_ruleset.lua` reads from SPEC-03 (new `T.doc` in the harness), `Derive` and the derived declarations `{ rv, base, changes }`. A fake `rv = 2` proves that `rv = 1` events keep their points. The literal readings are in SPEC-03 §7.11 and the owner's in Q24. SPEC-01 §9.7.11 and SPEC-04 §10.4, §10.7 updated. Nothing in the real client was needed.
 - Tests: `test_ruleset.lua`.
 - Docs: SPEC-03 if a value was unclear, CHANGELOG.
 - Real client: nothing.

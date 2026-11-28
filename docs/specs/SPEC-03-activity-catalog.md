@@ -152,3 +152,21 @@ Una bacheca P2P di richieste di craft:
 2. Un crafter la accetta.
 3. Il contratto è completo quando un trade consegna l'item richiesto e il buyer lo attesta.
 4. Punti: Merchant al buyer e al crafter, `ART_CRAFT_FOR_OTHER` al crafter.
+
+### 7.11 Come il ruleset v1 legge il catalogo (M1.7)
+
+`Data/Ruleset_v1.lua` ha tutte le 54 regole di §7.1–§7.8 con i valori delle tabelle; `Tests/test_ruleset.lua` legge gli id da questo file e fallisce se una regola manca o è in più. Dove una cella si poteva leggere in più modi, il ruleset applica la lettura più letterale, qui sotto; le letture che spettano al proprietario sono in [Q24](SPEC-11-risks-open-questions.md).
+
+- **Limiti delle famiglie** ([§8.2](SPEC-02-progression-scoring.md), campi di [SPEC-04 §10.7](SPEC-04-data-model.md)). "Max N per X" è `perKey` (eventi contati per soggetto nella finestra), "cap N/giorno" o "/settimana" sono PP (`cap`), come nell'esempio di `ART_CRAFT`. Fa eccezione `VAN_DUEL_NEWOPP`: "cap 10 al giorno" conta gli avversari nuovi (`maxCount = 10`), come nell'esempio di SPEC-04. `MER_CONTRACT` "max 3 al giorno" è `maxCount = 3`. `MER_AH_SALE` "valore pieno solo per il primo acquisto di ogni acquirente distinto nel giorno": il soggetto è l'acquirente, e il DR riduce gli acquisti successivi dello stesso acquirente.
+- **Una volta ogni 7 giorni** (`DIP_MENTOR`, `DIP_COMMEND`, `STE_COMMEND`): nel ledger di chi riceve è `perKey = 1` per soggetto (il donatore) nella finestra `week` della settimana di calendario ([Q23](SPEC-11-risks-open-questions.md)), non 7 giorni scorrevoli (Q24). I 7 giorni scorrevoli li controlla il client di chi dà, prima di inviare (M5).
+- **Le regole delle Commendations ricevute** (prime 10 della settimana piene, poi 25%; dopo 5 a vita dallo stesso donatore, 10%) sono salvate nel campo `commend` di `DIP_COMMEND` e `STE_COMMEND` e si applicano con il tracker (M5.1): la catena di M1.6 non le conosce ancora.
+- **Una volta a settimana / ogni 4 settimane** (`MER_STREAK`, `STE_GUILD_ROLE`, `STE_EVENT_SERIES`): regole `once` il cui soggetto è la settimana (`wk:<indice>`) o il blocco di 4 settimane (`w4:<indice>`), con la settimana di [Q23](SPEC-11-risks-open-questions.md). Non sono famiglie limitate, quindi niente DR.
+- **Moltiplicatori** (`ADV_QUEST_ELITE` ×2, `ART_RECIPE_RARE` ×5): l'evento della quest elite o della ricetta rara si registra **al posto** di `ADV_QUEST` o `ART_RECIPE` e vale il doppio (o cinque volte) del valore base, non si aggiunge a esso (Q24).
+- **Quest daily e ripetibili**: `ADV_QUEST` è `once` per questID; per una daily o una ripetibile il tracker (M2) mette il turn-in nel soggetto (`qr:<questID>@<t>`), così si ripete senza limiti.
+- **Raid** (`DEL_BOSS_RAID`, `DEL_PROGRESS`): la taglia è quella nominale dell'istanza (`c.g`, dalla tabella degli encounter di M2); una taglia tra due classi prende la più bassa (es. 25 → 20-man), sotto 10 vale come 10-man (Q24). `DEL_FIRST_KILL` distingue dungeon e raid con `c.r`.
+- **Valori da tabelle dati** (`PAT_SECRET` 100–500, `ADV_STORY` 500–2 000): il valore del segreto o della catena arriva nel contesto (`c.v`) dalle tabelle di M2 ed è tenuto nell'intervallo del catalogo.
+- **`STE_EVENT_HOST`**: sotto i 5 partecipanti distinti vale 0; oltre i 25 conta 25. `DIP_HELP_LOW` e `STE_EVENT_HOST` contano in `c.n` solo chi non è un alt.
+- **`VAN_MIL_OBJ`** esiste ma è spenta (`status = "off"`, 0 punti, [Q17](SPEC-11-risks-open-questions.md)): i 50–150 punti si definiscono in M5.1 con un nuovo ruleset.
+- **Anti-boost** ([§8.6.2](SPEC-02-progression-scoring.md)): `encounter` per i boss, `run` per clear, full clear e `DEL_PROGRESS`, `quest` per `ADV_QUEST*` e `ADV_STORY`, `rep` per `ADV_REP_STANDING`, `instant` per tutto il resto (anche `ADV_LEGACY`).
+- **Backfill** ([§7.9](#79-backfill-alla-prima-installazione-)): le regole interrogabili dal server e quelle derivate da esse (`PAT_*` tranne `PAT_SECRET`, `ADV_*`, `ART_SKILL*`, `ART_RECIPE*`, `VAN_HK`).
+- **Gli switch** di `Core/Features.lua` accendono i tracker, non le regole: ogni regola è nel ruleset anche se il suo tracker è spento.

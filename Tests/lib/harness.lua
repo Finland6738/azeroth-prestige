@@ -309,6 +309,17 @@ T.fixture = function(name)
 	return chunk()
 end
 
+-- The text of a document of docs/ (e.g. "specs/SPEC-03-activity-catalog.md"), for the tests that check the code
+-- against the specification (Tests/test_ruleset.lua reads the rule ids of SPEC-03). Only .md files under docs/.
+T.doc = function(path)
+	if type(path) ~= "string" or not path:find("^[%w_%-/]+%.md$") or path:find("..", 1, true) then
+		error("T.doc: bad path " .. tostring(path), 2)
+	end
+	local ok, source = pcall(readSource, cfg.docsDir .. "/" .. path)
+	if not ok then error("T.doc: cannot read docs/" .. path, 2) end
+	return source
+end
+
 local currentSetups = {}
 T.log = function(...)
 	local parts = { ... }

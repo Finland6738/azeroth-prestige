@@ -1,4 +1,5 @@
 <Ui xmlns="http://www.blizzard.com/wow/ui/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.blizzard.com/wow/ui/ ..\..\FrameXML\UI.xsd">
-	<!-- Load order of SPEC-01 §9.7; a step adds its file here (Ruleset_v1 in M1.7). -->
+	<!-- Load order of SPEC-01 §9.7; a step adds its file here (a new ruleset version after the last one). -->
 	<Script file="Ladder.lua"/>
+	<Script file="Ruleset_v1.lua"/>
 </Ui>

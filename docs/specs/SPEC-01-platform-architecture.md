@@ -431,17 +431,23 @@ Scoring.EventPoints(rule, raw, ctx, s) -> pp, why   -- la catena di §8.1 (SPEC-
 
 ```lua
 ns.Rulesets[rv] = { rv, format, constants, rules }   -- formato in SPEC-04 §10.7
+ns.Rulesets[rv] = { rv, base, changes }       -- oppure una versione derivata, risolta al caricamento di Ruleset.lua
 Ruleset.Current() -> rv                       -- il più alto caricato: vale per gli eventi nuovi
 Ruleset.Get(rv) -> ruleset | nil
 Ruleset.Rule(rv, ruleId) -> rule | nil
-Ruleset.Points(rv, ruleId, ctx) -> raw, reason   -- raw ≥ 0, anche decimale; 0 e "UNKNOWN_RV" | "UNKNOWN_RULE" | "OFF" | "BAD_POINTS"
-Ruleset.Constant(rv, name)                    -- APEX_MIN_VR (Q10), DR, LOW_LEVEL_GAP
-Ruleset.RuleIds(rv) -> list                   -- in ordine alfabetico
-Ruleset.Validate(ruleset) -> problems         -- vuoto = valido; usato dai test
-Ruleset.Derive(baseRv, rv, changes) -> ruleset   -- copia profonda della base con le modifiche; la base non cambia
+Ruleset.Points(rv, ruleId, ctx) -> raw, reason   -- raw ≥ 0, anche decimale; 0 e "UNKNOWN_RV" | "UNKNOWN_RULE" | "OFF" | "BAD_POINTS";
+                                             -- la funzione dei punti riceve una copia di ctx
+Ruleset.Constant(rv, name) -> value          -- APEX_MIN_VR (Q10), DR, LOW_LEVEL_GAP (una tabella torna come copia);
+                                             -- nil, "UNKNOWN_RV" | "UNKNOWN_CONSTANT"
+Ruleset.RuleIds(rv) -> list                   -- in ordine alfabetico; vuota per una rv sconosciuta
+Ruleset.Validate(ruleset, catalog) -> problems   -- vuoto = valido; catalog (facoltativo) = gli id di SPEC-03; usato dai test
+Ruleset.Derive(baseRv, rv, changes) -> ruleset   -- copia profonda della base con le modifiche; la base non cambia;
+                                             -- nil, "UNKNOWN_RV" | "BAD_RV" | "BAD_CHANGES"
+Ruleset.ResolveDeclarations()                -- le versioni { rv, base, changes } diventano complete, dalla più bassa
+Ruleset.FAMILIES   Ruleset.BOOST   Ruleset.WINDOWS   -- gli elenchi di SPEC-04 §10.7 (famiglie di §8.2 con le loro regole)
 ```
 
-Una regola sconosciuta o una `rv` sconosciuta danno 0 punti e una riga di `Log.Warn`, mai un errore; l'evento resta nel ledger.
+Una regola sconosciuta o una `rv` sconosciuta danno 0 punti e una riga di `Log.Warn`, mai un errore; l'evento resta nel ledger. `Data/` si carica prima di `Domain/`, perciò un file `Data/Ruleset_v<N>.lua` non può chiamare `Ruleset.Derive`: registra la dichiarazione `{ rv = N, base = M, changes = … }` e `Domain/Ruleset.lua` la risolve quando si carica (una dichiarazione che non si risolve viene tolta e finisce nel log). Le regole non dipendono dagli switch di `Core/Features.lua`: gli switch accendono i tracker, e un ricalcolo dà lo stesso risultato in ogni build.
 
 #### 9.7.12 `Core/Hash.lua` (M1.8)
 

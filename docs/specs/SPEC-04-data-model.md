@@ -147,6 +147,16 @@ Campi di contesto `c` (chiavi di 1–3 lettere minuscole, perché viaggiano in r
 | `dy` | regole con `window` | Indice del giorno del realm (`Ledger.DayIndex`): rende DR e cap ricalcolabili da chiunque (§10.7) |
 | `d`, `g` | Delver (M2) | `difficultyID`, dimensione del gruppo |
 | `o` | regole `counterpart` | `charKey` della controparte (anti-alt, M5) |
+| `r` | Delver (M2) | `1` in un'istanza raid (`DEL_FIRST_KILL`: `L × 10` invece di `L × 3`) |
+| `n` | `VAN_KB`, `VAN_HK`, `VAN_WPVP_HK`, `DIP_HELP_LOW`, `STE_EVENT_HOST` | Quanti: killing blow, HK, membri aiutati, partecipanti (senza gli alt) |
+| `v` | `PAT_SECRET`, `ADV_STORY` | Il valore del segreto o della storyline, dalle tabelle dati di M2 (`Data/Secrets.lua`, `Data/Quests.lua`) |
+| `lp` | `PAT_LEGACY`, `ADV_LEGACY` | `LegacyPoints` (🔍 V7) |
+| `s` | `ADV_REP_STANDING` | Lo standing raggiunto: 5 Friendly, 6 Honored, 7 Revered, 8 Exalted |
+| `sec` | `ART_SKILL` | `1` per una professione secondaria |
+| `rs` | `ART_RECIPE`, `ART_RECIPE_RARE` | Lo skill richiesto dalla ricetta |
+| `gd` | `MER_AH_SALE` | Il prezzo di vendita in oro (decimale) |
+
+I campi da `r` a `gd` sono quelli che leggono le funzioni dei punti del ruleset v1 (M1.7): gli step `.1` di M2 e M5 li confermano o li correggono con i loro tracker. Un campo mancante, negativo o non numerico vale 0 per la regola.
 
 Un evento a 0 punti **resta nel ledger** con il suo `why`: serve alla cronologia e al debug (casi A11, A15), e un evento una tantum annullato consuma comunque la sua chiave (Q13). Un evento `SIM` ha `tl = 0`, non viene mai trasmesso e non entra nel digest (Q22).
 
@@ -238,7 +248,10 @@ R.VAN_MIL_OBJ = { cat = "VAN", boost = "instant", status = "off",   -- Q17
 | `counterpart` | boolean | no | L'evento ha una controparte `c.o`: se è in `myChars`, `why = "ALT"` (§8.5) |
 | `status` | `"off"` | no | Regola presente ma spenta: 0 punti, `why = "OFF"` |
 | `backfill` | boolean | no | Importabile dal backfill (§7.9) |
-| `sample` | tabella | no | Contesto d'esempio per `/azp sim` e per i test |
+| `sample` | tabella | no | Contesto d'esempio per `/azp sim` e per i test (il ruleset v1 ne ha uno per ogni regola) |
+| `commend` | tabella | no, solo con `family = "COMMEND"` | Le regole delle Commendations ricevute di [SPEC-03 §7.5](SPEC-03-activity-catalog.md): `weekFull` (PP pieni per le prime N della settimana), `weekRate` (oltre), `donorFull` (a vita dallo stesso donatore), `donorRate` (oltre). Salvate nel ruleset v1, applicate dal tracker Diplomat/Steward (M5.1) |
+
+**Versioni derivate.** Una versione nuova di solito nasce dalla precedente: `ns.Rulesets[2] = { rv = 2, base = 1, changes = { constants = { … }, rules = { DEL_BOSS = { points = … }, VAN_MIL_OBJ = { status = false }, X = false } } }`. In `changes.rules` una tabella si fonde sulla regola della base (un id nuovo è una regola nuova), `false` come valore di un campo non booleano lo toglie, `false` al posto della regola la toglie. `Domain/Ruleset.lua` la risolve al caricamento con `Ruleset.Derive` (SPEC-01 §9.7.11).
 
 Le milestone successive possono aggiungere campi facoltativi (ad esempio i tassi massimi per categoria di §11.5 in `constants`, le regole speciali delle Commendations di §7.5) alzando `format` solo se un campo esistente cambia significato.
 
@@ -254,4 +267,4 @@ Le milestone successive possono aggiungere campi facoltativi (ad esempio i tassi
 
 Gli eventi annullati (`BOOST`, `ALT`, `OFF`, `BAD_POINTS`, `LIMIT`, `CAP`) non consumano DR né cap. La catena dipende solo dall'evento, dalla sua `rv` e dagli eventi precedenti della stessa finestra, tutti salvati: il ricalcolo dà sempre lo stesso risultato, in locale e nei peer.
 
-`Ruleset.Validate` (usato da `Tests/test_ruleset.lua`) rifiuta: `cat` o `boost` sconosciuti; `points` che non è una funzione; `window`, `cap`, `perKey` o `maxCount` senza `family`; `family` senza `window`; una famiglia fuori dall'elenco di §8.2; un `ruleId` che non è nel catalogo di [SPEC-03](SPEC-03-activity-catalog.md).
+`Ruleset.Validate` (usato da `Tests/test_ruleset.lua`) rifiuta: `cat` o `boost` sconosciuti, o un `ruleId` che non inizia con la sua categoria; un campo sconosciuto o del tipo sbagliato; `points` che non è una funzione, o che non dà un numero ≥ 0 per il `sample`; `window`, `cap`, `perKey`, `maxCount` o `commend` senza `family`; `family` senza `window`; una famiglia fuori dall'elenco di §8.2, o una regola in una famiglia che §8.2 non le assegna (`Ruleset.FAMILIES`: `DUEL` = `VAN_DUEL_*`, `CRAFT` = `ART_CRAFT` e `ART_CRAFT_FOR_OTHER`, `TRADE` = `MER_*`, `COMMEND` = `DIP_COMMEND`, `DIP_MENTOR`, `STE_COMMEND`); `cap`, `perKey`, `maxCount` che non sono interi ≥ 1; costanti mancanti o fuori misura. Con il catalogo (gli id letti da [SPEC-03](SPEC-03-activity-catalog.md) dal test), anche un `ruleId` che non è nel catalogo e un id del catalogo che manca dal ruleset.

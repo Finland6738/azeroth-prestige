@@ -31,6 +31,8 @@ describe("loading", function()
 			"AzerothPrestige/Core/Restrictions.lua",
 			"AzerothPrestige/Core/Config.lua",
 			"AzerothPrestige/Data/Ladder.lua",
+			"AzerothPrestige/Data/Ruleset_v1.lua",
+			"AzerothPrestige/Domain/Ruleset.lua",
 			"AzerothPrestige/Domain/Scoring.lua",
 		}
 		local last = 0
