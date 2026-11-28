@@ -38,7 +38,26 @@ Issues, pull requests, commit messages, code, comments and public documentation 
 - Saved data changes need a schema migration, and no migration lowers points, peaks or titles ([ADR 0006](docs/adr/0006-embedded-ace3-savedvariables-and-schema-versions.md)).
 - Network data follows the trust rules ([ADR 0004](docs/adr/0004-trust-without-a-server.md)): first-hand wins, second-hand never lowers what is known.
 - Unfinished features stay behind their switch in `Core/Features.lua` ([ADR 0017](docs/adr/0017-feature-switches.md)).
-- The addon lives in `AzerothPrestige/` (Lua 5.1 only, from M1.2). Libraries are never committed: they are pinned in `.pkgmeta`.
+- The addon lives in `AzerothPrestige/` (Lua 5.1 only). A new file is listed in the XML file of its folder (the TOC lists only the XML files, in the order of [SPEC-01 §9.4](docs/specs/SPEC-01-platform-architecture.md)). Libraries are never committed: they are pinned in `.pkgmeta`.
+
+### Installing the addon from a checkout
+
+You need Python 3 and WoW Forever. From the repository root:
+
+1. Download the libraries pinned in `.pkgmeta` into `AzerothPrestige/Libs/` (git-ignored); run it again after a pin changes, `--force` downloads everything anew:
+
+   ```
+   python -I -X utf8 tools/fetch_libs.py
+   ```
+
+2. Copy `tools/local.example.ini` to `tools/local.ini` (git-ignored) and set `[paths] addons` to your `<WoW folder>/_forever_/Interface/AddOns`.
+3. Copy the addon there, then restart the game or type `/reload`, and try `/azp help`:
+
+   ```
+   python -I -X utf8 tools/install_addon.py
+   ```
+
+The script replaces the `AzerothPrestige` folder in AddOns and never touches your saved data. What you install from a checkout reports the version `dev`.
 
 ## 4. Checks and tests
 
@@ -48,7 +67,7 @@ python -m pip install lupa==2.8            # once, from M1.3
 python -X utf8 Tests/run_tests.py          # all offline tests, from M1.3
 ```
 
-`check_docs.py` checks relative links, the wiki sidebar, links and Italian twins, the ADR index, personal data (emails, personal paths, and the names listed in your git-ignored `tools/local.ini`, see `tools/local.example.ini`), your git identity, LF line endings and the changelog; from M1.2 also the addon TOC and the package contents. The offline tests run Lua 5.1 through lupa on a mock client ([ADR 0011](docs/adr/0011-offline-tests-with-lupa-and-a-mock-client.md)); `python -X utf8 Tests/run_tests.py <text>` runs only the tests whose name contains the text, `--long` adds the long scenarios. **No change without a test.**
+`check_docs.py` checks relative links, the wiki sidebar, links and Italian twins, the ADR index, personal data (emails, personal paths, and the names listed in your git-ignored `tools/local.ini`, see `tools/local.example.ini`), your git identity, LF line endings and the changelog; the addon (`tools/check_addon.py`: TOC fields, listed files, the same locale keys in every language) and what the release package would contain (`tools/check_package.py`). The offline tests run Lua 5.1 through lupa on a mock client ([ADR 0011](docs/adr/0011-offline-tests-with-lupa-and-a-mock-client.md)); `python -X utf8 Tests/run_tests.py <text>` runs only the tests whose name contains the text, `--long` adds the long scenarios. **No change without a test.**
 
 ## 5. Git, issues and pull requests
 

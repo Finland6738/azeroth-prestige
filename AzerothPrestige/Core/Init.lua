@@ -1,0 +1,131 @@
+-- Init: the addon object, the Forever check and the slash commands (SPEC-01 §9.7.1). Lua 5.1.
+-- Adapted from Azeroth Accord (Core/Init.lua), same owner, GPL-3.0 (ADR 0013).
+-- Later modules attach themselves to the private namespace `ns`; the addon creates no global of its own.
+local ADDON, ns = ...
+ns.modules = ns.modules or {}
+
+local addon = LibStub("AceAddon-3.0"):NewAddon(ADDON, "AceConsole-3.0", "AceEvent-3.0")
+local L = LibStub("AceLocale-3.0"):GetLocale(ADDON)
+ns.addon, ns.L = addon, L
+ns.modules.Init = addon
+
+local FOREVER_MIN_INTERFACE, FOREVER_MAX_INTERFACE = 16001, 19999
+
+-- True on WoW Forever: the project id constant when the client has it, else the Interface number (ADR 0002).
+function addon:IsForever()
+	if WOW_PROJECT_ID ~= nil and WOW_PROJECT_CAMELOT ~= nil then
+		return WOW_PROJECT_ID == WOW_PROJECT_CAMELOT
+	end
+	if type(GetBuildInfo) ~= "function" then return false end
+	local interface = select(4, GetBuildInfo())
+	return type(interface) == "number" and interface >= FOREVER_MIN_INTERFACE and interface <= FOREVER_MAX_INTERFACE
+end
+
+-- The version of the TOC. "dev" in a checkout, where the packager has not replaced the keyword.
+function addon:Version()
+	local get = C_AddOns and C_AddOns.GetAddOnMetadata
+	if type(get) ~= "function" then return "dev" end
+	local ok, version = pcall(get, ADDON, "Version")
+	if not ok or type(version) ~= "string" or version == "" or version:find("@", 1, true) then return "dev" end
+	return version
+end
+
+-- One chat line with the addon's name in front. It replaces the Print of AceConsole, which adds colour codes (the
+-- colours belong to the theme of M3).
+function addon:Print(text)
+	local line = L["ADDON_TITLE"] .. ": " .. tostring(text)
+	if DEFAULT_CHAT_FRAME then
+		DEFAULT_CHAT_FRAME:AddMessage(line)
+	else
+		print(line)
+	end
+end
+
+-- Subcommands of /azp and /prestige, in the order of registration (the order of the help).
+addon.commands = {}
+
+-- Adds the subcommand `name`; fn(args) gets the following words as a list. A second registration of a name replaces
+-- the first. opts.dev: only in development builds (Config.DEV, SPEC-11 Q22).
+function addon:RegisterCommand(name, fn, helpKey, opts)
+	if type(name) ~= "string" or name == "" or type(fn) ~= "function" then return false, "BAD_COMMAND" end
+	local command = { name = name:lower(), fn = fn, helpKey = helpKey, dev = (opts and opts.dev) == true }
+	for i, other in ipairs(self.commands) do
+		if other.name == command.name then
+			self.commands[i] = command
+			return true
+		end
+	end
+	self.commands[#self.commands + 1] = command
+	return true
+end
+
+-- Config.DEV arrives with Core/Config.lua (M1.5); without it no build counts as a development one.
+local function isDev()
+	return ns.Config ~= nil and ns.Config.DEV == true
+end
+
+function addon:PrintHelp()
+	self:Print(L["HELP_HEADER"])
+	for _, command in ipairs(self.commands) do
+		if not command.dev or isDev() then
+			local help = command.helpKey and L[command.helpKey]
+			self:Print("/azp " .. command.name .. (help and (" - " .. help) or ""))
+		end
+	end
+end
+
+function addon:OnSlashCommand(input)
+	local words = {}
+	for word in tostring(input or ""):gmatch("%S+") do words[#words + 1] = word end
+	local name = (table.remove(words, 1) or "help"):lower()
+	for _, command in ipairs(self.commands) do
+		if command.name == name then
+			if command.dev and not isDev() then
+				return self:Print(L["CMD_DEV_ONLY"]:format(name))
+			end
+			return command.fn(words)
+		end
+	end
+	-- What the player typed is shown back: a doubled "|" cannot start a chat escape sequence.
+	self:Print(L["CMD_UNKNOWN"]:format((name:gsub("|", "||"))))
+end
+
+addon:RegisterCommand("help", function() addon:PrintHelp() end, "HELP_HELP")
+
+-- Sections of the /azp debug report (Core/Diagnostics.lua, M1.10): a module adds a function returning English text
+-- lines, never player names.
+addon.debugSections = {}
+
+function addon:AddDebugSection(title, linesFn)
+	for _, section in ipairs(self.debugSections) do
+		if section.title == title then
+			section.linesFn = linesFn
+			return
+		end
+	end
+	self.debugSections[#self.debugSections + 1] = { title = title, linesFn = linesFn }
+end
+
+-- Modules that start at PLAYER_LOGIN call this at load time; the functions run in that order, which is the TOC order.
+function ns.OnEnable(fn)
+	ns.onEnable = ns.onEnable or {}
+	ns.onEnable[#ns.onEnable + 1] = fn
+end
+
+function addon:OnInitialize()   -- ADDON_LOADED: the SavedVariables are available now
+	if ns.Config then ns.Config:Load() end
+	self:RegisterChatCommand("prestige", "OnSlashCommand")
+	self:RegisterChatCommand("azp", "OnSlashCommand")
+end
+
+function addon:OnEnable()   -- PLAYER_LOGIN
+	if not self.warnedNotForever and not self:IsForever() then
+		self.warnedNotForever = true
+		self:Print(L["WARN_NOT_FOREVER"])
+	end
+	for _, start in ipairs(ns.onEnable or {}) do
+		local ok, err = pcall(start)
+		if not ok and geterrorhandler then geterrorhandler()(err) end
+	end
+	if ns.Bus then ns.Bus:Emit("CORE_READY") end
+end

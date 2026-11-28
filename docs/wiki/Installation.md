@@ -1,0 +1,28 @@
+# Installation
+
+*Italiano: [[Installazione|Installation-it]]*
+
+> **Status: in development.** No version has been released yet, and the addon does not count anything so far: it only answers `/azp help`. It has not yet been loaded in the real game.
+
+Azeroth Prestige is for **World of Warcraft: Forever** only (Interface 16001).
+
+## From a release
+
+From the first test version (`v0.1.0`) the zip will be on the [Releases page](https://github.com/Finland6738/azeroth-prestige/releases):
+
+1. Close the game, or plan a `/reload`.
+2. Extract the zip into `<WoW folder>/_forever_/Interface/AddOns`. You should get one folder, `AzerothPrestige`, with `AzerothPrestige.toc` directly inside.
+3. Start the game and check that **Azeroth Prestige** is enabled in the AddOns list.
+4. Type `/azp help` in the chat: the list of [[commands|Commands]] appears.
+
+The libraries the addon needs are inside the zip. It requires no other addon.
+
+## From the source code
+
+This is for people who help with development. The download from the green **Code** button of the repository does not work as it is, because the libraries are not stored there. Follow [Installing from a checkout](https://github.com/Finland6738/azeroth-prestige/blob/main/CONTRIBUTING.md#installing-the-addon-from-a-checkout) in the contribution guide.
+
+## Updating and removing
+
+To update, replace the `AzerothPrestige` folder with the new one. To remove the addon, delete that folder. Your saved data lives apart, in the `WTF` folder of the game.
+
+[[Back to the home page|Home]]

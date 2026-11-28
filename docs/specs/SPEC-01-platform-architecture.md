@@ -144,6 +144,7 @@ azeroth-prestige/
 ## SavedVariablesPerCharacter: AzerothPrestigeCharDB
 ## IconTexture: Interface\AddOns\AzerothPrestige\Media\logo_64
 ## Category: Achievements
+## X-Website: https://github.com/Finland6738/azeroth-prestige
 ## X-License: GPL-3.0-or-later (code); artwork all rights reserved, see LICENSING.md
 # ## X-Curse-Project-ID: 0   (Q15: GitHub only until the owner decides)
 
@@ -537,7 +538,7 @@ Le callback dell'API pubblica di §19.2 (`PROMOTION`, `PROFILE_UPDATED`, `LEGEND
 | `apex` | M6 | Posti apex, albo dei titoli, Hall of Prestige |
 | `api` · `contracts` · `adapters` · `lists` | M7 | API pubblica, Prestige Contracts, adapter per altri addon, liste gilda e amici |
 
-`Features.IMPLIES` (proposta, confermata dallo step `.1` della milestone): `network` è acceso anche quando lo sono `badges`, `leaderboards` o `contracts`; `leaderboards` anche quando lo è `apex`.
+`Features.IMPLIES` (proposta, confermata dallo step `.1` della milestone): `network` è acceso anche quando lo sono `badges`, `leaderboards`, `apex` o `contracts`; `leaderboards` anche quando lo è `apex`. `On` non segue le implicazioni a catena (come in Accord), perciò `apex` compare in entrambe le liste.
 
 ### 9.10 Localizzazione: chiavi
 

@@ -4,7 +4,7 @@
 
 **Rank di prestigio, badge e classifiche per World of Warcraft: Forever.** Azeroth Prestige premia ciò che **completi** nel gioco (un boss, un dungeon, una quest, un battleground, una scoperta, una ricetta, un evento che hai organizzato) con i **Prestige Points** in **otto categorie**. I punti ti fanno salire su **22 tier** (da Wood a Dragonite, ognuno con le divisioni da IV a I) e poi verso **sette rank apex** (da Master a Legend) con al massimo **100 posti ciascuno**, riassegnati ogni settimana. Il tuo rank appare come **badge** agli altri giocatori che usano l'addon, su nameplate, tooltip, frame delle unità e chat, con un profilo, una cronologia e le classifiche.
 
-> **Stato: in progettazione.** Il repository ha la specifica, le decisioni e il piano; il codice dell'addon non c'è ancora. La prossima milestone è **M0**, un addon di prova che verifica nel client vero le API rischiose del gioco; poi **M1** (fondamenta) e la prima versione di prova `v0.1.0`. Non è ancora stato pubblicato nulla. Vedi la [roadmap](ROADMAP.md) (in inglese).
+> **Stato: in sviluppo.** La specifica, le decisioni e il piano sono scritti. L'addon di prova della milestone **M0**, che verifica le API rischiose del gioco, aspetta di essere eseguito nel client vero. La milestone **M1** (fondamenta) è iniziata: c'è lo scheletro dell'addon, in inglese e italiano, che per ora risponde solo a `/azp help`. Non è ancora stato caricato nel client vero e non è uscito nulla: la prima versione di prova sarà la `v0.1.0`. Vedi la [roadmap](ROADMAP.md) (in inglese).
 
 [English](README.md) · [Roadmap](ROADMAP.md) · [Specifica](docs/specs/README.md) · [Decisioni](docs/adr/README.md) · [Manuale](docs/wiki/Home-it.md) ([English](docs/wiki/Home.md))
 

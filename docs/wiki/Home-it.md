@@ -29,4 +29,6 @@ L'addon parlerà **inglese** (di default) e **italiano**, e altre lingue si potr
 
 ## Altro
 
+- [[Installazione|Installation-it]]
+- [[Comandi|Commands-it]]
 - [[Informazioni e crediti|About-it]]

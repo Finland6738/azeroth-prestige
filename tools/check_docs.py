@@ -13,7 +13,7 @@
      private notes (prompt.txt, .gpt-ideas/) must not be tracked.
   5. Text files use LF line endings.
   6. The rules of tools/check_pr_docs.py behave as documented (a few fixed cases).
-  7. From M1 on: the addon TOC (tools/check_addon.py) and the release package (tools/check_package.py). Each check runs
+  7. From M1.2 on: the addon (tools/check_addon.py) and the release package (tools/check_package.py). Each check runs
      only once its tool exists, so the design-phase repository passes without them.
   8. The throwaway probe addon (tools/check_probe.py, from M0.2): its TOC and check registry.
 

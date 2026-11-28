@@ -4,7 +4,7 @@
 
 **Prestige ranks, badges and leaderboards for World of Warcraft: Forever.** Azeroth Prestige rewards what you **complete** in the game (a boss, a dungeon, a quest, a battleground, a discovery, a recipe, an event you organised) with **Prestige Points** in **eight categories**. Points raise you through **22 tiers** (Wood to Dragonite, each with divisions IV to I) and then to **seven apex ranks** (Master to Legend) with at most **100 seats each**, won back every week. Your rank shows as a **badge** to the other players who run the addon, on nameplates, tooltips, unit frames and chat, with a profile, a history and leaderboards.
 
-> **Status: in design.** The repository has its specification, decisions and plan; no addon code yet. The next milestone is **M0**, a probe that checks the risky game APIs in the real client, then **M1** (foundations) and the first test version `v0.1.0`. Nothing is published yet. See the [roadmap](ROADMAP.md).
+> **Status: in development.** The specification, decisions and plan are written. The probe of milestone **M0**, which checks the risky game APIs, waits for its run in the real client. Milestone **M1** (foundations) has started: the addon skeleton is in place, in English and Italian, and so far it only answers `/azp help`. It has not yet been loaded in the real client, and nothing is released: the first test version will be `v0.1.0`. See the [roadmap](ROADMAP.md).
 
 [Italiano](README.it.md) · [Roadmap](ROADMAP.md) · [Specification (Italian)](docs/specs/README.md) · [Decisions](docs/adr/README.md) · [User manual](docs/wiki/Home.md) ([Italiano](docs/wiki/Home-it.md))
 

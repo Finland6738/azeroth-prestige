@@ -42,8 +42,9 @@
 - Spec: SPEC-01 §9.3-§9.6, ADR 0002, 0006, 0010
 - Scope: `AzerothPrestige/AzerothPrestige.toc` (Interface 16001, `Notes-itIT`, SavedVariables, `IconTexture` placeholder until M3.2, `X-License`), `embeds.xml`, `Core/Init.lua` (addon object, Forever check, `/prestige` and `/azp` with help), `Core/Features.lua`, `Locales/enUS.lua` and `Locales/itIT.lua` with the same keys; `tools/fetch_libs.py`, `tools/install_addon.py`, `tools/check_addon.py` (TOC fields, file list, locale keys in both tables), `tools/check_package.py` (what `.pkgmeta` ships: `LICENSE`, `LICENSING.md`, `LICENSE-CONTENT.md` in, development files out), all adapted from Accord.
 - Done when:
-  - [ ] `check_docs.py` runs `check_addon` and `check_package` and both pass.
-  - [ ] `/azp help` lists the commands in English and Italian. *(in game)*
+  - [x] `check_docs.py` runs `check_addon` and `check_package` and both pass.
+  - [ ] `/azp help` lists the commands in English and Italian. *(in game: waits for the M1 checklist, M1.11)*
+  - *Done:* the TOC, `embeds.xml`, `Core/Init.lua` (with `/prestige`, `/azp`, `help`), `Core/Features.lua` (every switch off) and the two locale files; `fetch_libs.py`, `install_addon.py`, `check_addon.py` and `check_package.py`, whose self-tests run with `check_docs.py`. `fetch_libs.py` was not run against GitHub in this step; nothing was loaded in the real client.
 - Tests: the Python checks; the first Lua tests arrive with M1.3.
 - Docs: README status, CONTRIBUTING (install for developers), wiki *Installation* and *Commands* (both languages), CHANGELOG.
 - Real client: loading on Forever, the TOC name.

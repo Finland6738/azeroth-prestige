@@ -1,0 +1,11 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.blizzard.com/wow/ui/ ..\FrameXML\UI.xsd">
+	<!-- Adapted from Azeroth Accord (AzerothAccord/embeds.xml), same owner, GPL-3.0 (ADR 0013). -->
+	<!-- Libraries are fetched from .pkgmeta (tools/fetch_libs.py locally, the packager for releases); never committed. -->
+	<!-- Only the libraries of SPEC-01 §9.7: no AceDB (ADR 0006); AceComm, LibDataBroker and LibDBIcon come later. -->
+	<Script file="Libs\Ace3\LibStub\LibStub.lua"/>
+	<Include file="Libs\Ace3\CallbackHandler-1.0\CallbackHandler-1.0.xml"/>
+	<Include file="Libs\Ace3\AceAddon-3.0\AceAddon-3.0.xml"/>
+	<Include file="Libs\Ace3\AceEvent-3.0\AceEvent-3.0.xml"/>
+	<Include file="Libs\Ace3\AceConsole-3.0\AceConsole-3.0.xml"/>
+	<Include file="Libs\Ace3\AceLocale-3.0\AceLocale-3.0.xml"/>
+</Ui>
