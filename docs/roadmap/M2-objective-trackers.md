@@ -4,7 +4,7 @@
 
 **Exit criterion (in game):** a full dungeon clear in a group gives the Delver points of §7.2 to every member with the addon (A1, A12 without witnesses yet); a quest turn-in, a new flight path, a new sub-zone and a skill-up add their rules; a character already advanced gets its backfill with a single "Welcome" message; nothing is counted while BOOSTED.
 
-**Release:** `v0.2.0` after M2.11.
+**Release:** `v0.2.0` after M2.12.
 
 | Step | Title | Kind | Model | Effort |
 |---|---|---|---|---|
@@ -18,7 +18,8 @@
 | M2.8 | Switches on and `/azp stats` per category | standard | Sonnet | medium |
 | M2.9 | M2 in-game checklist | checklist | Sonnet | low |
 | M2.10 | Content export and generator (`/azp export content`, `/azp where`, `tools/gen_content.py`) | non-trivial data logic | Opus | medium |
-| M2.11 | Release preparation `v0.2.0` | release preparation | Sonnet | medium |
+| M2.11 | Ladder of 35 ranks in five families | specification, data migration | Opus | high |
+| M2.12 | Release preparation `v0.2.0` | release preparation | Sonnet | medium |
 
 ### M2.1 — Specification of the trackers
 - Branch: `step/m2-1-spec`
@@ -150,10 +151,47 @@
 - Docs: wiki *Commands* (both languages, development section), `docs/checklists/M2.md` (replace the `/run` lines with the new commands and add the export run), SPEC-03 §7.12.8, SPEC-11 Q28 and Q29 (punto unico), CHANGELOG.
 - Real client: the owner runs the export once in game and pastes it into an issue; a following data pull request runs `gen_content.py` and commits the tables, before M2.11.
 
-### M2.11 — Release preparation `v0.2.0`
-- Branch: `step/m2-11-release-prep`
+### M2.11 — Ladder of 35 ranks in five families
+- Branch: `step/m2-11-ladder-35`
+- Model: Opus · high
+- Depends on: M2.10
+- Added on 2026-11-29: the owner's decision of the same day replaces the ladder of 22 tiers and 7 apex.
+  - **26 material ranks × 4 divisions** (104 steps; IV is the entry and I the top, Q2) in four families:
+    - *Le Origini della Forgia* (white dot): Wood, Bone, Stone, Copper, Tin, Bronze, Iron, Steel;
+    - *Metalli Nobili e Arcani* (green): Silver, Gold, Platinum, Mithril, Truesilver, Dark Iron, Thorium;
+    - *Cuori Cristallini* (blue): Topaz, Amethyst, Sapphire, Emerald, Ruby, Diamond, Obsidian;
+    - *Leghe del Mito* (purple): Arcanite, Orichalcum, Elementium, Dragonite.
+  - A fifth family, *Ascensione Eterna* (orange), holds **9 apex ranks without divisions**: Challenger, Master, Grandmaster, Ascendant, Aspect, Keeper, Titan, Celestial, Legend. Each keeps 100 seats per category and realm, assigned weekly by cascade (§13.3); Legend stays at 1 000 000 PP (Q11). Global keeps every threshold × 4.
+  - Badges change style:
+    - a small badge is an original icon in a material-design style, drawn by the project's tools and not taken from an icon set. The icon gains detail at each division, with 1–4 pips under it and a dot in the family colour;
+    - the celebration emblem is a transparent PNG joining the category symbol, the material, the family colour and the division.
+- Spec: SPEC-02 §6.3–§6.5, SPEC-07 §13.3, SPEC-08 §14.5 and §14.7, SPEC-00 §22, SPEC-11 Q2, Q10, Q11.
+- Scope:
+  - **SPEC-02 §6.3**: the new table with the 104 thresholds, the families and the apex.
+    - With the current formula (+6% per step) the top of Dragonite would be about 672 000 PP. That leaves almost no room for 9 apex under Legend.
+    - Propose a new growth rate in a new SPEC-11 question. The proposal is about 4.8% per step, which keeps the top near 263 000 PP and the first ranks as quick as today. Also propose the apex thresholds between the top of Dragonite and Legend.
+  - **SPEC-02 §6.4**: the Global variety bonus keeps counting categories at Silver IV, with its new value.
+  - **SPEC-00 §22**: a new decision line.
+  - **SPEC-08 §14.5 and §14.7**:
+    - the art bible: material-design icons and family dots, replacing the painted emblems;
+    - the asset counts: 104 material icons and 9 apex, the category emblems, and the celebration PNGs;
+    - the palette of the new materials;
+    - the English names of the families (proposed) with the owner's Italian names in the locale.
+  - **`Data/Ladder.lua`** and **`Domain/Scoring.lua`**: whatever depends on 88 steps or 7 apex.
+  - **Migration**: the saved `peak` is a step index, so a schema migration maps old peaks to the step whose threshold the character's points reach under the new ladder. Peaks never go down: a new step at or above the old threshold. Follow the migration contract of SPEC-04 and ADR 0006.
+  - Update the scope of M3.3 (`tools/make_badges.py`) and of the badge steps in M3/M4 that count 29 badges.
+- Done when:
+  - [ ] The thresholds equal the new table of §6.3 (all 104 values plus the 9 apex), and the Global ones are × 4.
+  - [ ] A character saved with the old ladder is migrated without any peak going down, and recompute gives the same points.
+  - [ ] The art bible, the asset counts and the later badge steps describe the new badges.
+- Tests: `test_ladder.lua`, `test_scoring.lua`, `test_config.lua` (the migration, with a fixture of the old schema), the whole suite.
+- Docs: SPEC-00, SPEC-02, SPEC-07, SPEC-08, SPEC-11, the wiki pages that list ranks (both languages), READMEs if they list ranks, CHANGELOG.
+- Real client: nothing new (the M2 checklist covers `/azp stats`).
+
+### M2.12 — Release preparation `v0.2.0`
+- Branch: `step/m2-12-release-prep`
 - Model: Sonnet · medium
-- Depends on: M2.10, and the content tables generated from the owner's export (otherwise the release notes must say which rules give no points yet)
+- Depends on: M2.11, and the content tables generated from the owner's export (otherwise the release notes must say which rules give no points yet)
 - Scope: as M1.12, for `0.2.0`.
 - Done when:
   - [ ] Dry run green, zip inspected, changelog section `0.2.0`.

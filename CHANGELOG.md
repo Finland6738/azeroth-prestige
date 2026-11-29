@@ -21,6 +21,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Changed
 
 - **Roadmap**: a new step M2.10, *Content export and generator* (`/azp export content`, `/azp where`, `tools/gen_content.py`), added at the owner's request before the release preparation of `v0.2.0`, which becomes M2.11. M2.2 had left the export to M0.9, which only records the probe results, so no step built it; without it the content tables stay empty and clears, whole zones, secrets, storylines and rare recipes give no points. SPEC-11 Q28 and Q29 and the M2 checklist now point to it.
+- **Roadmap**: a new step M2.11, *Ladder of 35 ranks in five families*, from the owner's decision of 2026-11-29. It brings 26 material ranks × 4 divisions in four families and 9 apex ranks without divisions, and replaces the 22 tiers and 7 apex. Small badges become original material-design icons with a dot in the family colour. The release preparation of `v0.2.0` becomes M2.12.
 
 ### Fixed
 
