@@ -25,7 +25,8 @@ local floor, min = math.floor, math.min
 -- absent = true: not in the dump (a FrameXML global, or a name to verify in game).
 Compat.API = {
 	{ id = "Player.Name", path = "UnitName" },
-	{ id = "Player.Realm", path = "GetNormalizedRealmName", note = "on Forever it may give nothing (Accord, 2026-11-27) 🔍" },
+	{ id = "Player.Realm", path = "GetNormalizedRealmName", note = "gives \"\" on Forever (seen in game, 2026-11-29)" },
+	{ id = "Player.Surname", path = "UnitFullName", note = "2nd result: the surname on Forever (Accord, 2026-11-27)" },
 	{ id = "Player.Realm", path = "GetRealmName" },
 	{ id = "Player.GUID", path = "UnitGUID" },
 	{ id = "Player.Level", path = "UnitLevel" },
@@ -256,16 +257,31 @@ function Player.Realm()
 	return v
 end
 
+-- The surname of a WoW Forever character: the second result of UnitFullName on a client without realm names (Accord
+-- found it on 2026-11-27, and Prestige in game on 2026-11-29: GetNormalizedRealmName and GetRealmName give ""), else
+-- nil. Adapted from Azeroth Accord (Core/Compat.lua, Player.Surname), same owner, GPL-3.0 (ADR 0013).
+function Player.Surname()
+	if Player.Realm() then return nil end
+	local v = call("UnitFullName", "player")
+	return v and str(v[2]) or nil
+end
+
+-- The realm part of the keys: Player.Realm, else Player.NO_REALM on a client without realm names (WoW Forever), as
+-- Azeroth Accord does (Player.RealmKey), so a character there still has a key (SPEC-11 Q32).
+Player.NO_REALM = "Forever"
+function Player.RealmKey() return Player.Realm() or Player.NO_REALM end
+
 -- The realm's name as it is shown, spaces included (only to hide it in the debug report), or nil.
 function Player.RealmName()
 	return str(first("GetRealmName"))
 end
 
--- "Name-Realm", the key of the character (SPEC-04 §10), or nil when either part is unknown.
+-- "Name-Realm", or "Name-Surname-Forever" on WoW Forever: the key of the character (SPEC-04 §10, SPEC-11 Q32), or nil
+-- when the name is unknown. Config.CharKey checks it; this one serves the debug report, which hides it.
 function Player.CharKey()
-	local name, realm = Player.Name(), Player.Realm()
-	if not name or not realm then return nil end
-	return name .. "-" .. realm
+	local name, surname = Player.Name(), Player.Surname()
+	if not name then return nil end
+	return name .. (surname and ("-" .. surname) or "") .. "-" .. Player.RealmKey()
 end
 
 function Player.GUID()

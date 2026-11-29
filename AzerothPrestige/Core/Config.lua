@@ -610,24 +610,30 @@ end
 ---------------------------------------------------------------------------------------------------------------------
 -- The character key and the account's own characters (SPEC-02 §8.5, SPEC-04 §10.2)
 ---------------------------------------------------------------------------------------------------------------------
--- "Name-NormalizedRealm" (SPEC-02 §6.1), or nil when a part is missing or cannot be a part of a key. The realm loses
--- its spaces, hyphens and apostrophes, as GetNormalizedRealmName does; the name is taken as it is.
-function Config.CharKey(name, realm)
+-- "Name-NormalizedRealm" (SPEC-02 §6.1), or "Name-Surname-Forever" with a surname (a WoW Forever character, whose
+-- realm is Compat.Player.NO_REALM, SPEC-11 Q32): the realm is always after the last hyphen. nil when a part is missing
+-- or cannot be a part of a key. The realm loses its spaces, hyphens and apostrophes, as GetNormalizedRealmName does;
+-- the name and the surname are taken as they are.
+function Config.CharKey(name, realm, surname)
 	if type(name) ~= "string" or type(realm) ~= "string" then return nil end
-	if ns.Compat and (ns.Compat.IsSecret(name) or ns.Compat.IsSecret(realm)) then return nil end
+	if surname == "" then surname = nil end
+	if surname ~= nil and type(surname) ~= "string" then return nil end
+	local C = ns.Compat
+	if C and (C.IsSecret(name) or C.IsSecret(realm) or (surname and C.IsSecret(surname))) then return nil end
 	realm = realm:gsub("[%s%-']", "")
 	if name == "" or realm == "" or name:find("[%s%-]") then return nil end
-	local key = name .. "-" .. realm
+	if surname and surname:find("[%s%-]") then return nil end
+	local key = name .. (surname and ("-" .. surname) or "") .. "-" .. realm
 	if #key > 64 then return nil end
 	return key
 end
 
--- The key of the character playing: what the client says at login, else the one saved in the CharDB (the realm
--- name may be missing on Forever 🔍), else nil.
+-- The key of the character playing: what the client says at login (on WoW Forever, which gives no realm name, with the
+-- surname and Compat.Player.NO_REALM), else the one saved in the CharDB, else nil.
 function Config:MyCharKey()
 	if Config.myKey then return Config.myKey end
 	local Player = ns.Compat and ns.Compat.Player
-	local key = Player and Config.CharKey(Player.Name(), Player.Realm())
+	local key = Player and Config.CharKey(Player.Name(), Player.RealmKey(), Player.Surname())
 	if key then return key end
 	local char = Config.db.char
 	return char and char.charKey or nil

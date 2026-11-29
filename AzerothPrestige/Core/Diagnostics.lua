@@ -109,18 +109,26 @@ local function knownNames()
 			out[#out + 1] = { name = name, placeholder = placeholder }
 		end
 	end
+	-- The realm of the keys of WoW Forever ("Forever") is no one's name: hiding it would hide "WoW Forever" too.
+	local function addRealm(realm)
+		if realm ~= ns.Compat.Player.NO_REALM then add(realm, "<realm>") end
+	end
+	-- "Name-Realm" or "Name-Surname-Forever": every part before the last hyphen is a name, the last one the realm.
 	local function addKey(key)
 		if type(key) ~= "string" or isSecret(key) then return end
-		local name, realm = key:match("^([^%-]+)%-(.+)$")
-		if not name then return add(key, "<name>") end
+		local parts = {}
+		for part in key:gmatch("[^%-]+") do parts[#parts + 1] = part end
+		if #parts < 2 then return add(key, "<name>") end
 		add(key, "<name>")
-		add(name, "<name>")
-		add(realm, "<realm>")
+		add((key:gsub("%-[^%-]*$", "")), "<name>")
+		for i = 1, #parts - 1 do add(parts[i], "<name>") end
+		addRealm(parts[#parts])
 	end
 	pcall(function()
 		local Player = ns.Compat.Player
 		addKey(Player.CharKey())
 		add(Player.Name(), "<name>")
+		add(Player.Surname(), "<name>")
 		add(Player.Realm(), "<realm>")
 		add(Player.RealmName(), "<realm>")
 	end)

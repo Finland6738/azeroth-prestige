@@ -10,6 +10,7 @@
 - ✅ Una vista *Account Summary* mostra i personaggi dell'utente, senza unirne i punti. Di default è **solo locale**.
 - ✅ **Collegamento pubblico degli alt, opt-in.** Il giocatore può pubblicare l'elenco dei propri personaggi collegati ("Altri personaggi: X, Y"). È disattivato di default e ogni personaggio va abilitato singolarmente. Il collegamento viaggia nel profilo (`alts`) solo se attivo, e revocarlo pubblica una nuova versione senza l'elenco.
 - Identificativo: `Nome-RealmNormalizzato` (`GetNormalizedRealmName()`). Il GUID del giocatore si salva quando disponibile, per gestire rename e transfer 🔍.
+- **Su WoW Forever** il client non dà il nome del reame: `GetNormalizedRealmName()` e `GetRealmName()` danno `""` (visto in gioco il 2026-11-29). Il secondo risultato di `UnitFullName` è il **cognome** del personaggio (Azeroth Accord, 2026-11-27). L'identificativo è allora `Nome-Cognome-Forever` (`Nome-Forever` senza cognome), con `Compat.Player.NO_REALM = "Forever"` come in Accord. Il reame è sempre dopo l'ultimo trattino, e `Nome-Cognome` è la forma che il gioco usa nei link e nel mittente dei messaggi. Senza questa regola nessun evento si registrava in gioco (`NO_CHARKEY`). 🟡 [Q32](SPEC-11-risks-open-questions.md)
 
 ### 6.2 Le 8 categorie (✅ tutte dal day-1)
 

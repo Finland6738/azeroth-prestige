@@ -211,11 +211,16 @@ describe("the accessors", function()
 		eq(P.IsTrial(), false)
 	end)
 
-	it("read the realm without GetNormalizedRealmName, and give no key without a realm", function()
+	it("read the realm without GetNormalizedRealmName, and give the Forever key without a realm (Q32)", function()
 		GetNormalizedRealmName = nil
 		eq(NS.Compat.Player.Realm(), "TestRealm")
+		eq(NS.Compat.Player.Surname(), nil, "with a realm there is no surname")
 		GetRealmName = function() return "" end
 		isNil(NS.Compat.Player.Realm())
+		eq(NS.Compat.Player.RealmKey(), "Forever")
+		UnitFullName = function() return "Testchar", "Ashgrove" end
+		eq(NS.Compat.Player.CharKey(), "Testchar-Ashgrove-Forever")
+		UnitName = function() return nil end
 		isNil(NS.Compat.Player.CharKey())
 	end)
 

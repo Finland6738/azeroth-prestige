@@ -11,7 +11,8 @@ Lo **schema 1** è quello che `Core/Config.lua` scrive da M1.5 ([SPEC-01 §9.7.8
 ```lua
 AzerothPrestigeCharDB = {
   schema = 2,
-  charKey = "Thrall-Forever",               -- Compat.Player.CharKey() al login ("Nome-RealmNormalizzato", §6.1)
+  charKey = "Thrall-Forever",               -- Compat.Player.CharKey() al login ("Nome-RealmNormalizzato", §6.1;
+                                            -- su WoW Forever "Nome-Cognome-Forever", Q32)
   guid = "Player-0000-00000000",            -- nil finché il client non lo dà
   createdAt = 1764115200,                   -- primo login con l'addon (ora del server, UTC); mai cambiato
   rv = 1,                                   -- ruleset dell'ultimo evento aggiunto
@@ -40,7 +41,7 @@ AzerothPrestigeCharDB = {
 | Campo | Tipo | Regola |
 | --- | --- | --- |
 | `schema` | intero | `Config.SCHEMA` (§10.6) |
-| `charKey` | stringa | Se al login cambia (rename 🔍), il nuovo valore sostituisce il vecchio e `myChars` tiene entrambi (§10.2). Se il client non dà il realm 🔍, `Config:MyCharKey()` usa quello salvato qui; senza nessuno dei due `RegisterCharacter` non registra nulla (`"NO_CHARKEY"`, un problema in `Config.issues`) |
+| `charKey` | stringa | Se al login cambia (rename 🔍), il nuovo valore sostituisce il vecchio e `myChars` tiene entrambi (§10.2). Se il client non dà il realm (WoW Forever), la chiave è `Nome-Cognome-Forever` ([SPEC-02 §6.1](SPEC-02-progression-scoring.md), Q32). Se il client non dà nemmeno il nome, `Config:MyCharKey()` usa quello salvato qui; senza nessuno dei due `RegisterCharacter` non registra nulla (`"NO_CHARKEY"`, un problema in `Config.issues`) |
 | `guid` | stringa o nil | Aggiornato a ogni login in cui è leggibile |
 | `createdAt` | intero | Scritto una volta sola; serve ai controlli di plausibilità (§11.5) |
 | `rv` | intero | `Ruleset.Current()` al momento dell'ultimo evento |

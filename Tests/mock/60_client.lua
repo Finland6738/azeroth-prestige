@@ -12,7 +12,8 @@
 -- number. How the client tells a PvP or RP realm is not confirmed (probe check V17): only Hardcore is mocked, through
 -- C_GameRules.IsHardcoreActive. GetMaxPlayerLevel is "to verify" in the spec.
 --
--- Configure with Mock.player (kept across Mock.Reload): name, realm (display name, may contain spaces), faction
+-- Configure with Mock.player (kept across Mock.Reload): name, realm (display name, may contain spaces; "" imitates WoW
+-- Forever, where GetRealmName and GetNormalizedRealmName give "" and UnitFullName gives the surname), surname, faction
 -- ("Horde" or "Alliance"), level, classFile ("WARRIOR"), classId, locale, maxLevel, guid, realmType ("normal", "pvp",
 -- "rp", "rppvp", "hardcore"), trial, veteranTrial, guild (the guild's name, nil = none), loggedIn.
 -- Mock.SetInstance(type) moves the player into an instance ("party", "raid", "pvp", "arena", "scenario") or out (nil).
@@ -59,7 +60,9 @@ function UnitName(unit)
 	if isPlayer(unit) then return player.name, nil end
 end
 function UnitFullName(unit)
-	if isPlayer(unit) then return player.name, GetNormalizedRealmName() end
+	if not isPlayer(unit) then return end
+	if player.realm == "" then return player.name, player.surname end   -- WoW Forever: the surname, never a realm
+	return player.name, GetNormalizedRealmName()
 end
 function UnitGUID(unit) if isPlayer(unit) then return player.guid end end
 function UnitLevel(unit) if isPlayer(unit) then return player.level end return 0 end

@@ -224,6 +224,18 @@ describe("names", function()
 		fails(text, "Testchar")
 	end)
 
+	it("hide the name and surname of a WoW Forever character, but not the word Forever", function()
+		T.boot(function(M)
+			M.player.name, M.player.realm, M.player.surname = "Quillon", "", "Duskmantle"
+		end)
+		NS.Log.Error("Test", "%s", "Quillon Duskmantle, Quillon-Duskmantle and Quillon-Duskmantle-Forever")
+		local text = report()
+		fails(text, "Quillon")
+		fails(text, "Duskmantle")
+		contains(text, "<name> <name>, <name> and <name>")
+		contains(text, "(WoW Forever)", "the realm of the keys is no one's name")
+	end)
+
 	it("Redact hides whole words only", function()
 		eq(D().Redact("Quillon met Quillonette"), "<name> met Quillonette")
 		eq(D().Redact("Quillon-MoonGuard."), "<name>.")
