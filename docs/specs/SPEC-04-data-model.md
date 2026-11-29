@@ -55,6 +55,33 @@ AzerothPrestigeCharDB = {
 
 Nomi riservati (aggiunti dalla loro milestone con un default): `apexReigns` (M6, la forma di §6.5), `celebrationQueue` (M3, §15), `profileVersion` (M4, intero monotono), `hc` (M5, §13.5), `settings.featuredCategory` e `settings.hideMyBadge` (M3/M4).
 
+`trackers` (M2, forma fissata da M2.1, [SPEC-03 §7.12](SPEC-03-activity-catalog.md)): lo stato dei tracker che deve sopravvivere a `/reload` e logout. Arriva con il default `{}` senza migrazione (§10.6 punto 7); ogni tracker crea la sua parte quando gli serve, e una parte di tipo sbagliato torna vuota con un problema in `Config.issues` (la linea di base si rifà, le chiavi una tantum restano in `oneTime`).
+
+```lua
+  trackers = {
+    delver = {
+      enc = { e = 90011, i = 9001, d = 1, a = 1764200000, afk = 0, af = nil },   -- encounter aperto: id, istanza,
+                                            -- difficoltà, inizio, secondi AFK, inizio dell'AFK in corso
+      run = { i = 9001, d = 1, a = 1764199000, b = 1764200400, lock = nil,      -- run aperta (Q30): istanza,
+              bosses = { [90011] = { t = 1764200400, ok = true, why = nil } },   -- difficoltà, primo e ultimo
+              wipes = { [90012] = 2 } },                                        -- encounter, lockout dei raid
+    },
+    adventurer = {
+      log = { [90812] = { l = 30, e = true, rp = false } },   -- tratti delle quest nel log, tolti al turn-in o all'abbandono
+      rep = { [69] = 6 },                                      -- linea di base degli standing
+    },
+    pathfinder = { taxi = { [9414] = { [23] = true } } },      -- linea di base dei nodi per mappa di volo
+    artisan = {
+      skill = { [9171] = 225 },                                -- linea di base dei rank (non scende mai)
+      recipes = { [92329] = 9171 },                            -- ricette apprese → skill line
+      scanned = { [9171] = 1764200000 },                       -- professioni con la finestra già letta
+    },
+    bf = { a = 1764200000, done = { quests = 1764200030 }, n = 812, hk = 0, late = { } },   -- backfill (§7.12.6)
+  },
+```
+
+La linea di base delle aree esplorate (Pathfinder) è solo di sessione. Le tabelle restano piccole: i tratti delle sole quest nel log, al più qualche centinaio di fazioni, nodi e ricette.
+
 ### 10.2 `AzerothPrestigeDB` (account)
 
 ```lua
@@ -160,7 +187,7 @@ Campi di contesto `c` (chiavi di 1–3 lettere minuscole, perché viaggiano in r
 | `rs` | `ART_RECIPE`, `ART_RECIPE_RARE` | Lo skill richiesto dalla ricetta |
 | `gd` | `MER_AH_SALE` | Il prezzo di vendita in oro (decimale) |
 
-I campi da `r` a `gd` sono quelli che leggono le funzioni dei punti del ruleset v1 (M1.7): gli step `.1` di M2 e M5 li confermano o li correggono con i loro tracker. Un campo mancante, negativo o non numerico vale 0 per la regola.
+I campi da `r` a `gd` sono quelli che leggono le funzioni dei punti del ruleset v1 (M1.7): gli step `.1` di M2 e M5 li confermano o li correggono con i loro tracker. Un campo mancante, negativo o non numerico vale 0 per la regola. **M2.1 li conferma** per Delver, Pathfinder, Adventurer e Artisan senza aggiungerne ([SPEC-03 §7.12](SPEC-03-activity-catalog.md)): `l` viene dalle tabelle di `Data/` o dal client (§7.12.7); `d`, `g`, `r` da `GetInstanceInfo` e `Data/Encounters.lua`; `v` da `Data/Secrets.lua` e dalle catene di `Data/Quests.lua`; `rs` dal client o da `Data/Professions.lua`. Per gli eventi del backfill delle quest `pl` vale `l` (proposta [Q27](SPEC-11-risks-open-questions.md)).
 
 Un evento a 0 punti **resta nel ledger** con il suo `why`: serve alla cronologia e al debug (casi A11, A15), e un evento una tantum annullato consuma comunque la sua chiave (Q13). Un evento `SIM` ha `tl = 0`, non viene mai trasmesso e non entra nel digest (Q22).
 

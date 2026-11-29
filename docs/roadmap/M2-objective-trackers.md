@@ -26,7 +26,8 @@
 - Spec: SPEC-03 §7.2-§7.6, §7.9; SPEC-02 §8.3-§8.7; `docs/spike/M0-results.md`
 - Scope: for each of the four categories, the final event sources, the eligibility rules (AFK, ≥ 50% of the encounter, same instance), the context keys, the anti-boost hooks; the source of content levels (risk R13) and the shape of `Data/Encounters.lua`, `Quests.lua`, `Zones.lua`, `Secrets.lua`; switches `delver`, `adventurer`, `pathfinder`, `artisan`, `backfill`.
 - Done when:
-  - [ ] Every rule of the four categories has a source confirmed by M0 or a marked assumption; the content tables are specified.
+  - [x] Every rule of the four categories has a source confirmed by M0 or a marked assumption; the content tables are specified.
+  - *Done:* [SPEC-03 §7.12](../specs/SPEC-03-activity-catalog.md) and [SPEC-01 §9.12](../specs/SPEC-01-platform-architecture.md). The M0 probe has not been run yet, so every source is a 🔍 assumption (I1-I22, each with its probe check and fallback) until M0.9; the content tables add `Data/Professions.lua`; new owner questions Q26-Q30.
 - Tests: `check_docs.py`.
 - Docs: SPEC-03, SPEC-01, SPEC-11, CHANGELOG.
 - Real client: nothing.

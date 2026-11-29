@@ -112,9 +112,9 @@ azeroth-prestige/
 │  ├─ Locales/  Locales.xml enUS.lua itIT.lua ...   # una lingua = un file (ADR 0010)
 │  ├─ Core/     Core.xml Init.lua Features.lua Log.lua EventBus.lua Compat.lua Scheduler.lua
 │  │            Restrictions.lua Hash.lua Config.lua Diagnostics.lua Commands.lua      # §9.7
-│  ├─ Data/     Ladder.lua Ruleset_v1.lua Encounters.lua Quests.lua Zones.lua Secrets.lua
+│  ├─ Data/     Ladder.lua Ruleset_v1.lua Encounters.lua Quests.lua Zones.lua Secrets.lua Professions.lua
 │  ├─ Domain/   Ruleset.lua Scoring.lua Boost.lua Ledger.lua ProfileStore.lua Attestation.lua Leaderboard.lua
-│  ├─ Trackers/ Vanguard.lua Delver.lua Pathfinder.lua Adventurer.lua
+│  ├─ Trackers/ Base.lua Vanguard.lua Delver.lua Pathfinder.lua Adventurer.lua
 │  │            Diplomat.lua Artisan.lua Merchant.lua Steward.lua Backfill.lua
 │  ├─ Network/  Codec.lua Comm.lua Router.lua Discovery.lua Sync.lua
 │  ├─ Celebrations/ Queue.lua Conditions.lua PanelView.lua CinematicView.lua Sounds.lua
@@ -628,8 +628,8 @@ Le callback dell'API pubblica di §19.2 (`PROMOTION`, `PROFILE_UPDATED`, `LEGEND
 
 | Switch | Milestone | Cosa copre (spento: niente eventi registrati, niente scritto, inviato o mostrato) |
 | --- | --- | --- |
-| `delver` · `adventurer` · `pathfinder` · `artisan` | M2 | Il tracker della categoria |
-| `backfill` | M2 | L'import alla prima installazione (§7.9) |
+| `delver` · `adventurer` · `pathfinder` · `artisan` | M2 | Il tracker della categoria ([SPEC-03 §7.12.9](SPEC-03-activity-catalog.md)) |
+| `backfill` | M2 | L'import alla prima installazione (§7.9), solo per le categorie accese ([SPEC-03 §7.12.6](SPEC-03-activity-catalog.md)) |
 | `ui` | M3 | Finestra, profilo, cronologia, impostazioni, minimappa |
 | `celebrations` | M3 | Coda e presentazione delle promozioni; spento, `Ledger` non scrive `celebrationQueue` |
 | `network` | M4 | Codec, invio e ricezione, discovery, attestazioni, `ProfileStore` |
@@ -675,6 +675,117 @@ Copie indipendenti ([ADR 0013](../adr/0013-reuse-azeroth-accord-and-unspoken-fou
 
 Non si copiano in M1: `Core/Demo.lua`, `Core/Role.lua`, `Data/*` di Accord, `Net/*` (Codec e trasporto arrivano in M4), il kit di interfaccia (M3) e il simulatore di rete `Tests/sim/` (M4).
 
+### 9.12 Moduli di M2 e interfacce (M2.1)
+
+Scritto nello step M2.1, prima del codice di M2. Le sorgenti, l'eleggibilità, le chiavi e le tabelle dei contenuti sono in [SPEC-03 §7.12](SPEC-03-activity-catalog.md); qui ci sono i moduli, le funzioni pubbliche, l'ordine di caricamento, lo stato salvato e gli eventi. Come in §9.7, uno step che deve cambiare una firma aggiorna questa sezione nella stessa pull request, e ciò che dipende dal probe di M0, non ancora eseguito, è 🔍: lo step M0.9 lo conferma o lo corregge.
+
+| Step | Modulo | File | Responsabilità |
+| --- | --- | --- | --- |
+| M2.2 | `Trackers` | `Trackers/Base.lua`, `Trackers/Trackers.xml` | Registro dei tracker, switch, registrazione nel ledger, chiavi, stato, scarti, debug |
+| M2.2 | Tabelle dei contenuti | `Data/Encounters.lua`, `Quests.lua`, `Zones.lua`, `Secrets.lua`, `Professions.lua` | Dati puri e funzioni di lettura (SPEC-03 §7.12.8), con `Tests/test_content.lua` |
+| M2.2 | `Compat` | `Core/Compat.lua` | Gli accessori di sotto, con le voci di `Compat.API` |
+| M2.3 | `Delver` | `Trackers/Delver.lua` | Encounter, presenza, run, kill non viste (SPEC-03 §7.12.2) |
+| M2.4 | `Adventurer` | `Trackers/Adventurer.lua` | Turn-in, tratti delle quest, standing, storyline (§7.12.3) |
+| M2.5 | `Pathfinder` | `Trackers/Pathfinder.lua` | Aree, zone, continenti, nodi di volo, segreti (§7.12.4) |
+| M2.6 | `Artisan` | `Trackers/Artisan.lua` | Skill, ricette, craft (§7.12.5) |
+| M2.7 | `Backfill` | `Trackers/Backfill.lua` | Import alla prima installazione, a fette (§7.12.6) |
+| M2.8 | `Commands` | `Core/Commands.lua` | `/azp stats <categoria>` con gli ultimi eventi della categoria |
+
+**Ordine di caricamento** (si aggiunge a quello di §9.7; il TOC elenca `Trackers\Trackers.xml` dopo `Domain\Domain.xml` dal momento in cui il file esiste):
+
+```
+Data\Data.xml             Ladder, Ruleset_v1, Encounters, Quests, Zones, Secrets, Professions
+Domain\Domain.xml         Ruleset, Scoring, Boost, Ledger
+Trackers\Trackers.xml     Base, Delver, Adventurer, Pathfinder, Artisan, Backfill
+```
+
+#### 9.12.1 `Trackers/Base.lua` (M2.2)
+
+```lua
+Trackers.Register(name, def) -> tracker      -- def = { switch, cat, start = function(self) end }; avvio con ns.OnEnable,
+                                             -- dopo Ledger:Start; un nome già registrato → nil, "DUP"
+Trackers.Get(name) -> tracker | nil          Trackers.Names() -> list   -- in ordine di registrazione
+Trackers.IsAlt(charKeyOrGuid) -> bool        -- Config:IsMyChar (§8.5): per i tracker con controparti (M5)
+Trackers.Key(kind, ...) -> k | nil, reason   -- "enc:1234", "qr:812@1764200000", "rc:2329#a1b2c3d4": costruisce e
+                                             -- controlla la forma di SPEC-04 §10.5 (≤ 64 byte, niente "\31", "#" una volta)
+
+tracker:On() -> bool                         -- Features.On(def.switch), letto a ogni chiamata
+tracker:Listen(event, fn, unit)              -- AceEvent (RegisterUnitEvent con unit); fn gira solo con lo switch acceso,
+                                             -- in pcall (un errore va in Log.Error, mai fuori); un evento che il
+                                             -- client non ha: Log.Warn, come in Restrictions
+tracker:Record(ruleId, k, c, opts) -> ev | nil, reason
+                                             -- switch acceso, ruleId della categoria del tracker, k valido, regola
+                                             -- once non già consumata, poi Ledger:Record(ruleId, k, c, opts);
+                                             -- reason in più: "OFF_SWITCH" | "WRONG_CAT" | "BAD_KEY" | "CONSUMED"
+tracker:Consumed(ruleId, subject) -> bool    -- Ledger:IsConsumed
+tracker:Skip(reason)                         -- un evento di gioco non eleggibile (SPEC-03 §7.12.1): solo un contatore
+tracker:State() -> table                     -- CharDB.trackers[name], creato se manca; in sola lettura una copia di sessione
+tracker:DebugLines()                         -- switch, eventi registrati, eventi registrati nel ledger e scarti per motivo
+```
+
+`Trackers.Register` aggiunge la sezione di debug del tracker (`addon:AddDebugSection`). Un tracker non legge mai il client fuori da `Compat` e `Restrictions` (il controllo di `test_compat` vale anche per `Trackers/`). I test di M2.2 provano il percorso completo con un tracker finto: un evento costruito dal framework arriva nel ledger con il suo contesto (`pl`, `gmx`, `l`) ed è annullato quando lo stato è BOOSTED.
+
+#### 9.12.2 I tracker (M2.3–M2.7)
+
+Ogni tracker è `ns.<Nome>` e registra se stesso con `Trackers.Register`. Le costanti sono il punto unico delle proposte di SPEC-03 §7.12 e di [SPEC-11](SPEC-11-risks-open-questions.md).
+
+```lua
+Delver.RUN_TIMEOUT = 4 * 3600                -- Q30
+Delver.WIPES_TO_LEARN = 5                    -- DEL_WIPE_LEARN, Q16
+Delver.PRESENCE = 0.5                        -- §8.3
+Delver.LOST_KILL_MAX_AGE = 3600              -- encounter aperto oltre il quale una kill non vista si scarta
+Delver.Eligible(enc, now) -> ok, reason      -- puro: enc = { i, start, afk, afkFrom, ... }; reason AFK | PRESENCE | ELSEWHERE
+Delver:Run() -> copia della run aperta | nil
+
+Adventurer.Repeatable(traits) -> bool        -- puro: frequency, IsRepeatableQuest, rp di Data/Quests
+Adventurer.Elite(traits) -> bool             -- puro: isElite, tagID di gruppo/dungeon/raid, e di Data/Quests
+Adventurer.Level(questID, traits) -> l | nil -- Data/Quests, poi il client; nil = Q26
+
+Pathfinder.SECRET_RANGE = 500   Pathfinder.SECRET_HZ = 1   Pathfinder.COARSE_EVERY = 10   -- §17
+Pathfinder.Distance(x1, y1, x2, y2, w, h) -> yard   -- puro: coordinate normalizzate della stessa mappa
+Pathfinder.NEW_TAXI_WINDOW = 5               -- secondi tra ERR_NEWTAXIPATH e la lettura dei nodi
+
+Artisan.Occurrence(castGUID, ms) -> string   -- Hash.Short(castGUID, 8), altrimenti i millisecondi di GetTime
+
+Backfill.DELAY = 15   Backfill.SLICE_MS = 4   Backfill.SLICE_ITEMS = 50   -- §17
+Backfill.SOURCES = { "quests", "reputation", "skills", "areas", "taxi", "recipes", "hk" }   -- "legacy" dopo M0.9
+Backfill:Status() -> { started, done = { [source] = t }, events, late = { ... } }
+Backfill:Run(now)                            -- avvia o riprende (al CORE_READY + DELAY); idempotente
+```
+
+#### 9.12.3 `Compat`: accessori nuovi (M2.2, 🔍 secondo SPEC-03 §7.12.10)
+
+Come in §9.7.5: ogni chiamata è protetta, un valore secret diventa `nil`, un'API mancante restituisce `nil` (o una tabella vuota), e ogni nome entra in `Compat.API` per il controllo sul dump.
+
+```lua
+Compat.Instance.Details() -> { instanceID, difficultyID, maxPlayers, instanceType } | nil   -- GetInstanceInfo
+Compat.Instance.EncounterInProgress() -> bool | nil          -- C_InstanceEncounter.IsEncounterInProgress
+Compat.Instance.LockoutDone(instanceID, encounterID, difficultyID) -> bool | nil   -- C_RaidLocks.IsEncounterComplete
+Compat.Instance.LockoutId(instanceID) -> id | nil            -- GetSavedInstanceInfo (raid, Q30)
+Compat.Instance.DungeonLevels(instanceID) -> min, max | nil  -- GetLFGDungeonInfo / C_LFGInfo.GetDungeonInfo (riserva di L)
+Compat.Unit.IsAFK(unit)  .IsDeadOrGhost(unit)  .OnTaxi(unit)  -- nil se secret
+Compat.Unit.BossLevel(i) -> level | nil                      -- UnitLevel("boss<i>"), solo un numero > 0 (riserva di L)
+Compat.Quests.Traits(questID) -> { l, elite, tag, repeatable, frequency } | nil
+Compat.Quests.IsCompleted(questID) -> bool | nil  .AllCompleted() -> list | nil  .RequestLoad(questID) -> bool
+Compat.Map.Best() -> uiMapID | nil   .Position(mapID) -> x, y | nil   .WorldSize(mapID) -> w, h | nil
+Compat.Map.ExploredAreas(mapID, x, y) -> { [areaID] = true } | nil   -- GetExploredAreaIDsAtPosition
+Compat.Map.ExploredOverlays(mapID) -> { [fileID] = true } | nil      -- GetExploredMapTextures (riserva)
+Compat.Taxi.MapID() -> id | nil   .Nodes(mapID) -> { [nodeID] = state } | nil   .KnownOnMap(mapID) -> set | nil
+Compat.Professions.List() -> { { slot, skillLine, rank, max } }     -- rank senza modificatori
+Compat.Professions.Recipes() -> { [recipeID] = { learned, rs } } | nil   -- con la finestra aperta (V10)
+Compat.Text.Matches(globalName, text) -> bool | nil          -- il testo segue il formato della stringa globale
+                                                             -- (ERR_ZONE_EXPLORED, ERR_ZONE_EXPLORED_XP, ERR_NEWTAXIPATH)
+Compat.Time.Precise() -> ms                                  -- debugprofilestop: le fette del backfill
+Compat.PvP.LifetimeHK() -> n | nil                           -- GetPVPLifetimeStats: salvato dal backfill per M5
+```
+
+#### 9.12.4 Stato, eventi, testi
+
+- **Stato salvato**: `CharDB.trackers` ([SPEC-04 §10.1](SPEC-04-data-model.md)), una tabella per tracker più `bf` per il backfill. Arriva con il suo default (tabella vuota) senza migrazione (§10.6 punto 7): lo aggiunge M2.2 a `Config.defaults`.
+- **Bus** (§9.8): M2.7 aggiunge `BACKFILL_DONE(n, points)` (eventi importati e punti per categoria, alla fine dell'import del primo avvio) e il quinto argomento `src` di `PROMOTION` (`"BF"` per le promozioni nate dal backfill, nil altrimenti): le celebrazioni di M3 le saltano e mostrano un solo benvenuto. Nessun altro evento nuovo: la cronologia di M3 legge `LEDGER_APPENDED`.
+- **Testi** (§9.10): nuova area `BF_` (`BF_WELCOME`, `BF_LATE`) in M2.7, e le righe di `/azp stats <categoria>` nell'area `STATS_` in M2.8. Gli scarti dei tracker (`AFK`, `PRESENCE`, …) compaiono solo in `/azp debug`, in inglese, senza chiavi di traduzione.
+- **Debug**: una sezione per tracker (§9.12.1) e una per il backfill (fonti fatte, eventi, import ritardati), senza nomi di giocatori.
+
 ## 17. Prestazioni e budget
 
 | Metrica | Budget |
@@ -684,8 +795,10 @@ Non si copiano in M1: `Core/Demo.lua`, `Core/Role.lua`, `Data/*` di Accord, `Net
 | Memoria | < 8 MB con 10 000 profili, < 15 MB al limite |
 | Rete in uscita | ≤ 1 msg/s medio, burst ≤ 5 |
 | Tempo di login | < 150 ms per caricare l'addon. Compattazione e sync differiti di 10 s |
-| Polling posizione (segreti) | 1 Hz, solo fuori dalle istanze e solo se un segreto è entro 500 yard (precalcolo per mappa) |
+| Polling posizione (segreti) | 1 Hz, solo fuori dalle istanze e solo se un segreto non consumato è entro 500 yard; il controllo largo che lo decide gira ai cambi di zona e ogni 10 s, solo su una mappa con segreti non consumati ([SPEC-03 §7.12.4](SPEC-03-activity-catalog.md)) |
 | Scansione anti-boost (A1, A2) | 2 Hz, solo in combattimento, fuori dalle istanze e con livello del giocatore ≤ 50 |
+| Tracker di M2 | Solo eventi di gioco, nessun timer permanente; i tratti delle quest del log si rileggono al più una volta al secondo (`Scheduler.Debounce`) |
+| Backfill | Parte 15 s dopo il login, a fette di al più 4 ms o 50 voci per frame, fuori dal combattimento e dalle istanze ([SPEC-03 §7.12.6](SPEC-03-activity-catalog.md)) |
 
 ## 19. Compatibilità e policy
 
