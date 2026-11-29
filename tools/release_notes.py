@@ -7,6 +7,8 @@ The changelog follows Keep a Changelog: a `## [Unreleased]` section and one `## 
       section of the exact name, else of the base version (0.9.0), else `Unreleased` (a build before the changelog
       was promoted). Without any of them it says to read CHANGELOG.md. The release workflow uses it for the body of the
       GitHub Release. A missing section is not an error (it must not stop a release); only a malformed tag is.
+      Links relative to the repository root become absolute links to the files at that tag, because a relative link
+      in the body of a GitHub Release resolves under /releases/ and leads nowhere.
 
   python -I -X utf8 tools/release_notes.py --promote 1.0.0 [--date 2026-12-01]
       Rewrites CHANGELOG.md: `## [Unreleased]` becomes `## [1.0.0] - <date>` and a new empty `## [Unreleased]` goes on
@@ -18,13 +20,37 @@ Unreleased section.
 import argparse
 import datetime
 import os
+import posixpath
 import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHANGELOG = os.path.join(ROOT, "CHANGELOG.md")
+REPO_URL = "https://github.com/Finland6738/azeroth-prestige"
 HEADING = re.compile(r"^## \[([^\]]+)\](.*)$", re.M)
 TAG = re.compile(r"^v(\d+\.\d+\.\d+)(-(?:alpha|beta|rc)(?:\.\d+)?)?$")
+# A Markdown link or image target: `](target)` or `](target "title")`.
+LINK = re.compile(r"\]\(\s*([^)\s]+)((?:\s+\"[^\"]*\")?\s*)\)")
+ABSOLUTE = re.compile(r"^(?:[a-z][a-z0-9+.-]*:|#|/)", re.I)
+
+
+def absolute_links(text, ref):
+    """The text with every link relative to the repository root made absolute at `ref` (a tag or branch).
+
+    CHANGELOG.md sits at the root, so its relative links (`docs/adr/0015-....md`, `LICENSING.md#x`) work on GitHub
+    when the file is viewed, but not in the body of a GitHub Release, where they would resolve under /releases/.
+    Links with a scheme (https:, mailto:), anchors (#x) and site-absolute paths (/x) are left alone.
+    """
+    def fix(m):
+        target, rest = m.group(1), m.group(2)
+        if ABSOLUTE.match(target):
+            return m.group(0)
+        path, sep, anchor = target.partition("#")
+        path = posixpath.normpath(path)
+        if path.startswith(".."):
+            return m.group(0)
+        return f"]({REPO_URL}/blob/{ref}/{path}{sep}{anchor}{rest})"
+    return LINK.sub(fix, text)
 
 
 def sections(text):
@@ -47,8 +73,8 @@ def notes_for(tag, text):
     for name in (exact, base, "Unreleased"):
         body = found.get(name, "").strip()
         if body:
-            return body + "\n", name
-    return f"See [CHANGELOG.md](https://github.com/Finland6738/azeroth-prestige/blob/main/CHANGELOG.md) for what changed.\n", None
+            return absolute_links(body, tag) + "\n", name
+    return f"See [CHANGELOG.md]({REPO_URL}/blob/main/CHANGELOG.md) for what changed.\n", None
 
 
 def promote(text, version, date):
@@ -92,6 +118,14 @@ def check(problems):
             problems.append("tools/release_notes.py: a tag without the v was accepted")
         except ValueError:
             pass
+        linked = ("## [1.0.0] - 2026-01-01\n\n- [ADR](docs/adr/0015-x.md), [guide](CONTRIBUTING.md#4-tests), "
+                  "[up](../outside.md), [web](https://semver.org/), [here](#top), ![logo](./assets/logo.png \"Logo\")\n")
+        notes, _ = notes_for("v1.0.0", linked)
+        blob = REPO_URL + "/blob/v1.0.0/"
+        for want in (f"]({blob}docs/adr/0015-x.md)", f"]({blob}CONTRIBUTING.md#4-tests)", "](../outside.md)",
+                     "](https://semver.org/)", "](#top)", f"]({blob}assets/logo.png \"Logo\")"):
+            if want not in notes:
+                problems.append(f"tools/release_notes.py: release notes should contain {want!r}")
     except Exception as e:  # noqa: BLE001 - a self-test that crashes is a problem, not a crash
         problems.append(f"tools/release_notes.py: self-test crashed: {e}")
     if os.path.isfile(CHANGELOG):

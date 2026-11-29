@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+
+- **Links in the GitHub Release notes**: `tools/release_notes.py` now turns the changelog's links relative to the repository root (`docs/adr/…`, `LICENSING.md`) into absolute links to the files at the release tag. In the body of a GitHub Release a relative link resolves under `/releases/` and led nowhere, as in the first `v0.1.0` notes, which were corrected by hand. The tool's self-test in `check_docs.py` covers it.
+
 ## [0.1.0] - 2026-11-29
 
 The first test version (milestone M1, the foundations): **commands only, no window yet**, in English and Italian. Nothing you do in the game gives points yet, and it has not yet been loaded in the real client.

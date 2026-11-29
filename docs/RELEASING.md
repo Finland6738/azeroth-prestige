@@ -22,7 +22,7 @@ Pushing a tag `vMAJOR.MINOR.PATCH` (optionally `-alpha`, `-beta` or `-rc`, with 
 1. checks what the package will contain (`tools/check_package.py`, from M1.2);
 2. builds the zip with the [BigWigs packager](https://github.com/BigWigsMods/packager): libraries from `.pkgmeta`, `## Version` filled in with the tag, `Tests/`, `docs/`, `tools/`, `assets/` and the development Markdown left out, the licence files kept;
 3. checks the zip itself and keeps it as a workflow artifact for 14 days;
-4. creates the **GitHub Release** with that zip; its body is the section of `CHANGELOG.md` for the version (`tools/release_notes.py`);
+4. creates the **GitHub Release** with that zip; its body is the section of `CHANGELOG.md` for the version (`tools/release_notes.py`, which turns the changelog's relative links into absolute links to the files at the tag);
 5. uploads to **CurseForge** only if the `CF_API_KEY` secret and the project ID in the TOC are both set ([SPEC-11](specs/SPEC-11-risks-open-questions.md) Q15: GitHub only for now). Otherwise it says "CurseForge skipped" and the run stays green.
 
 ## Try it without publishing anything
