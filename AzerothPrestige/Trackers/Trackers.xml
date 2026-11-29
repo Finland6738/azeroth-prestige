@@ -4,4 +4,5 @@
 	<Script file="Delver.lua"/>
 	<Script file="Adventurer.lua"/>
 	<Script file="Pathfinder.lua"/>
+	<Script file="Artisan.lua"/>
 </Ui>

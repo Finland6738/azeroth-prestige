@@ -100,6 +100,13 @@ Compat.API = {
 	{ id = "Professions.List", path = "GetProfessionInfo", note = "🔍 I16" },
 	{ id = "Professions.Recipes", path = "C_TradeSkillUI.GetAllRecipeIDs", note = "with the window open 🔍 I17" },
 	{ id = "Professions.Recipes", path = "C_TradeSkillUI.GetRecipeInfo", note = "with the window open 🔍 I17" },
+	{ id = "Professions.OwnWindow", path = "C_TradeSkillUI.IsTradeSkillReady", note = "🔍 I17" },
+	{ id = "Professions.OwnWindow", path = "C_TradeSkillUI.IsTradeSkillLinked", note = "🔍 I17" },
+	{ id = "Professions.OwnWindow", path = "C_TradeSkillUI.IsTradeSkillGuild", note = "🔍 I17" },
+	{ id = "Professions.OwnWindow", path = "C_TradeSkillUI.IsTradeSkillGuildMember", note = "🔍 I17" },
+	{ id = "Professions.OwnWindow", path = "C_TradeSkillUI.IsNPCCrafting", note = "🔍 I17" },
+	{ id = "Professions.OwnWindow", path = "C_TradeSkillUI.IsDataSourceChanging", note = "🔍 I17" },
+	{ id = "Professions.OpenLine", path = "C_TradeSkillUI.GetBaseProfessionInfo", note = "with the window open 🔍 I17" },
 	{ id = "Text.Matches", path = "ERR_ZONE_EXPLORED", absent = true, note = "a FrameXML global string 🔍 I12" },
 	{ id = "Text.Matches", path = "ERR_ZONE_EXPLORED_XP", absent = true, note = "a FrameXML global string 🔍 I12" },
 	{ id = "Text.Matches", path = "ERR_NEWTAXIPATH", absent = true, note = "a FrameXML global string 🔍 I13" },
@@ -779,21 +786,47 @@ function Professions.List()
 end
 
 -- The recipes of the open profession window: { [recipeID] = { learned } }; nil when no window is open or the
--- client does not answer (🔍 I17). The skill a recipe requires comes from Data/Professions.lua until V10 names a field
--- of the client (🔍 I18).
+-- client does not answer (🔍 I17). The second result is true when an entry of the list could not be read and was left
+-- out. The skill a recipe requires comes from Data/Professions.lua until V10 names a field of the client (🔍 I18).
 function Professions.Recipes()
 	local list = first("C_TradeSkillUI.GetAllRecipeIDs")
 	if type(list) ~= "table" or IsSecret(list) then return nil end
-	local out = {}
+	local out, partial = {}, false
 	for i = 1, Professions.MAX_RECIPES do
-		local recipeID = field(list, i)
-		if recipeID == nil then break end
-		recipeID = id(recipeID)
+		local ok, entry = pcall(index, list, i)
+		if ok and not IsSecret(entry) and entry == nil then break end
+		local recipeID = ok and not IsSecret(entry) and id(entry) or nil
 		local info = recipeID and first("C_TradeSkillUI.GetRecipeInfo", recipeID)
 		local learned = bool(field(info, "learned"))
-		if recipeID and learned ~= nil then out[recipeID] = { learned = learned } end
+		if recipeID and learned ~= nil then
+			out[recipeID] = { learned = learned }
+		else
+			partial = true
+		end
 	end
-	return out
+	return out, partial
+end
+
+-- What makes the profession window show something else than the player's own recipes.
+local NOT_OWN = { "C_TradeSkillUI.IsTradeSkillLinked", "C_TradeSkillUI.IsTradeSkillGuild",
+	"C_TradeSkillUI.IsTradeSkillGuildMember", "C_TradeSkillUI.IsNPCCrafting", "C_TradeSkillUI.IsDataSourceChanging" }
+
+-- true when the profession window can be read as the player's own: the client does not say it is not ready, nor that
+-- it shows a linked or guild member's profession, an NPC's, or that its source is changing (🔍 I17). A check the
+-- client does not have is passed; one that raises or answers with a secret is not.
+function Professions.OwnWindow()
+	local state, ready = Compat.Call("C_TradeSkillUI.IsTradeSkillReady")
+	if state == ERROR or state == RESTRICTED or ready == false then return false end
+	for _, path in ipairs(NOT_OWN) do
+		local answered, yes = Compat.Call(path)
+		if answered == ERROR or answered == RESTRICTED or yes then return false end
+	end
+	return true
+end
+
+-- The skill line of the profession the window shows, nil when unknown (🔍 I17).
+function Professions.OpenLine()
+	return id(field(first("C_TradeSkillUI.GetBaseProfessionInfo"), "professionID"))
 end
 
 local Text = {}

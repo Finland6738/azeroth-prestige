@@ -54,6 +54,7 @@ local function accessors()
 		{ "Taxi.MapID", C.Taxi.MapID }, { "Taxi.Nodes", function() return C.Taxi.Nodes(9414) end },
 		{ "Taxi.KnownOnMap", function() return C.Taxi.KnownOnMap(9414) end },
 		{ "Professions.List", C.Professions.List }, { "Professions.Recipes", C.Professions.Recipes },
+		{ "Professions.OwnWindow", C.Professions.OwnWindow }, { "Professions.OpenLine", C.Professions.OpenLine },
 		{ "Text.Matches", function() return C.Text.Matches("ERR_ZONE_EXPLORED", "Discovered: Somewhere") end },
 		{ "Time.Precise", C.Time.Precise }, { "PvP.LifetimeHK", C.PvP.LifetimeHK },
 	}
@@ -504,6 +505,34 @@ describe("the accessors of the trackers (M2.2, all 🔍)", function()
 		deepEq(C.Professions.Recipes(), {}, "the window is closed")
 		Mock.recipes.open = true
 		deepEq(C.Professions.Recipes(), { [92329] = { learned = true }, [97187] = { learned = false } })
+		eq(select(2, C.Professions.Recipes()), false, "the whole list was read")
+		local info = C_TradeSkillUI.GetRecipeInfo
+		C_TradeSkillUI.GetRecipeInfo = function(id) if id == 92329 then return Mock.SECRET end return info(id) end
+		deepEq({ C.Professions.Recipes() }, { { [97187] = { learned = false } }, true }, "a hidden entry is told")
+		C_TradeSkillUI.GetRecipeInfo = info
+	end)
+
+	it("tell the player's own profession window and its skill line", function()
+		C = NS.Compat
+		isNil(C.Professions.OpenLine())
+		Mock.OpenTradeSkill(9171, { [92329] = true })
+		eq(C.Professions.OpenLine(), 9171)
+		eq(C.Professions.OwnWindow(), true)
+		for _, source in ipairs({ "linked", "guild", "member", "npc", "changing" }) do
+			Mock.recipes.source = source
+			eq(C.Professions.OwnWindow(), false, source)
+		end
+		Mock.recipes.source, Mock.recipes.ready = nil, false
+		eq(C.Professions.OwnWindow(), false, "not ready")
+		Mock.recipes.ready = nil
+		local linked = C_TradeSkillUI.IsTradeSkillLinked
+		C_TradeSkillUI.IsTradeSkillLinked = function() return Mock.SECRET end
+		eq(C.Professions.OwnWindow(), false, "a hidden answer")
+		C_TradeSkillUI.IsTradeSkillLinked = function() error("no") end
+		eq(C.Professions.OwnWindow(), false, "a failing check")
+		C_TradeSkillUI.IsTradeSkillLinked = nil
+		eq(C.Professions.OwnWindow(), true, "a check the client does not have")
+		C_TradeSkillUI.IsTradeSkillLinked = linked
 	end)
 
 	it("match a text against the format of a global string", function()

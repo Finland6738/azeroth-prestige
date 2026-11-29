@@ -91,7 +91,8 @@
 - Spec: SPEC-03 §7.6 (without `ART_CRAFT_FOR_OTHER`, which needs trades: M5.3)
 - Scope: `Trackers/Artisan.lua` behind `artisan`: `ART_SKILL`, `ART_SKILL_MAX`, `ART_RECIPE`, `ART_RECIPE_RARE`, `ART_FIRST_CRAFT`, `ART_CRAFT` with DR and the daily cap.
 - Done when:
-  - [ ] DR and cap apply only to `ART_CRAFT`; skill points are counted once.
+  - [x] DR and cap apply only to `ART_CRAFT`; skill points are counted once.
+  - *Done:* `Trackers/Artisan.lua` behind `artisan` (still off): skill points against a saved baseline per profession, the maximum, recipes from the learn event and from the player's own profession window (the first reading of each profession is its baseline), the first craft and the repeated ones recognised by their spell id. `Tests/test_artisan.lua` passes both points of the done-when: a day of more than 100 PP of skill points, recipes and first crafts is paid in full while the repeated crafts stop at 100, and a point read again, lost and regained, or seen after a `/reload` counts once. Only the primary sources are coded: the fallbacks (`C_SkillInfo`, the secondary lines of the table) wait for M0.9. `Data/Professions.lua` is still empty (Q29), so in the game every recipe counts as required skill 0 and none as rare (Q26). New `Compat.Professions.OwnWindow` and `OpenLine`. No new strings.
 - Tests: `test_artisan.lua`.
 - Docs: wiki *Categories* (Artisan), CHANGELOG.
 - Real client: skill-ups, recipes, crafts (checklist).

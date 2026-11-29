@@ -31,8 +31,12 @@
 --   Mock.OpenTaxi(mapID) fires TAXIMAP_OPENED; Mock.LearnTaxi(mapID, nodeID) fires UI_INFO_MESSAGE(0, ERR_NEWTAXIPATH)
 --   Mock.professions = { { skillLine = 9171, rank = 225, max = 300 }, ... } (up to five: prof1, prof2, archaeology,
 --                   fishing, cooking); Mock.SkillUp(i, rank) fires SKILL_LINES_CHANGED
---   Mock.recipes    = { open = false, list = { [92329] = true } }  (recipeID -> learned); Mock.LearnRecipe(id) fires
---                   NEW_RECIPE_LEARNED(id)
+--   Mock.recipes    = { open = false, list = { [92329] = true } }  (recipeID -> learned), line = the skill line of the
+--                   open window, source = "linked" | "guild" | "member" | "npc" | "changing" (not the player's own),
+--                   ready = false while the window loads; Mock.OpenTradeSkill(line, list) fires TRADE_SKILL_SHOW and
+--                   TRADE_SKILL_LIST_UPDATE, Mock.CloseTradeSkill() TRADE_SKILL_CLOSE; Mock.LearnRecipe(id) fires
+--                   NEW_RECIPE_LEARNED(id); Mock.Cast(spellID, castGUID) fires UNIT_SPELLCAST_SUCCEEDED("player")
+--                   (C_TradeSkillUI.IsTradeSkill*, IsNPCCrafting, IsDataSourceChanging, GetBaseProfessionInfo)
 --   Mock.pvp        = { hk = 0 }
 local Mock, H = ...
 local W = Mock.world
@@ -292,6 +296,40 @@ function C_TradeSkillUI.GetRecipeInfo(recipeID)
 	local learned = S.recipes.list[recipeID]
 	if learned == nil then return nil end
 	return { recipeID = recipeID, learned = learned == true, name = "Recipe " .. recipeID }
+end
+
+function C_TradeSkillUI.IsTradeSkillReady() return S.recipes.ready ~= false end
+function C_TradeSkillUI.IsTradeSkillLinked() return S.recipes.source == "linked" end
+function C_TradeSkillUI.IsTradeSkillGuild() return S.recipes.source == "guild" end
+function C_TradeSkillUI.IsTradeSkillGuildMember() return S.recipes.source == "member" end
+function C_TradeSkillUI.IsNPCCrafting() return S.recipes.source == "npc" end
+function C_TradeSkillUI.IsDataSourceChanging() return S.recipes.source == "changing" end
+
+function C_TradeSkillUI.GetBaseProfessionInfo()
+	return { professionID = S.recipes.open and S.recipes.line or 0 }
+end
+
+-- The window of the profession `line` opens, showing `list` (recipeID -> learned; the current list without it).
+function Mock.OpenTradeSkill(line, list)
+	S.recipes.open, S.recipes.line = true, line
+	if list then
+		for id in pairs(S.recipes.list) do S.recipes.list[id] = nil end
+		for id, learned in pairs(list) do S.recipes.list[id] = learned end
+	end
+	Mock.Fire("TRADE_SKILL_SHOW")
+	Mock.Fire("TRADE_SKILL_LIST_UPDATE")
+end
+
+function Mock.CloseTradeSkill()
+	S.recipes.open, S.recipes.source = false, nil
+	Mock.Fire("TRADE_SKILL_CLOSE")
+end
+
+-- A successful cast of the player: UNIT_SPELLCAST_SUCCEEDED("player", castGUID, spellID).
+function Mock.Cast(spellID, castGUID, unit)
+	S.casts = (S.casts or 0) + 1
+	Mock.Fire("UNIT_SPELLCAST_SUCCEEDED", unit or "player", castGUID or ("Cast-3-0-0-0-" .. spellID .. "-" .. S.casts),
+		spellID)
 end
 
 function Mock.LearnRecipe(recipeID)

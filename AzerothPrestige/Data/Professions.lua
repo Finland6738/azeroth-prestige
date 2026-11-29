@@ -5,8 +5,9 @@
 -- Curation notes (SPEC-11 Q26, Q29, risk R13): nothing here is copied from a third-party database. The skill lines
 -- and the recipes come from the development export (src = "api") or from what the owner observes in the game
 -- (src = "obs"). Until then `lines` and `recipes` are empty: the position of a profession in GetProfessions says
--- whether it is secondary, and a recipe without rs counts as rs = 0 (10 PP, 50 if rare, Q26). Made-up sample data for
--- the tests is in Tests/fixtures/content_sample.lua (never shipped). Raise `version` whenever the content changes.
+-- whether it is secondary (`lines` is only the fallback, for M0.9), and a recipe without rs counts as rs = 0 (10 PP,
+-- 50 if rare, Q26). Made-up sample data for the tests is in Tests/fixtures/content_sample.lua (never shipped). Raise
+-- `version` whenever the content changes.
 --
 --   MAX_SKILL = 300 (🔍 V10)
 --   lines[skillLineID] = { sec = secondary profession }
@@ -20,7 +21,8 @@ local type = type
 
 function Professions.Recipe(recipeID) return Professions.recipes[recipeID] end
 
--- true or false when the table knows the skill line, nil when it does not (the caller uses the position instead).
+-- true or false when the table knows the skill line, nil when it does not. The fallback of the position in
+-- GetProfessions (SPEC-03 §7.12.5): Trackers/Artisan.lua does not use it until M0.9 says so.
 function Professions.IsSecondary(skillLineID)
 	local line = Professions.lines[skillLineID]
 	if type(line) ~= "table" then return nil end

@@ -352,6 +352,17 @@ Non serve un gruppo: un boss ucciso da soli conta. Il livello del boss rispetto 
 - Le ricette apprese si salvano (`trackers.artisan.recipes`: recipeID → skill line), così un craft si riconosce anche senza aprire la finestra nella sessione.
 - `ART_CRAFT_FOR_OTHER` non è di M2: serve il trade (M5.3).
 
+**Come il codice legge questa sezione** (M2.6, `Trackers/Artisan.lua`):
+
+- **Rank**: la prima lettura è quella non vuota di `SKILL_LINES_CHANGED` o quella a 5 s dal login (`Artisan.LOGIN_DELAY`), anche se vuota. La linea di base è per professione: una professione vista per la prima volta prende solo la linea di base (poteva essere nascosta), tranne una che compare a rank 1 dopo la prima lettura, cioè appena imparata, e quel punto conta. Un rank 0 non fissa la linea di base (il client non l'ha ancora compilato) e uno sopra `Artisan.MAX_RANK` (1000) si ignora. `ART_SKILL_MAX` si registra quando il rank passa da sotto a pari o sopra `MAX_SKILL`: una professione già al massimo alla linea di base non lo dà dal vivo.
+- **Primaria o secondaria**: solo la posizione in `GetProfessions()`; `lines` di `Data/Professions.lua` (la riserva) **non è ancora usata**, come `C_SkillInfo`: aspettano M0.9.
+- **Finestra della professione**: si legge 1 s dopo l'ultimo `TRADE_SKILL_SHOW` o `TRADE_SKILL_LIST_UPDATE` (`Artisan.SCAN_DELAY`), e **solo se mostra le ricette del personaggio**: non una finestra non pronta, di un link, di un membro di gilda o di un NPC, né una la cui fonte sta cambiando (`Compat.Professions.OwnWindow`, 🔍 I17).
+- **Linea di base delle ricette**: la prima lettura di ogni professione (`C_TradeSkillUI.GetBaseProfessionInfo` dice quale). Una lettura che non dice la professione non registra nulla (le ricette si salvano con skill line 0); una prima lettura con voci illeggibili non chiude la linea di base.
+- **`NEW_RECIPE_LEARNED`** per una ricetta già salvata non dà nulla (professione abbandonata e ripresa), a meno che una lettura di linea di base l'abbia elencata nei 5 s prima (`Artisan.LEARN_WINDOW`: l'ordine tra lettura ed evento non è noto). Le ricette salvate non si tolgono mai.
+- **Skill richiesto**: solo `rs` di `Data/Professions.lua` (`Artisan.RequiredSkill`, il punto unico di [Q26](SPEC-11-risks-open-questions.md)); nessun campo del client finché V10 non lo trova.
+- **Craft**: lo stesso `castGUID` ricevuto due volte conta una volta. Un craft di una ricetta non ancora salvata (nota da prima dell'installazione, finestra mai letta) non dà nulla.
+- Con il DR di §8.2 e l'arrotondamento per difetto, la stessa ricetta ripetuta nello stesso giorno dà 2, 1, 1 e poi 0 PP.
+
 #### 7.12.6 Backfill
 
 **Quando.** Una volta per personaggio, al primo avvio con lo switch `backfill` acceso: 15 s dopo `CORE_READY`, fuori dal combattimento e dalle istanze (si sospende in combattimento e riprende dopo). Lavora a fette, una per frame, di al più 4 ms o 50 voci (`Backfill.SLICE_MS`, `Backfill.SLICE_ITEMS`), così non tocca il budget del login di [SPEC-01 §17](SPEC-01-platform-architecture.md).

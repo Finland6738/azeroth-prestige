@@ -772,7 +772,10 @@ Pathfinder.ZoneComplete(uiMapID) -> bool     -- tutte le aree di Data/Zones cons
 Pathfinder.ContinentComplete(uiMapID) -> bool   -- tutte le sue zone consumate da PAT_ZONE_FULL
 Pathfinder.tracker                           -- il tracker "pathfinder"; timer: pathfinder.coarse, .secret (1 Hz), .area, .baseline
 
-Artisan.Occurrence(castGUID, ms) -> string   -- Hash.Short(castGUID, 8), altrimenti i millisecondi di GetTime
+Artisan.Occurrence(castGUID, ms) -> string | nil   -- Hash.Short(castGUID, 8), altrimenti i millisecondi di GetTime
+Artisan.RequiredSkill(recipeID) -> rs, rare  -- Data/Professions; senza dato rs = 0 (Q26)
+Artisan.LOGIN_DELAY = 5   .SCAN_DELAY = 1   .LEARN_WINDOW = 5   .PRIMARY_SLOTS = 2   .MAX_RANK = 1000   -- §7.12.5
+Artisan.tracker                              -- il tracker "artisan"; timer: artisan.login, artisan.scan
 
 Backfill.DELAY = 15   Backfill.SLICE_MS = 4   Backfill.SLICE_ITEMS = 50   -- §17
 Backfill.SOURCES = { "quests", "reputation", "skills", "areas", "taxi", "recipes", "hk" }   -- "legacy" dopo M0.9
@@ -802,8 +805,12 @@ Compat.Map.ExploredAreas(mapID, x, y) -> { [areaID] = true } | nil   -- GetExplo
 Compat.Map.ExploredOverlays(mapID) -> { [fileID] = true } | nil      -- GetExploredMapTextures (riserva)
 Compat.Taxi.MapID() -> id | nil   .Nodes(mapID) -> { [nodeID] = state } | nil   .KnownOnMap(mapID) -> set | nil
 Compat.Professions.List() -> { { slot, skillLine, rank, max } }     -- rank senza modificatori
-Compat.Professions.Recipes() -> { [recipeID] = { learned } } | nil   -- con la finestra aperta (V10); lo skill
+Compat.Professions.Recipes() -> { [recipeID] = { learned } } | nil, partial   -- con la finestra aperta (V10);
+                                                             -- partial: una voce illeggibile è rimasta fuori; lo skill
                                                              -- richiesto viene da Data/Professions finché V10 non trova un campo
+Compat.Professions.OwnWindow() -> bool                       -- false: finestra non pronta, di un link, di un membro di
+                                                             -- gilda, di un NPC o con la fonte in cambio (M2.6)
+Compat.Professions.OpenLine() -> skillLineID | nil           -- GetBaseProfessionInfo().professionID (M2.6)
 Compat.Text.Matches(globalName, text) -> bool | nil          -- il testo segue il formato della stringa globale
                                                              -- (ERR_ZONE_EXPLORED, ERR_ZONE_EXPLORED_XP, ERR_NEWTAXIPATH)
 Compat.Text.Pattern(format) -> pattern | nil                 -- il pattern Lua del formato (%s, %d, %1$s catturati)

@@ -75,7 +75,8 @@ Nomi riservati (aggiunti dalla loro milestone con un default): `apexReigns` (M6,
     pathfinder = { taxi = { [9414] = { [23] = true } } },      -- linea di base dei nodi per mappa di volo
     artisan = {
       skill = { [9171] = 225 },                                -- linea di base dei rank (non scende mai)
-      recipes = { [92329] = 9171 },                            -- ricette apprese → skill line
+      read = true,                                             -- i rank sono stati letti almeno una volta
+      recipes = { [92329] = 9171 },                            -- ricette apprese → skill line (0: non ancora nota)
       scanned = { [9171] = 1764200000 },                       -- professioni con la finestra già letta
     },
     bf = { a = 1764200000, done = { quests = 1764200030 }, n = 812, hk = 0, late = { } },   -- backfill (§7.12.6)

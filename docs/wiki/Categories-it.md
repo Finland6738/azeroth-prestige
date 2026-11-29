@@ -132,6 +132,53 @@ L'addon prende nota dei tuoi standing la prima volta che vede ogni fazione, e co
 - Le ricompense **Legacy** non si contano: l'addon non sa ancora come leggerle dal gioco.
 - Le quest completate prima di installare l'addon, e gli standing che avevi già, saranno importati una sola volta da una versione successiva.
 
+## Artisan: professioni
+
+**Non ancora attiva.**
+
+Questa categoria riguarda i **tuoi** progressi nelle professioni: punti di skill, ricette che impari e oggetti che crei. Tutto conta una sola volta, tranne il rifare una ricetta.
+
+| Cosa fai | Punti | Quante volte |
+|---|---|---|
+| Guadagni un punto di skill in una professione primaria | 5 | Una volta per punto |
+| Guadagni un punto di skill in una professione secondaria | 3 | Una volta per punto |
+| Porti una professione al massimo (300) | 1.500 | Una volta per professione |
+| Impari una ricetta | 10 + lo skill richiesto / 10 | Una volta per ricetta |
+| Impari una ricetta rara (da un drop o dalla reputazione) | Cinque volte tanto (al posto dei punti normali, non in aggiunta) | Una volta per ricetta |
+| Crei una ricetta per la prima volta | 20 | Una volta per ricetta |
+| La crei di nuovo | 2, sempre meno ogni volta | Limitato, vedi sotto |
+
+Mentre sei boostato queste cose non danno nulla, e una ricompensa che conta una volta sola resta consumata.
+
+### Craft ripetuti
+
+Rifare un craft è l'unica cosa di questa categoria con un limite:
+
+- la **stessa ricetta** dà ogni volta di meno nello stesso giorno: 2, poi 1, poi 1, e nulla dalla quarta ripetizione in poi;
+- tutti i craft ripetuti insieme danno al massimo **100 punti al giorno**.
+
+Il giorno è quello del calendario del realm. Punti di skill, ricette e primi craft non hanno limiti giornalieri.
+
+**Esempio.** Crei una ricetta nuova sei volte in un giorno: 20 per la prima, poi 2 + 1 + 1, poi nulla: **24 PP**.
+
+### Punti di skill
+
+L'addon prende nota del tuo skill la prima volta che vede ogni professione, e conta ciò che guadagni **dopo**. I bonus temporanei o di razza non contano. Ogni punto conta una volta sola: se abbandoni una professione e la reimpari, i punti che avevi già non danno nulla. Una professione imparata più avanti conta dal primo punto, se l'addon la vede quando è ancora a 1.
+
+Raccolta, pesca e disincanto danno punti solo attraverso i punti di skill.
+
+### Ricette e craft
+
+La prima volta che apri la finestra di ogni professione, l'addon prende nota delle ricette che conosci già: quelle ora non danno nulla. Da allora in poi una ricetta nuova conta quando la impari, oppure la volta successiva che apri la finestra. Le finestre che mostrano le ricette di un altro giocatore (un link, un membro di gilda) vengono ignorate.
+
+Un craft conta solo per una ricetta che l'addon conosce: una imparata mentre era attivo, o una vista nella finestra della tua professione.
+
+### Non ancora possibile
+
+- L'elenco delle ricette con lo **skill richiesto** e di quelle **rare** è **ancora vuoto**: sarà compilato a partire dal gioco stesso. Fino ad allora ogni ricetta conta come se non richiedesse skill: 10 punti, e nessuna è trattata come rara. Una ricetta contata così non viene ricontata in seguito.
+- Il craft **per altri giocatori** arriva in una versione successiva.
+- Lo skill e le ricette che avevi prima di installare l'addon saranno importati una sola volta da una versione successiva.
+
 ## Altre categorie
 
-Vanguard, Diplomat, Artisan, Merchant e Steward si aggiungono qui man mano che vengono scritte.
+Vanguard, Diplomat, Merchant e Steward si aggiungono qui man mano che vengono scritte.

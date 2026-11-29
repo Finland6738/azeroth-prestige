@@ -132,6 +132,53 @@ The addon takes note of your standings the first time it sees each faction, and 
 - **Legacy** rewards are not counted: the addon does not know yet how to read them from the game.
 - Quests you completed before installing the addon, and the standings you already had, will be imported once by a later version.
 
+## Artisan: professions
+
+**Not active yet.**
+
+This category is about **your own** progress in your professions: skill points, recipes you learn and things you craft. Everything counts once, except crafting a recipe again.
+
+| What you do | Points | How often |
+|---|---|---|
+| Gain a skill point in a primary profession | 5 | Once per point |
+| Gain a skill point in a secondary profession | 3 | Once per point |
+| Bring a profession to its maximum (300) | 1,500 | Once per profession |
+| Learn a recipe | 10 + the skill it requires / 10 | Once per recipe |
+| Learn a rare recipe (from a drop or a reputation) | Five times that (instead of the normal points, not in addition) | Once per recipe |
+| Craft a recipe for the first time | 20 | Once per recipe |
+| Craft it again | 2, less each time | Limited, see below |
+
+While you are boosted these give nothing, and a reward that counts once stays used.
+
+### Repeated crafts
+
+Crafting again is the only thing in this category with a limit:
+
+- the **same recipe** gives less each time in a day: 2, then 1, then 1, and nothing from the fourth repeat on;
+- all your repeated crafts together give at most **100 points a day**.
+
+The day is the realm's calendar day. Skill points, recipes and first crafts have no daily limit.
+
+**Example.** You craft a new recipe six times in a day: 20 for the first one, then 2 + 1 + 1, then nothing: **24 PP**.
+
+### Skill points
+
+The addon takes note of your skill the first time it sees each profession, and counts what you gain **after** that. Temporary or racial bonuses do not count. Each point counts once: if you drop a profession and learn it again, the points you already had give nothing. A profession you learn later counts from its first point, if the addon sees it while it is still at 1.
+
+Gathering, fishing and disenchanting give points only through the skill points.
+
+### Recipes and crafts
+
+The first time you open the window of each profession, the addon takes note of the recipes you already know: those give nothing now. After that, a new recipe counts when you learn it, or the next time you open the window. Windows showing another player's recipes (a link, a guild member) are ignored.
+
+A craft counts only for a recipe the addon knows: one you learned while it was on, or one it saw in your profession window.
+
+### Not yet possible
+
+- The list of recipes with the **skill they require** and the **rare** ones is **still empty**: it will be filled from the game itself. Until then every recipe counts as requiring no skill: 10 points, and none is treated as rare. A recipe counted this way is not counted again later.
+- Crafting **for other players** comes in a later version.
+- The skill and the recipes you had before installing the addon will be imported once by a later version.
+
 ## Other categories
 
-Vanguard, Diplomat, Artisan, Merchant and Steward are added here as they are written.
+Vanguard, Diplomat, Merchant and Steward are added here as they are written.
