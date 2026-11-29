@@ -145,7 +145,7 @@ describe("an older schema (fake 0, Tests/fixtures/*_schema_0.lua)", function()
 		local char = AzerothPrestigeCharDB
 		-- The recompute at login (M1.8) scores the PAT_FLIGHT event again (60, not the 15 saved), and keeps ADV at 40
 		-- although no event explains it: points never go down (SPEC-04 §10.6 point 6). Step 2 moves the peaks to the
-		-- ladder of 104 steps: DEL 3 (Wood II, 210) becomes 4 (Wood I, 310), GP 2 stays 2 (100 x 4 on both ladders).
+		-- ladder of 104 steps: DEL 3 (Wood II, 210) becomes 4 (Wood I, 310), the Global peak GP 2 keeps its step.
 		deepEq(char.points, { VAN = 0, DEL = 120, PAT = 60, ADV = 40, DIP = 0, ART = 0, MER = 0, STE = 0 })
 		eq(char.peak.DEL, 4)
 		eq(char.peak.GP, 2)
@@ -186,7 +186,7 @@ end)
 describe("the ladder of 35 ranks (schema 1 -> 2, M2.11, Tests/fixtures/char_schema_1.lua)", function()
 	before_boot(function(M) M.SetSavedVariables{ AzerothPrestigeCharDB = T.fixture("char_schema_1") } end)
 
-	-- The two ladders as the formulas of SPEC-02 §6.3 give them: v0.1.0 (88 steps, +6%) and the current one.
+	-- The ladder of v0.1.0 as its formula gave it (88 steps, +6%); the current one is NS.Ladder (M2.12).
 	local function oldThreshold(step)
 		return math.floor(100 * ((1.06 ^ (step - 1) - 1) / 0.06) / 10 + 0.5) * 10
 	end
@@ -199,14 +199,17 @@ describe("the ladder of 35 ranks (schema 1 -> 2, M2.11, Tests/fixtures/char_sche
 		eq(C():Char(), AzerothPrestigeCharDB)
 	end)
 
-	it("moves every peak to the new ladder, never lower: Silver IV stays Silver IV, Dragonite I stays the top", function()
+	it("moves every peak to the new ladder, never lower: Silver IV stays Silver IV, the old top is Orichalcum IV", function()
 		deepEq(AzerothPrestigeCharDB.peak,
-			{ VAN = 1, DEL = 33, PAT = 104, ADV = 15, DIP = 2, ART = 33, MER = 1, STE = 1, GP = 81 })
+			{ VAN = 1, DEL = 33, PAT = 94, ADV = 15, DIP = 2, ART = 33, MER = 1, STE = 1, GP = 69 })
+		eq(C().PEAK_MAP_2[88], 93, "the old Dragonite I becomes Orichalcum IV...")
+		eq(NS.Ladder.StepOf(300000), 94, "...and the login raises it to the rank of the 300 000 PP, Orichalcum III")
 		local old = T.fixture("char_schema_1").peak
 		for k, v in pairs(old) do truthy(AzerothPrestigeCharDB.peak[k] >= v, k) end
 		eq(select(3, NS.Ladder.StepInfo(AzerothPrestigeCharDB.peak.DEL)), "SILVER")
 		eq(select(2, NS.Ladder.StepInfo(AzerothPrestigeCharDB.peak.DEL)), 1, "division IV")
-		eq(select(3, NS.Ladder.StepInfo(AzerothPrestigeCharDB.peak.PAT)), "DRAGONITE")
+		eq(select(3, NS.Ladder.StepInfo(AzerothPrestigeCharDB.peak.PAT)), "ORICHALCUM")
+		truthy(NS.Ladder.Threshold(93) >= 263460, "Orichalcum IV asks at least the old Dragonite I")
 	end)
 
 	it("the recompute at login gives the same points, and lowers nothing", function()
@@ -221,10 +224,10 @@ describe("the ladder of 35 ranks (schema 1 -> 2, M2.11, Tests/fixtures/char_sche
 		eq(NS.Ladder.StepOf(7000), 32)
 		eq(AzerothPrestigeCharDB.peak.DEL, 33)
 		local gp, n = NS.Ledger:GP()
-		eq(n, 1, "only PAT counts at the new Silver IV (7 260): DEL and ART at 7 000 and 6 850 no longer do")
+		eq(n, 1, "only PAT counts at the new Silver IV (7 270): DEL and ART at 7 000 and 6 850 no longer do")
 		eq(gp, math.floor(315950 * 21 / 20))
-		eq(NS.Ladder.StepOf(gp, true), 80)
-		eq(AzerothPrestigeCharDB.peak.GP, 81, "the Global peak is never lowered")
+		eq(NS.Ladder.StepOf(gp, true), 63, "x 8 since M2.12")
+		eq(AzerothPrestigeCharDB.peak.GP, 69, "the Global peak is never lowered")
 	end)
 
 	it("after a /reload nothing moves again", function()
@@ -236,7 +239,7 @@ describe("the ladder of 35 ranks (schema 1 -> 2, M2.11, Tests/fixtures/char_sche
 		deepEq(AzerothPrestigeCharDB.points, T.fixture("char_schema_1").points)
 	end)
 
-	it("PEAK_MAP_2 is the lowest new step whose threshold is at least the old one (Dragonite I past the top)", function()
+	it("PEAK_MAP_2 is the lowest new step whose threshold is at least the old one, never a lower index", function()
 		local map = C().PEAK_MAP_2
 		eq(#map, 88)
 		for old = 1, 88 do
@@ -244,13 +247,14 @@ describe("the ladder of 35 ranks (schema 1 -> 2, M2.11, Tests/fixtures/char_sche
 			for step = 1, NS.Ladder.STEPS do
 				if NS.Ladder.Threshold(step) >= oldThreshold(old) then want = step; break end
 			end
-			eq(map[old], want, "old step " .. old)
+			eq(map[old], math.max(want, old), "old step " .. old)
 			truthy(map[old] >= old, "never a lower index, old step " .. old)
-			if old < 88 then truthy(NS.Ladder.Threshold(map[old]) >= oldThreshold(old), "old step " .. old) end
+			truthy(NS.Ladder.Threshold(map[old]) >= oldThreshold(old), "old step " .. old)
+			truthy(NS.Ladder.Threshold(old, true) >= oldThreshold(old) * 4, "the Global step keeps its index, " .. old)
 			if old > 1 then truthy(map[old] >= map[old - 1], "in order, old step " .. old) end
 		end
 		eq(oldThreshold(88), 263460, "the old Dragonite I")
-		eq(map[88], 104)
+		eq(map[88], 93, "Orichalcum IV, 266 400")
 		eq(map[29], 33, "the old Silver IV is the new Silver IV")
 	end)
 
@@ -275,6 +279,47 @@ describe("the ladder of 35 ranks (schema 1 -> 2, M2.11, Tests/fixtures/char_sche
 		local nopeak = { schema = 1 }
 		C().migrations.char[2](nopeak, 0)
 		deepEq(nopeak, { schema = 2 })
+	end)
+end)
+
+describe("the ladder paced in years (Q31 schema 2 -> M2.12, Tests/fixtures/char_schema_2_q31.lua)", function()
+	before_boot(function(M) M.SetSavedVariables{ AzerothPrestigeCharDB = T.fixture("char_schema_2_q31") } end)
+
+	-- The Q31 ladder of M2.11 as its formula gave it (104 steps, +4.8%, Global x 4).
+	local function q31(step)
+		return math.floor(100 * ((1.048 ^ (step - 1) - 1) / 0.048) / 10 + 0.5) * 10
+	end
+
+	it("loads the Q31 character as it is: schema 2, not read-only, no problem", function()
+		eq(AzerothPrestigeCharDB.schema, 2)
+		eq(C().found.char, 2)
+		falsy(C():IsReadOnly())
+		eq(C().issueCount, 0)
+	end)
+
+	it("keeps every peak and the same points: no peak goes down", function()
+		local fixture = T.fixture("char_schema_2_q31")
+		deepEq(AzerothPrestigeCharDB.peak, fixture.peak)
+		deepEq(AzerothPrestigeCharDB.points, fixture.points)
+		deepEq(NS.Ledger.lowered, {})
+		eq(AzerothPrestigeCharDB.peak.PAT, 104, "Dragonite I stays, above the 300 000 PP of Orichalcum III")
+		eq(AzerothPrestigeCharDB.peak.GP, 81)
+	end)
+
+	it("needs no step because every step of M2.12 asks at least what it asked under Q31, Global included", function()
+		for step = 1, NS.Ladder.STEPS do
+			truthy(NS.Ladder.Threshold(step) >= q31(step), "step " .. step)
+			truthy(NS.Ladder.Threshold(step, true) >= q31(step) * 4, "Global step " .. step)
+		end
+		eq(C().SCHEMA, 2)
+	end)
+
+	it("after a /reload nothing moves", function()
+		local peak = C().Copy(AzerothPrestigeCharDB.peak)
+		Mock.Reload()
+		eq(C().issueCount, 0)
+		deepEq(AzerothPrestigeCharDB.peak, peak)
+		deepEq(AzerothPrestigeCharDB.points, T.fixture("char_schema_2_q31").points)
 	end)
 end)
 

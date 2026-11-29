@@ -20,7 +20,7 @@ A command that does not exist answers with a short message that points to `/azp 
 
 For each of the eight categories it shows your rank and division, your Prestige Points (PP) and how many are missing for the next division. Then it shows your **Global Prestige**, with the number of categories at Silver IV or above (each one raises it), and how many events your character has recorded, with the approximate size of the saved data.
 
-The names of categories and ranks are in English in every language. The ladder has 26 material ranks from Wood to Dragonite, each with four divisions (see [[Home]]); Silver IV starts at 7 260 PP.
+The names of categories and ranks are in English in every language. The ladder has 26 material ranks from Wood to Dragonite, each with four divisions (see [[Home]]); Silver IV starts at 7 270 PP.
 
 `v0.1.0` had an older ladder of 22 tiers. Data saved by it moves to the new ladder at the first login: your points stay the same, the highest rank saved for each category never goes down, and `/azp stats` shows the rank your points reach on the new ladder.
 

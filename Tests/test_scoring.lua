@@ -1,4 +1,4 @@
--- Domain/Scoring.lua (M1.6, M2.11): rank from PP, PP to the next division, Global Prestige with the variety bonus, the
+-- Domain/Scoring.lua (M1.6, M2.11, M2.12): rank from PP, PP to the next division, Global Prestige with the variety bonus, the
 -- diminishing returns, the cap, the low-level divisor and the chain of SPEC-02 §8.1 / SPEC-04 §10.7 (SPEC-01 §9.7.10).
 -- Acceptance cases A12, A14, A15b, A16 of SPEC-10 §20. New in Azeroth Prestige.
 local function S() return NS.Scoring end
@@ -21,7 +21,7 @@ describe("Rank", function()
 		deepEq(S().Rank(0), { step = 1, tier = "WOOD", tierIndex = 1, family = "FORGE", division = "IV",
 			divisionIndex = 1, threshold = 0, nextThreshold = 100, toNext = 100 })
 		deepEq(S().Rank(7300), { step = 33, tier = "SILVER", tierIndex = 9, family = "NOBLE", division = "IV",
-			divisionIndex = 1, threshold = 7260, nextThreshold = 7700, toNext = 400 })
+			divisionIndex = 1, threshold = 7270, nextThreshold = 7730, toNext = 430 })
 		local r = S().Rank(310)
 		eq(r.tier, "WOOD")
 		eq(r.division, "I")
@@ -31,32 +31,34 @@ describe("Rank", function()
 	end)
 
 	it("gives the family of every material rank", function()
-		eq(S().Rank(6830).family, "FORGE", "Steel I")
-		eq(S().Rank(31040).family, "NOBLE", "Thorium I")
-		eq(S().Rank(32630).family, "CRYSTAL", "Topaz IV")
-		eq(S().Rank(126910).family, "MYTH", "Arcanite IV")
+		eq(S().Rank(6840).family, "FORGE", "Steel I")
+		eq(S().Rank(34470).family, "NOBLE", "Thorium I")
+		eq(S().Rank(36520).family, "CRYSTAL", "Topaz IV")
+		eq(S().Rank(204050).family, "MYTH", "Arcanite IV")
 	end)
 
 	it("has no next threshold at Dragonite I, and the apex ranks are not steps", function()
-		local r = S().Rank(258510)
+		local r = S().Rank(571940)
 		eq(r.step, 104)
 		eq(r.tier, "DRAGONITE")
 		eq(r.division, "I")
 		isNil(r.nextThreshold)
 		eq(r.toNext, 0)
-		eq(S().Rank(258509).step, 103)
+		eq(S().Rank(571939).step, 103)
 		eq(S().Rank(5000000).step, 104)
 		eq(S().Rank(5000000).tier, "DRAGONITE")
 	end)
 
-	it("reads the Global ladder (x 4) when asked", function()
-		local r = S().Rank(7260 * 4, true)
+	it("reads the Global ladder (x 8, M2.12) when asked", function()
+		local r = S().Rank(7270 * 8, true)
 		eq(r.step, 33)
-		eq(r.threshold, 29040)
-		eq(r.nextThreshold, 7700 * 4)
-		eq(r.toNext, (7700 - 7260) * 4)
-		eq(S().Rank(258510 * 4, true).step, 104)
-		eq(S().Rank(258510 * 4 - 1, true).step, 103)
+		eq(r.threshold, 58160)
+		eq(r.nextThreshold, 7730 * 8)
+		eq(r.toNext, (7730 - 7270) * 8)
+		eq(S().Rank(571940 * 8, true).step, 104)
+		eq(S().Rank(571940 * 8 - 1, true).step, 103)
+		eq(S().Rank(4040 * 8, true).step, 24, "Bronze I of the Global ladder")
+		eq(S().Rank(4040 * 8 - 1, true).step, 23)
 	end)
 
 	it("refuses a bad total", function()
@@ -76,16 +78,17 @@ describe("GlobalPrestige (§6.4)", function()
 	end)
 
 	it("A14: 5 categories at Silver IV or above give the sum x 1.25", function()
-		local pts = { VAN = 7260, DEL = 10000, PAT = 7400, ADV = 20000, DIP = 7260, ART = 7259, MER = 0, STE = 100 }
-		local sum = 7260 + 10000 + 7400 + 20000 + 7260 + 7259 + 0 + 100
+		local pts = { VAN = 7270, DEL = 10000, PAT = 7400, ADV = 20000, DIP = 7270, ART = 7269, MER = 0, STE = 100 }
+		local sum = 7270 + 10000 + 7400 + 20000 + 7270 + 7269 + 0 + 100
 		local gp, n = S().GlobalPrestige(pts)
 		eq(n, 5)
 		eq(gp, math.floor(sum * 1.25))
 	end)
 
-	it("counts a category at Silver IV from 7 260 PP, the threshold of step 33 (M2.11)", function()
-		eq(select(2, S().GlobalPrestige({ VAN = 7260 })), 1)
-		eq(select(2, S().GlobalPrestige({ VAN = 7259 })), 0)
+	it("counts a category at Silver IV from 7 270 PP, the threshold of step 33 (M2.12)", function()
+		eq(select(2, S().GlobalPrestige({ VAN = 7270 })), 1)
+		eq(select(2, S().GlobalPrestige({ VAN = 7269 })), 0)
+		eq(select(2, S().GlobalPrestige({ VAN = 7260 })), 0, "the Silver IV of Q31 (M2.11) is Steel I now")
 		eq(select(2, S().GlobalPrestige({ VAN = 6850 })), 0, "the old Silver IV of v0.1.0 is Steel I now")
 		eq(S().GlobalPrestige({ VAN = 6850 }), 6850)
 	end)
@@ -103,11 +106,11 @@ describe("GlobalPrestige (§6.4)", function()
 	end)
 
 	it("never loses a point to the rounding of 0.05", function()
-		-- 7 260 x 3 = 21 780 with n = 3: 21 780 x 1.15 in floating point is 25 046.999...
-		local pts = { VAN = 7260, DEL = 7260, PAT = 7260 }
+		-- 7 280 x 3 = 21 840 with n = 3: 21 840 x 1.15 in floating point is 25 115.999...
+		local pts = { VAN = 7280, DEL = 7280, PAT = 7280 }
 		local gp, n = S().GlobalPrestige(pts)
 		eq(n, 3)
-		eq(gp, 25047)
+		eq(gp, 25116)
 		eq(S().GlobalPrestige({ VAN = 7300, DEL = 7400, PAT = 7350 }), math.floor(22050 * 23 / 20))
 	end)
 
@@ -127,9 +130,9 @@ describe("GlobalPrestige (§6.4)", function()
 	end)
 
 	it("only grows when a category grows (the bonus uses the current PP)", function()
-		local pts = { VAN = 7259, DEL = 9000 }
+		local pts = { VAN = 7269, DEL = 9000 }
 		local before = S().GlobalPrestige(pts)
-		pts.VAN = 7260
+		pts.VAN = 7270
 		truthy(S().GlobalPrestige(pts) > before)
 	end)
 end)

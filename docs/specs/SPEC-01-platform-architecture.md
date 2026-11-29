@@ -405,13 +405,14 @@ Ladder.FAMILIES = { { id = "FORGE", name = "Forge Origins", dot = "white" }, ...
 Ladder.TIERS = { { id = "WOOD", name = "Wood", family = "FORGE" }, ...,
                  { id = "DRAGONITE", name = "Dragonite", family = "MYTH" } }   -- i 26 rank di materiale
 Ladder.DIVISIONS = { "IV", "III", "II", "I" }    -- IV = ingresso, I = vertice (Q2)
-Ladder.STEPS = 104   Ladder.GLOBAL_FACTOR = 4   Ladder.SEATS = 100
+Ladder.STEPS = 104   Ladder.GLOBAL_FACTOR = 8   Ladder.SEATS = 100   -- × 8 da M2.12
 Ladder.GROWTH = 1.048                         -- Q31, punto unico (con le soglie degli apex)
-Ladder.LEGEND_THRESHOLD = 1000000             -- Q11, punto unico (Global: × 4)
-Ladder.APEX = { { id = "CHALLENGER", name = "Challenger", threshold = 258510, family = "ASCENSION" }, ...,
+Ladder.GROWTH_STEP = 0.0004   Ladder.GROWTH_FROM = 24   -- M2.12: la crescita sale dopo Bronze I (§6.3)
+Ladder.LEGEND_THRESHOLD = 2210000             -- Q11, punto unico (Global: × 8)
+Ladder.APEX = { { id = "CHALLENGER", name = "Challenger", threshold = 571940, family = "ASCENSION" }, ...,
                 { id = "LEGEND", name = "Legend", threshold = Ladder.LEGEND_THRESHOLD, family = "ASCENSION" } }   -- 9, dal più basso
 Ladder.THRESHOLDS = { 0, 100, 200, ... }      -- le 104 soglie di categoria, calcolate al caricamento
-Ladder.Threshold(step, global) -> PP         -- soglia dello step 1..104 con la formula di §6.3 (× 4 se global); nil, "BAD_STEP"
+Ladder.Threshold(step, global) -> PP         -- soglia dello step 1..104 con la formula di §6.3 (× 8 se global); nil, "BAD_STEP"
 Ladder.StepOf(pp, global) -> 1..104          -- nil, "BAD_PP" se pp non è un numero finito ≥ 0
 Ladder.StepInfo(step) -> tierIndex, divisionIndex, tierId, familyId   -- nil, "BAD_STEP"
 Ladder.ApexFor(pp, global) -> list           -- gli id apex con soglia ≤ pp (i posti si assegnano in M6); nil, "BAD_PP"

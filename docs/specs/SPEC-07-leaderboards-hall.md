@@ -24,7 +24,7 @@ L'header di ogni classifica mostra "Profili conosciuti: 4 812 · Ultimo sync: 2 
 
 ### 13.3 Assegnazione settimanale dei posti apex
 
-1. A ogni reset settimanale (`C_DateAndTime.GetSecondsUntilWeeklyReset`), o al primo login successivo, il client esegue per ogni categoria e per il Global l'**assegnazione a cascata** di [§6.3](SPEC-02-progression-scoring.md) sui profili eleggibili: i 9 apex della famiglia *Eternal Ascension*, da Legend fino a Challenger, 100 posti ciascuno.
+1. A ogni reset settimanale (`C_DateAndTime.GetSecondsUntilWeeklyReset`), o al primo login successivo, il client esegue per ogni categoria e per il Global (soglie × 8, [§6.4](SPEC-02-progression-scoring.md)) l'**assegnazione a cascata** di [§6.3](SPEC-02-progression-scoring.md) sui profili eleggibili: i 9 apex della famiglia *Eternal Ascension*, da Legend fino a Challenger, 100 posti ciascuno.
 2. Pubblica il digest `LBD` e riceve quelli degli altri. Lo snapshot ufficiale *locale* è il **consenso di maggioranza** sugli hash ricevuti nelle prime 24 h. In mancanza di digest esterni vale il proprio.
 3. Il confronto con lo snapshot precedente aggiorna l'albo, per ogni personaggio:
 

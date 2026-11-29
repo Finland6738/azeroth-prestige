@@ -137,7 +137,7 @@ Le decisioni 5.1–5.6, 5.11–5.20, 5.23–5.31, 5.34–5.40 e 5.44–5.50 non 
 | D-01 | Nome: **Azeroth Prestige** | ✅ | Chat A, repo |
 | D-02 | Architettura solo addon, P2P, nessun backend né companion app | ✅ | Revisione 2026-11-26 |
 | D-03 | 8 categorie, tutte dal day-1 | ✅ | Revisione |
-| D-04 | Global = somma delle categorie × (1 + 5% per categoria ≥ Silver IV, max +40%), soglie × 4 | ✅ | Revisione v0.2 |
+| D-04 | Global = somma delle categorie × (1 + 5% per categoria ≥ Silver IV, max +40%), soglie × 4 (× 8 dal 2026-11-29, D-48) | ✅ | Revisione v0.2, D-48 |
 | D-05 | Progressione per personaggio; riepilogo account locale; alt pubblici solo opt-in | ✅ | Revisione v0.2 |
 | D-06 | 22 tier × 4 divisioni (permanenti) + 7 apex, ciascuno con soglia PP e max 100 posti, assegnati a cascata (sostituita da D-47 nei numeri; restano permanenza, soglie, posti e cascata) | ✅ | Revisione v0.3 |
 | D-07 | IV = ingresso, I = vertice della divisione | 🟡 | Chat A, wiki |
@@ -159,10 +159,10 @@ Le decisioni 5.1–5.6, 5.11–5.20, 5.23–5.31, 5.34–5.40 e 5.44–5.50 non 
 | D-23 | Ricompense solo cosmetiche, interne all'addon | 🟡 | Wiki, vincolo tecnico |
 | D-24 | Niente trash nel Delver, solo boss encounter | 🟡 | Vincolo Midnight + anti-farm |
 | D-25 | Tutti gli apex richiedono `vr ≥ 0.6` | 🟡 | Questo documento |
-| D-26 | Apex anche per il Global (9 × 100 posti dal 2026-11-29, soglie × 4); Legend Global = "Legend of Azeroth" | ✅ | Revisione v0.2–v0.3, D-47 |
+| D-26 | Apex anche per il Global (9 × 100 posti dal 2026-11-29, soglie × 8, D-48); Legend Global = "Legend of Azeroth" | ✅ | Revisione v0.2–v0.3, D-47, D-48 |
 | D-34 | Apex spodestabili; ogni titolo ottenuto resta nell'albo con data di inizio e fine, regni ripetibili | ✅ | Revisione v0.3 |
-| D-35 | Soglia minima per entrare negli apex = Dragonite I (263 460 PP nella ladder di v0.3; 258 510 PP con le soglie proposte in Q31) | ✅ | Revisione v0.3 |
-| D-36 | Soglia Legend = 1 000 000 PP | 🟡 | Revisione v0.3 |
+| D-35 | Soglia minima per entrare negli apex = Dragonite I (263 460 PP nella ladder di v0.3; 571 940 PP dal 2026-11-29, D-48) | ✅ | Revisione v0.3 |
+| D-36 | Soglia Legend = 1 000 000 PP (2 210 000 dal 2026-11-29, in proporzione al vertice di Dragonite, D-48; Q11) | 🟡 | Revisione v0.3, D-48 |
 | D-37 | Anti-boost: con un giocatore di 10+ livelli più alto in gruppo o che aiuta da fuori gruppo, i punti valgono 0 in tutte le categorie | ✅ | Revisione v0.4 |
 | D-38 | Chi aiuta prende Diplomat + i punti del contenuto depotenziati ([§8.7](SPEC-02-progression-scoring.md)) | ✅ | Revisione v0.4 |
 | D-41 | Contenuto 10+ livelli sotto il giocatore: punti / differenza di livello, sempre (anche da soli) | ✅ | Revisione v0.4 |
@@ -181,6 +181,7 @@ Le decisioni 5.1–5.6, 5.11–5.20, 5.23–5.31, 5.34–5.40 e 5.44–5.50 non 
 | D-45 | Interfaccia multilingua: enUS base e fallback, itIT dal primo codice, una lingua = un file ([ADR 0010](../adr/0010-interface-and-documentation-languages.md)) | ✅ | Proprietario, 2026-11-26 |
 | D-46 | Stile dell'ecosistema (FDCP, Accord), tema dal logo ([ADR 0016](../adr/0016-interface-follows-the-ecosystem-style.md)) | ✅ | Prompt del proprietario |
 | D-47 | Ladder di **35 rank in cinque famiglie**: 26 rank di materiale × 4 divisioni in quattro famiglie (*Le Origini della Forgia*, *Metalli Nobili e Arcani*, *Cuori Cristallini*, *Leghe del Mito*) e 9 apex senza divisioni nella quinta (*Ascensione Eterna*), 100 posti ciascuno, a cascata; badge in stile material design con un pallino del colore della famiglia, emblemi celebrativi in PNG ([§6.3](SPEC-02-progression-scoring.md), [§14.5](SPEC-08-ui-badges.md)). Crescita delle soglie e soglie degli apex: Q31 | ✅ | Proprietario, 2026-11-29 |
+| D-48 | Q31 accettata (rank, nomi inglesi delle famiglie, emblemi a strati). **La scalata dura anni**: il giocatore di riferimento (circa 10 h a settimana in una categoria, circa 550 PP l'ora) arriva a Dragonite I in circa **2 anni**; da Wood a Bronze le soglie restano quelle di Q31, poi la crescita sale (Dragonite I 571 940 PP); apex e Legend in proporzione (Legend 2 210 000); **Global = somma × bonus varietà con tutte le soglie × 8** ([§6.3–§6.4](SPEC-02-progression-scoring.md), M2.12) | ✅ | Proprietario, 2026-11-29 |
 
 ## 24. Fonti
 

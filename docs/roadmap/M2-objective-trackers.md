@@ -216,8 +216,10 @@
   - **Migration:** nothing is released with the Q31 curve, but `main` may hold peaks saved under it in development. Extend or replace the M2.11 migration so that a peak is never lowered under any earlier ladder, following SPEC-04 §10.6.
   - **Fix the text that quotes the old numbers:** the wiki pages that list thresholds (both languages), the READMEs, and the later roadmap steps.
 - Done when:
-  - [ ] The thresholds equal the new table of §6.3 (104 + 9), Wood–Bronze unchanged from Q31, Dragonite I within ±5% of 570 000, and every Global threshold is × 8.
-  - [ ] A character saved under the 22-tier ladder or the Q31 ladder is migrated with no peak going down and the same points.
+  - [x] The thresholds equal the new table of §6.3 (104 + 9), Wood–Bronze unchanged from Q31, Dragonite I within ±5% of 570 000, and every Global threshold is × 8.
+    - *Done:* the growth of step j is 1.048 + 0.0004 × max(0, j − 24) (`Ladder.GROWTH_STEP`, `GROWTH_FROM`), so the thresholds equal Q31 up to Iron III and never go below it; no increment is smaller than the one before. Dragonite I is 571 940 PP (+0.3%), about 104 weeks at 5 500 PP a week. The apex are the Q31 values × 571 940 / 258 510 rounded to 10 000 (Challenger 571 940 … Legend 2 210 000); `GLOBAL_FACTOR` is 8, and Silver IV is 7 270 PP. `test_ladder.lua` checks the 104 + 9 values, the formula, Q31 up to Bronze I, the pace and × 8; `test_scoring.lua` the Global × 8 and the bonus.
+  - [x] A character saved under the 22-tier ladder or the Q31 ladder is migrated with no peak going down and the same points.
+    - *Done:* `Config.PEAK_MAP_2` is redone on the new ladder (the old Dragonite I becomes Orichalcum IV, never a lower index) and the Global peak keeps its step. Schema stays 2: data saved under Q31 has the same 104 steps and loads unchanged, since every threshold only rose. A new fixture `char_schema_2_q31.lua` and the schema 1 fixture are tested in `test_config.lua`. 902 tests.
 - Tests: `test_ladder.lua`, `test_scoring.lua` (Global × 8 and the variety bonus), `test_config.lua` (the migration), the whole suite.
 - Docs: SPEC-00, SPEC-02, SPEC-07, SPEC-11, the wiki pages with thresholds, CHANGELOG.
 - Real client: nothing new.

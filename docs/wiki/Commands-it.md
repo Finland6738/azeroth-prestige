@@ -20,7 +20,7 @@ Un comando che non esiste risponde con un breve messaggio che rimanda a `/azp he
 
 Per ognuna delle otto categorie mostra il tuo rank e la divisione, i tuoi Prestige Points (PP) e quanti ne mancano per la divisione successiva. Poi mostra il tuo **Global Prestige**, con il numero di categorie a Silver IV o più (ognuna lo alza), e quanti eventi ha registrato il personaggio, con la dimensione approssimativa dei dati salvati.
 
-I nomi di categorie e rank sono in inglese in tutte le lingue. La scala ha 26 rank di materiale da Wood a Dragonite, ognuno con quattro divisioni (vedi [[Home|Home-it]]); Silver IV parte da 7 260 PP.
+I nomi di categorie e rank sono in inglese in tutte le lingue. La scala ha 26 rank di materiale da Wood a Dragonite, ognuno con quattro divisioni (vedi [[Home|Home-it]]); Silver IV parte da 7 270 PP.
 
 `v0.1.0` aveva una scala più vecchia, di 22 tier. I dati salvati da quella versione passano alla nuova scala al primo login: i punti restano gli stessi, il rank più alto salvato per ogni categoria non scende mai e `/azp stats` mostra il rank che i tuoi punti raggiungono sulla nuova scala.
 

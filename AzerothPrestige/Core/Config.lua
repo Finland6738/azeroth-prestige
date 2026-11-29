@@ -107,21 +107,26 @@ for _, cat in ipairs(Config.CATEGORIES) do
 end
 Config.rules["char.peak.GP"] = { type = "number", minimum = 1, maximum = Config.MAX_STEP, integer = true, clamp = true }
 
--- Schema 2 (M2.11): the ladder of 22 tiers x 4 divisions (88 steps, +6% per step, v0.1.0) became 26 material ranks x
--- 4 divisions (104 steps, SPEC-02 §6.3). PEAK_MAP_2[old step] is the lowest new step whose threshold is at least the
--- old one (Dragonite I when no new step is that high: only the old Dragonite I, 263 460 PP), so no peak asks less
--- than before. The same map serves the Global peak: both ladders are x 4 there. Frozen here, never read from
+-- Schema 2 (M2.11, map redone by M2.12): the ladder of 22 tiers x 4 divisions (88 steps, +6% per step, v0.1.0)
+-- became 26 material ranks x 4 divisions (104 steps, SPEC-02 §6.3). PEAK_MAP_2[old step] is the lowest step of the
+-- M2.12 ladder whose threshold is at least the old one, and never a lower index (the old Dragonite I, 263 460 PP,
+-- is Orichalcum IV, 266 400), so no peak asks less than before. The Global peak keeps its step: the M2.12 Global
+-- ladder is x 8 where the old one was x 4, so every step asks at least as much. Frozen here, never read from
 -- Data/Ladder.lua (a migration uses no other module); Tests/test_config.lua checks it against both ladders.
+-- Data saved under the Q31 ladder of M2.11 (schema 2, development builds only) needs no step: it has the same 104
+-- steps, and M2.12 only raised their thresholds (from Iron I on, SPEC-04 §10.6 point 9).
 Config.PEAK_MAP_2 = {
 	1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 19, 20, 21, 22, 23, 24, 25, 27, 28, 29, 30, 31, 33, 34,
-	35, 36, 37, 39, 40, 41, 42, 43, 45, 46, 47, 48, 49, 51, 52, 53, 54, 55, 57, 58, 59, 60, 62, 63, 64, 65, 67, 68,
-	69, 70, 71, 73, 74, 75, 76, 78, 79, 80, 81, 83, 84, 85, 86, 88, 89, 90, 91, 92, 94, 95, 96, 97, 99, 100, 101,
-	102, 104, 104,
+	35, 36, 37, 38, 40, 41, 42, 43, 44, 45, 46, 48, 49, 50, 51, 52, 53, 54, 55, 56, 58, 59, 60, 61, 62, 63, 64, 65,
+	66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92,
+	92, 93,
 }
 
 -- An old peak on the new ladder: a whole step 1..88 goes through PEAK_MAP_2 (a fraction is rounded up first); a value
--- above 88 stays as it is (Sanitize clamps it); anything that is not a finite number is left to Sanitize.
-local function mapPeak(v)
+-- above 88 stays as it is (Sanitize clamps it); anything that is not a finite number is left to Sanitize. The Global
+-- peak (key GP) stays as it is.
+local function mapPeak(v, key)
+	if key == "GP" then return v end
 	if type(v) ~= "number" or v ~= v or v == huge or v == -huge then return v end
 	local old = mathMin(mathMax(math.ceil(v), 1), #Config.PEAK_MAP_2)
 	return mathMax(Config.PEAK_MAP_2[old], v)
@@ -140,7 +145,7 @@ Config.migrations = {
 			-- The step marks its own result, so a second run changes nothing (idempotent): the runner sets 2 as well.
 			if db.schema == 2 then return end
 			if type(db.peak) == "table" then
-				for k, v in pairs(db.peak) do db.peak[k] = mapPeak(v) end
+				for k, v in pairs(db.peak) do db.peak[k] = mapPeak(v, k) end
 			end
 			db.schema = 2
 		end,

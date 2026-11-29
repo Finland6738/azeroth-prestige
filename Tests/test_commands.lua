@@ -45,7 +45,7 @@ describe("/azp stats", function()
 		eq(got[2], "Vanguard (player versus player): Wood IV, 0 PP; 100 PP to Wood III")
 		eq(got[3], "Delver (dungeons and raids): Wood IV, 0 PP; 100 PP to Wood III")
 		eq(got[9], "Steward (leading and organising): Wood IV, 0 PP; 100 PP to Wood III")
-		eq(got[10], "Global Prestige: Wood IV, 0; 400 to Wood III; categories at Silver IV or above: 0")
+		eq(got[10], "Global Prestige: Wood IV, 0; 800 to Wood III; categories at Silver IV or above: 0")
 		contains(got[11], "Ledger: 0 event(s), 0 summary(ies) of old events; saved data about ")
 		for i, cat in ipairs(NS.Ladder.CATEGORIES) do contains(got[i + 1], NS.Ladder.CATEGORY_NAMES[cat]) end
 	end)
@@ -54,17 +54,17 @@ describe("/azp stats", function()
 		AzerothPrestigeCharDB.points.DEL = 150
 		run("/azp stats")
 		eq(lines()[3], "Delver (dungeons and raids): Wood III, 150 PP; 50 PP to Wood II")
-		eq(lines()[10], "Global Prestige: Wood IV, 150; 250 to Wood III; categories at Silver IV or above: 0")
+		eq(lines()[10], "Global Prestige: Wood IV, 150; 650 to Wood III; categories at Silver IV or above: 0")
 	end)
 
-	it("names the ranks of the ladder of 35 (M2.11): Bone after Wood, Obsidian, Silver IV at 7 260 PP", function()
+	it("names the ranks of the ladder of 35 (M2.11): Bone after Wood, Obsidian, Silver IV at 7 270 PP (M2.12)", function()
 		AzerothPrestigeCharDB.points.DEL = 430
-		AzerothPrestigeCharDB.points.PAT = 7260
-		AzerothPrestigeCharDB.points.ADV = 104850
+		AzerothPrestigeCharDB.points.PAT = 7270
+		AzerothPrestigeCharDB.points.ADV = 157200
 		run("/azp stats")
 		eq(lines()[3], "Delver (dungeons and raids): Bone IV, 430 PP; 120 PP to Bone III")
-		eq(lines()[4], "Pathfinder (exploration): Silver IV, 7260 PP; 440 PP to Silver III")
-		eq(lines()[5], "Adventurer (quests and reputation): Obsidian IV, 104850 PP; 5130 PP to Obsidian III")
+		eq(lines()[4], "Pathfinder (exploration): Silver IV, 7270 PP; 460 PP to Silver III")
+		eq(lines()[5], "Adventurer (quests and reputation): Obsidian IV, 157200 PP; 10510 PP to Obsidian III")
 		contains(lines()[10], "categories at Silver IV or above: 2")
 	end)
 
@@ -326,7 +326,7 @@ describe("an Italian client", function()
 		local got = lines()
 		eq(got[1], "Il tuo Prestigio:")
 		eq(got[3], "Delver (spedizioni e incursioni): Wood IV, 0 PP; mancano 100 PP a Wood III")
-		eq(got[10], "Global Prestige: Wood IV, 0; mancano 400 a Wood III; categorie a Silver IV o più: 0")
+		eq(got[10], "Global Prestige: Wood IV, 0; mancano 800 a Wood III; categorie a Silver IV o più: 0")
 		contains(got[11], "Registro: eventi 0, riepiloghi di eventi vecchi 0; dati salvati circa ")
 		for _, cat in ipairs(NS.Ladder.CATEGORIES) do AzerothPrestigeCharDB.points[cat] = 2000000 end
 		contains(run("/azp stats"), "la divisione più alta")
