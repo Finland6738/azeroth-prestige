@@ -1,6 +1,7 @@
 -- The content tables of M2 (M2.2, SPEC-03 §7.12.8, SPEC-01 §9.12): Data/Encounters.lua, Quests.lua, Zones.lua,
 -- Secrets.lua and Professions.lua. Types and ranges, the references between the entries, the uniqueness of the ids,
--- the pure readers, and that the shipped tables hold no data yet (SPEC-11 Q29: they come from the owner's export).
+-- the pure readers, and what the shipped tables hold: the recipes of the owner's in-game export (issue #42), nothing
+-- else yet (SPEC-11 Q29).
 -- The sample data is made up (Tests/fixtures/content_sample.lua). New in Azeroth Prestige.
 
 local function isInt(v) return type(v) == "number" and v == math.floor(v) and v > -math.huge and v < math.huge end
@@ -143,7 +144,7 @@ describe("the shipped content tables", function()
 		for _, name in ipairs({ "Encounters", "Quests", "Zones", "Secrets", "Professions" }) do
 			notNil(NS[name], name)
 			eq(NS.modules[name], NS[name])
-			eq(NS[name].version, 1, name)
+			eq(NS[name].version, name == "Professions" and 2 or 1, name)
 			eq(type(NS[name].Set), "function", name)
 		end
 		eq(NS.Professions.MAX_SKILL, 300)
@@ -153,15 +154,29 @@ describe("the shipped content tables", function()
 		deepEq(check(shipped()), {})
 	end)
 
-	it("hold no data until the owner's export (SPEC-11 Q28, Q29)", function()
+	it("hold no encounter, quest, zone or secret yet (SPEC-11 Q28, Q29)", function()
 		deepEq(NS.Encounters.instances, {})
 		deepEq(NS.Encounters.encounters, {})
 		deepEq(NS.Quests.quests, {})
 		deepEq(NS.Quests.chains, {})
 		deepEq(NS.Zones.zones, {})
 		deepEq(NS.Secrets.list, {})
-		deepEq(NS.Professions.lines, {})
-		deepEq(NS.Professions.recipes, {})
+	end)
+
+	-- A few entries of the export of issue #42, not the whole table: a later export only adds to it.
+	it("hold the skill lines and the Leatherworking recipes of the export", function()
+		local P = NS.Professions
+		eq(P.IsSecondary(165), false, "Leatherworking")
+		eq(P.IsSecondary(393), false, "Skinning")
+		eq(P.IsSecondary(129), true, "First Aid")
+		eq(P.IsSecondary(185), true, "Cooking")
+		eq(P.IsSecondary(356), true, "Fishing")
+		for _, recipeID in ipairs({ 2149, 2152, 2881, 3753 }) do
+			deepEq(P.Recipe(recipeID), { src = "api" }, tostring(recipeID))
+		end
+		local n = 0
+		for _ in pairs(P.recipes) do n = n + 1 end
+		truthy(n >= 593, "recipes: " .. n)
 	end)
 
 	it("say every curation rule in the header of their file", function()

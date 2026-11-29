@@ -808,7 +808,9 @@ def self_test(problems):
         for name in TABLES:
             data = normalize(name, read_block(shipped[name], name))
             before, _, after = split_block(shipped[name], name)
-            if before + render(name, data, {}) + after != shipped[name]:
+            # The names in the comments come from the export, not from the data: left out of the comparison.
+            bare = re.sub(r"(?m)^(\t\t.*,)   -- .*?(?=\r?$)", r"\1", shipped[name])
+            if before + render(name, data, {}) + after != bare:
                 fail(f"Data/{name}.lua: its content block is not in the generator's form")
         if validate({name: normalize(name, read_block(shipped[name], name)) for name in TABLES}):
             fail("the shipped tables break the content rules")

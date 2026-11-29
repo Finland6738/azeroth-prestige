@@ -125,6 +125,24 @@ describe("the pure parts", function()
 end)
 
 ---------------------------------------------------------------------------------------------------------------------
+describe("the shipped recipes", function()
+	before_boot(on(30))
+
+	it("are read from the generated table, without a required skill or a rare flag (Q26)", function()
+		for _, recipeID in ipairs({ 2149, 2881 }) do
+			notNil(NS.Professions.Recipe(recipeID), tostring(recipeID))
+			deepEq({ A().RequiredSkill(recipeID) }, { 0, false })
+		end
+		withProfessions({ 165, 100 })
+		learn(2149)
+		local ev = only("ART_RECIPE")
+		eq(ev.k, "rc:2149")
+		eq(ev.c.rs, 0)
+		eq(ev.pp, 10)
+	end)
+end)
+
+---------------------------------------------------------------------------------------------------------------------
 describe("skill points", function()
 	before_boot(on(30))
 

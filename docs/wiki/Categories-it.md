@@ -165,7 +165,7 @@ Un craft conta solo per una ricetta che l'addon conosce: una imparata mentre era
 
 ### Non ancora possibile
 
-- L'elenco delle ricette con lo **skill richiesto** e di quelle **rare** è **ancora vuoto**: sarà compilato a partire dal gioco stesso. Fino ad allora ogni ricetta conta come se non richiedesse skill: 10 punti, e nessuna è trattata come rara. Una ricetta contata così non viene ricontata in seguito.
+- L'elenco delle ricette incluso nell'addon contiene per ora quelle di **Conciatura**, lette dal gioco stesso; le altre professioni seguiranno. Il gioco non comunica all'addon lo **skill richiesto** da una ricetta né se è **rara**, quindi per ora ogni ricetta conta come se non richiedesse skill: 10 punti, e nessuna è trattata come rara. Una ricetta contata così non viene ricontata in seguito.
 - Il craft **per altri giocatori** arriva in una versione successiva.
 
 ## Altre categorie

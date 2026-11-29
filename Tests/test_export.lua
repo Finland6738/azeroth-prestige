@@ -87,8 +87,8 @@ end
 
 -- The hand correction of the owner: the recipe RARE is rare and needs 275 (src = "obs").
 local function rareByHand(source)
-	local out, n = source:gsub("\trecipes = {},\n",
-		"\trecipes = {\n\t\t[" .. RARE .. "] = { rs = 275, rare = true, src = \"obs\" },\n\t},\n")
+	local out, n = source:gsub("\trecipes = {\n",
+		"\trecipes = {\n\t\t[" .. RARE .. "] = { rs = 275, rare = true, src = \"obs\" },\n")
 	eq(n, 1, "the recipes field of the shipped content block")
 	return out
 end

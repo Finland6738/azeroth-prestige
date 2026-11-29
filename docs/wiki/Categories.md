@@ -165,7 +165,7 @@ A craft counts only for a recipe the addon knows: one you learned while it was o
 
 ### Not yet possible
 
-- The list of recipes with the **skill they require** and the **rare** ones is **still empty**: it will be filled from the game itself. Until then every recipe counts as requiring no skill: 10 points, and none is treated as rare. A recipe counted this way is not counted again later.
+- The list of recipes that ships with the addon holds the **Leatherworking** recipes so far, read from the game itself; the other professions will follow. The game does not tell the addon the **skill a recipe requires** or whether it is **rare**, so for now every recipe counts as requiring no skill: 10 points, and none is treated as rare. A recipe counted this way is not counted again later.
 - Crafting **for other players** comes in a later version.
 
 ## Other categories
