@@ -26,9 +26,10 @@
 - Model: Opus · high
 - Depends on: M2
 - Spec: SPEC-08 §14, SPEC-09 §15, ADR 0014, 0016; Accord's `docs/specs/ui-style.md` (read only)
-- Scope: `docs/specs/ui-style.md` (Italian): only the differences from Accord's: names and prefixes, the Prestige theme's colour tokens from the logo, the window layout (~820×560) and its tabs, badge sizes, the celebration panel and cinematic layers, accessibility (high contrast, reduce effects); views and switches of M3 (`ui`, `celebrations`); Q3-Q7 and Q14 applied as proposed.
+- Scope: `docs/specs/ui-style.md` (Italian): only the differences from Accord's: names and prefixes, the Prestige theme's colour tokens from the logo, the window layout (~820×560) and its tabs, badge sizes, the celebration panel and cinematic layers, accessibility (high contrast, reduce effects); views and switches of M3 (`ui`, `celebrations`); Q3-Q7 and Q14 applied as proposed. Also the **celebration prototype in the browser** (D-49, SPEC-09 §15.4): one scene for each of the four intensity levels, one for each family rite and the apex demotion, with timings, lights and particles, as a page the owner can open (placeholder vector shapes, no final art). The owner approves it before M3.9.
 - Done when:
   - [ ] Every view of M3 is laid out; the theme tokens are listed; every setting of §14.6 that M3 delivers is named.
+  - [ ] The celebration prototype shows the four levels, the five family rites and the demotion, and the owner has approved it.
 - Tests: `check_docs.py`.
 - Docs: `ui-style.md`, SPEC-08, SPEC-09, specs index, CHANGELOG.
 - Real client: nothing.
@@ -125,7 +126,7 @@
 - Model: Opus · high
 - Depends on: M3.8
 - Spec: SPEC-09 §15.4, SPEC-08 §18 (reduce effects)
-- Scope: `Celebrations/PanelView.lua` (420×260 panel, timings of §15.4), `Celebrations/CinematicView.lua` (`FULLSCREEN_DIALOG`, dimmed background), skip after 2 s with an `OnKeyDown` frame that propagates every key but ESC and is active only out of combat (`SetPropagateKeyboardInput`), `Celebrations/Sounds.lua` (two sets, audio channel; placeholder `.ogg` made by the project or none), `/azp celebrate test <tier>`.
+- Scope: the four intensity levels of SPEC-09 §15.4 as approved in the M3.1 prototype: `Celebrations/ToastView.lua` (division), `Celebrations/PanelView.lua` (material), `Celebrations/SceneView.lua` (family, with the rite of each family), `Celebrations/CinematicView.lua` (apex and Legend, `FULLSCREEN_DIALOG`, dimmed background) and the apex demotion animation; emblems built from layers animated with `AnimationGroup`; skip after 2 s with an `OnKeyDown` frame that propagates every key but ESC and is active only out of combat (`SetPropagateKeyboardInput`), `Celebrations/Sounds.lua` (two sets, audio channel; placeholder `.ogg` made by the project or none), `/azp celebrate test <tier>`.
 - Done when:
   - [ ] Skip never swallows a key other than ESC and never runs in combat; reduce effects removes particles and flashes.
 - Tests: `test_celebration_views.lua`.

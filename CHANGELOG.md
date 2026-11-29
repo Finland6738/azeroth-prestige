@@ -25,6 +25,12 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Roadmap**: a new step M2.10, *Content export and generator* (`/azp export content`, `/azp where`, `tools/gen_content.py`), added at the owner's request before the release preparation of `v0.2.0`, which becomes M2.11. M2.2 had left the export to M0.9, which only records the probe results, so no step built it; without it the content tables stay empty and clears, whole zones, secrets, storylines and rare recipes give no points. SPEC-11 Q28 and Q29 and the M2 checklist now point to it.
 - **Roadmap**: a new step M2.11, *Ladder of 35 ranks in five families*, from the owner's decision of 2026-11-29. It brings 26 material ranks × 4 divisions in four families and 9 apex ranks without divisions, and replaces the 22 tiers and 7 apex. Small badges become original material-design icons with a dot in the family colour. The release preparation of `v0.2.0` becomes M2.12.
 - **Roadmap**: a new step M2.12, *Ladder pacing in years and Global × 8*. It applies the owner's decisions of 2026-11-29: Q31 is accepted, the climb to Dragonite I lasts about two years at ten hours a week, the first ranks stay quick, and every Global threshold becomes × 8. The release preparation of `v0.2.0` becomes M2.13.
+- **Celebrations** (D-49, owner's decision of 2026-11-29; SPEC-09 §15.4). The structure follows the League of Legends ranked promotions, with original art and sounds:
+  - Four intensity levels: a 2 s toast for a division, a 4–5 s panel for a new material, a 7–8 s scene for a new family, and a 10–15 s cinematic for each apex.
+  - The emblem is reforged with a rite for each family.
+  - The emblems are layers animated in game, and the sounds are AI-generated and then polished.
+  - Celebrations are for yourself only, and a lost apex plays a demotion animation.
+  - Step M3.1 now also delivers a browser prototype, which the owner approves before M3.9 builds the celebrations in Lua.
 - **Q11 decided**: the owner confirmed the Legend threshold of 2 210 000 PP (Global 17 680 000) on 2026-11-29; SPEC-00 D-36, SPEC-02 §6.3 and SPEC-11 Q11 now mark it ✅.
 
 ### Fixed
