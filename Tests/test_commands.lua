@@ -53,8 +53,19 @@ describe("/azp stats", function()
 	it("shows the points, the rank and the next division", function()
 		AzerothPrestigeCharDB.points.DEL = 150
 		run("/azp stats")
-		eq(lines()[3], "Delver (dungeons and raids): Wood III, 150 PP; 60 PP to Wood II")
+		eq(lines()[3], "Delver (dungeons and raids): Wood III, 150 PP; 50 PP to Wood II")
 		eq(lines()[10], "Global Prestige: Wood IV, 150; 250 to Wood III; categories at Silver IV or above: 0")
+	end)
+
+	it("names the ranks of the ladder of 35 (M2.11): Bone after Wood, Obsidian, Silver IV at 7 260 PP", function()
+		AzerothPrestigeCharDB.points.DEL = 430
+		AzerothPrestigeCharDB.points.PAT = 7260
+		AzerothPrestigeCharDB.points.ADV = 104850
+		run("/azp stats")
+		eq(lines()[3], "Delver (dungeons and raids): Bone IV, 430 PP; 120 PP to Bone III")
+		eq(lines()[4], "Pathfinder (exploration): Silver IV, 7260 PP; 440 PP to Silver III")
+		eq(lines()[5], "Adventurer (quests and reputation): Obsidian IV, 104850 PP; 5130 PP to Obsidian III")
+		contains(lines()[10], "categories at Silver IV or above: 2")
 	end)
 
 	it("names the highest division when there is no next one", function()

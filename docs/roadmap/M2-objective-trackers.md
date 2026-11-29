@@ -181,9 +181,12 @@
   - **Migration**: the saved `peak` is a step index, so a schema migration maps old peaks to the step whose threshold the character's points reach under the new ladder. Peaks never go down: a new step at or above the old threshold. Follow the migration contract of SPEC-04 and ADR 0006.
   - Update the scope of M3.3 (`tools/make_badges.py`) and of the badge steps in M3/M4 that count 29 badges.
 - Done when:
-  - [ ] The thresholds equal the new table of §6.3 (all 104 values plus the 9 apex), and the Global ones are × 4.
-  - [ ] A character saved with the old ladder is migrated without any peak going down, and recompute gives the same points.
-  - [ ] The art bible, the asset counts and the later badge steps describe the new badges.
+  - [x] The thresholds equal the new table of §6.3 (all 104 values plus the 9 apex), and the Global ones are × 4.
+    - *Done:* `Data/Ladder.lua` has the 26 material ranks with their families, the 9 apex ranks (`family = "ASCENSION"`) and `Ladder.FAMILIES`; the growth is the proposal of the new SPEC-11 Q31 (4.8%, Dragonite I at 258 510 PP; apex 258 510 … 1 000 000). `Tests/test_ladder.lua` checks the 104 values against the table copied from §6.3, the formula, the 9 apex and every value × 4 for the Global; Silver IV is step 33 (7 260 PP).
+  - [x] A character saved with the old ladder is migrated without any peak going down, and recompute gives the same points.
+    - *Done:* schema 2, `Config.PEAK_MAP_2` (old step → lowest new step whose threshold is at least the old one; the old Dragonite I → Dragonite I), fixture `Tests/fixtures/char_schema_1.lua`, cases in `Tests/test_config.lua` (peaks, same points after the recompute, the map checked against both formulas, idempotent step).
+  - [x] The art bible, the asset counts and the later badge steps describe the new badges.
+    - *Done:* SPEC-08 §14.5 and §14.7 (material-design icons, family dots, PNG emblem layers, counts, palette); M3.3 (now *Rank badges and emblem layers*), M6.4, M6.6, M6.9 and M7.6 updated.
 - Tests: `test_ladder.lua`, `test_scoring.lua`, `test_config.lua` (the migration, with a fixture of the old schema), the whole suite.
 - Docs: SPEC-00, SPEC-02, SPEC-07, SPEC-08, SPEC-11, the wiki pages that list ranks (both languages), READMEs if they list ranks, CHANGELOG.
 - Real client: nothing new (the M2 checklist covers `/azp stats`).

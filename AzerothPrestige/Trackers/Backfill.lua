@@ -365,8 +365,8 @@ end
 local function globalRank()
 	local Ladder = ns.Ladder
 	local step = Ladder.StepOf(ns.Ledger:GP(), true) or 1
-	local tierIndex, divisionIndex = Ladder.StepInfo(step)
-	return Ladder.TIERS[tierIndex].name, Ladder.DIVISIONS[divisionIndex]
+	local _, divisionIndex, tierId = Ladder.StepInfo(step)
+	return ns.L["RANK_" .. tierId], Ladder.DIVISIONS[divisionIndex]
 end
 
 local function say(text)

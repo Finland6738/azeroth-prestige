@@ -1,6 +1,6 @@
 # M6 — Leaderboards, apex ranks and the Hall of Prestige
 
-**Goal:** the nine leaderboards with their filters, the relays that keep offline profiles alive, the weekly cascade that assigns the 7 × 100 apex seats per category and for the Global, the consensus between clients, the title roll with its reigns, and the cosmetic rewards.
+**Goal:** the nine leaderboards with their filters, the relays that keep offline profiles alive, the weekly cascade that assigns the 9 × 100 apex seats per category and for the Global (the ladder of 35 ranks, M2.11), the consensus between clients, the title roll with its reigns, and the cosmetic rewards.
 
 **Exit criterion (in game):** the leaderboard shows "Known profiles" and the player's own position; after a weekly reset two clients agree on the apex seats of a category (consensus); an apex entry plays the cinematic and a dethroning shows a toast (A10); the Hall of Prestige lists current holders and past reigns.
 
@@ -62,7 +62,7 @@
 - Model: Opus · high
 - Depends on: M6.2
 - Spec: SPEC-02 §6.3 (cascade), SPEC-07 §13.3
-- Scope: reset detection (`C_DateAndTime.GetSecondsUntilWeeklyReset`, or first login after it), eligibility (`vr`, `src`, flagged, fallen), the cascade from Legend to Master, the Global with thresholds × 4, weekly snapshots.
+- Scope: reset detection (`C_DateAndTime.GetSecondsUntilWeeklyReset`, or first login after it), eligibility (`vr`, `src`, flagged, fallen), the cascade of the 9 apex ranks from Legend to Challenger (SPEC-02 §6.3, thresholds of SPEC-11 Q31), the Global with thresholds × 4, weekly snapshots.
 - Done when:
   - [ ] A10b passes; ties are resolved as §6.3; empty bands are allowed.
 - Tests: `test_apex.lua`.
@@ -86,7 +86,7 @@
 - Model: Opus · high
 - Depends on: M6.5
 - Spec: SPEC-02 §6.5, SPEC-07 §13.3 point 3-4
-- Scope: `apexReigns` opened and closed at each reset, repeated reigns, the "Ex-" seals, the historic best title, the Hall of Prestige store, the cinematic for entries and promotions and the toast for dethronings; Config migration for the new tables.
+- Scope: `apexReigns` opened and closed at each reset, repeated reigns, the 9 "Ex-" seals, the historic best title, the Hall of Prestige store, the cinematic for entries and promotions and the toast for dethronings; Config migration for the new tables.
 - Done when:
   - [ ] A10 and A10c pass; migrations keep every reign.
 - Tests: `test_reigns.lua`, `test_config.lua` (migration).
@@ -122,7 +122,7 @@
 - Model: Sonnet · medium
 - Depends on: M6.6
 - Spec: SPEC-08 §16 (Q8)
-- Scope: profile frames for Gold, Diamond, Dragonite; animated apex frames and the Legend glow (placeholders until M7.6); the selectable Prestige title in the tooltip and profile; "Hero of Azeroth" and "Renaissance".
+- Scope: profile frames for Gold, Diamond, Dragonite; animated frames for the 9 apex ranks and the Legend glow (placeholders until M7.6); the selectable Prestige title in the tooltip and profile; "Hero of Azeroth" and "Renaissance".
 - Done when:
   - [ ] Every reward of §16 appears when earned and nothing gives a gameplay advantage.
 - Tests: `test_rewards.lua`.

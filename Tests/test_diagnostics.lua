@@ -113,7 +113,7 @@ describe("the report", function()
 		for _, title in ipairs({ "Log", "Events", "Timers", "Restrictions", "Saved data", "Boost", "Ledger" }) do
 			notNil(titles[title], title)
 		end
-		contains(titles["Saved data"], "schema found 1, current 1, about ")
+		contains(titles["Saved data"], "schema found 2, current 2, about ")
 		contains(titles.Restrictions, "combat=false")
 		contains(titles.Boost, "BOOSTED: false")
 		contains(titles.Events, "listener(s)")

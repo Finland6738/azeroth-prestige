@@ -1,4 +1,4 @@
--- Core/Config.lua (M1.5): the two SavedVariables, schema 1, defaults, validation, migrations, read-only mode, the
+-- Core/Config.lua (M1.5, M2.11): the two SavedVariables, schema 2, defaults, validation, migrations, read-only mode, the
 -- character key and myChars (SPEC-01 §9.7.8, SPEC-04 §10.1, §10.2, §10.6, SPEC-02 §8.5). New in Azeroth Prestige; the
 -- cases follow Azeroth Accord's Tests/test_config.lua (same owner, GPL-3.0, ADR 0013).
 -- Saved data goes on the fake disk in before_boot (Mock.SetSavedVariables): the harness restores it before
@@ -20,10 +20,10 @@ local function reload()
 end
 
 describe("a fresh install", function()
-	it("creates both variables with schema 1 and every default, without problems", function()
-		eq(AzerothPrestigeDB.schema, 1)
-		eq(AzerothPrestigeCharDB.schema, 1)
-		eq(C().SCHEMA, 1)
+	it("creates both variables with schema 2 and every default, without problems", function()
+		eq(AzerothPrestigeDB.schema, 2)
+		eq(AzerothPrestigeCharDB.schema, 2)
+		eq(C().SCHEMA, 2)
 		eq(C().issueCount, 0)
 		deepEq(C().issues, {})
 		falsy(C():IsReadOnly())
@@ -74,14 +74,14 @@ describe("a fresh install", function()
 	it("treats an empty table like a missing one", function()
 		T.boot(function(M) M.SetSavedVariables{ AzerothPrestigeDB = {}, AzerothPrestigeCharDB = {} } end)
 		eq(C().issueCount, 0)
-		eq(AzerothPrestigeDB.schema, 1)
-		eq(AzerothPrestigeCharDB.schema, 1)
+		eq(AzerothPrestigeDB.schema, 2)
+		eq(AzerothPrestigeCharDB.schema, 2)
 	end)
 
 	it("replaces a variable that is not a table, with a problem noted", function()
 		T.boot(function(M) M.SetSavedVariables{ AzerothPrestigeDB = "garbage", AzerothPrestigeCharDB = 7 } end)
 		eq(type(AzerothPrestigeDB), "table")
-		eq(AzerothPrestigeCharDB.schema, 1)
+		eq(AzerothPrestigeCharDB.schema, 2)
 		contains(issuesText(), "AzerothPrestigeDB: not a table (string), replaced by the defaults")
 		contains(issuesText(), "AzerothPrestigeCharDB: not a table (number), replaced by the defaults")
 		falsy(C():IsReadOnly())
@@ -129,9 +129,9 @@ describe("an older schema (fake 0, Tests/fixtures/*_schema_0.lua)", function()
 			AzerothPrestigeCharDB = T.fixture("char_schema_0") }
 	end)
 
-	it("migrates both variables to schema 1 in the same tables, not read-only", function()
-		eq(AzerothPrestigeDB.schema, 1)
-		eq(AzerothPrestigeCharDB.schema, 1)
+	it("migrates both variables to schema 2 in the same tables, not read-only", function()
+		eq(AzerothPrestigeDB.schema, 2)
+		eq(AzerothPrestigeCharDB.schema, 2)
 		eq(C().found.account, 0)
 		eq(C().found.char, 0)
 		falsy(C():IsReadOnly())
@@ -144,9 +144,10 @@ describe("an older schema (fake 0, Tests/fixtures/*_schema_0.lua)", function()
 	it("keeps every value: points, peaks, settings, the characters already known", function()
 		local char = AzerothPrestigeCharDB
 		-- The recompute at login (M1.8) scores the PAT_FLIGHT event again (60, not the 15 saved), and keeps ADV at 40
-		-- although no event explains it: points never go down (SPEC-04 §10.6 point 6).
+		-- although no event explains it: points never go down (SPEC-04 §10.6 point 6). Step 2 moves the peaks to the
+		-- ladder of 104 steps: DEL 3 (Wood II, 210) becomes 4 (Wood I, 310), GP 2 stays 2 (100 x 4 on both ladders).
 		deepEq(char.points, { VAN = 0, DEL = 120, PAT = 60, ADV = 40, DIP = 0, ART = 0, MER = 0, STE = 0 })
-		eq(char.peak.DEL, 3)
+		eq(char.peak.DEL, 4)
 		eq(char.peak.GP, 2)
 		eq(char.createdAt, 1764000000, "createdAt is never changed")
 		eq(AzerothPrestigeDB.settings.kept, "yes")
@@ -173,11 +174,107 @@ describe("an older schema (fake 0, Tests/fixtures/*_schema_0.lua)", function()
 		deepEq(AzerothPrestigeCharDB.compact["DEL_BOSS:enc:1200"], { n = 2, pp = 65, pv = 0, t1 = 1763000000, t2 = 1763100000 })
 	end)
 
-	it("after a /reload the data is schema 1 and nothing more is found", function()
+	it("after a /reload the data is schema 2 and nothing more is found", function()
 		Mock.Reload()
 		eq(C().issueCount, 0)
-		eq(C().found.char, 1)
+		eq(C().found.char, 2)
+		eq(AzerothPrestigeCharDB.peak.DEL, 4, "the peaks are moved once")
 		eq(#AzerothPrestigeCharDB.bad, 1)
+	end)
+end)
+
+describe("the ladder of 35 ranks (schema 1 -> 2, M2.11, Tests/fixtures/char_schema_1.lua)", function()
+	before_boot(function(M) M.SetSavedVariables{ AzerothPrestigeCharDB = T.fixture("char_schema_1") } end)
+
+	-- The two ladders as the formulas of SPEC-02 §6.3 give them: v0.1.0 (88 steps, +6%) and the current one.
+	local function oldThreshold(step)
+		return math.floor(100 * ((1.06 ^ (step - 1) - 1) / 0.06) / 10 + 0.5) * 10
+	end
+
+	it("migrates the character variable to schema 2, not read-only, with no problem", function()
+		eq(AzerothPrestigeCharDB.schema, 2)
+		eq(C().found.char, 1)
+		falsy(C():IsReadOnly())
+		eq(C().issueCount, 0)
+		eq(C():Char(), AzerothPrestigeCharDB)
+	end)
+
+	it("moves every peak to the new ladder, never lower: Silver IV stays Silver IV, Dragonite I stays the top", function()
+		deepEq(AzerothPrestigeCharDB.peak,
+			{ VAN = 1, DEL = 33, PAT = 104, ADV = 15, DIP = 2, ART = 33, MER = 1, STE = 1, GP = 81 })
+		local old = T.fixture("char_schema_1").peak
+		for k, v in pairs(old) do truthy(AzerothPrestigeCharDB.peak[k] >= v, k) end
+		eq(select(3, NS.Ladder.StepInfo(AzerothPrestigeCharDB.peak.DEL)), "SILVER")
+		eq(select(2, NS.Ladder.StepInfo(AzerothPrestigeCharDB.peak.DEL)), 1, "division IV")
+		eq(select(3, NS.Ladder.StepInfo(AzerothPrestigeCharDB.peak.PAT)), "DRAGONITE")
+	end)
+
+	it("the recompute at login gives the same points, and lowers nothing", function()
+		deepEq(AzerothPrestigeCharDB.points, T.fixture("char_schema_1").points)
+		deepEq(NS.Ledger.lowered, {})
+		eq(AzerothPrestigeCharDB.ledger[1].pp, 55, "the recent boss is scored again to the same 55")
+		eq(#AzerothPrestigeCharDB.bad, 0)
+		notNil(AzerothPrestigeCharDB.oneTime["PAT_FLIGHT:node:23"])
+	end)
+
+	it("a peak above the rank of the points stays: 7 000 PP is Steel I, the peak keeps Silver IV", function()
+		eq(NS.Ladder.StepOf(7000), 32)
+		eq(AzerothPrestigeCharDB.peak.DEL, 33)
+		local gp, n = NS.Ledger:GP()
+		eq(n, 1, "only PAT counts at the new Silver IV (7 260): DEL and ART at 7 000 and 6 850 no longer do")
+		eq(gp, math.floor(315950 * 21 / 20))
+		eq(NS.Ladder.StepOf(gp, true), 80)
+		eq(AzerothPrestigeCharDB.peak.GP, 81, "the Global peak is never lowered")
+	end)
+
+	it("after a /reload nothing moves again", function()
+		local peak = C().Copy(AzerothPrestigeCharDB.peak)
+		Mock.Reload()
+		eq(C().found.char, 2)
+		eq(C().issueCount, 0)
+		deepEq(AzerothPrestigeCharDB.peak, peak)
+		deepEq(AzerothPrestigeCharDB.points, T.fixture("char_schema_1").points)
+	end)
+
+	it("PEAK_MAP_2 is the lowest new step whose threshold is at least the old one (Dragonite I past the top)", function()
+		local map = C().PEAK_MAP_2
+		eq(#map, 88)
+		for old = 1, 88 do
+			local want = NS.Ladder.STEPS
+			for step = 1, NS.Ladder.STEPS do
+				if NS.Ladder.Threshold(step) >= oldThreshold(old) then want = step; break end
+			end
+			eq(map[old], want, "old step " .. old)
+			truthy(map[old] >= old, "never a lower index, old step " .. old)
+			if old < 88 then truthy(NS.Ladder.Threshold(map[old]) >= oldThreshold(old), "old step " .. old) end
+			if old > 1 then truthy(map[old] >= map[old - 1], "in order, old step " .. old) end
+		end
+		eq(oldThreshold(88), 263460, "the old Dragonite I")
+		eq(map[88], 104)
+		eq(map[29], 33, "the old Silver IV is the new Silver IV")
+	end)
+
+	it("step 2 is pure and idempotent, and keeps what is not a whole step 1..88 for the validation", function()
+		local db = T.fixture("char_schema_1")
+		db.peak.MER = 2.5
+		db.peak.STE = 200
+		db.peak.VAN = "x"
+		C().migrations.char[2](db, 0)
+		eq(db.schema, 2)
+		eq(db.peak.MER, 4, "2.5 is rounded up to the old step 3, Wood II, then moved")
+		eq(db.peak.STE, 200, "Sanitize clamps it")
+		eq(db.peak.VAN, "x", "Sanitize resets it")
+		eq(db.peak.DEL, 33)
+		local once = C().Copy(db)
+		C().migrations.char[2](db, 0)
+		deepEq(db, once)
+		local account = T.fixture("account_schema_0")
+		local copy = C().Copy(account)
+		C().migrations.account[2](account, 0)
+		deepEq(account, copy, "nothing to move in the account variable")
+		local nopeak = { schema = 1 }
+		C().migrations.char[2](nopeak, 0)
+		deepEq(nopeak, { schema = 2 })
 	end)
 end)
 
@@ -187,7 +284,7 @@ describe("a damaged schema", function()
 			T.boot(function(M)
 				M.SetSavedVariables{ AzerothPrestigeCharDB = { schema = value, points = { DEL = 9 } } }
 			end)
-			eq(AzerothPrestigeCharDB.schema, 1)
+			eq(AzerothPrestigeCharDB.schema, 2)
 			eq(C().found.char, 0)
 			contains(issuesText(), "AzerothPrestigeCharDB: damaged schema, treated as 0")
 			eq(AzerothPrestigeCharDB.points.DEL, 9)
@@ -209,7 +306,7 @@ describe("a newer schema (fake 99)", function()
 		eq(C().readOnly.char, "NEWER_SCHEMA")
 		ne(C():Account(), AzerothPrestigeDB)
 		ne(C():Char(), AzerothPrestigeCharDB)
-		contains(issuesText(), "AzerothPrestigeDB: schema 99 is newer than 1, read-only")
+		contains(issuesText(), "AzerothPrestigeDB: schema 99 is newer than 2, read-only")
 	end)
 
 	it("never touches the saved tables, not even the login registration", function()
@@ -246,7 +343,7 @@ describe("a newer schema (fake 99)", function()
 
 	it("says which variable and why in the debug lines", function()
 		local text = table.concat(C():DebugLines(), "\n")
-		contains(text, "AzerothPrestigeDB: schema found 99, current 1")
+		contains(text, "AzerothPrestigeDB: schema found 99, current 2")
 		contains(text, "READ-ONLY (newer schema), never rewritten")
 	end)
 
@@ -270,13 +367,13 @@ describe("only the character variable newer", function()
 end)
 
 describe("the migration runner", function()
-	-- A step 2 for the test: Config.SCHEMA moves to 2 and Load runs again on the schema 1 data; the other scope gets a
+	-- A step 3 for the test: Config.SCHEMA moves to 3 and Load runs again on the schema 2 data; the other scope gets a
 	-- step that changes nothing.
 	local function withStep(scope, step)
-		C().SCHEMA = 2
-		C().migrations.account[2] = function() end
-		C().migrations.char[2] = function() end
-		C().migrations[scope][2] = step
+		C().SCHEMA = 3
+		C().migrations.account[3] = function() end
+		C().migrations.char[3] = function() end
+		C().migrations[scope][3] = step
 		return reload()
 	end
 
@@ -291,7 +388,7 @@ describe("the migration runner", function()
 		end)
 		eq(ran, 1)
 		eq(AzerothPrestigeCharDB, saved)
-		eq(AzerothPrestigeCharDB.schema, 2)
+		eq(AzerothPrestigeCharDB.schema, 3)
 		eq(AzerothPrestigeCharDB.settings.moved, true)
 		falsy(C():IsReadOnly())
 	end)
@@ -304,7 +401,7 @@ describe("the migration runner", function()
 		eq(C().readOnly.char, "MIGRATION_FAILED")
 		deepEq(AzerothPrestigeCharDB, before)
 		eq(C():Char().points.DEL, 30, "the working copy is the unmigrated data")
-		contains(issuesText(), "AzerothPrestigeCharDB: migration step 2 failed")
+		contains(issuesText(), "AzerothPrestigeCharDB: migration step 3 failed")
 		falsy(C():IsReadOnly("account"))
 	end)
 
@@ -324,8 +421,8 @@ describe("the migration runner", function()
 	it("needs every step: a missing one means read-only", function()
 		withStep("account", nil)
 		eq(C().readOnly.account, "MIGRATION_FAILED")
-		contains(issuesText(), "step 2 is missing")
-		eq(AzerothPrestigeDB.schema, 1)
+		contains(issuesText(), "step 3 is missing")
+		eq(AzerothPrestigeDB.schema, 2)
 	end)
 
 	it("has a pure, idempotent step 1 for both scopes", function()
@@ -351,10 +448,10 @@ describe("validation", function()
 		eq(char.points.DEL, 0)
 		eq(char.points.ADV, 12, "a fraction is floored, not reset")
 		eq(char.points.PAT, 0)
-		eq(char.peak.DEL, 88)
-		eq(char.peak.GP, 1)
+		eq(char.peak.DEL, 104)
+		eq(char.peak.GP, 1, "step 2 rounds 0.5 up to step 1, never lower")
 		contains(issuesText(), "char.points.DEL: reset (expected number, got string)")
-		contains(issuesText(), "char.peak.DEL: clamped (above 88)")
+		contains(issuesText(), "char.peak.DEL: clamped (above 104)")
 	end)
 
 	it("sets a data table of the wrong type aside in bad before resetting it", function()
@@ -444,7 +541,7 @@ end)
 describe("Get and Set", function()
 	it("reads by path", function()
 		eq(C():Get("char.points.DEL"), 0)
-		eq(C():Get("account.schema"), 1)
+		eq(C():Get("account.schema"), 2)
 		isNil(C():Get("char.nothing.here"))
 		isNil(C():Get(nil))
 	end)

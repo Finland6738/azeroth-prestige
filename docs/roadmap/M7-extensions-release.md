@@ -85,9 +85,9 @@
 - Model: Sonnet · medium
 - Depends on: the owner's final images (AI-generated and refined, SPEC-08 §14.7)
 - Spec: SPEC-08 §14.5, §14.7, ADR 0012
-- Scope: import the owner's final files into `AzerothPrestige/Media/` in the required formats (64×64, 16×16, flipbooks, `.ogg`), keep the placeholders as the high-contrast fallback if useful, update `docs/third-party.md` and the media `NOTICE.md`, regenerate the previews.
+- Scope: import the owner's final files into `AzerothPrestige/Media/` in the required formats (64×64, 16×16, flipbooks, `.ogg`, the transparent PNG layers of the celebration emblems; the 104 material and 9 apex icons stay those drawn by `tools/make_badges.py`, D-47), keep the placeholders as the high-contrast fallback if useful, update `docs/third-party.md` and the media `NOTICE.md`, regenerate the previews.
 - Done when:
-  - [ ] Every rank, seal and emblem has its final art, checked at 16 px and in greyscale; the originality and tool-terms check of §14.7 is recorded.
+  - [ ] Every rank (104 steps, 9 apex), seal, emblem and emblem layer has its final art, checked at 16 px and in greyscale; the originality and tool-terms check of §14.7 is recorded.
 - Tests: the media check.
 - Docs: `docs/third-party.md`, previews, CHANGELOG.
 - Real client: readability (checklist).

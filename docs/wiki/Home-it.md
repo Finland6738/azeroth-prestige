@@ -11,8 +11,12 @@
 ## Cosa farà
 
 - **Otto categorie**: Vanguard (PvP), Delver (dungeon e raid), Pathfinder (esplorazione), Adventurer (quest e reputazione), Diplomat (aiuto e mentorship), Artisan (professioni), Merchant (commercio), Steward (eventi e gilde). Una nona progressione, il **Global Prestige**, le somma con un bonus per la varietà.
-- **Una scala di 22 tier**, da Wood a Dragonite, ognuno con le divisioni da IV (ingresso) a I (vertice). I tier sono permanenti: non scendono mai.
-- **Sette rank apex**, Master, Grandmaster, Challenger, Titan, Keeper, Aspect e **Legend**, ognuno con una soglia di punti e **al massimo 100 posti** per categoria, riassegnati a ogni reset settimanale. Un posto si può perdere, ma ogni titolo che hai avuto resta nel tuo albo con le sue date.
+- **Una scala di 35 rank in cinque famiglie.** Le prime quattro famiglie contengono **26 rank di materiale**, ognuno con le divisioni da IV (ingresso) a I (vertice), e sono permanenti: non scendono mai.
+  - *Le Origini della Forgia*: Wood, Bone, Stone, Copper, Tin, Bronze, Iron, Steel;
+  - *Metalli Nobili e Arcani*: Silver, Gold, Platinum, Mithril, Truesilver, Dark Iron, Thorium;
+  - *Cuori Cristallini*: Topaz, Amethyst, Sapphire, Emerald, Ruby, Diamond, Obsidian;
+  - *Leghe del Mito*: Arcanite, Orichalcum, Elementium, Dragonite.
+- **Nove rank apex** nella quinta famiglia, *Ascensione Eterna*: Challenger, Master, Grandmaster, Ascendant, Aspect, Keeper, Titan, Celestial e **Legend**. Non hanno divisioni; ognuno ha una soglia di punti e **al massimo 100 posti** per categoria, riassegnati a ogni reset settimanale. Un posto si può perdere, ma ogni titolo che hai avuto resta nel tuo albo con le sue date.
 - **Badge** su nameplate, tooltip, frame delle unità e chat, un **profilo** a tre livelli, una **cronologia** di ogni punto, le **classifiche** e la **Hall of Prestige**.
 - **Celebrazioni** quando sali di rank, mai durante un combattimento, un boss o una conversazione con un PNG.
 

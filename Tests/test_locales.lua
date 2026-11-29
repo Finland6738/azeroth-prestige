@@ -8,14 +8,21 @@ local ADDON = "AzerothPrestige"
 local BASE = "enUS"
 
 -- Strings that are the same in every language on purpose: names.
--- STATS_EVENT*: only placeholders, punctuation and "PP".
+-- STATS_EVENT*: only placeholders, punctuation and "PP". RANK_*: the rank names (ADR 0010 point 3, M2.11).
+local RANKS = { "WOOD", "BONE", "STONE", "COPPER", "TIN", "BRONZE", "IRON", "STEEL", "SILVER", "GOLD", "PLATINUM",
+	"MITHRIL", "TRUESILVER", "DARK_IRON", "THORIUM", "TOPAZ", "AMETHYST", "SAPPHIRE", "EMERALD", "RUBY", "DIAMOND",
+	"OBSIDIAN", "ARCANITE", "ORICHALCUM", "ELEMENTIUM", "DRAGONITE",
+	"CHALLENGER", "MASTER", "GRANDMASTER", "ASCENDANT", "ASPECT", "KEEPER", "TITAN", "CELESTIAL", "LEGEND" }
 local SAME = { ADDON_TITLE = true, STATS_EVENT = true, STATS_EVENT_VOID = true }
+for _, id in ipairs(RANKS) do SAME["RANK_" .. id] = true end
 
 -- The only keys the code composes (SPEC-01 §9.10): { prefix, suffix, { values } }. Every member must exist in English.
 -- The step that adds a family adds it here: CAT_<ID>_DESC with the categories (M1.6, M1.10), WHY_<REASON> with the
--- reasons of the ledger (M1.9).
+-- reasons of the ledger (M1.9), RANK_<ID> and FAMILY_<ID> with the ladder of 35 ranks (M2.11).
 local FAMILIES = {
 	{ "CAT_", "_DESC", { "VAN", "DEL", "PAT", "ADV", "DIP", "ART", "MER", "STE" } },
+	{ "RANK_", "", RANKS },
+	{ "FAMILY_", "", { "FORGE", "NOBLE", "CRYSTAL", "MYTH", "ASCENSION" } },
 	{ "WHY_", "", { "BOOST_G", "BOOST_A1", "BOOST_A2", "BOOST_A3", "BOOST_A4", "ALT", "CAP", "LIMIT", "OFF",
 		"UNKNOWN_RULE" } },
 }

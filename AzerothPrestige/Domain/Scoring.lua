@@ -24,20 +24,22 @@ local function warn(fmt, ...)
 	if Log and Log.Warn then Log.Warn("Scoring", fmt, ...) end
 end
 
--- The rank of a total: step 1..88, the tier (index and id), the division (index, 1 = IV, and its numeral), the
--- threshold reached, the next one (nil at Dragonite I) and the PP still missing (0 at Dragonite I).
+-- The rank of a total: step 1..104, the tier (index and id), its family, the division (index, 1 = IV, and its
+-- numeral), the threshold reached, the next one (nil at Dragonite I) and the PP still missing (0 at Dragonite I).
+-- The apex ranks are not steps: Ladder.ApexFor gives the eligibility, the weekly cascade the seats (M6).
 -- nil, "BAD_PP" for a value that is not a finite number >= 0.
 function Scoring.Rank(pp, global)
 	local Ladder = ns.Ladder
 	local step, why = Ladder.StepOf(pp, global)
 	if not step then return nil, why end
-	local tierIndex, divisionIndex, tierId = Ladder.StepInfo(step)
+	local tierIndex, divisionIndex, tierId, familyId = Ladder.StepInfo(step)
 	local threshold = Ladder.Threshold(step, global)
 	local nextThreshold = step < Ladder.STEPS and Ladder.Threshold(step + 1, global) or nil
 	return {
 		step = step,
 		tier = tierId,
 		tierIndex = tierIndex,
+		family = familyId,
 		division = Ladder.DIVISIONS[divisionIndex],
 		divisionIndex = divisionIndex,
 		threshold = threshold,

@@ -12,7 +12,7 @@
   - `Ledger`: idempotenza, compattazione, ricalcolo.
   - `Codec`: roundtrip, chunking, messaggi malformati.
   - `ProfileStore`: merge prima/seconda mano, monotonicità, plausibilità.
-  - `Leaderboard`: assegnazione a cascata dei 7 × 100 posti apex, spareggi, consenso `LBD`, apertura e chiusura dei regni.
+  - `Leaderboard`: assegnazione a cascata dei 9 × 100 posti apex, spareggi, consenso `LBD`, apertura e chiusura dei regni.
   - `Celebrations/Queue`: tutte le transizioni della macchina a stati.
 - CI GitHub Actions: `tools/check_docs.py`, controllo del pacchetto e **tutta** la suite offline a ogni PR (`ci.yml`), scenari lunghi in `long-tests.yml` ([ADR 0009](../adr/0009-automatic-rules-ci-docs-rule-wiki-sync.md)). Nessuna modifica senza test ([ADR 0007](../adr/0007-git-flow-and-automated-shipping.md)).
 
@@ -37,7 +37,7 @@
 | A8 | Nameplate amica in dungeon | Nessun errore Lua. Badge su frame party e tooltip |
 | A9 | Account trial | Tracking locale ok, nessun invio, avviso in UI |
 | A10 | Reset settimanale con cambi di fascia apex | Regni chiusi e aperti con la data del reset, cinematica per ingressi e salite, toast per gli spodestati |
-| A10b | 130 personaggi oltre la soglia Aspect | 100 Aspect; gli altri 30 competono per Keeper secondo la cascata |
+| A10b | 130 personaggi oltre la soglia Titan | 100 Titan; gli altri 30 competono per Keeper, l'apex sotto, secondo la cascata |
 | A10c | Personaggio spodestato da Legend e poi rientrato | Albo con 2 regni Legend distinti, ciascuno con le sue date |
 | A11 | Trade, vendita AH o duello tra due personaggi dello stesso account | 0 PP, evento scartato con motivo `ALT` nella cronologia debug |
 | A12 | 10 full clear consecutivi dello stesso dungeon | 10 × PP pieni, nessuna riduzione |

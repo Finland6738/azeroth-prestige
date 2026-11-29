@@ -4,7 +4,7 @@
 
 ## 1. Executive summary
 
-**Azeroth Prestige** è un sistema di **identità e reputazione del personaggio**, parallelo alla progressione di WoW Forever. I giocatori guadagnano **Prestige Points (PP)** in **8 categorie** di attività. Al crescere dei punti salgono una scala di rank: **22 tier metallici e gemme** con divisioni IV→I, poi **7 rank apex** (da Master a Legend), ciascuno con una soglia di punti e **al massimo 100 posti** per categoria. Gli apex si possono perdere se si viene superati, ma ogni titolo ottenuto resta nell'albo del personaggio con date di inizio e fine. Una nona progressione, il **Global Prestige**, somma le otto categorie con un bonus per la varietà.
+**Azeroth Prestige** è un sistema di **identità e reputazione del personaggio**, parallelo alla progressione di WoW Forever. I giocatori guadagnano **Prestige Points (PP)** in **8 categorie** di attività. Al crescere dei punti salgono una scala di **35 rank in cinque famiglie**: **26 rank di materiale** (legno, ossa, pietra, metalli, gemme e leghe del mito) con divisioni IV→I, poi **9 rank apex** (da Challenger a Legend), ciascuno con una soglia di punti e **al massimo 100 posti** per categoria. Gli apex si possono perdere se si viene superati, ma ogni titolo ottenuto resta nell'albo del personaggio con date di inizio e fine. Una nona progressione, il **Global Prestige**, somma le otto categorie con un bonus per la varietà.
 
 I punti premiano il **completamento di attività**, non il tempo trascorso. Le attività principali (dungeon, raid, boss, battleground) danno punti pieni **a ogni completamento**, senza riduzioni. I limiti esistono solo per le azioni farmabili in pochi secondi (duelli, craft, trade, encomi). Nessuna interazione tra personaggi dello stesso account genera punti, e chi viene **boostato** da un giocatore di 10+ livelli più alto non guadagna punti.
 
@@ -53,7 +53,7 @@ Le decisioni 5.1–5.6, 5.11–5.20, 5.23–5.31, 5.34–5.40 e 5.44–5.50 non 
 | --- | --- | --- |
 | Architettura Addon → Backend API → DB → Web Portal (chat A) | **Impossibile**: un addon WoW non può fare HTTP. Il PO ha escluso anche la companion app | Architettura **P2P solo client** ([§9](SPEC-01-platform-architecture.md), [§12](SPEC-06-network-protocol.md)) |
 | "Badge visibile anche a chi non ha l'addon" (chat A, opzione 5) | Impossibile: nessun addon può modificare il client di un altro giocatore | Badge solo per gli utenti addon. Già coerente con ✅ 5.7 |
-| 29 rank × 4 divisioni = 116 step | Troppi, e poco distinguibili | ✅ 22 tier × 4 divisioni + 7 apex |
+| 29 rank × 4 divisioni = 116 step | Troppi, e poco distinguibili | ✅ 22 tier × 4 divisioni + 7 apex (v0.3); dal 2026-11-29 26 rank di materiale × 4 divisioni in quattro famiglie + 9 apex (D-47) |
 | Apex a sola soglia | Una soglia non rende gli apex davvero esclusivi | ✅ Ogni apex = **soglia + max 100 posti**, con albo storico dei titoli (data di inizio e di fine, ripetibili) |
 | "Utente autorizzato" verificato dal backend (5.9) | Senza server non esiste un'autenticazione | Un utente è "registrato" quando la rete ha ricevuto almeno un suo beacon di prima mano ([§11](SPEC-05-ledger-trust.md)) |
 | Badge in nameplate "ovunque" (5.21) | Le nameplate amiche **nelle istanze sono forbidden** per gli addon | Fallback in istanza: tooltip, frame party/raid, target frame ([§14.4](SPEC-08-ui-badges.md)) |
@@ -117,7 +117,7 @@ Le decisioni 5.1–5.6, 5.11–5.20, 5.23–5.31, 5.34–5.40 e 5.44–5.50 non 
 | **Global Prestige (GP)** | Somma dei PP delle 8 categorie, con una ladder propria |
 | **Tier** | Gradino della ladder (es. Gold) |
 | **Divisione** | Sotto-gradino IV, III, II, I (I è la più alta) |
-| **Apex** | I 7 rank da Master a Legend: senza divisioni, con soglia minima di PP e **max 100 posti** ciascuno per categoria (o per GP), assegnati a ogni reset settimanale |
+| **Apex** | I 9 rank da Challenger a Legend (famiglia *Eternal Ascension*): senza divisioni, con soglia minima di PP e **max 100 posti** ciascuno per categoria (o per GP), assegnati a ogni reset settimanale |
 | **Legend** | L'apex più alto |
 | **Spodestamento** | Perdita di un posto apex perché altri hanno più punti |
 | **Regno (Reign)** | Periodo continuo in cui un personaggio detiene uno specifico apex: data di inizio e, se spodestato, di fine |
@@ -139,7 +139,7 @@ Le decisioni 5.1–5.6, 5.11–5.20, 5.23–5.31, 5.34–5.40 e 5.44–5.50 non 
 | D-03 | 8 categorie, tutte dal day-1 | ✅ | Revisione |
 | D-04 | Global = somma delle categorie × (1 + 5% per categoria ≥ Silver IV, max +40%), soglie × 4 | ✅ | Revisione v0.2 |
 | D-05 | Progressione per personaggio; riepilogo account locale; alt pubblici solo opt-in | ✅ | Revisione v0.2 |
-| D-06 | 22 tier × 4 divisioni (permanenti) + 7 apex, ciascuno con soglia PP e max 100 posti, assegnati a cascata | ✅ | Revisione v0.3 |
+| D-06 | 22 tier × 4 divisioni (permanenti) + 7 apex, ciascuno con soglia PP e max 100 posti, assegnati a cascata (sostituita da D-47 nei numeri; restano permanenza, soglie, posti e cascata) | ✅ | Revisione v0.3 |
 | D-07 | IV = ingresso, I = vertice della divisione | 🟡 | Chat A, wiki |
 | D-08 | In classifica solo chi usa o ha usato l'addon | ✅ | Chat B 5.7 |
 | D-09 | Profilo pubblico solo per gli utenti addon | ✅ | Chat B 5.7 |
@@ -159,9 +159,9 @@ Le decisioni 5.1–5.6, 5.11–5.20, 5.23–5.31, 5.34–5.40 e 5.44–5.50 non 
 | D-23 | Ricompense solo cosmetiche, interne all'addon | 🟡 | Wiki, vincolo tecnico |
 | D-24 | Niente trash nel Delver, solo boss encounter | 🟡 | Vincolo Midnight + anti-farm |
 | D-25 | Tutti gli apex richiedono `vr ≥ 0.6` | 🟡 | Questo documento |
-| D-26 | Apex anche per il Global (7 × 100 posti, soglie × 4); Legend Global = "Legend of Azeroth" | ✅ | Revisione v0.2–v0.3 |
+| D-26 | Apex anche per il Global (9 × 100 posti dal 2026-11-29, soglie × 4); Legend Global = "Legend of Azeroth" | ✅ | Revisione v0.2–v0.3, D-47 |
 | D-34 | Apex spodestabili; ogni titolo ottenuto resta nell'albo con data di inizio e fine, regni ripetibili | ✅ | Revisione v0.3 |
-| D-35 | Soglia minima per entrare negli apex = Dragonite I (263 460 PP) | ✅ | Revisione v0.3 |
+| D-35 | Soglia minima per entrare negli apex = Dragonite I (263 460 PP nella ladder di v0.3; 258 510 PP con le soglie proposte in Q31) | ✅ | Revisione v0.3 |
 | D-36 | Soglia Legend = 1 000 000 PP | 🟡 | Revisione v0.3 |
 | D-37 | Anti-boost: con un giocatore di 10+ livelli più alto in gruppo o che aiuta da fuori gruppo, i punti valgono 0 in tutte le categorie | ✅ | Revisione v0.4 |
 | D-38 | Chi aiuta prende Diplomat + i punti del contenuto depotenziati ([§8.7](SPEC-02-progression-scoring.md)) | ✅ | Revisione v0.4 |
@@ -180,6 +180,7 @@ Le decisioni 5.1–5.6, 5.11–5.20, 5.23–5.31, 5.34–5.40 e 5.44–5.50 non 
 | D-44 | Integrazioni con altri addon: solo un'API pubblica in sola lettura ([ADR 0019](../adr/0019-integrations-public-api-only.md)) | ✅ | Proprietario, 2026-11-26 |
 | D-45 | Interfaccia multilingua: enUS base e fallback, itIT dal primo codice, una lingua = un file ([ADR 0010](../adr/0010-interface-and-documentation-languages.md)) | ✅ | Proprietario, 2026-11-26 |
 | D-46 | Stile dell'ecosistema (FDCP, Accord), tema dal logo ([ADR 0016](../adr/0016-interface-follows-the-ecosystem-style.md)) | ✅ | Prompt del proprietario |
+| D-47 | Ladder di **35 rank in cinque famiglie**: 26 rank di materiale × 4 divisioni in quattro famiglie (*Le Origini della Forgia*, *Metalli Nobili e Arcani*, *Cuori Cristallini*, *Leghe del Mito*) e 9 apex senza divisioni nella quinta (*Ascensione Eterna*), 100 posti ciascuno, a cascata; badge in stile material design con un pallino del colore della famiglia, emblemi celebrativi in PNG ([§6.3](SPEC-02-progression-scoring.md), [§14.5](SPEC-08-ui-badges.md)). Crescita delle soglie e soglie degli apex: Q31 | ✅ | Proprietario, 2026-11-29 |
 
 ## 24. Fonti
 

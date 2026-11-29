@@ -11,8 +11,12 @@
 ## What it will do
 
 - **Eight categories**: Vanguard (PvP), Delver (dungeons and raids), Pathfinder (exploration), Adventurer (quests and reputation), Diplomat (helping and mentoring), Artisan (professions), Merchant (trade), Steward (events and guilds). A ninth progression, **Global Prestige**, sums them with a bonus for variety.
-- **A ladder of 22 tiers**, from Wood to Dragonite, each with the divisions IV (entry) to I (top). Tiers are permanent: they never go down.
-- **Seven apex ranks**, Master, Grandmaster, Challenger, Titan, Keeper, Aspect and **Legend**, each with a points threshold and **at most 100 seats** per category, assigned again at every weekly reset. A seat can be lost to others, but every title you held stays in your roll with its dates.
+- **A ladder of 35 ranks in five families.** The first four families hold **26 material ranks**, each with the divisions IV (entry) to I (top), and they are permanent: they never go down.
+  - *Forge Origins*: Wood, Bone, Stone, Copper, Tin, Bronze, Iron, Steel;
+  - *Noble and Arcane Metals*: Silver, Gold, Platinum, Mithril, Truesilver, Dark Iron, Thorium;
+  - *Crystal Hearts*: Topaz, Amethyst, Sapphire, Emerald, Ruby, Diamond, Obsidian;
+  - *Mythic Alloys*: Arcanite, Orichalcum, Elementium, Dragonite.
+- **Nine apex ranks** in the fifth family, *Eternal Ascension*: Challenger, Master, Grandmaster, Ascendant, Aspect, Keeper, Titan, Celestial and **Legend**. They have no divisions; each has a points threshold and **at most 100 seats** per category, assigned again at every weekly reset. A seat can be lost to others, but every title you held stays in your roll with its dates.
 - **Badges** on nameplates, tooltips, unit frames and chat, a **profile** at three levels, a **history** of every point, **leaderboards** and the **Hall of Prestige**.
 - **Celebrations** when you rank up, never during combat, a boss or a conversation with an NPC.
 

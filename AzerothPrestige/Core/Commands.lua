@@ -23,11 +23,11 @@ local function typed(text) return (tostring(text):gsub("|", "||")) end
 ---------------------------------------------------------------------------------------------------------------------
 -- /azp stats
 ---------------------------------------------------------------------------------------------------------------------
--- "Wood", "IV" of a ladder step.
+-- "Wood", "IV" of a ladder step: the rank name from the locale (RANK_<ID>, a proper name, ADR 0010 point 3).
 local function rankNames(step)
 	local Ladder = ns.Ladder
-	local tierIndex, divisionIndex = Ladder.StepInfo(step)
-	return Ladder.TIERS[tierIndex].name, Ladder.DIVISIONS[divisionIndex]
+	local _, divisionIndex, tierId = Ladder.StepInfo(step)
+	return L["RANK_" .. tierId], Ladder.DIVISIONS[divisionIndex]
 end
 
 local function description(cat)

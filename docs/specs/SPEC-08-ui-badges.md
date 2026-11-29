@@ -48,66 +48,84 @@ Lookup: `charKey` → `ProfileStore`. Se il dato è assente non si mostra nulla.
 
 ### 14.5 Grafica
 
-- I **29 badge** (22 tier, 7 apex incluso Legend), più i **sigilli storici** "Ex-<apex>" (7 piccoli overlay), sono texture originali 64×64 (`.tga`, potenza di 2), con una versione da 16 px per la chat. Le emoji del brief sono solo riferimento: i font WoW non le rendono.
-- **8 emblemi** di categoria + 1 Global. Il badge composto è emblema di categoria + cornice del tier.
-- Le divisioni IV–I si rendono con 1–4 pip sotto il badge.
+- ✅ **Badge piccoli in stile material design** (D-47): ogni rank ha un'**icona originale** disegnata dagli strumenti del progetto (`tools/make_badges.py`, M3.3), mai presa da un set di icone di terzi. Sono **104 icone di materiale** (26 rank × 4 divisioni: l'icona guadagna dettaglio a ogni divisione) e **9 icone apex** senza divisioni. Texture 64×64 (`.tga`, potenza di 2), con una versione da 16 px per la chat. Le emoji del brief sono solo riferimento: i font WoW non le rendono.
+- Le divisioni IV–I si rendono anche con **1–4 pip** sotto l'icona (IV = 1 pip, I = 4 pip).
+- Ogni icona ha un **pallino del colore della famiglia**: bianco (*Forge Origins*), verde (*Noble and Arcane Metals*), blu (*Crystal Hearts*), viola (*Mythic Alloys*), arancione (*Eternal Ascension*, gli apex).
+- I **sigilli storici** "Ex-<apex>" sono 9 piccoli overlay, uno per apex.
+- **8 emblemi** di categoria + 1 Global. Il badge composto è l'emblema di categoria accanto all'icona del rank.
+- ✅ **Emblemi celebrativi** (D-47): immagini **PNG trasparenti** per le celebrazioni ([§15](SPEC-09-celebrations.md)). Ognuno unisce il **simbolo della categoria** (o del Global) al centro, il **materiale** del rank nella cornice, il **colore della famiglia** nell'anello e la **divisione** in numero romano (gli apex non ne hanno). Si compongono in gioco sovrapponendo strati della stessa dimensione (🟡 Q31 d): così 4 tipi di strato bastano per tutte le 1 017 combinazioni (9 simboli × 113 rank e divisioni).
 - Apex: cornice animata con flipbook leggero. Legend: glow pulsante.
-- Tutta la grafica deve essere **originale**: niente asset Blizzard ridistribuiti, niente immagini prese dal web.
+- Tutta la grafica deve essere **originale**: niente asset Blizzard ridistribuiti, niente immagini o icone prese dal web.
 
-### 14.7 Pipeline degli asset e art bible (✅)
+### 14.7 Pipeline degli asset e art bible (✅, aggiornata il 2026-11-29 con D-47)
 
 Gli asset si producono in due fasi:
 
-1. **Placeholder (M1–M4).** Generati da `tools/make_badges.py` (step M3.3): forma base (scudo per i tier, stella per gli apex) riempita con il colore del tier, iniziale del tier al centro, pip per le divisioni. Bastano per sviluppare e testare tutta la UI.
-2. **Asset definitivi (da M4).** Generati con strumenti AI seguendo l'art bible qui sotto, poi **rifiniti a mano**: pulizia dei bordi, palette fissata, leggibilità a 16 px, esportazione nei formati richiesti.
+1. **Disegnati dal codice (da M3).** `tools/make_badges.py` (step M3.3) disegna con forme vettoriali semplici, senza immagini esterne: le 104 icone di materiale e le 9 apex con pip e pallino della famiglia (sono già quelle definitive, D-47), i sigilli, gli emblemi di categoria e gli strati degli emblemi celebrativi in una prima versione. Bastano per sviluppare e testare tutta la UI.
+2. **Rifinitura (da M4, finale in M7.6).** Gli emblemi celebrativi, le cornici del profilo e le particelle si possono rifinire a mano o con strumenti AI seguendo questa art bible (D-32): pulizia dei bordi, palette fissata, leggibilità, esportazione nei formati richiesti. Le icone piccole restano quelle disegnate dal codice.
 
 **Specifiche tecniche**
 
 | Asset | Quantità | Formato | Dimensioni |
 | --- | --- | --- | --- |
-| Badge tier | 22 | `.tga` 32-bit con alpha | 64×64 (+ 16×16 per la chat) |
-| Badge apex | 6 | idem | 64×64 + flipbook 4×4 frame (256×256) |
-| Sigilli storici "Ex-apex" | 7 | idem | 32×32 overlay |
-| Badge Legend | 1 | idem | 128×128 + flipbook |
+| Icone dei rank di materiale | 104 (26 × 4 divisioni) | `.tga` 32-bit con alpha | 64×64 (+ 16×16 per la chat) |
+| Icone apex | 8 | idem | 64×64 + flipbook 4×4 frame (256×256) |
+| Icona Legend | 1 | idem | 128×128 + flipbook |
+| Sigilli storici "Ex-apex" | 9 | idem | 32×32 overlay |
 | Emblemi categoria + Global | 9 | idem | 64×64 |
-| Cornici del profilo | 6 | idem | 256×128 |
+| Strati degli emblemi celebrativi | 35 cornici di materiale (26 + 9 apex), 9 simboli di categoria e Global, 5 anelli di famiglia, 4 numeri romani | `.png` trasparente (🔍 che il client carichi i PNG va provato in gioco nello step degli asset; in caso contrario la pipeline esporta gli stessi strati in `.tga`) | 256×256 |
+| Cornici del profilo | 6 | `.tga` 32-bit con alpha | 256×128 |
 | Particelle | ~6 | idem | 64×64 flipbook |
 | Suoni | ~6 | `.ogg` 44.1 kHz | ordinari ≤ 2 s, apex ≤ 6 s |
 
 **Linee guida di stile**
 
-- Stile: emblema **fantasy medievale dipinto**, leggibile, coerente con la UI di WoW ma originale. Vista frontale, sfondo trasparente, nessun testo nell'immagine.
-- Progressione visiva: il materiale stesso del tier è il soggetto (legno grezzo → pietra → metalli sempre più lavorati → gemme sfaccettate → materiali leggendari). Salendo crescono complessità della cornice, ornamenti e luminosità.
-- Apex: cornice con elementi araldici (corona, ali, rune). Legend: aura cosmica e glow.
-- Silhouette distinguibili anche in scala di grigi (accessibilità).
+- **Icone piccole, stile material design**: forme piatte e geometriche, angoli arrotondati, due o tre toni del colore del materiale e un'ombra morbida in basso. Vista frontale, sfondo trasparente, nessun testo e nessuna lettera.
+- **Il soggetto è il materiale**, con una sagoma propria: legno grezzo (un ceppo con le venature), osso, pietra squadrata, metalli in lingotti sempre più lavorati, gemme con tagli diversi, ossidiana scheggiata, leghe del mito con rune e riflessi.
+- **Dettaglio per divisione**: IV la forma base, III aggiunge un bordo, II un intarsio o un taglio in più, I un ornamento sul vertice e un riflesso. Sotto l'icona i pip (1–4).
+- **Pallino della famiglia** in alto a destra, con un contorno scuro che lo rende leggibile su ogni sfondo.
+- **Apex**: forma araldica (corona, ali, raggi) in oro sul colore della famiglia, senza pip; Legend con aura iridescente e glow.
+- **Emblemi celebrativi**: lo stesso linguaggio a 256 px, con più dettaglio. Il simbolo della categoria al centro, la cornice nel materiale del rank, l'anello nel colore della famiglia, il numero romano della divisione in basso.
+- Leggibili a 16 px e con silhouette distinguibili anche in scala di grigi (accessibilità).
 
-**Palette per tier (colore dominante)**
+**Palette per materiale (colore dominante)**
 
-| Tier | Colore | Tier | Colore |
+| Materiale | Colore | Materiale | Colore |
 | --- | --- | --- | --- |
 | Wood | `#8B5A2B` | Thorium | `#7A3FB0` |
-| Stone | `#8A8A8A` | Ruby | `#C41E3A` |
+| Bone | `#E3D9C6` | Topaz | `#FFC87C` |
+| Stone | `#8A8A8A` | Amethyst | `#9966CC` |
 | Copper | `#B87333` | Sapphire | `#0F52BA` |
 | Tin | `#A9ACB6` | Emerald | `#2E8B57` |
-| Bronze | `#CD7F32` | Topaz | `#FFC87C` |
-| Iron | `#5A5F66` | Amethyst | `#9966CC` |
-| Steel | `#7B8FA1` | Diamond | `#E8F4F8` |
+| Bronze | `#CD7F32` | Ruby | `#C41E3A` |
+| Iron | `#5A5F66` | Diamond | `#E8F4F8` |
+| Steel | `#7B8FA1` | Obsidian | `#2A1E3A` |
 | Silver | `#C0C0C0` | Arcanite | `#E0457B` |
-| Gold | `#D4AF37` | Elementium | `#FF6A1A` |
+| Gold | `#D4AF37` | Orichalcum | `#D4823A` |
+| Platinum | `#A7B4BE` | Elementium | `#FF6A1A` |
 | Mithril | `#5FB3C9` | Dragonite | `#1FA37A` |
-| Truesilver | `#DDE6EA` | Apex | oro + colore della categoria |
+| Truesilver | `#DDE6EA` | Apex | oro + colore della famiglia |
 | Dark Iron | `#2B2B30` | Legend | bianco + aura iridescente |
 
-**Template di prompt (da adattare per ogni tier)**
+**Colori dei pallini di famiglia**
+
+| Famiglia | Pallino | Colore |
+| --- | --- | --- |
+| Forge Origins (*Le Origini della Forgia*) | bianco | `#F4F4F4` |
+| Noble and Arcane Metals (*Metalli Nobili e Arcani*) | verde | `#3DBE4E` |
+| Crystal Hearts (*Cuori Cristallini*) | blu | `#2F7BE0` |
+| Mythic Alloys (*Leghe del Mito*) | viola | `#9B4FE0` |
+| Eternal Ascension (*Ascensione Eterna*) | arancione | `#F58A1F` |
+
+**Template di prompt per la rifinitura (solo emblemi celebrativi e cornici, da adattare)**
 
 ```
-Fantasy game rank emblem, heraldic shield badge made of <MATERIALE>,
-<DETTAGLI ORNAMENTI DEL TIER>, dominant color <HEX>, painted hand-crafted style,
-front view, centered, transparent background, no text, no letters,
-clean silhouette readable at small size, soft rim light, high detail
+Flat material design game emblem layer, <MATERIALE> frame, <DETTAGLI DEL RANK>,
+dominant color <HEX>, simple geometric shapes, soft drop shadow, front view, centered,
+transparent background, no text, no letters, clean silhouette readable at small size
 ```
 
-Esempio Mithril: `MATERIALE = "polished blue-silver mithril with engraved runes"`, `DETTAGLI = "thin filigree border, small inset crystal at the top"`.
+Esempio Mithril: `MATERIALE = "polished blue-silver mithril"`, `DETTAGLI = "thin engraved border, small inset crystal at the top"`.
 
 ### 14.8 Avviso di boost (✅)
 
@@ -137,7 +155,7 @@ Sono solo cosmetiche e solo all'interno dell'addon. L'addon non può assegnare n
 
 | Traguardo | Ricompensa |
 | --- | --- |
-| Ogni tier | Nuovo badge e cornice |
+| Ogni rank di materiale e divisione | Nuova icona del badge e cornice |
 | Gold, Diamond, Dragonite | Bordo del profilo dedicato |
 | Apex (detenuto) | Cornice animata, titolo Prestige nel tooltip (es. "Delver Grandmaster") |
 | Legend (detenuto) | Glow, titolo "Legend of the Vanguard" |

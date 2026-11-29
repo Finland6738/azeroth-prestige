@@ -18,9 +18,11 @@ Un comando che non esiste risponde con un breve messaggio che rimanda a `/azp he
 
 ## I tuoi punti: `/azp stats`
 
-Per ognuna delle otto categorie mostra il tuo tier e la divisione, i tuoi Prestige Points (PP) e quanti ne mancano per la divisione successiva. Poi mostra il tuo **Global Prestige**, con il numero di categorie a Silver IV o più (ognuna lo alza), e quanti eventi ha registrato il personaggio, con la dimensione approssimativa dei dati salvati.
+Per ognuna delle otto categorie mostra il tuo rank e la divisione, i tuoi Prestige Points (PP) e quanti ne mancano per la divisione successiva. Poi mostra il tuo **Global Prestige**, con il numero di categorie a Silver IV o più (ognuna lo alza), e quanti eventi ha registrato il personaggio, con la dimensione approssimativa dei dati salvati.
 
-I nomi di categorie e tier sono in inglese in tutte le lingue.
+I nomi di categorie e rank sono in inglese in tutte le lingue. La scala ha 26 rank di materiale da Wood a Dragonite, ognuno con quattro divisioni (vedi [[Home|Home-it]]); Silver IV parte da 7 260 PP.
+
+`v0.1.0` aveva una scala più vecchia, di 22 tier. I dati salvati da quella versione passano alla nuova scala al primo login: i punti restano gli stessi, il rank più alto salvato per ogni categoria non scende mai e `/azp stats` mostra il rank che i tuoi punti raggiungono sulla nuova scala.
 
 Nella versione di sviluppo, Delver, Pathfinder, Adventurer e Artisan danno punti (vedi [[Categorie|Categories-it]]) e il tuo passato [[si importa una volta|Getting-Started-it]]. Nella `v0.1.0` pubblicata nulla di ciò che fai nel gioco dà ancora punti.
 
@@ -28,7 +30,7 @@ Nella versione di sviluppo, Delver, Pathfinder, Adventurer e Artisan danno punti
 
 Scrivi il nome della categoria o le sue tre lettere: `/azp stats delver` e `/azp stats DEL` sono la stessa cosa. Le sigle sono VAN, DEL, PAT, ADV, DIP, ART, MER e STE. Mostra:
 
-- il tier, la divisione e i punti della categoria, e quanti punti mancano per la divisione successiva;
+- il rank, la divisione e i punti della categoria, e quanti punti mancano per la divisione successiva;
 - i suoi **ultimi cinque eventi**, dal più recente: quanto tempo fa, il codice dell'attività (per esempio `DEL_BOSS`, un boss di dungeon) e i punti. Un evento che vale 0 punti dice perché. Un evento arrivato con l'import dice *importato*, e il suo tempo è quello dell'import.
 
 Gli eventi più vecchi di circa un mese si conservano solo come totali, quindi non compaiono. A un nome che l'addon non conosce risponde con l'elenco delle categorie.

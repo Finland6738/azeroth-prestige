@@ -24,21 +24,21 @@ L'header di ogni classifica mostra "Profili conosciuti: 4 812 · Ultimo sync: 2 
 
 ### 13.3 Assegnazione settimanale dei posti apex
 
-1. A ogni reset settimanale (`C_DateAndTime.GetSecondsUntilWeeklyReset`), o al primo login successivo, il client esegue per ogni categoria e per il Global l'**assegnazione a cascata** di [§6.3](SPEC-02-progression-scoring.md) sui profili eleggibili.
+1. A ogni reset settimanale (`C_DateAndTime.GetSecondsUntilWeeklyReset`), o al primo login successivo, il client esegue per ogni categoria e per il Global l'**assegnazione a cascata** di [§6.3](SPEC-02-progression-scoring.md) sui profili eleggibili: i 9 apex della famiglia *Eternal Ascension*, da Legend fino a Challenger, 100 posti ciascuno.
 2. Pubblica il digest `LBD` e riceve quelli degli altri. Lo snapshot ufficiale *locale* è il **consenso di maggioranza** sugli hash ricevuti nelle prime 24 h. In mancanza di digest esterni vale il proprio.
 3. Il confronto con lo snapshot precedente aggiorna l'albo, per ogni personaggio:
 
 | Cambio rispetto alla settimana prima | Effetto sull'albo |
 | --- | --- |
 | Entra in un apex | Nuovo regno, `start` = data del reset |
-| Sale di apex (es. Keeper → Aspect) | Chiude il regno Keeper, apre il regno Aspect |
+| Sale di apex (es. Aspect → Keeper) | Chiude il regno Aspect, apre il regno Keeper |
 | Scende di apex (spodestato) | Chiude il regno superiore, apre quello inferiore |
-| Esce da tutti gli apex | Chiude il regno, torna al tier a soglia |
+| Esce da tutti gli apex | Chiude il regno, torna al rank di materiale a soglia (Dragonite I) |
 | Rientra in un apex già avuto | Nuovo regno con nuove date; i precedenti restano |
 
 4. Notifiche al proprietario:
    - ingresso o salita in un apex → **celebrazione cinematica** ([§15](SPEC-09-celebrations.md));
-   - spodestamento → **toast discreto**, senza celebrazione: "Sei sceso da Aspect a Keeper in Vanguard. Il titolo Aspect resta nel tuo albo."
+   - spodestamento → **toast discreto**, senza celebrazione: "Sei sceso da Keeper ad Aspect in Vanguard. Il titolo Keeper resta nel tuo albo."
 
 > Limite dichiarato: senza un'autorità centrale, client diversi possono avere snapshot leggermente diversi. Il consenso via `LBD` riduce le divergenze, ma non le elimina.
 
@@ -50,7 +50,7 @@ Tab dedicata (sostituisce la "Hall of Legends" di v0.1) con:
 - L'**albo storico**: ogni personaggio che ha detenuto un apex, con tutti i regni (titolo, date di inizio e fine) e la durata cumulata per titolo.
 - Ricerca per nome. Record: "regno Legend più lungo", "più regni", "più categorie con un apex".
 
-Le classifiche e gli apex sono **misti tra le fazioni** (✅): i 700 posti sono unici per realm e il filtro di fazione è solo una vista.
+Le classifiche e gli apex sono **misti tra le fazioni** (✅): i 900 posti di ogni classifica (9 apex × 100) sono unici per realm e il filtro di fazione è solo una vista.
 
 ### 13.5 Realm Hardcore: memoriale (✅)
 

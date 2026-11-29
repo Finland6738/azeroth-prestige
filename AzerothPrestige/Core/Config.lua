@@ -1,4 +1,4 @@
--- Config: the two SavedVariables, schema 1, defaults, validation, migrations, read-only mode and the account's own
+-- Config: the two SavedVariables, schema 2, defaults, validation, migrations, read-only mode and the account's own
 -- characters (SPEC-01 §9.7.8, SPEC-04 §10.1, §10.2, §10.6, ADR 0006). Lua 5.1.
 -- Adapted from Azeroth Accord (Core/Config.lua), same owner, GPL-3.0 (ADR 0013): the load, the migration runner, the
 -- read-only copy, the rules by path, Get / Set, EstimateSize and the debug block come from there. Changed: the
@@ -25,7 +25,7 @@ local type, pairs, ipairs, pcall, tostring, next, select = type, pairs, ipairs, 
 local mathFloor, huge, mathMax, mathMin = math.floor, math.huge, math.max, math.min
 local tsort, concat, remove = table.sort, table.concat, table.remove
 
-Config.SCHEMA = 1
+Config.SCHEMA = 2
 
 -- Development build (SPEC-11 Q22). A checkout of the repository is one; the BigWigs packager comments out the block
 -- between the debug markers below in every packaged build, so a release has DEV = false (tools/check_package.py).
@@ -39,7 +39,7 @@ Config.SCOPES = { "account", "char" }   -- the load order: the account first, th
 
 -- The 8 categories in the fixed order of SPEC-02 (Data/Ladder.lua, M1.6, keeps the same order), and the ladder steps.
 Config.CATEGORIES = { "VAN", "DEL", "PAT", "ADV", "DIP", "ART", "MER", "STE" }
-Config.MAX_STEP = 88        -- 22 tiers x 4 divisions (SPEC-02 §6.4)
+Config.MAX_STEP = 104       -- 26 material ranks x 4 divisions (SPEC-02 §6.3)
 Config.MAX_BAD = 100        -- entries kept in char.bad (SPEC-04 §10.3)
 Config.MAX_ISSUES = 50      -- Config.issues keeps the first ones; the rest are only counted
 
@@ -63,7 +63,7 @@ Config.defaults = {
 		-- charKey, guid, createdAt: nil until RegisterCharacter at the first login
 		rv = 1,
 		points = categories(0),   -- integers >= 0, a cache of the recompute (Domain/Ledger.lua, M1.8)
-		peak = peakDefault,       -- ladder step 1..88 per category and for the Global, never lower
+		peak = peakDefault,       -- ladder step 1..104 per category and for the Global, never lower
 		ledger = {},              -- the events of SPEC-04 §10.4
 		compact = {},             -- ["ruleId:subject"] = { n, pp, pv, t1, t2 }
 		oneTime = {},             -- ["ruleId:subject"] = time it was used
@@ -107,12 +107,44 @@ for _, cat in ipairs(Config.CATEGORIES) do
 end
 Config.rules["char.peak.GP"] = { type = "number", minimum = 1, maximum = Config.MAX_STEP, integer = true, clamp = true }
 
+-- Schema 2 (M2.11): the ladder of 22 tiers x 4 divisions (88 steps, +6% per step, v0.1.0) became 26 material ranks x
+-- 4 divisions (104 steps, SPEC-02 §6.3). PEAK_MAP_2[old step] is the lowest new step whose threshold is at least the
+-- old one (Dragonite I when no new step is that high: only the old Dragonite I, 263 460 PP), so no peak asks less
+-- than before. The same map serves the Global peak: both ladders are x 4 there. Frozen here, never read from
+-- Data/Ladder.lua (a migration uses no other module); Tests/test_config.lua checks it against both ladders.
+Config.PEAK_MAP_2 = {
+	1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 19, 20, 21, 22, 23, 24, 25, 27, 28, 29, 30, 31, 33, 34,
+	35, 36, 37, 39, 40, 41, 42, 43, 45, 46, 47, 48, 49, 51, 52, 53, 54, 55, 57, 58, 59, 60, 62, 63, 64, 65, 67, 68,
+	69, 70, 71, 73, 74, 75, 76, 78, 79, 80, 81, 83, 84, 85, 86, 88, 89, 90, 91, 92, 94, 95, 96, 97, 99, 100, 101,
+	102, 104, 104,
+}
+
+-- An old peak on the new ladder: a whole step 1..88 goes through PEAK_MAP_2 (a fraction is rounded up first); a value
+-- above 88 stays as it is (Sanitize clamps it); anything that is not a finite number is left to Sanitize.
+local function mapPeak(v)
+	if type(v) ~= "number" or v ~= v or v == huge or v == -huge then return v end
+	local old = mathMin(mathMax(math.ceil(v), 1), #Config.PEAK_MAP_2)
+	return mathMax(Config.PEAK_MAP_2[old], v)
+end
+
 -- Migrations (SPEC-04 §10.6): Config.migrations[scope][n](db, now) brings a table from schema n - 1 to n. Each step is
 -- pure (no game API, no other module, the time only as the argument) and idempotent. Schema 1 is the first one: data
--- without a schema counts as 0 and only needs the defaults and the validation, so step 1 changes nothing.
+-- without a schema counts as 0 and only needs the defaults and the validation, so step 1 changes nothing. Step 2
+-- (M2.11) moves the peaks to the ladder of 104 steps; points, ledger and one-time keys stay as they are, and the
+-- recompute at login gives the same points (SPEC-04 §10.6 points 6 and 9).
 Config.migrations = {
-	account = { [1] = function(db, now) end },
-	char = { [1] = function(db, now) end },
+	account = { [1] = function(db, now) end, [2] = function(db, now) end },
+	char = {
+		[1] = function(db, now) end,
+		[2] = function(db, now)
+			-- The step marks its own result, so a second run changes nothing (idempotent): the runner sets 2 as well.
+			if db.schema == 2 then return end
+			if type(db.peak) == "table" then
+				for k, v in pairs(db.peak) do db.peak[k] = mapPeak(v) end
+			end
+			db.schema = 2
+		end,
+	},
 }
 
 Config.issues = {}          -- the problems found by the last Load (English, no names)

@@ -28,64 +28,84 @@
 
 ### 6.3 Ladder dei rank (✅ struttura, 🟡 soglie)
 
-**22 tier × 4 divisioni = 88 step**, con soglie a crescita geometrica (incremento base 100 PP, crescita 6% per step):
+**35 rank in cinque famiglie** (✅ decisione del proprietario del 2026-11-29, D-47): **26 rank di materiale × 4 divisioni = 104 step**, permanenti, più **9 apex** senza divisioni, a posti limitati. In ogni rank di materiale la divisione IV è l'ingresso e la I il vertice (Q2).
+
+| Famiglia (nome inglese 🟡 Q31) | Nome italiano (✅ proprietario) | Pallino | Rank |
+| --- | --- | --- | --- |
+| `FORGE` Forge Origins | Le Origini della Forgia | bianco | Wood, Bone, Stone, Copper, Tin, Bronze, Iron, Steel |
+| `NOBLE` Noble and Arcane Metals | Metalli Nobili e Arcani | verde | Silver, Gold, Platinum, Mithril, Truesilver, Dark Iron, Thorium |
+| `CRYSTAL` Crystal Hearts | Cuori Cristallini | blu | Topaz, Amethyst, Sapphire, Emerald, Ruby, Diamond, Obsidian |
+| `MYTH` Mythic Alloys | Leghe del Mito | viola | Arcanite, Orichalcum, Elementium, Dragonite |
+| `ASCENSION` Eternal Ascension | Ascensione Eterna | arancione | i 9 apex: Challenger, Master, Grandmaster, Ascendant, Aspect, Keeper, Titan, Celestial, Legend |
+
+I nomi dei rank restano in inglese in tutte le lingue, come nomi propri; i nomi delle famiglie si traducono ([ADR 0010](../adr/0010-interface-and-documentation-languages.md) punto 3). Chiavi `RANK_<ID>` e `FAMILY_<ID>` nei file di `Locales/`.
+
+Le soglie crescono in modo geometrico, con incremento base 100 PP e **crescita 4,8% per step** (🟡 Q31, punto unico `Data/Ladder.lua` `Ladder.GROWTH`):
 
 ```
-soglia(n) = round10( 100 × ((1.06)^n − 1) / 0.06 )      n = 0..87
+soglia(n) = round10( 100 × ((1.048)^n − 1) / 0.048 )      n = 0..103
 ```
 
-| # | Tier | IV | III | II | I |
-| --- | --- | ---: | ---: | ---: | ---: |
-| 1 | 🌲 Wood | 0 | 100 | 210 | 320 |
-| 2 | 🪨 Stone | 440 | 560 | 700 | 840 |
-| 3 | 🥉 Copper | 990 | 1 150 | 1 320 | 1 500 |
-| 4 | ⚙️ Tin | 1 690 | 1 890 | 2 100 | 2 330 |
-| 5 | 🛡️ Bronze | 2 570 | 2 820 | 3 090 | 3 380 |
-| 6 | ⛓️ Iron | 3 680 | 4 000 | 4 340 | 4 700 |
-| 7 | ⚔️ Steel | 5 080 | 5 490 | 5 920 | 6 370 |
-| 8 | ✨ Silver | 6 850 | 7 360 | 7 910 | 8 480 |
-| 9 | 👑 Gold | 9 090 | 9 730 | 10 420 | 11 140 |
-| 10 | 💠 Mithril | 11 910 | 12 730 | 13 590 | 14 510 |
-| 11 | 🌟 Truesilver | 15 480 | 16 500 | 17 600 | 18 750 |
-| 12 | 🖤 Dark Iron | 19 980 | 21 270 | 22 650 | 24 110 |
-| 13 | 💜 Thorium | 25 660 | 27 300 | 29 030 | 30 880 |
-| 14 | 🔴 Ruby | 32 830 | 34 900 | 37 090 | 39 420 |
-| 15 | 🔵 Sapphire | 41 880 | 44 500 | 47 260 | 50 200 |
-| 16 | 🟢 Emerald | 53 310 | 56 610 | 60 110 | 63 810 |
-| 17 | 🟡 Topaz | 67 740 | 71 910 | 76 320 | 81 000 |
-| 18 | 🟣 Amethyst | 85 960 | 91 220 | 96 790 | 102 700 |
-| 19 | 🤍 Diamond | 108 960 | 115 600 | 122 640 | 130 090 |
-| 20 | ⚜️ Arcanite | 138 000 | 146 380 | 155 260 | 164 680 |
-| 21 | 🌋 Elementium | 174 660 | 185 240 | 196 450 | 208 340 |
-| 22 | 🐉 Dragonite | 220 940 | 234 300 | 248 460 | 263 460 |
+Con la crescita della ladder di v0.1.0 (6% per step) il vertice di Dragonite sarebbe a circa 672 000 PP: troppo vicino a Legend per farci stare 9 apex. Con il 4,8% i primi step restano rapidi come prima (100, 200, 310 PP) e il vertice resta vicino al vecchio (258 510 PP contro 263 460).
 
-**Apex: 7 rank a posti limitati (✅).** Ogni apex richiede **una soglia di PP** e ammette **al massimo 100 personaggi** per categoria e realm. In totale ci sono 700 posti apex per ognuna delle 8 categorie e per il Global.
+| # | Rank | Famiglia | IV | III | II | I |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| 1 | Wood | Forge Origins | 0 | 100 | 200 | 310 |
+| 2 | Bone | Forge Origins | 430 | 550 | 680 | 810 |
+| 3 | Stone | Forge Origins | 950 | 1 090 | 1 250 | 1 410 |
+| 4 | Copper | Forge Origins | 1 570 | 1 750 | 1 930 | 2 130 |
+| 5 | Tin | Forge Origins | 2 330 | 2 540 | 2 760 | 2 990 |
+| 6 | Bronze | Forge Origins | 3 240 | 3 490 | 3 760 | 4 040 |
+| 7 | Iron | Forge Origins | 4 340 | 4 640 | 4 970 | 5 300 |
+| 8 | Steel | Forge Origins | 5 660 | 6 030 | 6 420 | 6 830 |
+| 9 | Silver | Noble and Arcane Metals | 7 260 | 7 700 | 8 170 | 8 670 |
+| 10 | Gold | Noble and Arcane Metals | 9 180 | 9 720 | 10 290 | 10 880 |
+| 11 | Platinum | Noble and Arcane Metals | 11 510 | 12 160 | 12 840 | 13 560 |
+| 12 | Mithril | Noble and Arcane Metals | 14 310 | 15 100 | 15 920 | 16 790 |
+| 13 | Truesilver | Noble and Arcane Metals | 17 690 | 18 640 | 19 630 | 20 680 |
+| 14 | Dark Iron | Noble and Arcane Metals | 21 770 | 22 910 | 24 110 | 25 370 |
+| 15 | Thorium | Noble and Arcane Metals | 26 690 | 28 070 | 29 520 | 31 040 |
+| 16 | Topaz | Crystal Hearts | 32 630 | 34 290 | 36 040 | 37 870 |
+| 17 | Amethyst | Crystal Hearts | 39 780 | 41 790 | 43 900 | 46 110 |
+| 18 | Sapphire | Crystal Hearts | 48 420 | 50 840 | 53 390 | 56 050 |
+| 19 | Emerald | Crystal Hearts | 58 840 | 61 760 | 64 830 | 68 040 |
+| 20 | Ruby | Crystal Hearts | 71 400 | 74 930 | 78 630 | 82 500 |
+| 21 | Diamond | Crystal Hearts | 86 560 | 90 820 | 95 280 | 99 950 |
+| 22 | Obsidian | Crystal Hearts | 104 850 | 109 980 | 115 360 | 121 000 |
+| 23 | Arcanite | Mythic Alloys | 126 910 | 133 100 | 139 590 | 146 390 |
+| 24 | Orichalcum | Mythic Alloys | 153 510 | 160 980 | 168 810 | 177 010 |
+| 25 | Elementium | Mythic Alloys | 185 610 | 194 620 | 204 060 | 213 950 |
+| 26 | Dragonite | Mythic Alloys | 224 320 | 235 190 | 246 580 | 258 510 |
+
+**Apex: 9 rank a posti limitati (✅ nomi e posti, 🟡 soglie Q31).** Ogni apex richiede **una soglia di PP** e ammette **al massimo 100 personaggi** per categoria e realm. In totale ci sono 900 posti apex per ognuna delle 8 categorie e per il Global. Le soglie salgono di circa il 18% da un apex al successivo, da Dragonite I fino a Legend.
 
 | Rank | Soglia minima PP categoria | Posti | Presentazione |
 | --- | ---: | ---: | --- |
-| 👑 Master | 263 460 (= Dragonite I, ✅ minimo unico per entrare negli apex) | 100 | Cinematica |
-| 🏆 Grandmaster | 340 000 | 100 | Cinematica |
-| ⚔️ Challenger | 410 000 | 100 | Cinematica |
-| 👑 Titan | 500 000 | 100 | Cinematica |
-| 🌌 Keeper | 620 000 | 100 | Cinematica |
-| 🔥 Aspect | 780 000 | 100 | Cinematica |
-| ✨ **Legend** | 1 000 000 (🟡) | 100 | Cinematica + Hall of Prestige |
+| Challenger | 258 510 (= Dragonite I, ✅ minimo unico per entrare negli apex) | 100 | Cinematica |
+| Master | 310 000 | 100 | Cinematica |
+| Grandmaster | 360 000 | 100 | Cinematica |
+| Ascendant | 430 000 | 100 | Cinematica |
+| Aspect | 510 000 | 100 | Cinematica |
+| Keeper | 600 000 | 100 | Cinematica |
+| Titan | 710 000 | 100 | Cinematica |
+| Celestial | 840 000 | 100 | Cinematica |
+| **Legend** | 1 000 000 (🟡 Q11) | 100 | Cinematica + Hall of Prestige |
 
 **Assegnazione dei posti "a cascata"**, valutata a ogni reset settimanale ([§13.3](SPEC-07-leaderboards-hall.md)):
 
 ```
-eleggibili = profili con PP ≥ 263 460, vr ≥ 0.6, src ≤ 2, non flagged, non Caduti
+eleggibili = profili con PP ≥ 258 510, vr ≥ 0.6, src ≤ 2, non flagged, non Caduti
 ordina eleggibili per PP decrescente
   (spareggio: chi ha raggiunto prima quel totale → timestamp dell'ultimo evento; poi nome)
-per apex da Legend fino a Master:
+per apex da Legend fino a Challenger:
     candidati = eleggibili non ancora assegnati con PP ≥ soglia(apex)
     assegna i primi 100 candidati a quell'apex
-chi resta senza posto → il proprio tier a soglia (es. Dragonite I)
+chi resta senza posto → il proprio rank di materiale a soglia (es. Dragonite I)
 ```
 
 Esempi:
 
-- Un personaggio con 800 000 PP che arriva 130° tra chi supera la soglia di Aspect **non** è Aspect: scende a competere per Keeper. Se lì trova posto è Keeper, altrimenti continua a scendere.
+- Un personaggio con 750 000 PP che arriva 130° tra chi supera la soglia di Titan **non** è Titan: scende a competere per Keeper. Se lì trova posto è Keeper, altrimenti continua a scendere.
 - Chi viene superato da altri giocatori può essere **spodestato**: scende all'apex inferiore o torna a Dragonite I.
 - Una fascia può restare vuota o parzialmente piena finché nessuno raggiunge la soglia, soprattutto nei primi mesi.
 
@@ -93,46 +113,48 @@ Esempi:
 
 | Traguardo Delver | PP | Full clear equivalenti (dungeon liv. 55) |
 | --- | ---: | ---: |
-| Bronze IV | 2 570 | ~5 |
-| Silver IV | 6 850 | ~12 |
-| Gold IV | 9 090 | ~17 |
-| Diamond IV | 108 960 | ~200 |
-| Dragonite I / soglia Master | 263 460 | ~480 |
-| Soglia Aspect | 780 000 | ~1 400 |
+| Bronze IV | 3 240 | ~6 |
+| Silver IV | 7 260 | ~13 |
+| Gold IV | 9 180 | ~17 |
+| Diamond IV | 86 560 | ~160 |
+| Dragonite I / soglia Challenger | 258 510 | ~470 |
+| Soglia Celestial | 840 000 | ~1 500 |
 | Soglia Legend | 1 000 000 | ~1 800 |
 
 I bonus una tantum (prime kill, primo clear dei raid) e i raid, che valgono di più per boss, accorciano molto il percorso reale. Gli apex restano traguardi da veterani. La beta tarerà i valori per categoria in modo che percorsi di attività equivalenti diano rank equivalenti in tutte le 8 categorie.
+
+**Dalla ladder di v0.1.0 (M2.11).** `v0.1.0` aveva 22 tier × 4 divisioni (88 step, crescita 6%) e 7 apex. I `peak` salvati sono indici di step, quindi lo schema 2 ([SPEC-04 §10.6](SPEC-04-data-model.md)) porta ogni vecchio step al **primo step nuovo con soglia almeno uguale** (Dragonite I per il vecchio Dragonite I, l'unico più alto del nuovo vertice): nessun `peak` scende, e il vecchio Silver IV resta Silver IV. I punti non cambiano.
 
 ### 6.4 Global Prestige (✅)
 
 ```
 GP = Σ PP(categorie) × (1 + 0.05 × N)
-N  = numero di categorie con PP ≥ 6 850 (Silver IV), da 0 a 8  →  bonus massimo +40%
+N  = numero di categorie con PP ≥ 7 260 (Silver IV, step 33), da 0 a 8  →  bonus massimo +40%
 ```
 
 - **Somma con bonus varietà**: premia chi gioca più stili senza penalizzare gli specialisti.
-- Il bonus è calcolato sui PP attuali, quindi il GP resta monotono: N può solo crescere.
+- Il bonus è calcolato sui PP attuali, quindi il GP resta monotono: N può solo crescere. Unica eccezione, una volta sola: con la ladder di 35 rank (M2.11) Silver IV è passato da 6 850 a 7 260 PP, quindi una categoria tra i due valori ha smesso di contare per il bonus e il GP di quel personaggio è sceso; `peak.GP` invece non scende (§6.3, *Dalla ladder di v0.1.0*).
 - Il calcolo usa numeri interi, `floor(Σ × (20 + N) / 20)`, così l'arrotondamento in virgola mobile di 0.05 non toglie mai un punto (`Domain/Scoring.lua`, M1.6).
 - Ladder identica nella forma, con **tutte le soglie × 4**.
-- ✅ Gli **apex Global** funzionano come quelli di categoria: 7 apex × 100 posti, con soglie × 4 (Master ≥ 1 053 840 GP … Legend ≥ 4 000 000 GP). Il Legend Global ha il titolo "Legend of Azeroth", il più prestigioso del sistema.
+- ✅ Gli **apex Global** funzionano come quelli di categoria: 9 apex × 100 posti, con soglie × 4 (Challenger ≥ 1 034 040 GP … Legend ≥ 4 000 000 GP). Il Legend Global ha il titolo "Legend of Azeroth", il più prestigioso del sistema.
 
 ### 6.5 Permanenza, apex e albo dei titoli
 
-**Tier 1–22 (Wood → Dragonite): permanenti (✅).** PP e tier non scendono mai. Lo stato salvato è `peakTier`.
+**Rank di materiale 1–26 (Wood → Dragonite): permanenti (✅).** PP e rank di materiale non scendono mai. Lo stato salvato è `peak`, lo step più alto raggiunto (1..104, [SPEC-04 §10.1](SPEC-04-data-model.md)).
 
 **Apex: competitivi (✅).** Un posto apex si può perdere se altri giocatori ti superano. **Ogni titolo apex ottenuto però resta per sempre nell'albo** del personaggio, come un achievement, con data di inizio e data di fine:
 
 ```lua
 apexReigns = {
-  { cat = "VAN", rank = "ASPECT", start = 1767052800, finish = 1769472000 },  -- spodestato
-  { cat = "VAN", rank = "KEEPER", start = 1769472000, finish = 1770681600 },  -- sceso di fascia, poi uscito
+  { cat = "VAN", rank = "KEEPER", start = 1767052800, finish = 1769472000 },  -- spodestato
+  { cat = "VAN", rank = "ASPECT", start = 1769472000, finish = 1770681600 },  -- sceso di fascia, poi uscito
   { cat = "VAN", rank = "LEGEND", start = 1772064000, finish = nil },         -- regno in corso
 }
 ```
 
 - Ogni cambio di fascia **chiude** il regno corrente (`finish` = data del reset) e, se il personaggio ottiene un altro apex, ne **apre** uno nuovo (`start` = stessa data).
 - Riconquistare un titolo già avuto apre un **nuovo regno** con nuove date. I regni precedenti restano.
-- Il **badge** mostra il rank **attuale**: l'apex in corso, oppure il tier a soglia se non si ha un posto. Se il personaggio ha avuto un apex più alto in passato, il badge aggiunge un piccolo **sigillo storico** con il titolo migliore mai ottenuto (es. sigillo "Ex-Legend" su un badge Keeper).
+- Il **badge** mostra il rank **attuale**: l'apex in corso, oppure il rank di materiale a soglia se non si ha un posto. Se il personaggio ha avuto un apex più alto in passato, il badge aggiunge un piccolo **sigillo storico** con il titolo migliore mai ottenuto (es. sigillo "Ex-Legend" su un badge Keeper).
 - Il profilo ([§14.2](SPEC-08-ui-badges.md)) mostra l'**albo dei titoli** completo: ogni apex, con date e durata.
 
 ## 8. Regole di scoring trasversali

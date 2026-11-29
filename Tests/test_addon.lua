@@ -303,7 +303,7 @@ describe("/reload", function()
 		AzerothPrestigeDB = nil
 		Mock.Reload()
 		isNil(AzerothPrestigeDB.x)
-		eq(AzerothPrestigeDB.schema, 1)
+		eq(AzerothPrestigeDB.schema, NS.Config.SCHEMA)
 	end)
 
 	it("keeps the world: clock, player and group", function()

@@ -10,7 +10,7 @@
 |---|---|---|---|---|
 | M3.1 | Specification of the interface (`ui-style.md`) | specification | Opus | high |
 | M3.2 | Theme, assets, motion and widgets from Accord | standard on existing foundations | Sonnet | medium |
-| M3.3 | Placeholder badges and emblems | standard tooling | Sonnet | medium |
+| M3.3 | Rank badges and emblem layers | standard tooling | Sonnet | high |
 | M3.4 | Main window, minimap, compartment, boost indicator, About | UI | Sonnet | medium |
 | M3.5 | Profile view, three levels | UI | Sonnet | medium |
 | M3.6 | History view | UI | Sonnet | medium |
@@ -45,14 +45,17 @@
 - Docs: `docs/third-party.md`, CHANGELOG.
 - Real client: fonts and textures render.
 
-### M3.3 — Placeholder badges and emblems
-- Branch: `step/m3-3-placeholder-badges`
-- Model: Sonnet · medium
+### M3.3 — Rank badges and emblem layers
+- Branch: `step/m3-3-badges`
+- Model: Sonnet · high
 - Depends on: M3.2
-- Spec: SPEC-08 §14.5, §14.7 (placeholders)
-- Scope: `tools/make_badges.py`: shield per tier in its palette colour with the tier initial, star per apex, 1-4 pips for divisions, "Ex-apex" seals, 9 emblems, 64×64 and 16×16 `.tga`; `Badges/Provider.lua` (texture, coordinates and label for a rank, high-contrast variant).
+- Spec: SPEC-08 §14.5, §14.7 (the art bible of 2026-11-29, D-47), SPEC-02 §6.3, SPEC-11 Q31 (d)
+- Scope (updated by M2.11 for the ladder of 35 ranks):
+  - `tools/make_badges.py` draws original icons in a material-design style from simple vector shapes, with no image or icon set from outside: **104 material icons** (26 ranks × 4 divisions, more detail at each division), **9 apex icons** (Legend at 128×128), each with **1–4 pips** (none on the apex) and the **dot of its family colour** (white, green, blue, purple, orange), 64×64 and 16×16 `.tga`; the **9 "Ex-apex" seals**; the **9 emblems** (8 categories + Global);
+  - the first version of the **celebration emblem layers** (transparent PNG, 256×256): 35 material frames (26 + 9 apex), 9 category symbols, 5 family rings, 4 Roman numerals;
+  - `Badges/Provider.lua`: texture, coordinates and label for a rank (from `Ladder.StepInfo`, `RANK_<ID>`, `FAMILY_<ID>`), the layer stack of a celebration emblem, the high-contrast variant.
 - Done when:
-  - [ ] Every rank, division, seal and emblem has a texture; silhouettes differ in greyscale.
+  - [ ] Every one of the 104 steps and 9 apex ranks, every seal, emblem and emblem layer has a texture; silhouettes differ in greyscale; every family dot is readable at 16 px.
 - Tests: `test_badges_provider.lua`, a check that every texture file exists.
 - Docs: `docs/third-party.md` (drawn by the project's tool), CHANGELOG.
 - Real client: readability at 16 px.

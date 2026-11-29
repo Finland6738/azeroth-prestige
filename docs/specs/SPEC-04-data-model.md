@@ -4,19 +4,19 @@
 
 ## 10. Modello dati e SavedVariables
 
-Lo **schema 1** è quello che `Core/Config.lua` scrive da M1.5 ([SPEC-01 §9.7.8](SPEC-01-platform-architecture.md)). Contiene solo i campi che M1 usa. I campi delle milestone successive hanno già un nome riservato: arrivano con il loro default, senza migrazione (§10.6), e la loro forma esatta la fissa lo step di specifica della milestone. Le variabili sono tabelle Lua semplici, senza AceDB ([ADR 0006](../adr/0006-embedded-ace3-savedvariables-and-schema-versions.md), aggiornamento M1.1).
+Lo **schema 1** è quello che `Core/Config.lua` scrive da M1.5 ([SPEC-01 §9.7.8](SPEC-01-platform-architecture.md)); lo **schema 2** (M2.11) ha gli stessi campi, con `peak` sulla ladder di 104 step ([SPEC-02 §6.3](SPEC-02-progression-scoring.md)). Contiene solo i campi che M1 usa. I campi delle milestone successive hanno già un nome riservato: arrivano con il loro default, senza migrazione (§10.6), e la loro forma esatta la fissa lo step di specifica della milestone. Le variabili sono tabelle Lua semplici, senza AceDB ([ADR 0006](../adr/0006-embedded-ace3-savedvariables-and-schema-versions.md), aggiornamento M1.1).
 
 ### 10.1 `AzerothPrestigeCharDB` (per personaggio)
 
 ```lua
 AzerothPrestigeCharDB = {
-  schema = 1,
+  schema = 2,
   charKey = "Thrall-Forever",               -- Compat.Player.CharKey() al login ("Nome-RealmNormalizzato", §6.1)
   guid = "Player-0000-00000000",            -- nil finché il client non lo dà
   createdAt = 1764115200,                   -- primo login con l'addon (ora del server, UTC); mai cambiato
   rv = 1,                                   -- ruleset dell'ultimo evento aggiunto
   points = { VAN = 0, DEL = 0, PAT = 0, ADV = 0, DIP = 0, ART = 0, MER = 0, STE = 0 },  -- interi ≥ 0, cache del ricalcolo
-  peak   = { VAN = 1, DEL = 1, PAT = 1, ADV = 1, DIP = 1, ART = 1, MER = 1, STE = 1, GP = 1 },  -- step 1..88, mai decrescente
+  peak   = { VAN = 1, DEL = 1, PAT = 1, ADV = 1, DIP = 1, ART = 1, MER = 1, STE = 1, GP = 1 },  -- step 1..104, mai decrescente
   ledger = {                                -- eventi (§10.4), ordinati per (t, id); i più vecchi vanno in compact (§10.3)
     { id = "9f3a0c1d2b4e5f60", t = 1764200000, r = "DEL_BOSS", k = "enc:1234",
       c = { l = 55, d = 1, g = 5, pl = 52, gmx = 54 }, pp = 55, rv = 1, tl = 1 },
@@ -45,7 +45,7 @@ AzerothPrestigeCharDB = {
 | `createdAt` | intero | Scritto una volta sola; serve ai controlli di plausibilità (§11.5) |
 | `rv` | intero | `Ruleset.Current()` al momento dell'ultimo evento |
 | `points` | 8 interi | Ricalcolati dal ledger e da `compact` a ogni login (`Ledger:Start`, §10.8): un ricalcolo non li abbassa mai. Un numero con decimali o negativo si arrotonda per difetto e si porta a ≥ 0; un valore non numerico torna a 0 |
-| `peak` | 9 step | Lo step più alto mai raggiunto per categoria e per il Global (§6.5). Lo stato apex è a parte (M6). Un numero fuori da 1..88 si riporta nell'intervallo, un valore non numerico torna a 1 |
+| `peak` | 9 step | Lo step più alto mai raggiunto per categoria e per il Global (§6.5). Lo stato apex è a parte (M6). Un numero fuori da 1..104 si riporta nell'intervallo, un valore non numerico torna a 1 |
 | `ledger` | lista di eventi | §10.4. `Ledger` la tiene ordinata per `(t, id)`; un `id` ripetuto o un secondo evento della stessa chiave una tantum (dati modificati a mano) va in `bad` con `"DUP"` o `"ONCE"` al ricalcolo |
 | `compact` | mappa | `n` eventi, `pp` totali, `pv` = PP con `tl ≥ 2` (per il `vr`, §11.4), `t1`/`t2` = primo e ultimo evento. Un aggregato con chiave non stringa o campi non numerici va in `bad` (`"BAD_AGGREGATE"`) |
 | `oneTime` | mappa | Chiave `ruleId:soggetto` (§10.5) → `t`. Una chiave consumata non si libera mai (anche se annullata per boost, Q13): un `t` non valido diventa `0` e la chiave resta consumata; una chiave non stringa va in `bad` |
@@ -95,7 +95,7 @@ La linea di base delle aree esplorate (Pathfinder) è solo di sessione. Le tabel
 
 ```lua
 AzerothPrestigeDB = {
-  schema = 1,
+  schema = 2,
   myChars = {                               -- i personaggi di questo account WoW su questo PC: regola anti-alt (§8.5)
     ["Thrall-Forever"] = { guid = "Player-0000-00000000", firstSeen = 1764115200, lastSeen = 1764200000,
                            publicAlt = false },
@@ -224,7 +224,7 @@ id     = Hash.Short(charKey .. "\31" .. ruleId .. "\31" .. k .. "\31" .. bucket,
 
 ### 10.6 Contratto delle migrazioni
 
-1. Ogni variabile ha `schema` (intero ≥ 0). `Config.SCHEMA` è lo schema che il codice scrive; in M1 vale 1.
+1. Ogni variabile ha `schema` (intero ≥ 0). `Config.SCHEMA` è lo schema che il codice scrive: 1 in M1, 2 da M2.11. Le due variabili hanno sempre lo stesso schema; un passo che non riguarda una variabile è vuoto per quella.
 2. `Config.migrations[scope][n]` (`scope` = `"account"` o `"char"`) porta una tabella dallo schema `n − 1` allo schema `n`. È una funzione **pura** (niente API di WoW, niente altri moduli, il tempo solo come argomento) e **idempotente**.
 3. `Config:Load()` carica prima l'account e poi il personaggio. Per ciascuno:
    - variabile assente o tabella vuota → installazione nuova: i default dello schema corrente, senza problemi registrati;
@@ -236,12 +236,14 @@ id     = Hash.Short(charKey .. "\31" .. ruleId .. "\31" .. k .. "\31" .. bucket,
 4. Dopo le migrazioni: i default mancanti si aggiungono senza sovrascrivere nulla; i valori di tipo sbagliato tornano al default e finiscono in `Config.issues`; gli eventi del ledger non validi vanno in `bad` (§10.1). Nulla viene cancellato.
 5. In sola lettura `Config:Set`, `Ledger:Record` e `Ledger:Append` rispondono `"READONLY"`; i punti si mostrano ma non cambiano; `WARN_READ_ONLY` lo dice al giocatore una volta per sessione, al login (`Config:WarnReadOnly`), e `/azp debug` dice quale variabile e perché. `RegisterCharacter` scrive solo nella copia: per la sessione la regola anti-alt conosce comunque il personaggio.
 6. Una migrazione **non abbassa mai** `points`, `peak`, `oneTime`, `apexReigns` né i regni dell'albo ([ADR 0003](../adr/0003-points-recomputed-from-events.md), [ADR 0006](../adr/0006-embedded-ace3-savedvariables-and-schema-versions.md)). Dopo il caricamento `Ledger:Recompute()` ricalcola i punti (§10.8); se una categoria risultasse più bassa del valore salvato, il valore salvato resta, il fatto va nel log e in `/azp debug` (è un difetto da correggere con un nuovo ruleset, mai togliendo punti). L'unica eccezione è `/azp sim clear` nelle build di sviluppo (Q22).
-7. **Quando serve un nuovo schema**: aggiungere un campo con un default **non** richiede una migrazione; cambiare il significato o la forma di un campo esistente, spostare o rinominare dati sì. Ogni nuovo schema aggiunge il suo passo, una fixture `Tests/fixtures/<scope>_schema_<n−1>.lua` (una tabella dopo `return`, letta dai test con `T.fixture(nome)`) e un caso in `Tests/test_config.lua`, e aggiorna questa sezione e il CHANGELOG. Lo schema 1 ha le fixture `account_schema_0.lua` e `char_schema_0.lua`.
+7. **Quando serve un nuovo schema**: aggiungere un campo con un default **non** richiede una migrazione; cambiare il significato o la forma di un campo esistente, spostare o rinominare dati sì. Ogni nuovo schema aggiunge il suo passo, una fixture `Tests/fixtures/<scope>_schema_<n−1>.lua` (una tabella dopo `return`, letta dai test con `T.fixture(nome)`) e un caso in `Tests/test_config.lua`, e aggiorna questa sezione e il CHANGELOG. Lo schema 1 ha le fixture `account_schema_0.lua` e `char_schema_0.lua`; lo schema 2 la fixture `char_schema_1.lua` (un personaggio salvato da `v0.1.0`, con i `peak` della vecchia ladder).
 8. Il passo `0 → 1` non trasforma nulla: i dati senza schema passano dalla validazione del punto 4.
+9. Il passo `1 → 2` (M2.11) porta i `peak` dalla ladder di `v0.1.0` (88 step, crescita 6%) a quella di 104 step: ogni vecchio step diventa il **primo step nuovo con soglia almeno uguale** (`Config.PEAK_MAP_2`, una tabella fissata nel codice perché una migrazione non legge altri moduli; il vecchio Dragonite I, 263 460 PP, sopra il nuovo vertice, diventa Dragonite I). Una frazione si arrotonda per eccesso prima, un valore sopra 88 resta com'è e la validazione lo riporta a 104. Gli indici non scendono mai, perché ogni soglia nuova è ≤ quella con lo stesso indice. La stessa tabella vale per `peak.GP` (le due ladder Global sono × 4). Punti, ledger e chiavi una tantum non cambiano, e il ricalcolo al login dà gli stessi punti. Il passo segna da sé `schema = 2`, così una seconda esecuzione non cambia nulla. Il GP può scendere una volta, perché Silver IV passa da 6 850 a 7 260 PP ([SPEC-02 §6.4](SPEC-02-progression-scoring.md)); `peak.GP` no. Cambiare la crescita (Q31) dopo il rilascio richiederà un nuovo passo come questo.
 
 | Schema | Step | Account | Personaggio |
 | --- | --- | --- | --- |
 | 1 | M1.5 | `myChars`, `settings` | `charKey`, `guid`, `createdAt`, `rv`, `points`, `peak`, `ledger`, `compact`, `oneTime`, `boost`, `bad`, `settings` |
+| 2 | M2.11 | nessun cambio | `peak` sulla ladder di 104 step (punto 9) |
 
 ### 10.7 Formato del ruleset
 

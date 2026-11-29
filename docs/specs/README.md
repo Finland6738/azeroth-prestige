@@ -1,6 +1,6 @@
 # Azeroth Prestige: specifiche di progetto
 
-Addon **non ufficiale** per **WoW: Forever**: un sistema di **identità e reputazione del personaggio**, parallelo alla progressione del gioco. Si guadagnano **Prestige Points** in **8 categorie** completando attività (non passando ore), si sale una scala di **22 tier** con divisioni IV→I e **7 rank apex** a posti limitati, e si mostrano badge, profilo e classifiche agli altri utenti dell'addon, con una rete **peer-to-peer** senza server.
+Addon **non ufficiale** per **WoW: Forever**: un sistema di **identità e reputazione del personaggio**, parallelo alla progressione del gioco. Si guadagnano **Prestige Points** in **8 categorie** completando attività (non passando ore), si sale una scala di **35 rank in cinque famiglie**, 26 rank di materiale con divisioni IV→I e **9 rank apex** a posti limitati, e si mostrano badge, profilo e classifiche agli altri utenti dell'addon, con una rete **peer-to-peer** senza server.
 
 - Stato: **v0.5 (2026-11-26)**, il documento v0.4 diviso in file nel bootstrap, con le risposte del proprietario dello stesso giorno (licenze, versioni, integrazioni, lingue: D-42–D-46)
 - Client di riferimento: WoW Forever `1.60.1`, `## Interface: 16001`, `WOW_PROJECT_ID == WOW_PROJECT_CAMELOT` ([ADR 0002](../adr/0002-wow-forever-target-and-api-dump.md))

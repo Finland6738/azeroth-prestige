@@ -7,7 +7,7 @@
 
 1. **Every visible string is an AceLocale key** from the first line of code (M1.2). `Locales/enUS.lua` is the **base and the fallback**; `Locales/itIT.lua` ships with the same keys. The client's locale (`GetLocale()`) picks the table; any other locale falls back to English.
 2. A new language is **one file** in `Locales/` plus one line in `Locales/Locales.xml`, with no code change. The translation kit of M7 prepares other languages; the tests treat every locale file present the same way.
-3. Rank and category names (Wood, Dragonite, Legend, Vanguard, Delver...) stay in English in every language, as proper names; their descriptions are translated.
+3. Rank and category names (Wood, Dragonite, Legend, Vanguard, Delver...) stay in English in every language, as proper names; their descriptions are translated. The names of the five rank families (M2.11, SPEC-02 §6.3) are translated: the owner gave the Italian ones (*Le Origini della Forgia*...), the English ones are proposed in SPEC-11 Q31. Both kinds are locale keys (`RANK_<ID>`, `FAMILY_<ID>`), so a later decision is a change of one file per language.
 4. **Public documentation in English**: README, ADRs, CONTRIBUTING, CHANGELOG, code, comments, commits, issues and pull requests. `README.it.md` is the Italian front page.
 5. **The user manual is bilingual**: every `docs/wiki/<Page>.md` has an Italian twin `<Page>-it.md` with the same images and links to Italian pages only; `tools/check_docs.py` checks it.
 6. The internal specification in `docs/specs/` is in **Italian**, with code names, APIs and interface texts in English.

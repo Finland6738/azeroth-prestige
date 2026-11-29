@@ -220,7 +220,7 @@ Domain\Domain.xml         Ruleset, Scoring, Boost, Ledger
 | M1.4 | `Scheduler` | `Core/Scheduler.lua` | Timer `C_Timer`, mai `OnUpdate` permanenti |
 | M1.4 | `Restrictions` | `Core/Restrictions.lua` | Stato delle restrizioni, `SafeGet`, rinvio fuori combattimento |
 | M1.5 | `Config` | `Core/Config.lua` | SavedVariables, schema 1, migrazioni, sola lettura, `myChars` ([SPEC-04 §10](SPEC-04-data-model.md)) |
-| M1.6 | `Ladder` | `Data/Ladder.lua` | Categorie, 22 tier × 4 divisioni, apex |
+| M1.6 | `Ladder` | `Data/Ladder.lua` | Categorie, 26 rank di materiale × 4 divisioni, famiglie, apex (M2.11) |
 | M1.6 | `Scoring` | `Domain/Scoring.lua` | Funzioni pure di §6.4 e §8.1 |
 | M1.7 | `Ruleset` | `Domain/Ruleset.lua`, `Data/Ruleset_v1.lua` | Ruleset versionati ([SPEC-04 §10.7](SPEC-04-data-model.md)) |
 | M1.8 | `Hash` | `Core/Hash.lua` | SHA-256 per l'`eventId` |
@@ -400,27 +400,31 @@ Config:DebugLines()
 ```lua
 Ladder.CATEGORIES = { "VAN", "DEL", "PAT", "ADV", "DIP", "ART", "MER", "STE" }   -- ordine fisso, anche di `pts` nei profili
 Ladder.CATEGORY_NAMES = { VAN = "Vanguard", DEL = "Delver", ... }   -- nomi propri, non tradotti (ADR 0010 punto 3)
-Ladder.TIERS = { { id = "WOOD", name = "Wood" }, ..., { id = "DRAGONITE", name = "Dragonite" } }   -- 22
+Ladder.FAMILIES = { { id = "FORGE", name = "Forge Origins", dot = "white" }, ...,
+                    { id = "ASCENSION", name = "Eternal Ascension", dot = "orange" } }   -- 5, dalla più bassa (M2.11)
+Ladder.TIERS = { { id = "WOOD", name = "Wood", family = "FORGE" }, ...,
+                 { id = "DRAGONITE", name = "Dragonite", family = "MYTH" } }   -- i 26 rank di materiale
 Ladder.DIVISIONS = { "IV", "III", "II", "I" }    -- IV = ingresso, I = vertice (Q2)
-Ladder.STEPS = 88   Ladder.GLOBAL_FACTOR = 4   Ladder.SEATS = 100
+Ladder.STEPS = 104   Ladder.GLOBAL_FACTOR = 4   Ladder.SEATS = 100
+Ladder.GROWTH = 1.048                         -- Q31, punto unico (con le soglie degli apex)
 Ladder.LEGEND_THRESHOLD = 1000000             -- Q11, punto unico (Global: × 4)
-Ladder.APEX = { { id = "MASTER", name = "Master", threshold = 263460 }, ...,
-                { id = "LEGEND", name = "Legend", threshold = Ladder.LEGEND_THRESHOLD } }   -- dal più basso al più alto
-Ladder.THRESHOLDS = { 0, 100, 210, ... }      -- le 88 soglie di categoria, calcolate al caricamento
-Ladder.Threshold(step, global) -> PP         -- soglia dello step 1..88 con la formula di §6.3 (× 4 se global); nil, "BAD_STEP"
-Ladder.StepOf(pp, global) -> 1..88           -- nil, "BAD_PP" se pp non è un numero finito ≥ 0
-Ladder.StepInfo(step) -> tierIndex, divisionIndex, tierId   -- nil, "BAD_STEP"
+Ladder.APEX = { { id = "CHALLENGER", name = "Challenger", threshold = 258510, family = "ASCENSION" }, ...,
+                { id = "LEGEND", name = "Legend", threshold = Ladder.LEGEND_THRESHOLD, family = "ASCENSION" } }   -- 9, dal più basso
+Ladder.THRESHOLDS = { 0, 100, 200, ... }      -- le 104 soglie di categoria, calcolate al caricamento
+Ladder.Threshold(step, global) -> PP         -- soglia dello step 1..104 con la formula di §6.3 (× 4 se global); nil, "BAD_STEP"
+Ladder.StepOf(pp, global) -> 1..104          -- nil, "BAD_PP" se pp non è un numero finito ≥ 0
+Ladder.StepInfo(step) -> tierIndex, divisionIndex, tierId, familyId   -- nil, "BAD_STEP"
 Ladder.ApexFor(pp, global) -> list           -- gli id apex con soglia ≤ pp (i posti si assegnano in M6); nil, "BAD_PP"
-Ladder.SILVER_IV_STEP = 29                   -- per il bonus varietà di §6.4
+Ladder.SILVER_IV_STEP = 33                   -- per il bonus varietà di §6.4
 ```
 
-Lo step 1 è Wood IV (soglia 0), lo step 88 è Dragonite I. `peak` salva gli step ([SPEC-04 §10.1](SPEC-04-data-model.md)). Le soglie si arrotondano alla decina più vicina (metà per eccesso) e coincidono con la tabella di §6.3, che `Tests/test_ladder.lua` riporta per intero. Il campo degli apex si chiama `threshold` e non `min`: `test_compat` segnala i nomi delle funzioni del client anche come chiavi. `Config.CATEGORIES` e `Config.MAX_STEP` (caricati prima, in `Core/`) restano uguali a `Ladder.CATEGORIES` e `Ladder.STEPS`, e un test lo controlla.
+Lo step 1 è Wood IV (soglia 0), lo step 104 è Dragonite I. I nomi mostrati vengono dalle chiavi `RANK_<ID>` e `FAMILY_<ID>` del locale; `name` resta il nome inglese. `peak` salva gli step ([SPEC-04 §10.1](SPEC-04-data-model.md)). Le soglie si arrotondano alla decina più vicina (metà per eccesso) e coincidono con la tabella di §6.3, che `Tests/test_ladder.lua` riporta per intero. Il campo degli apex si chiama `threshold` e non `min`: `test_compat` segnala i nomi delle funzioni del client anche come chiavi. `Config.CATEGORIES` e `Config.MAX_STEP` (caricati prima, in `Core/`) restano uguali a `Ladder.CATEGORIES` e `Ladder.STEPS`, e un test lo controlla.
 
 #### 9.7.10 `Domain/Scoring.lua` (M1.6)
 
 ```lua
-Scoring.Rank(pp, global) -> { step, tier, tierIndex, division, divisionIndex, threshold, nextThreshold, toNext }
-                                             -- tier = id del tier, division = "IV" … "I"; nextThreshold nil e toNext 0
+Scoring.Rank(pp, global) -> { step, tier, tierIndex, family, division, divisionIndex, threshold, nextThreshold, toNext }
+                                             -- tier = id del rank di materiale, family = id della famiglia (M2.11), division = "IV" … "I"; nextThreshold nil e toNext 0
                                              -- a Dragonite I; nil, "BAD_PP"
 Scoring.GlobalPrestige(points) -> gp, n      -- §6.4: floor(Σ PP × (20 + n) / 20), n = categorie con PP ≥ Silver IV;
                                              -- points per categoria (char.points) o lista nell'ordine di CATEGORIES (pts)
