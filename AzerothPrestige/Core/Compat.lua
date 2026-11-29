@@ -4,7 +4,8 @@
 -- Adapted from Azeroth Accord (Core/Compat.lua), same owner, GPL-3.0 (ADR 0013): Resolve, Call, the secret values,
 -- Player, the time and the timers come from there; guild, club, LFG, professions, guild bank, calendar, BattleTag and
 -- channels are left out; the chat restrictions moved to Core/Restrictions.lua; Client, Group.MemberLevels, Unit,
--- NamePlates, Auras, Instance, Quests and Reputation are new, and so are Map, Taxi, Professions, Text and PvP (M2.2).
+-- NamePlates, Auras, Instance, Quests and Reputation are new, and so are Map, Taxi, Professions, Text and PvP (M2.2)
+-- and Journal (M2.10).
 --
 -- Every API used is listed in Compat.API, and Tests/test_compat.lua checks each path against the WoW Forever API dump
 -- (../WoW-Addons/docs/api.json, read only, ADR 0002); the paths the dump lacks are marked `absent`. The M0 probe results
@@ -112,6 +113,16 @@ Compat.API = {
 	{ id = "Text.Matches", path = "ERR_NEWTAXIPATH", absent = true, note = "a FrameXML global string 🔍 I13" },
 	{ id = "Time.Precise", path = "debugprofilestop" },
 	{ id = "PvP.LifetimeHK", path = "GetPVPLifetimeStats" },
+	-- M2.10: the development export of the content tables (Core/Export.lua, SPEC-03 §7.12.8, SPEC-11 Q29, all 🔍)
+	{ id = "Instance.DungeonInfo", path = "GetLFGDungeonInfo", note = "the 13th value is the size, the 23rd the instance id 🔍 Q29" },
+	{ id = "Journal.Tiers", path = "EJ_GetNumTiers", note = "🔍 Q29" },
+	{ id = "Journal.SelectTier", path = "EJ_SelectTier", note = "🔍 Q29" },
+	{ id = "Journal.Instances", path = "EJ_GetInstanceByIndex", note = "the 11th value is the instance id 🔍 Q29" },
+	{ id = "Journal.Encounters", path = "EJ_GetEncounterInfoByIndex", note = "the 7th value is the encounter id 🔍 Q29" },
+	{ id = "Map.Info", path = "C_Map.GetMapInfo", note = "🔍 Q29" },
+	{ id = "Map.Children", path = "C_Map.GetMapChildrenInfo", note = "🔍 Q29" },
+	{ id = "Map.AreaName", path = "C_Map.GetAreaInfo", note = "🔍 Q29" },
+	{ id = "Professions.RecipeName", path = "C_TradeSkillUI.GetRecipeInfo", note = "with the window open 🔍 Q29" },
 }
 
 ---------------------------------------------------------------------------------------------------------------------
@@ -521,6 +532,17 @@ function Instance.DungeonLevels(lfgID)
 	return nil
 end
 
+-- An LFG dungeon for the development export (Core/Export.lua, Q29): { name, min, max, size, instanceID }, nil when the
+-- id is unknown or its levels are not readable. size (the 13th value, maxPlayers) and instanceID (the 23rd, the id of
+-- GetInstanceInfo) are nil when unreadable 🔍.
+function Instance.DungeonInfo(lfgID)
+	if not id(lfgID) then return nil end
+	local v = call("GetLFGDungeonInfo", lfgID)
+	local lo, hi = v and id(v[4]), v and id(v[5])
+	if not (lo and hi and lo <= hi) then return nil end
+	return { name = str(v[1]), min = lo, max = hi, size = id(v[13]), instanceID = id(v[23]) }
+end
+
 ---------------------------------------------------------------------------------------------------------------------
 -- Quest log and reputation (the anti-boost flags of SPEC-02 §8.6.2)
 ---------------------------------------------------------------------------------------------------------------------
@@ -726,6 +748,94 @@ function Map.ExploredOverlays(mapID)
 	return out
 end
 
+Map.TYPE_CONTINENT, Map.TYPE_ZONE = 2, 3   -- Enum.UIMapType
+Map.MAX_CHILDREN = 1000
+
+-- One map of the map tree: { mapID, name, mapType, parent }, nil when its id is not readable (🔍 Q29).
+local function mapInfo(info)
+	local mapID = id(field(info, "mapID"))
+	if not mapID then return nil end
+	return { mapID = mapID, name = str(field(info, "name")), mapType = int(field(info, "mapType")),
+		parent = id(field(info, "parentMapID")) }
+end
+
+-- The map of an id: { mapID, name, mapType, parent }; nil when unknown.
+function Map.Info(mapID)
+	if not id(mapID) then return nil end
+	return mapInfo(first("C_Map.GetMapInfo", mapID))
+end
+
+-- Every map of the type below the map (all descendants), each as Map.Info gives it; nil when the client does not
+-- answer. An entry whose id is not readable is left out, and counted in the second result.
+function Map.Children(mapID, mapType)
+	if not id(mapID) then return nil end
+	local list = first("C_Map.GetMapChildrenInfo", mapID, mapType, true)
+	if type(list) ~= "table" or IsSecret(list) then return nil end
+	local out, skipped = {}, 0
+	for i = 1, Map.MAX_CHILDREN do
+		local entry = field(list, i)
+		if entry == nil then break end
+		local info = mapInfo(entry)
+		if info then out[#out + 1] = info else skipped = skipped + 1 end
+	end
+	return out, skipped
+end
+
+-- The name of an area, nil when unknown.
+function Map.AreaName(areaID)
+	if not id(areaID) then return nil end
+	return str(first("C_Map.GetAreaInfo", areaID))
+end
+
+-- The Encounter Journal (the development export, Core/Export.lua, Q29; every value 🔍 until the probe runs)
+local Journal = {}
+Compat.Journal = Journal
+Journal.MAX = 200
+
+-- The number of tiers (expansions) of the journal; nil when unknown.
+function Journal.Tiers() return id(first("EJ_GetNumTiers")) end
+
+-- Selects a tier; true when the call ran.
+function Journal.SelectTier(tier)
+	if not id(tier) then return false end
+	return (Compat.Call("EJ_SelectTier", tier)) == AVAILABLE
+end
+
+-- The instances of the selected tier, dungeons or raids: { { journalID, name, instanceID } }, instanceID being the id
+-- GetInstanceInfo gives (the 11th value 🔍). The second result counts the entries left out (an id not readable).
+function Journal.Instances(raid)
+	local out, skipped = {}, 0
+	for i = 1, Journal.MAX do
+		local v = call("EJ_GetInstanceByIndex", i, raid == true)
+		if not v or v[1] == nil then break end
+		local journalID, instanceID = id(v[1]), id(v[11])
+		if journalID and instanceID then
+			out[#out + 1] = { journalID = journalID, name = str(v[2]), instanceID = instanceID }
+		else
+			skipped = skipped + 1
+		end
+	end
+	return out, skipped
+end
+
+-- The encounters of a journal instance in the journal's order: { { encounterID, name } }, encounterID being the id of
+-- ENCOUNTER_END (the 7th value 🔍). The second result counts the entries left out.
+function Journal.Encounters(journalID)
+	local out, skipped = {}, 0
+	if not id(journalID) then return out, skipped end
+	for i = 1, Journal.MAX do
+		local v = call("EJ_GetEncounterInfoByIndex", i, journalID)
+		if not v or v[1] == nil then break end
+		local encounterID = id(v[7])
+		if encounterID then
+			out[#out + 1] = { encounterID = encounterID, name = str(v[1]) }
+		else
+			skipped = skipped + 1
+		end
+	end
+	return out, skipped
+end
+
 local Taxi = {}
 Compat.Taxi = Taxi
 Taxi.MAX = 300
@@ -805,6 +915,12 @@ function Professions.Recipes()
 		end
 	end
 	return out, partial
+end
+
+-- The name of a recipe of the open profession window, nil when unknown (the development export, 🔍 Q29).
+function Professions.RecipeName(recipeID)
+	if not id(recipeID) then return nil end
+	return str(field(first("C_TradeSkillUI.GetRecipeInfo", recipeID), "name"))
 end
 
 -- What makes the profession window show something else than the player's own recipes.

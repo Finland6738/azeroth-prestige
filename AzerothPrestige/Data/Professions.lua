@@ -29,7 +29,7 @@ function Professions.IsSecondary(skillLineID)
 	return line.sec == true
 end
 
--- Replaces the content (the output of tools/gen_content.py once it exists, or a fixture in the tests).
+-- Replaces the content (the content block below, written by tools/gen_content.py, or a fixture in the tests).
 function Professions.Set(data)
 	data = type(data) == "table" and data or {}
 	Professions.version = data.version or Professions.version
@@ -37,3 +37,13 @@ function Professions.Set(data)
 	Professions.lines = type(data.lines) == "table" and data.lines or {}
 	Professions.recipes = type(data.recipes) == "table" and data.recipes or {}
 end
+
+-- @content-begin: tools/gen_content.py rewrites the lines up to @content-end from a content export (entries with
+-- src = "obs" are hand corrections and are kept). Edit an entry by hand only with src = "obs".
+Professions.Set({
+	version = 1,
+	MAX_SKILL = 300,
+	lines = {},
+	recipes = {},
+})
+-- @content-end

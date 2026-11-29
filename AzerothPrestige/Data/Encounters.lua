@@ -47,10 +47,19 @@ function Encounters.IsRequired(instanceID, encounterID)
 	return false
 end
 
--- Replaces the content (the output of tools/gen_content.py once it exists, or a fixture in the tests).
+-- Replaces the content (the content block below, written by tools/gen_content.py, or a fixture in the tests).
 function Encounters.Set(data)
 	data = type(data) == "table" and data or {}
 	Encounters.version = data.version or Encounters.version
 	Encounters.instances = type(data.instances) == "table" and data.instances or {}
 	Encounters.encounters = type(data.encounters) == "table" and data.encounters or {}
 end
+
+-- @content-begin: tools/gen_content.py rewrites the lines up to @content-end from a content export (entries with
+-- src = "obs" are hand corrections and are kept). Edit an entry by hand only with src = "obs".
+Encounters.Set({
+	version = 1,
+	instances = {},
+	encounters = {},
+})
+-- @content-end

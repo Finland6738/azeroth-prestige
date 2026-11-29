@@ -46,7 +46,7 @@ end
 -- true when a map has at least one secret (the coarse check of the polling, SPEC-01 §17).
 function Secrets.HasMap(mapID) return byMap[mapID] ~= nil end
 
--- Replaces the content (a fixture in the tests, the owner's list later).
+-- Replaces the content (the content block below, or a fixture in the tests).
 function Secrets.Set(data)
 	data = type(data) == "table" and data or {}
 	Secrets.version = data.version or Secrets.version
@@ -54,4 +54,10 @@ function Secrets.Set(data)
 	index()
 end
 
-index()
+-- @content-begin: tools/gen_content.py rewrites the lines up to @content-end from a content export (entries with
+-- src = "obs" are hand corrections and are kept). Edit an entry by hand only with src = "obs".
+Secrets.Set({
+	version = 1,
+	list = {},
+})
+-- @content-end

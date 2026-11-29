@@ -10,5 +10,6 @@
 	<Script file="Hash.lua"/>
 	<Script file="Config.lua"/>
 	<Script file="Diagnostics.lua"/>
+	<Script file="Export.lua"/>
 	<Script file="Commands.lua"/>
 </Ui>

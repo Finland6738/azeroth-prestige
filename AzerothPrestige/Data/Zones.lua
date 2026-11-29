@@ -56,7 +56,7 @@ function Zones.Continents()
 	return out
 end
 
--- Replaces the content (the output of tools/gen_content.py once it exists, or a fixture in the tests).
+-- Replaces the content (the content block below, written by tools/gen_content.py, or a fixture in the tests).
 function Zones.Set(data)
 	data = type(data) == "table" and data or {}
 	Zones.version = data.version or Zones.version
@@ -64,4 +64,10 @@ function Zones.Set(data)
 	index()
 end
 
-index()
+-- @content-begin: tools/gen_content.py rewrites the lines up to @content-end from a content export (entries with
+-- src = "obs" are hand corrections and are kept). Edit an entry by hand only with src = "obs".
+Zones.Set({
+	version = 1,
+	zones = {},
+})
+-- @content-end

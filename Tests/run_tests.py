@@ -187,6 +187,24 @@ def bitop(op, a, b):
     return a & b if op == 1 else a | b if op == 2 else a ^ b
 
 
+def gen_content_bridge(lua):
+    """T.genContent(exportText, sources) of the harness: runs tools/gen_content.py's generate() on an export made by the
+    mock client and the given Data sources ({ Encounters = text, ... }). Returns { ok, files = { name = text },
+    report = { line } } or { ok = false, error }."""
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    import gen_content
+
+    def run(export_text, sources):
+        current = {name: bytes(sources[b(name)]).decode("utf-8") for name in gen_content.TABLES}
+        try:
+            files, report, _ = gen_content.generate(bytes(export_text).decode("utf-8"), current)
+        except (gen_content.ExportError, gen_content.LuaError) as e:
+            return lua.table_from({b"ok": False, b"error": b(str(e))})
+        return lua.table_from({b"ok": True, b"files": lua.table_from({b(k): b(v) for k, v in files.items()}),
+                               b"report": lua.table_from([b(r) for r in report])})
+    return run
+
+
 def main(argv):
     flt, verbose, long_runs = "", False, os.environ.get("AZPRES_LONG") == "1"
     for arg in argv:
@@ -265,6 +283,7 @@ def main(argv):
         b"zcompress": zcompress,
         b"zdecompress": zdecompress,
         b"bitop": bitop,
+        b"genContent": gen_content_bridge(lua),
     })
 
     compile_chunk = lua.eval(b"function(src, name) local c, e = loadstring(src, name); if not c then error(e) end; return c end")

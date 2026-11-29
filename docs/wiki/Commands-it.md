@@ -37,9 +37,9 @@ Gli eventi più vecchi di circa un mese si conservano solo come totali, quindi n
 
 Apre una finestra con un rapporto tecnico già selezionato: premi **Ctrl+C** per copiarlo, poi incollalo nella tua segnalazione. **Esc** chiude la finestra. Il rapporto dice le versioni dell'addon e del gioco, la lingua, lo stato dell'addon e i suoi ultimi errori. **Non contiene nomi di personaggi, nomi di realm né cartelle** del tuo computer. È sempre in inglese. Se la finestra non si apre, il rapporto viene scritto in chat.
 
-## Solo build di sviluppo: `/azp sim`
+## Solo build di sviluppo: `/azp sim`, `/azp export`, `/azp where`
 
-`/azp sim` esiste solo per chi sviluppa l'addon, in una copia installata dal codice sorgente. In una versione pubblicata risponde che il comando è solo per le build di sviluppo.
+Questi comandi esistono solo per chi sviluppa l'addon, in una copia installata dal codice sorgente. In una versione pubblicata ognuno risponde che il comando è solo per le build di sviluppo, e il suo codice non è nemmeno nei file pubblicati.
 
 | Comando | Cosa fa |
 |---|---|
@@ -47,6 +47,14 @@ Apre una finestra con un rapporto tecnico già selezionato: premi **Ctrl+C** per
 | `/azp sim clear` | Toglie tutti gli eventi finti e ricalcola i punti |
 
 Gli eventi finti contano nei tuoi punti, così le schermate si possono provare, ma non sono mai considerati affidabili e non vengono mai inviati ad altri giocatori. Seguono le stesse regole di quelli veri: se risulti potenziato da altri (boost) danno 0 punti, e la risposta dice perché.
+
+| Comando | Cosa fa |
+|---|---|
+| `/azp export content` | Legge dal gioco i dungeon e i raid con i loro boss e livelli, le zone con le loro aree, i percorsi di volo che conosci e le tue professioni, e scrive tutto come testo in una finestra come quella di `/azp debug` |
+| `/azp export content <parte>` | Solo una parte: `encounters`, `zones` o `recipes` (le ricette della finestra di professione che hai aperta) |
+| `/azp where` | La tua mappa, la tua posizione su di essa, le aree esplorate lì e una riga pronta per la tabella dei segreti |
+
+L'export richiede qualche secondo e il gioco può avere un breve scatto. Il testo comincia con `AZP-CONTENT` e finisce con `END`: copialo con **Ctrl+C** e incollalo intero, senza cambiarlo, in un issue su GitHub. Il progetto lo trasforma nelle tabelle di dungeon, zone e ricette che danno i punti dei clear, delle zone intere e delle ricette rare; nulla viene preso da siti web. Non contiene nomi di personaggi, gilde o realm. Le aree elencate sono solo quelle che il tuo personaggio ha esplorato. La [checklist M2](https://github.com/Finland6738/azeroth-prestige/blob/main/docs/checklists/M2.md#the-content-export-once) (in inglese) spiega come incollarlo.
 
 ## Lingua
 

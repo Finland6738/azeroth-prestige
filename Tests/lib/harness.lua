@@ -320,6 +320,13 @@ T.doc = function(path)
 	return source
 end
 
+-- tools/gen_content.py on an export text and the Data sources { Encounters = text, Quests = ..., Zones = ...,
+-- Secrets = ..., Professions = ... }: { ok = true, files = { [name] = new text of what changed }, report = { line } },
+-- or { ok = false, error = text } (Tests/run_tests.py runs the Python function; M2.10).
+T.genContent = function(exportText, sources)
+	return cfg.genContent(exportText, sources)
+end
+
 local currentSetups = {}
 T.log = function(...)
 	local parts = { ... }

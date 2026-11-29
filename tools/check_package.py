@@ -19,8 +19,10 @@ Two modes:
 Rules: LICENSE (the GPL text), LICENSING.md and LICENSE-CONTENT.md ship; Tests/, docs/, tools/, assets/, .github, other
 Markdown files and other development files do not; every library the XML files load is one of the externals; no packaged
 Lua file can run as a development build (the `--@debug@` block of Core/Config.lua, from M1.5, is commented out by the
-packager, so Config.DEV is false in a release); every Lua file in the addon is loaded by the TOC, directly or through
-its XML files.
+packager, so Config.DEV is false in a release); the development commands (sim, export, where) are registered only with
+{ dev = true }, and the development-only files (Core/Export.lua, M2.10) have no active code once the packager has run,
+so /azp export content and /azp where cannot run from a release zip; every Lua file in the addon is loaded by the TOC,
+directly or through its XML files.
 
 Also called by tools/check_docs.py (with a self-test of the zip rules on small made-up zips).
 """
@@ -129,6 +131,31 @@ def check_dev_code(files, problems, filtered):
             problems.append(f"{path}: sets DEV = true outside a {DEBUG_OPEN} block, so a release would be a development build")
 
 
+# The development commands (SPEC-11 Q22, Q28, Q29) and the files whose whole code is development-only (M2.10).
+DEV_COMMANDS = ("sim", "export", "where")
+DEV_ONLY_FILES = ("Core/Export.lua",)
+REGISTER = re.compile(r'RegisterCommand\(\s*"([^"]+)"([^\n]*)')
+
+
+def check_dev_commands(files, problems, filtered):
+    """files: {package path: text of a .lua file}. A development command is registered only with { dev = true } (so a
+    release answers CMD_DEV_ONLY), and a development-only file has no active code once the packager has run."""
+    for path, text in sorted(files.items()):
+        body = active_code(text if filtered else packager_debug_filter(text))
+        for name, rest in REGISTER.findall(body):
+            if name in DEV_COMMANDS and not re.search(r"\bdev\s*=\s*true\b", rest):
+                problems.append(f"{path}: the development command '{name}' is registered without {{ dev = true }}")
+    for path in DEV_ONLY_FILES:
+        if path not in files:
+            problems.append(f"{path}: the development-only file is missing")
+            continue
+        text = files[path]
+        if not filtered and DEBUG_OPEN not in text:
+            problems.append(f"{path}: the development-only file has no {DEBUG_OPEN} block")
+        if active_code(text if filtered else packager_debug_filter(text)).strip():
+            problems.append(f"{path}: development-only code stays active in a release package")
+
+
 def check_config_block(config_text, problems):
     """Core/Config.lua is the one place that turns development mode on, and only between the debug markers."""
     if "Config.DEV = false" not in config_text:
@@ -235,6 +262,7 @@ def check_contents(files, texts, problems, zip_mode, tag=None, externals=()):
     # Development code.
     lua = {p: t for p, t in texts.items() if p.endswith(".lua") and not p.startswith("Libs/")}
     check_dev_code(lua, problems, filtered=zip_mode)
+    check_dev_commands(lua, problems, filtered=zip_mode)
     if not zip_mode and "Core/Config.lua" in texts:
         check_config_block(texts["Core/Config.lua"], problems)
 
@@ -356,8 +384,9 @@ GOOD = {
     "AzerothPrestige/AzerothPrestige.toc": "## Version: v1.0.0\nembeds.xml\nCore\\Core.xml\n",
     "AzerothPrestige/embeds.xml": '<Ui><Script file="Libs\\Ace3\\x.lua"/></Ui>',
     "AzerothPrestige/Libs/Ace3/x.lua": "-- lib\n",
-    "AzerothPrestige/Core/Core.xml": '<Ui><Script file="Config.lua"/></Ui>',
+    "AzerothPrestige/Core/Core.xml": '<Ui><Script file="Config.lua"/><Script file="Export.lua"/></Ui>',
     "AzerothPrestige/Core/Config.lua": "Config.DEV = false\n--[==[@debug@\nConfig.DEV = true\n--@end-debug@]==]\n",
+    "AzerothPrestige/Core/Export.lua": "-- dev only\n--[==[@debug@\nns.Export = {}\n--@end-debug@]==]\n",
     "AzerothPrestige/LICENSE": "GNU GENERAL PUBLIC LICENSE\n",
     "AzerothPrestige/LICENSING.md": "",
     "AzerothPrestige/LICENSE-CONTENT.md": "",
@@ -394,6 +423,12 @@ def self_test(problems):
         "a file an XML file loads but is missing": (without("Core/Config.lua"), "Core/Config.lua but it is not"),
         "no Libs": ({k: v for k, v in GOOD.items() if "/Libs/" not in k}, "externals"),
         "another top folder": ({k.replace("AzerothPrestige/", "Other/"): v for k, v in GOOD.items()}, "top folder"),
+        "export code left active": ({**GOOD, "AzerothPrestige/Core/Export.lua": "ns.Export = {}\n"},
+                                    "development-only code stays active"),
+        "a development command without dev": ({**GOOD, "AzerothPrestige/Core/Config.lua":
+                                               GOOD["AzerothPrestige/Core/Config.lua"]
+                                               + 'addon:RegisterCommand("where", f, "HELP_WHERE")\n'},
+                                              "registered without"),
     }
     for label, (files, expect) in cases.items():
         found = run(files, "v1.0.0")
@@ -421,6 +456,22 @@ def self_test(problems):
     check_dev_code({"Core/Config.lua": "Config.DEV = true\n"}, probe, filtered=False)
     if not probe:
         problems.append("tools/check_package.py: DEV = true outside the debug block was not caught")
+    # The development commands in source form: registered with dev = true, the export file all inside the block.
+    good_src = {"Core/Commands.lua": 'addon:RegisterCommand("export", Commands.Export, "HELP_EXPORT", { dev = true })\n',
+                "Core/Export.lua": "-- header\n--@debug@\nlocal Export = {}\n--@end-debug@\n"}
+    probe = []
+    check_dev_commands(good_src, probe, filtered=False)
+    if probe:
+        problems.append(f"tools/check_package.py: correct development commands were refused: {probe}")
+    for label, files in {
+        "export code outside the debug block": {**good_src, "Core/Export.lua": "local Export = {}\n"},
+        "a missing development-only file": {"Core/Commands.lua": good_src["Core/Commands.lua"]},
+        "sim registered without dev": {**good_src, "Core/Commands.lua": 'addon:RegisterCommand("sim", f, "HELP_SIM")\n'},
+    }.items():
+        probe = []
+        check_dev_commands(files, probe, filtered=False)
+        if not probe:
+            problems.append(f"tools/check_package.py: {label} was not caught")
 
 
 def check(problems):

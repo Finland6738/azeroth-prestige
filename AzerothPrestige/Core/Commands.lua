@@ -1,5 +1,5 @@
--- Commands: /azp stats [category], /azp debug and, in development builds, /azp sim (SPEC-01 §9.7.15, SPEC-10 §20.2,
--- SPEC-11 Q22). Lua 5.1. New in Azeroth Prestige.
+-- Commands: /azp stats [category], /azp debug and, in development builds, /azp sim, /azp export content and
+-- /azp where (SPEC-01 §9.7.15, SPEC-10 §20.2, SPEC-11 Q22, Q28, Q29). Lua 5.1. New in Azeroth Prestige.
 --
 -- Every answer is localized (Locales/); category and tier names are English proper names (ADR 0010 point 3). The
 -- file loads before Data/ and Domain/, so it reads Ladder, Scoring, Ledger and Ruleset only when a command runs.
@@ -235,6 +235,53 @@ function Commands.Sim(args)
 	return simRecord(ruleId, n)
 end
 
+---------------------------------------------------------------------------------------------------------------------
+-- /azp export content and /azp where (development builds only, Q22, Q28, Q29)
+---------------------------------------------------------------------------------------------------------------------
+-- The code that reads the client lives in Core/Export.lua, inside the debug block that a release package comments out:
+-- without it (a release) both commands answer CMD_DEV_ONLY, like the dispatcher does when Config.DEV is false.
+local function devOnly(name)
+	if ns.Config and ns.Config.DEV and ns.Export then return false end
+	addon:Print(L["CMD_DEV_ONLY"]:format(name))
+	return true
+end
+
+-- /azp export content [encounters|zones|recipes]. args = the words after "export".
+function Commands.Export(args)
+	if devOnly("export") then return end
+	local Export = ns.Export
+	if (args[1] or ""):lower() ~= "content" or #args > 2 then return addon:Print(L["CMD_EXPORT_USAGE"]) end
+	local parts = Export.Parts(args[2])
+	if not parts then return addon:Print(L["CMD_EXPORT_USAGE"]) end
+	local wantsRecipes = false
+	for _, part in ipairs(parts) do wantsRecipes = wantsRecipes or part == "recipes" end
+	local started = Export.Start(parts, function(text, stats)
+		if not text then return addon:Print(L["CMD_EXPORT_FAILED"]:format(tostring(stats))) end
+		ns.Diagnostics.ShowText(text, L["CMD_EXPORT_TITLE"])
+		addon:Print(L["CMD_EXPORT_DONE"]:format(stats.lines, stats.skipped))
+		if wantsRecipes and (stats.recipes or 0) == 0 then addon:Print(L["CMD_EXPORT_NO_RECIPES"]) end
+	end)
+	if not started then return addon:Print(L["CMD_EXPORT_BUSY"]) end
+	if Export.Running() then addon:Print(L["CMD_EXPORT_STARTED"]) end
+end
+
+-- /azp where: the map, the position and a line for Data/Secrets.lua (Q28).
+function Commands.Where(args)
+	if devOnly("where") then return end
+	if #args > 0 then return addon:Print(L["CMD_WHERE_USAGE"]) end
+	local here = ns.Export.Where()
+	if not here then return addon:Print(L["CMD_WHERE_NO_MAP"]) end
+	addon:Print(L["CMD_WHERE_MAP"]:format(here.mapID, here.name or "?"))
+	if not here.x then return addon:Print(L["CMD_WHERE_NO_POSITION"]) end
+	local x, y = ns.Export.Coord(here.x), ns.Export.Coord(here.y)
+	addon:Print(L["CMD_WHERE_POSITION"]:format(x, y))
+	if #here.areas > 0 then addon:Print(L["CMD_WHERE_AREAS"]:format(concat(here.areas, ", "))) end
+	addon:Print(L["CMD_WHERE_LINE"]:format(('{ id = "new", m = %d, x = %s, y = %s, r = 15, v = 100, src = "obs" },')
+		:format(here.mapID, x, y)))
+end
+
 addon:RegisterCommand("stats", Commands.Stats, "HELP_STATS")
 addon:RegisterCommand("debug", Commands.Debug, "HELP_DEBUG")
 addon:RegisterCommand("sim", Commands.Sim, "HELP_SIM", { dev = true })
+addon:RegisterCommand("export", Commands.Export, "HELP_EXPORT", { dev = true })
+addon:RegisterCommand("where", Commands.Where, "HELP_WHERE", { dev = true })

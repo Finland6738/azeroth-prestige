@@ -2,8 +2,8 @@
 -- SPEC-10 §20.2). Lua 5.1. Adapted from Azeroth Accord (Core/Diagnostics.lua), same owner, GPL-3.0 (ADR 0013): the
 -- error buffer, CleanError, the wrapped error handler, the section collector and the length limit come from there.
 -- Changed: the sections are those of addon:AddDebugSection of Prestige, the names hidden are the account's characters
--- and the witnesses of the ledger, the copy box is a plain one here (the theme arrives in M3) and every client call
--- goes through Core/Compat.lua.
+-- and the witnesses of the ledger, the copy box is a plain one here (the theme arrives in M3; since M2.10 it also shows
+-- the content export of development builds) and every client call goes through Core/Compat.lua.
 --
 -- The report is English and is not translated (ADR 0010 point 7). It never holds a character name, a realm name or a
 -- folder of the player's PC: the sections only count and name states, and every line is cleaned of the names this
@@ -276,6 +276,7 @@ local function buildBox()
 	local title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 	title:SetPoint("TOPLEFT", 12, -10)
 	title:SetText(ns.L["CMD_DEBUG_TITLE"])
+	frame.title = title
 
 	local close = UI.CreateFrame("Button", frame, "UIPanelCloseButton")
 	if close then
@@ -293,6 +294,7 @@ local function buildBox()
 	edit:SetAutoFocus(false)
 	edit:SetFontObject("ChatFontNormal")
 	edit:SetWidth(570)
+	pcall(edit.SetMaxLetters, edit, 0)   -- no limit: the content export is longer than a report
 	edit:SetScript("OnEscapePressed", function() frame:Hide() end)
 	-- the box is for copying: what the player types is undone
 	edit:SetScript("OnTextChanged", function(self, userInput)
@@ -306,8 +308,9 @@ local function buildBox()
 	return frame
 end
 
-local function openBox(text)
+local function openBox(text, title)
 	box = box or buildBox()
+	box.title:SetText(title or ns.L["CMD_DEBUG_TITLE"])
 	box.report = text
 	box.edit:SetText(text)
 	box:Show()
@@ -321,8 +324,14 @@ function Diag.Box() return box end
 
 -- /azp debug: the report in the copy box, else line by line in the chat. Returns true when the box took it.
 function Diag.Show()
-	local text = Diag.Report()
-	local ok, why = pcall(openBox, text)
+	return Diag.ShowText(Diag.Report())
+end
+
+-- Any text in the copy box with its title (the CMD_DEBUG_TITLE one by default), else line by line in the chat: the
+-- report, and the content export of development builds (Core/Export.lua). Returns true when the box took it.
+function Diag.ShowText(text, title)
+	text = tostring(text or "")
+	local ok, why = pcall(openBox, text, title)
 	if ok then return true end
 	if ns.Log then ns.Log.Warn("Diagnostics", "copy box failed: %s", Diag.CleanError(why)) end
 	for line in (text .. "\n"):gmatch("(.-)\n") do

@@ -111,7 +111,7 @@ azeroth-prestige/
 │  │                                 # (LibSerialize, LibDeflate)
 │  ├─ Locales/  Locales.xml enUS.lua itIT.lua ...   # una lingua = un file (ADR 0010)
 │  ├─ Core/     Core.xml Init.lua Features.lua Log.lua EventBus.lua Compat.lua Scheduler.lua
-│  │            Restrictions.lua Hash.lua Config.lua Diagnostics.lua Commands.lua      # §9.7
+│  │            Restrictions.lua Hash.lua Config.lua Diagnostics.lua Export.lua Commands.lua  # §9.7
 │  ├─ Data/     Ladder.lua Ruleset_v1.lua Encounters.lua Quests.lua Zones.lua Secrets.lua Professions.lua
 │  ├─ Domain/   Ruleset.lua Scoring.lua Boost.lua Ledger.lua ProfileStore.lua Attestation.lua Leaderboard.lua
 │  ├─ Trackers/ Base.lua Vanguard.lua Delver.lua Pathfinder.lua Adventurer.lua
@@ -697,6 +697,7 @@ Scritto nello step M2.1, prima del codice di M2. Le sorgenti, l'eleggibilità, l
 | M2.6 | `Artisan` | `Trackers/Artisan.lua` | Skill, ricette, craft (§7.12.5) |
 | M2.7 | `Backfill` | `Trackers/Backfill.lua` | Import alla prima installazione, a fette (§7.12.6) |
 | M2.8 | `Commands` | `Core/Commands.lua` | `/azp stats <categoria>` con gli ultimi eventi della categoria |
+| M2.10 | `Export` | `Core/Export.lua`, `Core/Commands.lua`, `tools/gen_content.py` | Solo build di sviluppo (tutto nel blocco di debug): `/azp export content` e `/azp where`, il generatore delle tabelle (SPEC-03 §7.12.8, SPEC-11 Q28, Q29); nuovi `Compat.Journal`, `Map.Info`, `Map.Children`, `Map.AreaName`, `Instance.DungeonInfo`, `Professions.RecipeName`, `Diagnostics.ShowText` |
 
 **Ordine di caricamento** (si aggiunge a quello di §9.7; il TOC elenca `Trackers\Trackers.xml` dopo `Domain\Domain.xml` dal momento in cui il file esiste):
 
