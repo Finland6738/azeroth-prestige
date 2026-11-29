@@ -52,7 +52,8 @@
 - Spec: SPEC-03 §7.2, SPEC-02 §8.6.2 (encounters, clears)
 - Scope: `Trackers/Delver.lua` behind `delver`: `DEL_BOSS`, `DEL_BOSS_RAID`, `DEL_FIRST_KILL`, `DEL_CLEAR`, `DEL_FULL_CLEAR`, `DEL_FIRST_FULL_CLEAR`, `DEL_PROGRESS`, `DEL_WIPE_LEARN`; run tracking per instance; presence ≥ 50%; clears voided if a boss of the run was boosted.
 - Done when:
-  - [ ] The worked example of §7.2 (550 PP, then the first-time bonuses) passes; A1 (local part), A2, A12 pass.
+  - [x] The worked example of §7.2 (550 PP, then the first-time bonuses) passes; A1 (local part), A2, A12 pass.
+  - *Done:* `Trackers/Delver.lua` behind `delver` (still off): the eight rules, the run saved in `CharDB.trackers.delver` (Q30), presence and AFK, the kills seen late through the raid lockout, the clears voided by a boosted boss. `Tests/test_delver.lua` passes the worked example, A1 (local part: the same points on three clients of a group of five), A2 and A12 with a made-up content table. Only the primary sources are coded: the fallbacks of V1 (`BOSS_KILL`, the start from `IsEncounterInProgress`) wait for M0.9. The shipped `Data/Encounters.lua` is still empty (Q29), so in the game a boss counts only when the client gives its level, and no clear until the table is filled. No new strings.
 - Tests: `test_delver.lua`.
 - Docs: wiki *Categories* (both languages: Delver), CHANGELOG.
 - Real client: a dungeon and a raid run (M2 checklist).

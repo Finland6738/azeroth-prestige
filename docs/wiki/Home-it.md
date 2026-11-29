@@ -31,4 +31,5 @@ L'addon parla **inglese** (di default) e **italiano**, e altre lingue si potrann
 
 - [[Installazione|Installation-it]]
 - [[Comandi|Commands-it]]
+- [[Categorie|Categories-it]]
 - [[Informazioni e crediti|About-it]]

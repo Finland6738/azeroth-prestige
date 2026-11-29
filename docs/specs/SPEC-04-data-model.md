@@ -60,11 +60,13 @@ Nomi riservati (aggiunti dalla loro milestone con un default): `apexReigns` (M6,
 ```lua
   trackers = {
     delver = {
-      enc = { e = 90011, i = 9001, d = 1, a = 1764200000, afk = 0, af = nil },   -- encounter aperto: id, istanza,
-                                            -- difficoltà, inizio, secondi AFK, inizio dell'AFK in corso
+      enc = { e = 90011, i = 9001, d = 1, a = 1764200000, afk = 0, af = nil,   -- encounter aperto: id, istanza,
+              g = 5, raid = false, lfg = nil, bl = nil },   -- difficoltà, inizio, secondi AFK, inizio dell'AFK in
+                                            -- corso; taglia, raid, id LFG e livello letto dalle unità boss
       run = { i = 9001, d = 1, a = 1764199000, b = 1764200400, lock = nil,      -- run aperta (Q30): istanza,
-              bosses = { [90011] = { t = 1764200400, ok = true, why = nil } },   -- difficoltà, primo e ultimo
-              wipes = { [90012] = 2 } },                                        -- encounter, lockout dei raid
+              full = nil,                   -- difficoltà, primo e ultimo encounter, lockout dei raid, full clear fatto
+              bosses = { [90011] = { t = 1764200400, ok = true, why = nil } },  -- boss uccisi: ora, kill eleggibile,
+              wipes = { [90012] = 2 } },    -- "BOOST:*"; wipe contati per boss
     },
     adventurer = {
       log = { [90812] = { l = 30, e = true, rp = false } },   -- tratti delle quest nel log, tolti al turn-in o all'abbandono

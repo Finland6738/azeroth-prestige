@@ -1,9 +1,10 @@
 -- Trackers/Base.lua (M2.2, SPEC-01 §9.12.1, SPEC-03 §7.12.1): the registry of the trackers, their switches, the game
 -- events they listen to, the contextKeys, the context fields, the hand-off to the ledger with pl, gmx and l, the
 -- anti-boost verdict and the anti-alt hook, the skips, the saved state and the debug lines. The trackers here are
--- fakes built in the tests; the real ones arrive with M2.3-M2.7. New in Azeroth Prestige.
+-- fakes built in the tests; the real ones (M2.3-M2.7) have their own files. New in Azeroth Prestige.
 local KEY = "Testchar-TestRealm"
 local GUID = "Player-1-0000A001"
+local REAL = { "delver" }   -- the trackers the addon itself registers, in load order
 
 local function Tr() return NS.Trackers end
 local function level(n) return function(M) M.player.level = n end end
@@ -96,10 +97,10 @@ end)
 
 ---------------------------------------------------------------------------------------------------------------------
 describe("the registry", function()
-	it("loads after the ledger, with no tracker yet and every M2 switch off", function()
+	it("loads after the ledger, with the real trackers registered and every M2 switch off", function()
 		notNil(NS.Trackers)
 		eq(NS.modules.Trackers, NS.Trackers)
-		deepEq(Tr().Names(), {})
+		deepEq(Tr().Names(), REAL)
 		truthy(Tr().started, "started at PLAYER_LOGIN")
 		for _, name in ipairs({ "delver", "adventurer", "pathfinder", "artisan", "backfill" }) do
 			eq(NS.Features[name], false, name)
@@ -116,7 +117,7 @@ describe("the registry", function()
 		eq(Tr().Get("alpha"), a)
 		eq(Tr().Get("beta"), b)
 		isNil(Tr().Get("gamma"))
-		deepEq(Tr().Names(), { "alpha", "beta" })
+		deepEq(Tr().Names(), { REAL[1], "alpha", "beta" })
 		deepEq({ Tr().Register("alpha", { switch = "delver", cat = "DEL" }) }, { nil, "DUP" })
 		eq(a.cat, "DEL")
 		eq(b.switch, "pathfinder")
@@ -130,7 +131,7 @@ describe("the registry", function()
 		deepEq({ R("x", { cat = "DEL" }) }, { nil, "BAD_TRACKER" })
 		deepEq({ R("x", { switch = "delver", cat = "XYZ" }) }, { nil, "BAD_TRACKER" })
 		deepEq({ R("x", { switch = "delver", cat = "DEL", start = 1 }) }, { nil, "BAD_TRACKER" })
-		deepEq(Tr().Names(), {})
+		deepEq(Tr().Names(), REAL)
 	end)
 
 	it("adds a debug section per tracker", function()

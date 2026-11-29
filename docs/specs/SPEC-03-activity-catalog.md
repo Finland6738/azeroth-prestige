@@ -235,6 +235,16 @@ Non serve un gruppo: un boss ucciso da soli conta. Il livello del boss rispetto 
 - **Kill non vista.** Al `PLAYER_ENTERING_WORLD` (e 5 s dopo) nella stessa istanza, se c'è un encounter aperto salvato che non è più in corso e il lockout lo dà completato, il tracker cancella l'encounter aperto **prima** di registrare (così un secondo `/reload` non lo rifà), poi registra la kill con `t` = ora del controllo e `span = { from = START, to = t }`. Le condizioni 3 e 4 si valutano sull'ultimo stato salvato, e il tempo passato fuori conta come presenza (§7.2). Un encounter aperto da più di un'ora, o di un'altra istanza, si scarta.
 - In istanza la scansione A1/A2 non gira (§17) e i livelli dei membri potrebbero non leggersi (🔍 V19): lì l'anti-boost si appoggia al trigger G con il limite di [Q25](SPEC-11-risks-open-questions.md), e ad A3 se V20 lo permette.
 
+**Come il codice legge questa sezione** (M2.3, `Trackers/Delver.lua`):
+
+- Il boost di un boss si ricorda per **ogni** boss ucciso della run, anche se la kill non era eleggibile (AFK, ingresso a pull iniziato): in quel caso il verdetto è quello che `Boost` dà per il tempo dell'encounter (senza un inizio visto, per l'istante della fine). Quel boss annulla clear e full clear della run.
+- Se `UnitIsAFK` non si legge alla fine, il tempo AFK ancora aperto non si conta. Dopo un `/reload` o un nuovo accesso a pull ancora in corso, se il personaggio non è più AFK il tempo AFK rimasto aperto non si conta (la disconnessione è presenza).
+- Un caricamento in un'altra istanza di dungeon o raid scarta l'encounter aperto (poi la fine di quel pull vale `PRESENCE`); fuori da ogni istanza l'encounter aperto resta, in attesa del rientro. Una fine in un'istanza diversa da quella dell'inizio è `ELSEWHERE`.
+- Il livello delle unità boss si legge all'inizio, a `INSTANCE_ENCOUNTER_ENGAGE_UNIT` e alla fine, e vale il più alto.
+- Un'istanza che `Data/Encounters.lua` non ha dà le regole dei boss ma nessuna regola della run (`NO_DATA`). `DEL_CLEAR`, `DEL_FULL_CLEAR` e `DEL_FIRST_FULL_CLEAR` chiedono il livello dell'istanza (`NO_LEVEL` se manca); `DEL_PROGRESS` no. Dove la tabella dice taglia (`g`) e raid, vale sul client.
+- Dopo il full clear, un boss opzionale ucciso nella stessa run non lo ripete.
+- Le riserve per il caso in cui V1 fallisca (`BOSS_KILL`, l'inizio da `IsEncounterInProgress`) **non sono ancora nel codice**: le aggiunge M0.9 se il probe smentisce la sorgente principale.
+
 #### 7.12.3 Adventurer
 
 **Sorgenti.**

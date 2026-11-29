@@ -745,8 +745,13 @@ Delver.RUN_TIMEOUT = 4 * 3600                -- Q30
 Delver.WIPES_TO_LEARN = 5                    -- DEL_WIPE_LEARN, Q16
 Delver.PRESENCE = 0.5                        -- §8.3
 Delver.LOST_KILL_MAX_AGE = 3600              -- encounter aperto oltre il quale una kill non vista si scarta
-Delver.Eligible(enc, now) -> ok, reason      -- puro: enc = { i, start, afk, afkFrom, ... }; reason AFK | PRESENCE | ELSEWHERE
+Delver.LOST_CHECK_DELAY = 5                  -- secondo controllo del lockout dopo PLAYER_ENTERING_WORLD
+Delver.BOSS_UNITS = 5                        -- boss1..boss5, riserva del livello (§7.12.7)
+Delver.Eligible(enc, now) -> ok, reason      -- puro: enc = { start, i, at, afk, afkFrom }: i = istanza all'inizio, at =
+                                             -- istanza alla fine, afk = secondi AFK chiusi, afkFrom = AFK in corso;
+                                             -- reason AFK | PRESENCE | ELSEWHERE, con AFK per ultima
 Delver:Run() -> copia della run aperta | nil
+Delver.tracker                               -- il tracker "delver" di Trackers.Register
 
 Adventurer.Repeatable(traits) -> bool        -- puro: frequency, IsRepeatableQuest, rp di Data/Quests
 Adventurer.Elite(traits) -> bool             -- puro: isElite, tagID di gruppo/dungeon/raid, e di Data/Quests
