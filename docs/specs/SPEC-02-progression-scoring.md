@@ -91,7 +91,7 @@ Fino a j = 24 è la somma geometrica di Q31, `100 × (1.048^n − 1) / 0.048`: d
 | Keeper | 1 330 000 | 100 | Cinematica |
 | Titan | 1 570 000 | 100 | Cinematica |
 | Celestial | 1 860 000 | 100 | Cinematica |
-| **Legend** | 2 210 000 (🟡 Q11) | 100 | Cinematica + Hall of Prestige |
+| **Legend** | 2 210 000 (✅ Q11) | 100 | Cinematica + Hall of Prestige |
 
 **Assegnazione dei posti "a cascata"**, valutata a ogni reset settimanale ([§13.3](SPEC-07-leaderboards-hall.md)):
 

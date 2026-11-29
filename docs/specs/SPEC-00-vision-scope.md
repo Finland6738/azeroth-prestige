@@ -162,7 +162,7 @@ Le decisioni 5.1–5.6, 5.11–5.20, 5.23–5.31, 5.34–5.40 e 5.44–5.50 non 
 | D-26 | Apex anche per il Global (9 × 100 posti dal 2026-11-29, soglie × 8, D-48); Legend Global = "Legend of Azeroth" | ✅ | Revisione v0.2–v0.3, D-47, D-48 |
 | D-34 | Apex spodestabili; ogni titolo ottenuto resta nell'albo con data di inizio e fine, regni ripetibili | ✅ | Revisione v0.3 |
 | D-35 | Soglia minima per entrare negli apex = Dragonite I (263 460 PP nella ladder di v0.3; 571 940 PP dal 2026-11-29, D-48) | ✅ | Revisione v0.3 |
-| D-36 | Soglia Legend = 1 000 000 PP (2 210 000 dal 2026-11-29, in proporzione al vertice di Dragonite, D-48; Q11) | 🟡 | Revisione v0.3, D-48 |
+| D-36 | Soglia Legend = 1 000 000 PP (2 210 000 dal 2026-11-29, in proporzione al vertice di Dragonite, D-48; Q11) | ✅ | Revisione v0.3, D-48; confermata dal proprietario il 2026-11-29 |
 | D-37 | Anti-boost: con un giocatore di 10+ livelli più alto in gruppo o che aiuta da fuori gruppo, i punti valgono 0 in tutte le categorie | ✅ | Revisione v0.4 |
 | D-38 | Chi aiuta prende Diplomat + i punti del contenuto depotenziati ([§8.7](SPEC-02-progression-scoring.md)) | ✅ | Revisione v0.4 |
 | D-41 | Contenuto 10+ livelli sotto il giocatore: punti / differenza di livello, sempre (anche da soli) | ✅ | Revisione v0.4 |
