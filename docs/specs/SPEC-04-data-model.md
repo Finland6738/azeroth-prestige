@@ -79,7 +79,13 @@ Nomi riservati (aggiunti dalla loro milestone con un default): `apexReigns` (M6,
       recipes = { [92329] = 9171 },                            -- ricette apprese → skill line (0: non ancora nota)
       scanned = { [9171] = 1764200000 },                       -- professioni con la finestra già letta
     },
-    bf = { a = 1764200000, done = { quests = 1764200030 }, n = 812, hk = 0, late = { } },   -- backfill (§7.12.6)
+    bf = {                                                     -- backfill (SPEC-03 §7.12.6, M2.7)
+      started = 1764200000, finished = 1764200030,             -- primo avvio dell'import, fine dell'ultimo
+      done = { quests = 1764200012 },                          -- fonti finite
+      events = 812, points = { ADV = 9000 },                   -- eventi importati e loro punti, tutti gli import
+      welcomed = 1764200030, hk = 0,                           -- benvenuto mostrato; HK lifetime per M5
+      late = { recipes = 12 },                                 -- eventi degli import ritardati, per fonte
+    },
   },
 ```
 

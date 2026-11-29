@@ -104,7 +104,8 @@
 - Spec: SPEC-03 §7.9
 - Scope: `Trackers/Backfill.lua` behind `backfill`: at the first start on a character, import what the server can confirm (completed quests, reputations, skills and recipes, flight paths, exploration, lifetime HK counter saved for M5, Legacy) as `BACKFILL` events at 100%, `tl = 2`; one combined welcome message; spread over frames to stay inside the login budget of §17.
 - Done when:
-  - [ ] A second start imports nothing; boss kills and social events are never backfilled.
+  - [x] A second start imports nothing; boss kills and social events are never backfilled.
+  - *Done:* `Trackers/Backfill.lua` behind `backfill` (still off): 15 s after `CORE_READY`, out of combat and instances, it imports completed quests and storylines, standings, skill points, recipes, flight paths, explored areas, zones and continents as `src = "BF"`, `tl = 2` events at 100% (`pl = l` for quests, Q27) through the tracker of each category, in slices of 50 entries or 4 ms, source by source (`trackers.bf.done`), and saves the lifetime HK for M5. One welcome line (`BF_WELCOME`) and `BACKFILL_DONE`; late imports of recipes, flight maps and late factions with `BF_LATE`. `Tests/test_backfill.lua` (29 tests) passes the done-when: a second start adds nothing and no second welcome, and only the backfill rules ever appear (no boss kill, secret, craft, social or trade event); plus a large character (3 987 events within the slice limits), a `/reload` in the middle and live events never imported again. The Ledger no longer runs the whole chain for a one-time event added before others outside every window, and `PROMOTION` carries `src`. Legacy has no code (R11).
 - Tests: `test_backfill.lua` (a large character, timing budget).
 - Docs: wiki *Getting Started* (both languages), CHANGELOG.
 - Real client: an advanced character (checklist).

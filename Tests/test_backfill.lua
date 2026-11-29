@@ -1,0 +1,552 @@
+-- Trackers/Backfill.lua (M2.7, SPEC-03 §7.9, §7.12.6, SPEC-01 §9.12.2, §17, SPEC-11 Q26, Q27, R11): the one-time
+-- import at the first start, source by source, in slices; the welcome; the late imports; a large character within the
+-- frame budget; a /reload in the middle; idempotency against the ledger. The content here is made up (never shipped).
+-- New in Azeroth Prestige.
+--
+-- The clock starts at 2026-01-01 00:00:00 UTC; Mock.StepClock moves it without running the timers, Mock.Advance runs
+-- them (frames of 0.1 s).
+local SMITH, MINE, COOK = 9171, 9172, 9185
+local PLAIN, RARE = 92329, 97187                      -- in the sample content
+local QUEST_LOW, QUEST_ELITE, QUEST_DATA, QUEST_REP, QUEST_DAILY, QUEST_NOLEVEL = 90700, 90701, 90812, 90813, 90702,
+	90703
+local FACTION, OTHER_FACTION = 69, 72
+local CONTINENT, NODE_A, NODE_B, NODE_C = 9414, 9501, 9502, 9503
+
+local function B() return NS.Backfill end
+local function ledger() return AzerothPrestigeCharDB.ledger end
+local function bf() return AzerothPrestigeCharDB.trackers.bf end
+
+local function events(rule)
+	local out = {}
+	for _, ev in ipairs(ledger()) do
+		if not rule or ev.r == rule then out[#out + 1] = ev end
+	end
+	return out
+end
+local function count(rule) return #events(rule) end
+local function at(k, rule)
+	for _, ev in ipairs(ledger()) do
+		if ev.k == k and (not rule or ev.r == rule) then return ev end
+	end
+	fail("no event " .. k)
+end
+local function has(k, rule)
+	for _, ev in ipairs(ledger()) do
+		if ev.k == k and (not rule or ev.r == rule) then return true end
+	end
+	return false
+end
+local function lines(pattern)
+	local n = 0
+	for _, line in ipairs(Mock.PlainOutput()) do
+		if line:find(pattern) then n = n + 1 end
+	end
+	return n
+end
+local function welcomes() return lines("Welcome to Azeroth Prestige") end
+local function lateLines() return lines("imported %d+ more past activities") end
+
+local ALL = { adventurer = true, pathfinder = true, artisan = true, backfill = true }
+local function switches(list)
+	return function(M)
+		M.features = {}
+		for name, v in pairs(list) do M.features[name] = v end
+		M.player.level = 60
+	end
+end
+
+-- The content of the sample, handed to the tables again after every boot (the addon's own tables ship empty).
+local function content()
+	local sample = T.fixture("content_sample")
+	NS.Quests.Set(sample.quests)
+	NS.Zones.Set(sample.zones)
+	NS.Professions.Set(sample.professions)
+end
+
+-- A character that played before the install: quests, standings, professions, a recipe window read, flight paths,
+-- explored areas, honorable kills.
+local function veteran()
+	for _, q in ipairs({ QUEST_LOW, QUEST_ELITE, QUEST_DATA, QUEST_REP, QUEST_DAILY, 90810, 90811 }) do
+		Mock.completed[q] = true
+	end
+	Mock.questData[QUEST_LOW] = { l = 20 }
+	Mock.questData[QUEST_ELITE] = { l = 40, elite = true }
+	Mock.questData[QUEST_DAILY] = { l = 30, repeatable = true }
+	Mock.questData[90810] = { l = 30 }
+	Mock.questData[90811] = { l = 30 }
+	Mock.reputation.Set({ { factionID = FACTION, standing = 9000, reaction = 6 },
+		{ factionID = OTHER_FACTION, standing = 100, reaction = 4 } })
+	Mock.professions[1] = { skillLine = SMITH, rank = 3, max = 300 }
+	Mock.professions[3] = { skillLine = COOK, rank = 2, max = 300 }
+	Mock.taxi.known[CONTINENT] = { NODE_A, NODE_B }
+	Mock.map.explored[9411] = { 90362, 90363 }
+	Mock.map.explored[9412] = { 90370 }
+	Mock.pvp.hk = 1234
+end
+
+-- The import 15 s after CORE_READY, and the time to finish it.
+local function settle(seconds) Mock.Advance(seconds or 30) end
+
+---------------------------------------------------------------------------------------------------------------------
+describe("the constants and the switch", function()
+	before_boot(switches({ backfill = false, adventurer = true, pathfinder = true, artisan = true }))
+
+	it("have the values of SPEC-01 §9.12.2 and §17", function()
+		eq(B().DELAY, 15)
+		eq(B().SLICE_MS, 4)
+		eq(B().SLICE_ITEMS, 50)
+		eq(B().TL, 2)
+		deepEq(B().SOURCES, { "quests", "reputation", "skills", "areas", "taxi", "recipes", "hk" })
+	end)
+
+	it("imports nothing and says nothing with the switch off; the trackers still take their baselines", function()
+		content()
+		veteran()
+		settle(60)
+		eq(count(), 0)
+		isNil(AzerothPrestigeCharDB.trackers.bf)
+		eq(welcomes(), 0)
+		falsy(B():Run())
+		eq(AzerothPrestigeCharDB.trackers.artisan.skill[SMITH], 3, "Artisan took its baseline")
+	end)
+end)
+
+---------------------------------------------------------------------------------------------------------------------
+describe("the import of the first start", function()
+	before_boot(switches(ALL))
+
+	it("starts 15 s after CORE_READY, not before", function()
+		content()
+		veteran()
+		Mock.Advance(14.9)
+		eq(count(), 0)
+		settle()
+		truthy(count() > 0)
+		truthy(bf().started)
+	end)
+
+	it("imports every source as BACKFILL events: src BF, tl 2, at the time of the import, no verdict", function()
+		content()
+		veteran()
+		Mock.Advance(15)
+		local start = GetServerTime()
+		settle()
+		for _, ev in ipairs(ledger()) do
+			eq(ev.src, "BF", ev.r)
+			eq(ev.tl, 2, ev.r)
+			isNil(ev.why, ev.r)
+			truthy(ev.t >= start - 1 and ev.t <= start + 30, ev.r)
+			eq(ev.c.gmx, ev.c.pl, "gmx = pl: no anti-boost context for " .. ev.r)
+		end
+		for _, source in ipairs(B().SOURCES) do truthy(bf().done[source], source) end
+		eq(bf().events, #ledger())
+		eq(bf().hk, 1234, "the lifetime HK are only saved, for M5")
+		eq(count("VAN_HK"), 0)
+	end)
+
+	it("imports the quests at 100%: pl = l, no low-level divisor; elite ones double; repeatable ones never (Q27)", function()
+		content()
+		veteran()
+		settle()
+		local low = at("q:" .. QUEST_LOW, "ADV_QUEST")
+		eq(low.c.l, 20)
+		eq(low.c.pl, 20, "pl = l")
+		eq(low.pp, 30, "1.5 x 20, with the player at level 60")
+		eq(at("q:" .. QUEST_ELITE, "ADV_QUEST_ELITE").pp, 120)
+		local data = at("q:" .. QUEST_DATA, "ADV_QUEST_ELITE")
+		eq(data.c.l, 30, "the level and the elite flag of Data/Quests.lua")
+		eq(data.pp, 90)
+		falsy(has("q:" .. QUEST_REP), "repeatable in Data/Quests.lua")
+		falsy(has("q:" .. QUEST_DAILY), "repeatable for the client")
+		eq(at("st:c01", "ADV_STORY").pp, 1000, "every quest of the chain is completed")
+		falsy(has("st:c02"), "90820 is not completed")
+	end)
+
+	it("asks the client for a quest without a level, then records it at the minimum (Q26)", function()
+		content()
+		Mock.completed[QUEST_NOLEVEL] = true
+		Mock.completed[QUEST_LOW] = true
+		Mock.questData[QUEST_LOW] = { l = 20 }
+		Mock.Advance(15.5)
+		truthy(has("q:" .. QUEST_LOW))
+		falsy(has("q:" .. QUEST_NOLEVEL), "waiting for its data")
+		deepEq(Mock.questLoads, { QUEST_NOLEVEL })
+		settle(10)
+		local ev = at("q:" .. QUEST_NOLEVEL, "ADV_QUEST")
+		isNil(ev.c.l)
+		eq(ev.pp, 10, "the minimum of ADV_QUEST")
+	end)
+
+	it("uses the level that the loaded quest data gives", function()
+		content()
+		Mock.completed[QUEST_NOLEVEL] = true
+		Mock.Advance(15.5)
+		Mock.questData[QUEST_NOLEVEL] = { l = 40 }   -- QUEST_DATA_LOAD_RESULT: the client knows it now
+		settle(10)
+		eq(at("q:" .. QUEST_NOLEVEL).pp, 60)
+	end)
+
+	it("imports every standing from Friendly to the current one, and nothing below Friendly", function()
+		content()
+		veteran()
+		settle()
+		eq(at("rep:69:5").pp, 100)
+		eq(at("rep:69:6").pp, 250)
+		falsy(has("rep:69:7"))
+		falsy(has("rep:72:4"))
+		eq(count("ADV_REP_STANDING"), 2)
+	end)
+
+	it("imports every skill point, secondary ones at their value, and the maximum", function()
+		content()
+		veteran()
+		Mock.professions[2] = { skillLine = MINE, rank = 300, max = 300 }
+		settle()
+		eq(count("ART_SKILL"), 3 + 2 + 300)
+		eq(at("sk:9171:3").pp, 5)
+		eq(at("sk:9185:1").c.sec, 1)
+		eq(at("sk:9185:2").pp, 3)
+		eq(at("skm:9172", "ART_SKILL_MAX").pp, 1500)
+		falsy(has("skm:9171"))
+	end)
+
+	it("imports the areas explored at their sample point, then the whole zones and the continent", function()
+		content()
+		veteran()
+		settle()
+		eq(count("PAT_AREA"), 3)
+		eq(at("zone:9411", "PAT_ZONE_FULL").pp, 300)
+		truthy(has("zone:9412", "PAT_ZONE_FULL"))
+		eq(at("cont:9414", "PAT_CONTINENT").pp, 2000)
+		falsy(has("cont:9424"))
+	end)
+
+	it("imports the flight paths known on the continents' maps", function()
+		content()
+		veteran()
+		settle()
+		eq(at("node:" .. NODE_A, "PAT_FLIGHT").pp, 60)
+		truthy(has("node:" .. NODE_B))
+		eq(count("PAT_FLIGHT"), 2)
+	end)
+
+	it("never imports boss kills, secrets, crafts, social or trade events", function()
+		content()
+		veteran()
+		settle()
+		local allowed = { ADV_QUEST = true, ADV_QUEST_ELITE = true, ADV_STORY = true, ADV_REP_STANDING = true,
+			ART_SKILL = true, ART_SKILL_MAX = true, ART_RECIPE = true, ART_RECIPE_RARE = true, PAT_AREA = true,
+			PAT_ZONE_FULL = true, PAT_FLIGHT = true, PAT_CONTINENT = true }
+		for _, ev in ipairs(ledger()) do truthy(allowed[ev.r], ev.r) end
+		for _, cat in ipairs({ "VAN", "DEL", "DIP", "MER", "STE" }) do eq(NS.Ledger:Points()[cat] or 0, 0, cat) end
+	end)
+
+	it("shows one combined welcome with the events and the Global rank, and emits BACKFILL_DONE once", function()
+		content()
+		veteran()
+		local done = {}
+		NS.Bus:On("BACKFILL_DONE", function(n, points) done[#done + 1] = { n = n, points = points } end)
+		settle()
+		eq(welcomes(), 1)
+		eq(#done, 1)
+		eq(done[1].n, #ledger())
+		eq(done[1].points.ADV, NS.Ledger:Points().ADV)
+		eq(done[1].points.PAT, NS.Ledger:Points().PAT)
+		local tier, division = NS.Ladder.StepInfo(NS.Ladder.StepOf(NS.Ledger:GP(), true))
+		eq(lines(("%d past activities"):format(#ledger())), 1)
+		eq(lines(NS.Ladder.TIERS[tier].name .. " " .. NS.Ladder.DIVISIONS[division]), 1)
+		truthy(bf().welcomed)
+	end)
+
+	it("welcomes a new character too, with nothing imported", function()
+		settle()
+		eq(count(), 0)
+		eq(welcomes(), 1)
+		eq(lines("0 past activities"), 1)
+	end)
+
+	it("marks its promotions with src BF, so the celebrations of M3 skip them", function()
+		content()
+		veteran()
+		local promotions = {}
+		NS.Bus:On("PROMOTION", function(cat, _, _, _, src) promotions[#promotions + 1] = { cat = cat, src = src } end)
+		settle()
+		truthy(#promotions > 0)
+		for _, p in ipairs(promotions) do eq(p.src, "BF", p.cat) end
+	end)
+
+	it("waits out of combat and out of instances", function()
+		content()
+		veteran()
+		Mock.SetCombat(true)
+		settle(40)
+		eq(count(), 0)
+		Mock.SetCombat(false)
+		Mock.SetInstance("party")
+		settle(20)
+		eq(count(), 0)
+		Mock.SetInstance(nil)
+		settle(20)
+		truthy(count() > 0)
+		eq(welcomes(), 1)
+	end)
+
+	it("adds the events in the same second without running the whole chain again", function()
+		content()
+		veteran()
+		local recomputed = 0
+		NS.Bus:On("LEDGER_RECOMPUTED", function() recomputed = recomputed + 1 end)
+		settle()
+		truthy(count() > 10)
+		eq(recomputed, 0)
+		local before = NS.Ledger:Points()
+		deepEq(NS.Ledger:Recompute(), before, "the points added up are those of the chain")
+	end)
+end)
+
+---------------------------------------------------------------------------------------------------------------------
+describe("a second start and the ledger", function()
+	before_boot(switches(ALL))
+
+	it("imports nothing at a second start and shows no second welcome (done-when of M2.7)", function()
+		content()
+		veteran()
+		settle()
+		local n, points = #ledger(), NS.Ledger:Points()
+		Mock.Relog(3600)
+		content()
+		settle()
+		eq(#ledger(), n)
+		deepEq(NS.Ledger:Points(), points)
+		eq(welcomes(), 1)
+		eq(lateLines(), 0)
+		falsy(B():Run(), "every source is done")
+	end)
+
+	it("never imports what a tracker already recorded live", function()
+		content()
+		Mock.Advance(6)                                         -- Artisan's baseline at 5 s: rank 0 professions
+		Mock.professions[1] = { skillLine = SMITH, rank = 1, max = 300 }
+		Mock.Fire("SKILL_LINES_CHANGED")                        -- just learned: a live point
+		Mock.questData[QUEST_LOW] = { l = 20 }
+		Mock.TurnIn(QUEST_LOW)                                  -- a live turn-in
+		local live = #ledger()
+		eq(live, 2)
+		settle()
+		eq(#ledger(), live, "the quest and the point were consumed")
+		isNil(at("q:" .. QUEST_LOW).src)
+		isNil(at("sk:9171:1").src)
+	end)
+
+	it("a live event after the import is still counted, once", function()
+		content()
+		veteran()
+		settle()
+		Mock.SkillUp(1, 4)
+		local ev = at("sk:9171:4")
+		isNil(ev.src)
+		eq(count("ART_SKILL"), 3 + 2 + 1)
+	end)
+
+	it("resumes after a /reload in the middle: the unfinished sources again, no duplicate, one welcome", function()
+		content()
+		veteran()
+		Mock.professions[2] = { skillLine = MINE, rank = 300, max = 300 }
+		Mock.Advance(15.3)                                      -- a few slices
+		local partial = #ledger()
+		truthy(partial > 0, "the import started")
+		truthy(bf().done.quests and not bf().done.skills, "in the middle of the skills")
+		Mock.Reload()
+		content()
+		settle()
+		local seen = {}
+		for _, ev in ipairs(ledger()) do
+			falsy(seen[ev.id], "duplicate " .. ev.k)
+			seen[ev.id] = true
+		end
+		eq(count("ART_SKILL"), 3 + 2 + 300)
+		eq(count("ADV_REP_STANDING"), 2)
+		eq(welcomes(), 1)
+		eq(bf().events, #ledger(), "the events of both runs")
+		deepEq(AzerothPrestigeCharDB.bad or {}, {}, "nothing set aside by the recompute")
+	end)
+
+	it("in read-only mode imports nothing and writes nothing", function()
+		content()
+		veteran()
+		NS.Config.readOnly.char = "NEWER_SCHEMA"
+		settle()
+		NS.Config.readOnly.char = nil
+		eq(count(), 0)
+		isNil(AzerothPrestigeCharDB.trackers.bf)
+		eq(welcomes(), 0)
+	end)
+end)
+
+---------------------------------------------------------------------------------------------------------------------
+describe("a category switched on later", function()
+	before_boot(switches({ backfill = true, adventurer = true }))
+
+	it("leaves the sources of a category that is off to do, and imports them when its switch is on", function()
+		content()
+		veteran()
+		settle()
+		truthy(bf().done.quests)
+		isNil(bf().done.skills)
+		isNil(bf().done.areas)
+		eq(count("ART_SKILL"), 0)
+		eq(welcomes(), 1)
+		local before = #ledger()
+		Mock.Relog(60, function() Mock.world.features = ALL end)
+		content()
+		settle()
+		truthy(bf().done.skills)
+		eq(count("ART_SKILL"), 5)
+		truthy(#ledger() > before)
+		eq(welcomes(), 1, "still one welcome")
+		eq(lateLines(), 1)
+	end)
+end)
+
+---------------------------------------------------------------------------------------------------------------------
+describe("late imports (Q27)", function()
+	before_boot(switches(ALL))
+
+	it("imports the recipes of a profession window after its first reading, with a short line", function()
+		content()
+		veteran()
+		settle()
+		eq(count("ART_RECIPE"), 0)
+		Mock.OpenTradeSkill(SMITH, { [PLAIN] = true, [RARE] = true, [92400] = false })
+		Mock.Advance(10)
+		eq(at("rc:" .. PLAIN, "ART_RECIPE").pp, 10)
+		eq(at("rc:" .. RARE, "ART_RECIPE_RARE").pp, math.floor((10 + 27.5) * 5))
+		falsy(has("rc:92400"), "not learned")
+		eq(at("rc:" .. PLAIN).src, "BF")
+		eq(lateLines(), 1)
+		eq(bf().late.recipes, 2)
+		Mock.CloseTradeSkill()
+		Mock.OpenTradeSkill(SMITH)
+		Mock.Advance(10)
+		eq(count("ART_RECIPE") + count("ART_RECIPE_RARE"), 2, "a second window imports nothing")
+		eq(lateLines(), 1)
+	end)
+
+	it("imports the recipes already read before the first start in the main run", function()
+		content()
+		veteran()
+		Mock.Advance(6)
+		Mock.OpenTradeSkill(SMITH, { [PLAIN] = true })
+		settle()
+		truthy(has("rc:" .. PLAIN, "ART_RECIPE"))
+		eq(lateLines(), 0)
+	end)
+
+	it("imports the nodes of a flight map that the continents' maps did not give", function()
+		content()
+		veteran()
+		Mock.taxi.known[CONTINENT] = nil
+		settle()
+		eq(count("PAT_FLIGHT"), 0)
+		Mock.taxi.nodes[CONTINENT] = { { nodeID = NODE_A, state = 0 }, { nodeID = NODE_C, state = 1 },
+			{ nodeID = NODE_B, state = 2 } }
+		Mock.OpenTaxi(CONTINENT)
+		Mock.Advance(10)
+		truthy(has("node:" .. NODE_A))
+		truthy(has("node:" .. NODE_C))
+		falsy(has("node:" .. NODE_B), "unreachable: not known")
+		eq(lateLines(), 1)
+	end)
+
+	it("imports the standings of a faction that shows later", function()
+		content()
+		veteran()
+		settle()
+		Mock.reputation.Set({ { factionID = FACTION, standing = 9000, reaction = 6 },
+			{ factionID = OTHER_FACTION, standing = 100, reaction = 4 }, { factionID = 81, standing = 1, reaction = 5 } })
+		Mock.Advance(10)
+		eq(at("rep:81:5").src, "BF")
+		eq(bf().late.reputation, 1)
+	end)
+end)
+
+---------------------------------------------------------------------------------------------------------------------
+describe("a large character and the frame budget (SPEC-01 §17)", function()
+	before_boot(switches(ALL))
+
+	-- About 2 000 quests, 5 professions at 300, 400 areas in 20 zones, 60 flight paths (SPEC-03 §7.12.6).
+	local function large()
+		local zones = {}
+		for z = 1, 20 do
+			local areas, explored = {}, {}
+			for a = 1, 20 do
+				local areaID = 80000 + z * 100 + a
+				areas[a] = { a = areaID, x = a / 21, y = 0.5 }
+				explored[a] = areaID
+			end
+			zones[9600 + z] = { c = 9700 + (z - 1) % 2, w = 3000, h = 2000, areas = areas, src = "api" }
+			Mock.map.explored[9600 + z] = explored
+		end
+		NS.Zones.Set({ zones = zones })
+		for q = 1, 2000 do
+			Mock.completed[100000 + q] = true
+			Mock.questData[100000 + q] = { l = 1 + q % 60 }
+		end
+		local nodes = {}
+		for n = 1, 60 do nodes[n] = 9800 + n end
+		Mock.taxi.known[9700] = nodes
+		for i, line in ipairs({ SMITH, MINE, 9173, 9174, COOK }) do
+			Mock.professions[i] = { skillLine = line, rank = 300, max = 300 }
+		end
+	end
+
+	it("imports about 4 000 events within 50 entries and 4 ms a slice, and measures time and size", function()
+		large()
+		-- A precise clock that moves 0.2 ms each time it is read: the slices end on the time limit, about 20 entries.
+		local now = 0
+		debugprofilestop = function()
+			now = now + 0.2
+			return now
+		end
+		Mock.Advance(15)
+		local started, before = GetServerTime(), B():Status().slices
+		for _ = 1, 600 do
+			Mock.Advance(1)
+			if not B():Status().running then break end
+		end
+		local seconds = GetServerTime() - started
+		local status = B():Status()
+		for _, source in ipairs(B().SOURCES) do truthy(status.done[source], source) end
+		local n = #ledger()
+		eq(count("ADV_QUEST"), 2000)
+		eq(count("ART_SKILL"), 1500)
+		eq(count("ART_SKILL_MAX"), 5)
+		eq(count("PAT_AREA"), 400)
+		eq(count("PAT_ZONE_FULL"), 20)
+		eq(count("PAT_CONTINENT"), 2)
+		eq(count("PAT_FLIGHT"), 60)
+		eq(n, 2000 + 1500 + 5 + 400 + 20 + 2 + 60)
+		truthy(status.slices - before >= n / 25, "a slice ends after 4 ms: " .. (status.slices - before) .. " slices")
+		truthy(status.longest <= B().SLICE_MS + 0.5, "the longest slice: " .. status.longest .. " ms")
+		eq(welcomes(), 1)
+		Mock.Reload()
+		local bytes = #(Mock.savedText.AzerothPrestigeCharDB or "")
+		T.log(("large character: %d events in %d slices of about 20 entries, %d s of game time at 10 frames a second, "
+			.. "saved data %d KB"):format(n, status.slices, seconds, math.ceil(bytes / 1024)))
+		truthy(bytes > 0)
+	end)
+
+	it("never runs more than 50 entries in one slice, even with a clock that does not move", function()
+		large()
+		local imported, most = 0, 0
+		NS.Bus:On("LEDGER_APPENDED", function() imported = imported + 1 end)
+		Mock.Advance(15)
+		for _ = 1, 300 do
+			local before = imported
+			Mock.Advance(Mock.frameStep)
+			if imported - before > most then most = imported - before end
+		end
+		truthy(imported > 0)
+		truthy(most <= B().SLICE_ITEMS, "most events in one frame: " .. most)
+	end)
+end)

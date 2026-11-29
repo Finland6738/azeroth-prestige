@@ -5,4 +5,5 @@
 	<Script file="Adventurer.lua"/>
 	<Script file="Pathfinder.lua"/>
 	<Script file="Artisan.lua"/>
+	<Script file="Backfill.lua"/>
 </Ui>

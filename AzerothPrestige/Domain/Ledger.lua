@@ -229,10 +229,11 @@ end
 ---------------------------------------------------------------------------------------------------------------------
 -- Points, peaks and promotions
 ---------------------------------------------------------------------------------------------------------------------
--- Raises the peaks to the steps of the current points; emits PROMOTION(cat, fromStep, toStep, t) for every category
--- that rose (in the order of Ladder.CATEGORIES), then for the Global. `only` limits the categories looked at to the
--- one that changed. Returns true when a peak rose.
-local function promote(db, t, only)
+-- Raises the peaks to the steps of the current points; emits PROMOTION(cat, fromStep, toStep, t, src) for every
+-- category that rose (in the order of Ladder.CATEGORIES), then for the Global. `only` limits the categories looked at
+-- to the one that changed; src = "BF" when an event of the backfill made it rise (the celebrations of M3 skip it).
+-- Returns true when a peak rose.
+local function promote(db, t, only, src)
 	local Ladder, Scoring = ns.Ladder, ns.Scoring
 	local rose = false
 	for _, cat in ipairs(only and { only } or Ladder.CATEGORIES) do
@@ -241,7 +242,7 @@ local function promote(db, t, only)
 		if step > from then
 			db.peak[cat] = step
 			rose = true
-			emit("PROMOTION", cat, from, step, t)
+			emit("PROMOTION", cat, from, step, t, src)
 		end
 	end
 	local gp = Scoring.GlobalPrestige(db.points)
@@ -250,7 +251,7 @@ local function promote(db, t, only)
 	if step > from then
 		db.peak.GP = step
 		rose = true
-		emit("PROMOTION", "GP", from, step, t)
+		emit("PROMOTION", "GP", from, step, t, src)
 	end
 	return rose
 end
@@ -342,16 +343,18 @@ local function append(ev, now)
 
 	if ns.Scheduler and not ns.Scheduler.Has("ledger") then Ledger:ScheduleCompaction(now) end
 	emit("LEDGER_APPENDED", e)
-	if atEnd then
+	if atEnd or not key then
+		-- At the end, or outside every window: no other event's DR or cap changes, so the points just add up (the
+		-- backfill adds thousands of one-time events in the same second, in the order of their ids).
 		local cat = rule and rule.cat or categoryOf(e.r)
 		if cat and e.pp > 0 then
 			local old = db.points[cat] or 0
 			db.points[cat] = old + e.pp
 			emit("POINTS_CHANGED", cat, old, db.points[cat])
-			promote(db, e.t, cat)
+			promote(db, e.t, cat, e.src == "BF" and "BF" or nil)
 		end
 	else
-		-- Added before later events: their DR and caps change, so the whole chain runs again.
+		-- Added before later events of its window: their DR and caps change, so the whole chain runs again.
 		Ledger:Recompute({ t = e.t })
 	end
 	return e

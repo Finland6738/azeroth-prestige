@@ -1,0 +1,35 @@
+# Primi passi
+
+*English: [[Getting Started|Getting-Started]]*
+
+> **Stato: non ancora attivo.** Nella `v0.1.0` e nella versione di sviluppo attuale l'import descritto qui è spento, come ogni categoria: non si importa nulla e non compare nessun benvenuto. Non è ancora stato provato nel gioco vero. Questa pagina descrive come funzionerà.
+
+## Hai installato l'addon tardi? Il tuo passato conta lo stesso
+
+Al primo accesso con un personaggio dopo l'installazione di Azeroth Prestige, l'addon importa, **una volta sola**, ciò che hai fatto prima e che il server del gioco può confermare:
+
+- le **quest** completate (non le giornaliere, le settimanali o le altre ripetibili), e le storyline di cui hai completato tutte le quest;
+- gli standing delle **reputazioni**, da Friendly in su;
+- i punti skill delle **professioni**, e una professione al massimo;
+- le **ricette** e i **flight path** (vedi sotto);
+- le **aree** esplorate, le zone intere e i continenti interi;
+- le **uccisioni onorevoli** di sempre, conservate per la categoria Vanguard di una versione successiva.
+
+Tutto ciò che si importa vale il **100% dei suoi punti**: una quest fatta a basso livello dà i punti pieni, anche se ora sei molto più in alto. Nulla di importato fa partire una celebrazione: ricevi **un solo messaggio di benvenuto** in chat, con quante attività passate sono state importate e il rank di Global Prestige da cui parti.
+
+**Mai importati**: le uccisioni dei boss, i luoghi segreti, i craft, le quest ripetibili e tutto ciò che hai fatto con o per altri giocatori. Il server non li può confermare, quindi contano solo da quando l'addon è installato.
+
+## Quando lavora
+
+- Circa **15 secondi dopo l'accesso**, e solo fuori dal combattimento e fuori da dungeon e raid: in combattimento aspetta e poi prosegue.
+- Lavora a piccoli pezzi, un poco per frame, così un personaggio con migliaia di quest non blocca il gioco.
+- Se fai `/reload` o esci a metà, l'accesso successivo finisce il lavoro, e nulla si conta due volte.
+- Un secondo accesso non importa nulla: ciò che è già stato importato è consumato.
+
+## Ricette e flight path
+
+Il gioco mostra le tue ricette solo con la **finestra della professione** aperta, e alcuni flight path solo da un **flight master**. Questi si importano la prima volta che apri ogni finestra di professione o ogni mappa di volo, con una riga breve in chat.
+
+## Cosa puoi controllare
+
+`/azp stats` mostra i tuoi punti per categoria dopo l'import. `/azp debug` ha una sezione *Backfill* con le parti già fatte e il numero di attività importate; non contiene nomi di personaggi o di reami.

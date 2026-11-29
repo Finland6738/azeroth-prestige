@@ -505,7 +505,7 @@ Ledger:DebugLines()
 Ledger.rejected   Ledger.lowered   Ledger.lastCompact   -- contatori della sessione per /azp debug
 ```
 
-Dopo ogni aggiunta accettata in fondo al ledger: `LEDGER_APPENDED`, poi `POINTS_CHANGED` per la categoria (se i punti cambiano), poi `PROMOTION` per la categoria e per il Global se il loro `peak` sale: **un evento per ognuno**, dallo step di prima a quello nuovo, anche quando salta più step. Un evento aggiunto prima di eventi già presenti (stessa finestra, ordine `(t, id)`) fa girare `Recompute`, che emette `POINTS_CHANGED` e `PROMOTION` per quello che cambia. Ogni rifiuto emette `LEDGER_REJECTED`. In sola lettura `Record` e `Append` rispondono `READONLY` e non contano nulla; il giocatore lo legge una volta per sessione (`WARN_READ_ONLY`).
+Dopo ogni aggiunta accettata in fondo al ledger: `LEDGER_APPENDED`, poi `POINTS_CHANGED` per la categoria (se i punti cambiano), poi `PROMOTION` per la categoria e per il Global se il loro `peak` sale: **un evento per ognuno**, dallo step di prima a quello nuovo, anche quando salta più step. Un evento aggiunto prima di eventi già presenti fa girare `Recompute` solo se ha una finestra (una famiglia limitata, ordine `(t, id)`): fuori da ogni finestra non cambia il DR né i cap di nessun altro, e i punti si sommano come in fondo (M2.7: il backfill aggiunge migliaia di eventi una tantum nello stesso secondo). Il ricalcolo emette `POINTS_CHANGED` e `PROMOTION` per quello che cambia. Ogni rifiuto emette `LEDGER_REJECTED`. In sola lettura `Record` e `Append` rispondono `READONLY` e non contano nulla; il giocatore lo legge una volta per sessione (`WARN_READ_ONLY`).
 
 #### 9.7.14 `Domain/Boost.lua` (M1.9)
 
@@ -618,9 +618,10 @@ Regole: nome in `UPPER_SNAKE`, nella forma `<AREA>_<FATTO>` al passato; argoment
 | `LEDGER_APPENDED` | `ev` | `Ledger` | cronologia (M3), attestazioni (M4) |
 | `LEDGER_REJECTED` | `reason`, `ruleId` | `Ledger` | nessuno in M1 (i contatori di `/azp debug` sono in `Ledger.rejected`) |
 | `POINTS_CHANGED` | `cat`, `old`, `new` | `Ledger` | profilo e `profileVersion` (M4), UI (M3) |
-| `PROMOTION` | `cat` (o `"GP"`), `fromStep`, `toStep`, `t` | `Ledger` | celebrazioni (M3); uno per categoria e uno per il Global, anche per un salto di più step |
+| `PROMOTION` | `cat` (o `"GP"`), `fromStep`, `toStep`, `t`, `src` | `Ledger` | celebrazioni (M3); uno per categoria e uno per il Global, anche per un salto di più step; `src = "BF"` quando la promozione nasce da un evento del backfill (M2.7), che le celebrazioni saltano |
 | `LEDGER_RECOMPUTED` | `points` | `Ledger:Recompute` | UI (M3); solo quando il ricalcolo ha cambiato qualcosa (punti, `peak`, `pp` salvati) |
 | `LEDGER_COMPACTED` | `moved` | `Ledger:Compact` | nessuno in M1 (`Ledger.lastCompact`) |
+| `BACKFILL_DONE` | `n`, `points` (`{ [cat] = pp }`) | `Backfill`, alla fine dell'import del primo avvio (M2.7) | benvenuto unico (M3) |
 
 Le callback dell'API pubblica di §19.2 (`PROMOTION`, `PROFILE_UPDATED`, `LEGEND_CHANGED`) sono un'altra cosa: arrivano in M7 e si appoggiano a questi eventi.
 
@@ -779,7 +780,9 @@ Artisan.tracker                              -- il tracker "artisan"; timer: art
 
 Backfill.DELAY = 15   Backfill.SLICE_MS = 4   Backfill.SLICE_ITEMS = 50   -- §17
 Backfill.SOURCES = { "quests", "reputation", "skills", "areas", "taxi", "recipes", "hk" }   -- "legacy" dopo M0.9
-Backfill:Status() -> { started, done = { [source] = t }, events, late = { ... } }
+Backfill.RETRY = 5   Backfill.QUEST_WAIT = 5   Backfill.LATE_DELAY = 7   Backfill.TL = 2   -- M2.7
+Backfill:Status() -> { started, finished, done = { [source] = t }, events, points, welcomed, hk, late = { [source] = n },
+                       running, slices, longest }   -- copia di CharDB.trackers.bf più lo stato della sessione
 Backfill:Run(now)                            -- avvia o riprende (al CORE_READY + DELAY); idempotente
 ```
 

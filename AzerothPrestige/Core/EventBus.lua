@@ -15,9 +15,12 @@
 --   LEDGER_APPENDED(ev)                   Domain/Ledger.lua; the event table is saved data: never change it.
 --   LEDGER_REJECTED(reason, ruleId)       Domain/Ledger.lua.
 --   POINTS_CHANGED(cat, old, new)         Domain/Ledger.lua.
---   PROMOTION(cat, fromStep, toStep, t)   Domain/Ledger.lua; cat may be "GP".
+--   PROMOTION(cat, fromStep, toStep, t, src)  Domain/Ledger.lua; cat may be "GP"; src = "BF" when an event of the
+--                                         backfill made the peak rise, nil otherwise (M2.7).
 --   LEDGER_RECOMPUTED(points)             Domain/Ledger.lua.
 --   LEDGER_COMPACTED(moved)               Domain/Ledger.lua.
+--   BACKFILL_DONE(n, points)              Trackers/Backfill.lua; the end of the import of the first start: the events
+--                                         imported and their points by category (M2.7).
 local ADDON, ns = ...
 local Bus = {}
 ns.Bus, ns.modules = Bus, ns.modules or {}
@@ -29,7 +32,7 @@ local MAX_ERRORS, MAX_UNKNOWN = 10, 10
 Bus.EVENTS = {
 	CONFIG_LOADED = true, CONFIG_CHANGED = true, CORE_READY = true, RESTRICTIONS_CHANGED = true, BOOST_CHANGED = true,
 	LEDGER_APPENDED = true, LEDGER_REJECTED = true, POINTS_CHANGED = true, PROMOTION = true, LEDGER_RECOMPUTED = true,
-	LEDGER_COMPACTED = true,
+	LEDGER_COMPACTED = true, BACKFILL_DONE = true,
 }
 
 local listeners = {}   -- event -> array of functions

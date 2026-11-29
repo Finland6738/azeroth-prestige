@@ -61,3 +61,7 @@ L["WHY_CAP"] = "è stato raggiunto il limite di punti del periodo"
 L["WHY_LIMIT"] = "è stato raggiunto il limite di volte del periodo"
 L["WHY_OFF"] = "questa attività è spenta"
 L["WHY_UNKNOWN_RULE"] = "questa versione non conosce la regola"
+
+-- Backfill (the import at the first start)
+L["BF_WELCOME"] = "Benvenuto in Azeroth Prestige! Sono state importate %d attività passate che il server conferma; il tuo Global Prestige parte da %s %s."
+L["BF_LATE"] = "Azeroth Prestige ha importato altre %d attività passate."

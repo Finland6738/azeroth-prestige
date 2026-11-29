@@ -5,7 +5,7 @@ describe("the bus", function()
 		local names = {}
 		for name in pairs(NS.Bus.EVENTS) do names[#names + 1] = name end
 		table.sort(names)
-		deepEq(names, { "BOOST_CHANGED", "CONFIG_CHANGED", "CONFIG_LOADED", "CORE_READY", "LEDGER_APPENDED",
+		deepEq(names, { "BACKFILL_DONE", "BOOST_CHANGED", "CONFIG_CHANGED", "CONFIG_LOADED", "CORE_READY", "LEDGER_APPENDED",
 			"LEDGER_COMPACTED", "LEDGER_RECOMPUTED", "LEDGER_REJECTED", "POINTS_CHANGED", "PROMOTION",
 			"RESTRICTIONS_CHANGED" })
 	end)
