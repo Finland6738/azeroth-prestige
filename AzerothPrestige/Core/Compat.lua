@@ -1015,18 +1015,28 @@ end
 local Timer = {}
 Compat.Timer = Timer
 
--- C_Timer handles with :Cancel(), or nil when the client has no timers (the caller does without the feature). Used
--- only by Core/Scheduler.lua.
-function Timer.After(seconds, fn)
-	local handle = first("C_Timer.NewTimer", seconds, fn)
-	if type(handle) == "table" then return handle end
+-- WoW Forever hands out a userdata (a "LuaFunctionContainer", seen in game on 2026-11-29), older clients a table: both
+-- are handles. Wanting a table lost every timer of the addon in game.
+local function timerHandle(handle)
+	local kind = type(handle)
+	if kind == "table" or kind == "userdata" then return handle end
 	return nil
 end
 
+-- C_Timer handles with :Cancel(), or nil when the client has no timers (the caller does without the feature). Used
+-- only by Core/Scheduler.lua.
+function Timer.After(seconds, fn)
+	return timerHandle(first("C_Timer.NewTimer", seconds, fn))
+end
+
 function Timer.NewTicker(seconds, fn)
-	local handle = first("C_Timer.NewTicker", seconds, fn)
-	if type(handle) == "table" then return handle end
-	return nil
+	return timerHandle(first("C_Timer.NewTicker", seconds, fn))
+end
+
+-- Stops a handle of After or NewTicker; false when it would not stop (never raises).
+function Timer.Cancel(handle)
+	if handle == nil then return false end
+	return (pcall(function() handle:Cancel() end))
 end
 
 local Chat = {}

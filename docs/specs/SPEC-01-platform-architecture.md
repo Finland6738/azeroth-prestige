@@ -323,6 +323,7 @@ Compat.Time.Monotonic() -> secondi          -- GetTime()
 Compat.Time.RealmDate() -> { year, month, day }   -- calendario del realm (C_DateAndTime.GetCurrentCalendarTime 🔍),
                                             -- altrimenti la data UTC di Time.Server()
 Compat.Timer.After(s, fn) -> handle | nil   Compat.Timer.NewTicker(s, fn) -> handle | nil   -- usati solo da Scheduler
+Compat.Timer.Cancel(handle) -> bool         -- ferma un handle, senza mai sollevare errori
 Compat.Chat.Line(text)                      -- una riga nella chat frame di default
 Compat.Errors.Handler() -> fn | nil   Compat.Errors.SetHandler(fn) -> bool            -- (M1.10) l'error handler Lua
 Compat.UI.CreateFrame(kind, parent, template) -> frame | nil   Compat.UI.Parent()     -- (M1.10) frame senza nome
@@ -344,7 +345,7 @@ Scheduler.Has(tag) -> bool                           -- c'è un timer attivo con
 Scheduler:DebugLines()
 ```
 
-Solo `C_Timer` tramite `Compat.Timer`, mai `OnUpdate` permanenti (§17). Ogni callback gira in `pcall`; un errore va in `Log.Error` (un `Every` continua). Argomenti sbagliati (secondi negativi o non numerici, `Every` con 0, `fn` non funzione) e un client senza timer danno `nil`: il chiamante fa a meno della funzione.
+Solo `C_Timer` tramite `Compat.Timer`, mai `OnUpdate` permanenti (§17). Ogni callback gira in `pcall`; un errore va in `Log.Error` (un `Every` continua). Argomenti sbagliati (secondi negativi o non numerici, `Every` con 0, `fn` non funzione) e un client senza timer danno `nil`: il chiamante fa a meno della funzione. Un handle di `C_Timer` è una tabella oppure una userdata: in WoW Forever `NewTimer` e `NewTicker` danno una userdata (`LuaFunctionContainer`, visto in gioco il 2026-11-29). Prima `Compat.Timer` accettava solo tabelle, così in gioco nessun timer dell'addon partiva; il mock dà userdata come il client.
 
 #### 9.7.7 `Core/Restrictions.lua` (M1.4)
 

@@ -17,6 +17,36 @@ rawset(_G, "__plainRandomseed", rawget(_G, "__plainRandomseed") or math.randomse
 Mock.randomseed = rawget(_G, "__plainRandomseed")
 math.randomseed = nil
 
+-- WoW Forever's string.format stores %d and %i in a 32-bit integer: a larger number raises "integer overflow
+-- attempting to store <n>" (found in game on 2026-11-29: the content export stopped on its END hash). The mock raises
+-- the same, for every string.format and ("..."):format: the string metatable, shared by the whole Lua state, is pointed
+-- at this client's string table (the harness gives each client its own copy).
+rawset(_G, "__plainFormat", rawget(_G, "__plainFormat") or string.format)
+local plainFormat = rawget(_G, "__plainFormat")
+local INT_MIN, INT_MAX = -2147483648, 2147483647
+function string.format(fmt, ...)
+	if type(fmt) == "string" and fmt:find("%", 1, true) then
+		local arg, pos = 0, 1
+		while true do
+			local s, e, conv = fmt:find("%%[-+ #0]*%d*%.?%d*(.)", pos)
+			if not s then break end
+			pos = e + 1
+			if conv ~= "%" then
+				arg = arg + 1
+				if conv == "d" or conv == "i" then
+					local v = select(arg, ...)
+					if type(v) == "number" and (v > INT_MAX or v < INT_MIN) then
+						error(("bad argument #%d to 'format' (integer overflow attempting to store %s)")
+							:format(arg + 1, tostring(v)), 2)
+					end
+				end
+			end
+		end
+	end
+	return plainFormat(fmt, ...)
+end
+getmetatable("").__index = string
+
 -- The client's xpcall forwards extra arguments (plain Lua 5.1 drops them); AceAddon's safecall relies on it.
 local plainXpcall = xpcall
 function xpcall(f, handler, ...)

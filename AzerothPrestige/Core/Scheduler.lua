@@ -70,7 +70,7 @@ end
 function Scheduler.Cancel(handle)
 	if type(handle) ~= "table" or not active[handle] then return false end
 	remove(handle)
-	if handle.timer then pcall(handle.timer.Cancel, handle.timer) end
+	if handle.timer then ns.Compat.Timer.Cancel(handle.timer) end
 	return true
 end
 

@@ -236,7 +236,7 @@ function Commands.Sim(args)
 end
 
 ---------------------------------------------------------------------------------------------------------------------
--- /azp export content and /azp where (development builds only, Q22, Q28, Q29)
+-- /azp export content, /azp export cancel and /azp where (development builds only, Q22, Q28, Q29)
 ---------------------------------------------------------------------------------------------------------------------
 -- The code that reads the client lives in Core/Export.lua, inside the debug block that a release package comments out:
 -- without it (a release) both commands answer CMD_DEV_ONLY, like the dispatcher does when Config.DEV is false.
@@ -246,23 +246,47 @@ local function devOnly(name)
 	return true
 end
 
--- /azp export content [encounters|zones|recipes]. args = the words after "export".
+-- The progress of the export: a line when a part starts, and for the zones how many are checked (Export.PROGRESS_MS).
+local function exportProgress(part, done, total, found)
+	if part ~= "zones" then return addon:Print(L["CMD_EXPORT_PART"]:format(part)) end
+	if done == 0 then return addon:Print(L["CMD_EXPORT_PART_ZONES"]:format(total)) end
+	addon:Print(L["CMD_EXPORT_ZONES"]:format(done, total, found))
+end
+
+-- What the export holds, and when a part gave little because of the character, which character to export it from.
+local function exportDone(parts, text, stats)
+	if not text then return addon:Print(L["CMD_EXPORT_FAILED"]:format(tostring(stats))) end
+	ns.Diagnostics.ShowText(text, L["CMD_EXPORT_TITLE"])
+	addon:Print(L["CMD_EXPORT_DONE"]:format(stats.lines, stats.skipped))
+	for _, part in ipairs(parts) do
+		if part == "zones" then
+			addon:Print(L["CMD_EXPORT_ZONES_DONE"]:format(stats.zones or 0, stats.explored or 0, stats.areas or 0))
+			if (stats.explored or 0) < ns.Export.FEW_ZONES then addon:Print(L["CMD_EXPORT_FEW_ZONES"]) end
+		elseif part == "recipes" then
+			if (stats.recipes or 0) == 0 then
+				addon:Print(L["CMD_EXPORT_NO_RECIPES"])
+			else
+				addon:Print(L["CMD_EXPORT_RECIPES_DONE"]:format(stats.recipes))
+			end
+		end
+	end
+end
+
+-- /azp export content [encounters|zones|recipes] and /azp export cancel. args = the words after "export".
 function Commands.Export(args)
 	if devOnly("export") then return end
 	local Export = ns.Export
-	if (args[1] or ""):lower() ~= "content" or #args > 2 then return addon:Print(L["CMD_EXPORT_USAGE"]) end
+	local verb = (args[1] or ""):lower()
+	if verb == "cancel" and #args == 1 then
+		if Export.Cancel() then return addon:Print(L["CMD_EXPORT_CANCELLED"]) end
+		return addon:Print(L["CMD_EXPORT_NOT_RUNNING"])
+	end
+	if verb ~= "content" or #args > 2 then return addon:Print(L["CMD_EXPORT_USAGE"]) end
 	local parts = Export.Parts(args[2])
 	if not parts then return addon:Print(L["CMD_EXPORT_USAGE"]) end
-	local wantsRecipes = false
-	for _, part in ipairs(parts) do wantsRecipes = wantsRecipes or part == "recipes" end
-	local started = Export.Start(parts, function(text, stats)
-		if not text then return addon:Print(L["CMD_EXPORT_FAILED"]:format(tostring(stats))) end
-		ns.Diagnostics.ShowText(text, L["CMD_EXPORT_TITLE"])
-		addon:Print(L["CMD_EXPORT_DONE"]:format(stats.lines, stats.skipped))
-		if wantsRecipes and (stats.recipes or 0) == 0 then addon:Print(L["CMD_EXPORT_NO_RECIPES"]) end
-	end)
-	if not started then return addon:Print(L["CMD_EXPORT_BUSY"]) end
-	if Export.Running() then addon:Print(L["CMD_EXPORT_STARTED"]) end
+	if Export.Running() then return addon:Print(L["CMD_EXPORT_BUSY"]) end
+	addon:Print(L["CMD_EXPORT_STARTED"])
+	Export.Start(parts, function(text, stats) exportDone(parts, text, stats) end, exportProgress)
 end
 
 -- /azp where: the map, the position and a line for Data/Secrets.lua (Q28).

@@ -54,9 +54,18 @@ Made-up events count in your own points, so the screens can be tried, but they a
 |---|---|
 | `/azp export content` | Reads from the game the dungeons and raids with their bosses and levels, the zones with their areas, the flight paths you know and your professions, and writes it all as text into a window like the one of `/azp debug` |
 | `/azp export content <part>` | Only one part: `encounters`, `zones` or `recipes` (the recipes of the profession window you have open) |
+| `/azp export cancel` | Stops an export that is running |
 | `/azp where` | Your map, your position on it, the explored areas there and a ready line for the table of secrets |
 
-The export takes some seconds and the game may stutter briefly. Its text starts with `AZP-CONTENT` and ends with `END`: copy it with **Ctrl+C** and paste it whole, unchanged, into an issue on GitHub. The project turns it into the tables of dungeons, zones and recipes that give the points of clears, whole zones and rare recipes; nothing is taken from websites. It holds no character, guild or realm names. The areas listed are only those your character has explored. The [M2 checklist](https://github.com/Finland6738/azeroth-prestige/blob/main/docs/checklists/M2.md#the-content-export-once) says how to paste it.
+The zones take a minute or more; the game stays smooth, and the chat shows the progress every 10 seconds. Its text starts with `AZP-CONTENT` and ends with `END`: copy it with **Ctrl+C** and paste it whole, unchanged, into an issue on GitHub. The project turns it into the tables of dungeons, zones and recipes that give the points of clears, whole zones and rare recipes; nothing is taken from websites. It holds no character, guild or realm names.
+
+Each part comes from the right character:
+
+- `encounters`: from any character, because it is the same for all.
+- `zones`: from the character that has explored the most, because it lists only the areas that character has explored and the flight paths it knows. The chat says when a character has explored too little.
+- `recipes`: from each character with professions, once for each profession, with its window open.
+
+Put all the blocks in the same issue: they are merged. The [M2 checklist](https://github.com/Finland6738/azeroth-prestige/blob/main/docs/checklists/M2.md#the-content-export-once) says how to paste it.
 
 ## Language
 

@@ -2,7 +2,9 @@
 -- the export of the mock client, passed through tools/gen_content.py (Tests/run_tests.py runs it), gives tables that
 -- the trackers read and that award a clear, a full clear, a whole zone and a rare recipe; both commands exist only in
 -- development builds and answer in English and Italian; the code is gone once the packager comments out the debug
--- block. Every id, name and value here is made up (never game data). New in Azeroth Prestige.
+-- block; the export skips the zones the character has not explored, says how far it got, can be cancelled and writes a
+-- hash above the client's 32-bit %d (the fixes after the first run in game). Every id, name and value here is made up
+-- (never game data). New in Azeroth Prestige.
 local DUNGEON, RAID, ZONE, OTHER_ZONE, CONTINENT, WORLD = 9001, 9002, 9411, 9412, 9414, 9400
 local BOSSES = { 90011, 90012, 90013 }
 local A1, A2, A3 = 90362, 90363, 90370
@@ -185,10 +187,122 @@ describe("the export of the mock client", function()
 
 	it("refuses what it does not know", function()
 		for _, line in ipairs({ "/azp export", "/azp export zones", "/azp export content quests",
-			"/azp export content zones more" }) do
-			contains(run(line), "Usage: /azp export content [encounters, zones or recipes]", line)
+			"/azp export content zones more", "/azp export cancel now" }) do
+			contains(run(line), "Usage: /azp export content [encounters, zones or recipes], or /azp export cancel", line)
 		end
 		falsy(NS.Export.Running())
+	end)
+end)
+
+---------------------------------------------------------------------------------------------------------------------
+describe("the speed, the progress and the cancel of the export", function()
+	before_boot(world)
+
+	-- Counts the calls of GetExploredAreaIDsAtPosition per map.
+	local function countCalls()
+		local calls, plain = {}, C_MapExplorationInfo.GetExploredAreaIDsAtPosition
+		C_MapExplorationInfo.GetExploredAreaIDsAtPosition = function(mapID, point)
+			calls[mapID] = (calls[mapID] or 0) + 1
+			return plain(mapID, point)
+		end
+		return calls
+	end
+
+	it("scans only the zones the character has explored, and reads each point of the grid once", function()
+		content()
+		local UNSEEN, SMALL, A4 = 9413, 9415, 90371
+		Mock.maps[UNSEEN] = { name = "Made-up Waste", type = 3, parent = CONTINENT }
+		Mock.maps[SMALL] = { name = "Made-up Nook", type = 3, parent = CONTINENT }
+		-- SMALL: one area between the points of the probe, found because the world map shows it explored (overlay)
+		Mock.map.explored[SMALL], Mock.map.overlays[SMALL] = { A4 }, { 1001 }
+		Mock.map.rects[SMALL] = { { a = A4, x1 = 0, y1 = 0, x2 = 0.02, y2 = 0.02 } }
+		local calls = countCalls()
+		local text = export("zones")
+		eq(calls[ZONE], 1600, "the probe's 100 points are kept for the full scan")
+		eq(calls[OTHER_ZONE], 1600)
+		eq(calls[UNSEEN], 100, "only the probe on a zone with nothing explored")
+		eq(calls[SMALL], 1600, "an explored overlay asks for the full scan, without the probe")
+		contains(text, "\nZ 9413 c=9414 # Made-up Waste\n", "the zone is still listed")
+		falsy(text:find(" z=9413 ", 1, true))
+		contains(text, "\nA 90371 z=9415 x=0.0125 y=0.0125 n=1\n")
+		contains(text, "\nA 90362 z=9411 x=0.2625 y=0.5125 n=800 # West Field\n", "the same points as before")
+		contains(text, "\nN zones 4\nN areas 4\n")
+	end)
+
+	it("says how far it got, what it found, and which character to export from", function()
+		content()
+		NS.Export.PROGRESS_MS = 0
+		Mock.maps[9413] = { name = "Made-up Waste", type = 3, parent = CONTINENT }
+		local said = run("/azp export content")
+		contains(said, "Reading the content from the game: the zones take a minute or more, and the progress shows "
+			.. "here. /azp export cancel stops it.")
+		Mock.Advance(10)
+		said = output()
+		contains(said, "Export: reading encounters...")
+		contains(said, "Export: checking 3 zones...")
+		contains(said, "Export: zones 1/3 checked, 1 with areas you explored.")
+		contains(said, "Export: zones 3/3 checked, 2 with areas you explored.")
+		contains(said, "Export: reading recipes...")
+		contains(said, "Content export ready: ")
+		contains(said, "Zones: 3 checked, 2 with areas you explored, 3 areas.")
+		contains(said, "This character has explored little, so the zones part holds few areas: export zones again "
+			.. "from the character that has explored the most, and put every block in the same issue.")
+		contains(said, "Recipes: 3 from the open profession window. Do the same for every profession of every "
+			.. "character, and put every block in the same issue.")
+	end)
+
+	it("gives a progress line at most every PROGRESS_MS, and says nothing of zones for encounters alone", function()
+		content()
+		local text = export("encounters")
+		local said = output()
+		contains(said, "Export: reading encounters...")
+		falsy(said:find("Export: zones", 1, true), "the zones are not read")
+		falsy(said:find("Zones: ", 1, true))
+		falsy(said:find("explored little", 1, true))
+		contains(text, "\npart encounters\n")
+		content()
+		run("/azp export content zones")
+		Mock.Advance(10)
+		falsy(output():find("Export: zones 1/2", 1, true), "within 10 seconds: no line between the start and the end")
+	end)
+
+	it("stops on /azp export cancel, and a new export can start", function()
+		content()
+		NS.Export.SLICE_ITEMS = 50
+		run("/azp export content")
+		truthy(NS.Export.Running())
+		Mock.Advance(0.3)
+		truthy(NS.Export.Running(), "50 steps per frame: still running")
+		contains(run("/azp export cancel"), "Export cancelled.")
+		falsy(NS.Export.Running())
+		Mock.Advance(30)
+		falsy(output():find("Content export ready", 1, true), "the cancelled export never ends")
+		eq(NS.Diagnostics.Box(), nil, "no window opens")
+		contains(run("/azp export cancel"), "No export is running.")
+		NS.Export.SLICE_ITEMS = 5000
+		local text = export("encounters")
+		contains(text, "AZP-CONTENT 1")
+	end)
+
+	it("gives the frame back after SLICE_MS of work", function()
+		content()
+		local ms = 0
+		NS.Compat.Time.Precise = function() ms = ms + 1; return ms end   -- every reading of the clock: 1 ms later
+		run("/azp export content encounters")
+		local frames = 0
+		while NS.Export.Running() and frames < 2000 do
+			Mock.Advance(0.1)
+			frames = frames + 1
+		end
+		falsy(NS.Export.Running())
+		truthy(frames > 100, "about 8 steps per frame: " .. frames .. " frames")
+	end)
+
+	it("writes a hash above 2^31 without the integer overflow of the client's %d", function()
+		content()
+		NS.Hash.Fast = function() return 4294967290 end
+		local text = export("encounters")
+		truthy(text:find("\nEND %d+ 4294967290$"), text:sub(-40))
 	end)
 end)
 
@@ -315,9 +429,24 @@ describe("in Italian", function()
 		local text = run("/azp where")
 		contains(text, "Mappa 9411 (Made-up Vale).")
 		contains(text, "Posizione: x = 0.4512, y = 0.3301.")
-		contains(run("/azp export"), "Uso: /azp export content [encounters, zones o recipes]")
+		contains(run("/azp export"), "Uso: /azp export content [encounters, zones o recipes], oppure /azp export cancel")
+		NS.Export.PROGRESS_MS = 0
+		contains(run("/azp export content"), "Lettura dei contenuti dal gioco: le zone richiedono un minuto o più, e "
+			.. "l'avanzamento compare qui. /azp export cancel lo ferma.")
+		contains(run("/azp export content"), "Un export è già in corso: aspetta che finisca, o fermalo con /azp export cancel.")
+		contains(run("/azp export cancel"), "Export annullato.")
+		contains(run("/azp export cancel"), "Nessun export in corso.")
 		export()
-		contains(output(), "Export dei contenuti pronto: ")
+		local said = output()
+		contains(said, "Export: lettura di encounters...")
+		contains(said, "Export: controllo di 2 zone...")
+		contains(said, "Export: zone 2/2 controllate, 2 con aree che hai esplorato.")
+		contains(said, "Export dei contenuti pronto: ")
+		contains(said, "Zone: 2 controllate, 2 con aree che hai esplorato, 3 aree.")
+		contains(said, "Questo personaggio ha esplorato poco, quindi la parte zones ha poche aree: rifai l'export di "
+			.. "zones con il personaggio che ha esplorato di più, e metti ogni blocco nello stesso issue.")
+		contains(said, "Ricette: 3 dalla finestra di professione aperta. Fai lo stesso per ogni professione di ogni "
+			.. "personaggio, e metti ogni blocco nello stesso issue.")
 		NS.Config.DEV = false
 		contains(run("/azp export content"), "Il comando 'export' esiste solo nelle build di sviluppo.")
 		contains(run("/azp where"), "Il comando 'where' esiste solo nelle build di sviluppo.")
@@ -337,6 +466,7 @@ describe("outside development builds", function()
 		falsy(help:find("/azp where", 1, true))
 		NS.Config.DEV = true
 		contains(run("/azp help"), "/azp export - content [encounters, zones or recipes]: what the game gives for the content tables")
+		contains(run("/azp help"), "; cancel: stops it")
 		contains(run("/azp help"), "/azp where - your map and position, for measuring a secret")
 	end)
 

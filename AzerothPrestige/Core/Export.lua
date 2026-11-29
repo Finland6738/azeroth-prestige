@@ -28,14 +28,20 @@
 --   END <lines> <hash>                                     the lines between the first and the last, Hash.Fast of them
 --
 -- The names are the client's own, in its language, only for the comments of the tables; they never hold a character
--- name. The work runs as a coroutine in slices (SLICE_ITEMS steps or SLICE_MS ms per frame), like Trackers/Backfill.lua.
+-- name. The work runs as a coroutine in slices (SLICE_MS ms per frame, at most SLICE_ITEMS steps), like
+-- Trackers/Backfill.lua, and says how far it got every PROGRESS_MS; Export.Cancel stops it.
+--
+-- The zones part checks every zone of the map tree, about a thousand. A 40 x 40 grid on each was minutes of work, so a
+-- zone gets the whole grid only when the character has explored something there: an explored overlay of the world
+-- map, or a hit among the PROBE x PROBE points of the grid read first (they are points of the grid, kept for the full
+-- scan). A zone without either keeps its Z line and gives no A lines, which is what the full grid gave too.
 --@debug@
 local ADDON, ns = ...
 local Export = {}
 ns.Export, ns.modules = Export, ns.modules or {}
 ns.modules.Export = Export
 
-local type, ipairs, pairs, tostring = type, ipairs, pairs, tostring
+local type, ipairs, pairs, next, tostring = type, ipairs, pairs, next, tostring
 local mathFloor, huge = math.floor, math.huge
 local concat, tsort = table.concat, table.sort
 local co = coroutine
@@ -43,13 +49,17 @@ local co = coroutine
 Export.FORMAT = 1
 Export.PARTS = { "encounters", "zones", "recipes" }
 Export.GRID = 40            -- points per side of the scan of a zone: 1 600 points
+Export.PROBE_STEP = 4       -- the probe reads every 4th point of the grid per side: 100 points
 Export.MAX_LFG = 3000       -- the LFG ids tried
 Export.MAX_DEPTH = 20       -- steps up the map tree
-Export.SLICE_MS = 8
-Export.SLICE_ITEMS = 200
+Export.SLICE_MS = 8         -- per frame: the game stays smooth
+Export.SLICE_ITEMS = 5000
+Export.PROGRESS_MS = 10000  -- a progress line every 10 seconds
+Export.FEW_ZONES = 20       -- fewer zones with explored areas than this: the character has explored little
 Export.TAG = "export"
 
-local running, slice, finish   -- the coroutine, its slice, the callback
+local running, slice, finish, report   -- the coroutine, its slice, the callbacks
+local lastReport
 
 local function clock() return ns.Compat.Time.Precise() end
 
@@ -74,6 +84,16 @@ local function add(out, text, name)
 end
 
 local function coord(v) return ("%.4f"):format(v) end
+
+-- Tells the caller how far the export got: report(part, done, total, found); at most once per PROGRESS_MS unless
+-- forced (the start of a part).
+local function progress(part, done, total, found, force)
+	if not report then return end
+	local now = clock()
+	if not force and lastReport and now - lastReport < Export.PROGRESS_MS then return end
+	lastReport = now
+	report(part, done, total, found)
+end
 
 local function sortedKeys(t)
 	local keys = {}
@@ -139,20 +159,48 @@ local function root(M)
 	return node
 end
 
--- The areas explored on a zone: { [areaID] = { n, x, y } }, the point of the grid closest to the middle of its hits.
+-- The explored areas at a point of the grid of a zone, read once (the probe and the full scan share them).
+local function at(M, mapID, seen, gx, gy)
+	local key = gx * 1024 + gy
+	local set = seen[key]
+	if set == nil then
+		local G = Export.GRID
+		set = M.ExploredAreas(mapID, (gx - 0.5) / G, (gy - 0.5) / G) or false
+		seen[key] = set
+		tick()
+	end
+	return set or nil
+end
+
+-- true when the character has explored something on the zone: an explored overlay, or a hit of the probe.
+local function explored(M, mapID, seen)
+	local overlays = M.ExploredOverlays(mapID)
+	if overlays and next(overlays) then return true end
+	local G, S = Export.GRID, Export.PROBE_STEP
+	local first = mathFloor(S / 2)
+	for gx = first, G, S do
+		for gy = first, G, S do
+			if next(at(M, mapID, seen, gx, gy) or {}) then return true end
+		end
+	end
+	return false
+end
+
+-- The areas explored on a zone: { [areaID] = { n, x, y } }, the point of the grid closest to the middle of its hits;
+-- empty without a scan (nothing explored there).
 local function scan(M, mapID)
+	local seen = {}
+	if not explored(M, mapID, seen) then return {}, false end
 	local hits, G = {}, Export.GRID
 	for gx = 1, G do
 		for gy = 1, G do
 			local x, y = (gx - 0.5) / G, (gy - 0.5) / G
-			local set = M.ExploredAreas(mapID, x, y)
-			for areaID in pairs(set or {}) do
+			for areaID in pairs(at(M, mapID, seen, gx, gy) or {}) do
 				local h = hits[areaID] or { n = 0, sx = 0, sy = 0, points = {} }
 				hits[areaID] = h
 				h.n, h.sx, h.sy = h.n + 1, h.sx + x, h.sy + y
 				h.points[#h.points + 1] = { x, y }
 			end
-			tick()
 		end
 	end
 	local out = {}
@@ -165,7 +213,7 @@ local function scan(M, mapID)
 		end
 		out[areaID] = { n = h.n, x = best[1], y = best[2] }
 	end
-	return out
+	return out, true
 end
 
 local function zones(out, stats)
@@ -191,7 +239,8 @@ local function zones(out, stats)
 		return nil
 	end
 	tsort(list, function(a, b) return a.mapID < b.mapID end)
-	local continents, nZones, nAreas = {}, 0, 0
+	local continents, nZones, nAreas, nExplored = {}, 0, 0, 0
+	progress("zones", 0, #list, 0, true)
 	for _, zone in ipairs(list) do
 		nZones = nZones + 1
 		local c = continentOf(zone)
@@ -201,12 +250,15 @@ local function zones(out, stats)
 		if w and h then text = text .. (" w=%d h=%d"):format(mathFloor(w + 0.5), mathFloor(h + 0.5)) end
 		add(out, text, zone.name)
 		local areas = scan(M, zone.mapID)
+		if next(areas) then nExplored = nExplored + 1 end
 		for _, areaID in ipairs(sortedKeys(areas)) do
 			local a = areas[areaID]
 			nAreas = nAreas + 1
 			add(out, ("A %d z=%d x=%s y=%s n=%d"):format(areaID, zone.mapID, coord(a.x), coord(a.y), a.n),
 				M.AreaName(areaID))
 		end
+		progress("zones", nZones, #list, nExplored)
+		tick()
 	end
 	local nTaxi = 0
 	for _, c in ipairs(sortedKeys(continents)) do
@@ -220,6 +272,7 @@ local function zones(out, stats)
 	out[#out + 1] = "N zones " .. nZones
 	out[#out + 1] = "N areas " .. nAreas
 	out[#out + 1] = "N taxi " .. nTaxi
+	stats.zones, stats.explored, stats.areas = nZones, nExplored, nAreas
 end
 
 local function recipes(out, stats)
@@ -239,7 +292,7 @@ local function recipes(out, stats)
 			P.RecipeName(recipeID))
 		tick()
 	end
-	stats.recipes = n
+	stats.recipes, stats.professions = n, #list
 	out[#out + 1] = "N professions " .. #list
 	out[#out + 1] = "N recipes " .. n
 end
@@ -261,11 +314,15 @@ function Export.Build(parts)
 	}
 	local stats = { skipped = 0 }
 	for _, part in ipairs(parts) do body[#body + 1] = "part " .. part end
-	for _, part in ipairs(parts) do BUILD[part](body, stats) end
+	for _, part in ipairs(parts) do
+		if part ~= "zones" then progress(part, 0, 0, 0, true) end
+		BUILD[part](body, stats)
+	end
 	body[#body + 1] = "N skipped " .. stats.skipped
 	local text = concat(body, "\n")
 	stats.lines = #body
-	return ("AZP-CONTENT %d\n%s\nEND %d %d"):format(Export.FORMAT, text, #body, ns.Hash.Fast(text)), stats
+	-- tostring, not %d: the client's %d stops at 2^31 and the hash goes up to 2^32 ("integer overflow", in game)
+	return ("AZP-CONTENT %d\n%s\nEND %d %s"):format(Export.FORMAT, text, #body, tostring(ns.Hash.Fast(text))), stats
 end
 
 -- The parts of a name ("encounters", ...), or all of them for nil; nil for an unknown name.
@@ -289,23 +346,31 @@ local function step()
 	local ok, text, stats = co.resume(running)
 	slice = nil
 	if not ok then
-		running = nil
+		running, report = nil, nil
 		return finish(nil, ns.Diagnostics.CleanError(text))
 	end
 	if co.status(running) == "dead" then
-		running = nil
+		running, report = nil, nil
 		return finish(text, stats)
 	end
 	ns.Scheduler.After(0, step, Export.TAG)
 end
 
--- Starts the export of the parts; done(text, stats) at the end, or done(nil, reason) when it failed. false, "BUSY"
--- while another export runs.
-function Export.Start(parts, done)
+-- Starts the export of the parts; done(text, stats) at the end, or done(nil, reason) when it failed; onProgress(part,
+-- done, total, found) (optional) when a part starts and every PROGRESS_MS. false, "BUSY" while another export runs.
+function Export.Start(parts, done, onProgress)
 	if running then return false, "BUSY" end
-	finish = done
+	finish, report, lastReport = done, onProgress, nil
 	running = co.create(function() return Export.Build(parts) end)
 	step()
+	return true
+end
+
+-- Stops the running export: neither callback runs. false when none runs.
+function Export.Cancel()
+	if not running then return false end
+	ns.Scheduler.CancelTag(Export.TAG)
+	running, finish, report = nil, nil, nil
 	return true
 end
 

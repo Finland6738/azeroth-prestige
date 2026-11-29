@@ -54,9 +54,18 @@ Gli eventi finti contano nei tuoi punti, così le schermate si possono provare, 
 |---|---|
 | `/azp export content` | Legge dal gioco i dungeon e i raid con i loro boss e livelli, le zone con le loro aree, i percorsi di volo che conosci e le tue professioni, e scrive tutto come testo in una finestra come quella di `/azp debug` |
 | `/azp export content <parte>` | Solo una parte: `encounters`, `zones` o `recipes` (le ricette della finestra di professione che hai aperta) |
+| `/azp export cancel` | Ferma un export in corso |
 | `/azp where` | La tua mappa, la tua posizione su di essa, le aree esplorate lì e una riga pronta per la tabella dei segreti |
 
-L'export richiede qualche secondo e il gioco può avere un breve scatto. Il testo comincia con `AZP-CONTENT` e finisce con `END`: copialo con **Ctrl+C** e incollalo intero, senza cambiarlo, in un issue su GitHub. Il progetto lo trasforma nelle tabelle di dungeon, zone e ricette che danno i punti dei clear, delle zone intere e delle ricette rare; nulla viene preso da siti web. Non contiene nomi di personaggi, gilde o realm. Le aree elencate sono solo quelle che il tuo personaggio ha esplorato. La [checklist M2](https://github.com/Finland6738/azeroth-prestige/blob/main/docs/checklists/M2.md#the-content-export-once) (in inglese) spiega come incollarlo.
+Le zone richiedono un minuto o più; il gioco resta fluido e la chat mostra l'avanzamento ogni 10 secondi. Il testo comincia con `AZP-CONTENT` e finisce con `END`: copialo con **Ctrl+C** e incollalo intero, senza cambiarlo, in un issue su GitHub. Il progetto lo trasforma nelle tabelle di dungeon, zone e ricette che danno i punti dei clear, delle zone intere e delle ricette rare; nulla viene preso da siti web. Non contiene nomi di personaggi, gilde o realm.
+
+Ogni parte va fatta con il personaggio giusto:
+
+- `encounters`: con qualsiasi personaggio, perché è uguale per tutti.
+- `zones`: con il personaggio che ha esplorato di più, perché elenca solo le aree che quel personaggio ha esplorato e i percorsi di volo che conosce. La chat avvisa quando un personaggio ha esplorato troppo poco.
+- `recipes`: con ogni personaggio che ha professioni, una volta per professione, con la sua finestra aperta.
+
+Metti tutti i blocchi nello stesso issue: vengono uniti. La [checklist M2](https://github.com/Finland6738/azeroth-prestige/blob/main/docs/checklists/M2.md#the-content-export-once) (in inglese) spiega come incollarlo.
 
 ## Lingua
 
