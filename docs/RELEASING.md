@@ -2,7 +2,7 @@
 
 > Adapted from Azeroth Accord (docs/RELEASING.md), same owner, GPL-3.0 ([ADR 0013](adr/0013-reuse-azeroth-accord-and-unspoken-foundations.md)).
 
-How a version of Azeroth Prestige is built and published. The workflow is [release.yml](../.github/workflows/release.yml); the decisions are in [ADR 0006](adr/0006-embedded-ace3-savedvariables-and-schema-versions.md) and [ADR 0015](adr/0015-one-version-per-milestone.md). **Nothing has been released yet.**
+How a version of Azeroth Prestige is built and published. The workflow is [release.yml](../.github/workflows/release.yml); the decisions are in [ADR 0006](adr/0006-embedded-ace3-savedvariables-and-schema-versions.md) and [ADR 0015](adr/0015-one-version-per-milestone.md). The first version is `v0.1.0`.
 
 ## The versions
 

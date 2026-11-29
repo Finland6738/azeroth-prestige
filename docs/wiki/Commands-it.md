@@ -2,7 +2,7 @@
 
 *English: [[Commands|Commands]]*
 
-> **Stato: in sviluppo.** Non è ancora uscita nessuna versione. Questa pagina elenca ciò che il codice fa oggi; non è ancora stato provato nel gioco vero.
+> **Stato: `v0.1.0`, una prima versione di prova: solo comandi, ancora nessuna finestra.** Questa pagina elenca ciò che l'addon fa oggi; non è ancora stato provato nel gioco vero.
 
 I comandi si scrivono in chat. `/azp` e `/prestige` sono lo stesso comando: usa quello che preferisci.
 

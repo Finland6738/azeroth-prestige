@@ -2,7 +2,7 @@
 
 *Italiano: [[Comandi|Commands-it]]*
 
-> **Status: in development.** No version has been released yet. This page lists what the code does today; it has not yet been tried in the real game.
+> **Status: `v0.1.0`, a first test version: commands only, no window yet.** This page lists what the addon does today; it has not yet been tried in the real game.
 
 Type the commands in the chat. `/azp` and `/prestige` are the same command: use the one you prefer.
 

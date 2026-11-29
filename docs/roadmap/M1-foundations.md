@@ -178,8 +178,9 @@
 - Depends on: M1.11
 - Scope: switches of later milestones off; `python -I -X utf8 tools/release_notes.py --promote 0.1.0`; status in both READMEs and the wiki *Home*; Release workflow dry run (Actions → Release → Run workflow) and its zip inspected. After the merge, the coordinator tags `v0.1.0` (annotated, noreply), pushes it, and checks the GitHub Release and the zip.
 - Done when:
-  - [ ] The dry run is green and the zip holds only the addon, its libraries and the licence files.
-  - [ ] The changelog section `0.1.0` exists.
+  - [x] The dry run is green and the zip holds only the addon, its libraries and the licence files.
+  - [x] The changelog section `0.1.0` exists.
+  - *Done:* every switch is off; [dry run](https://github.com/Finland6738/azeroth-prestige/actions/runs/46206808276) green on the step branch (commit `8ef7de3`, nothing published): 104 files in one `AzerothPrestige/` folder (the addon, the three pinned libraries with the files their authors ship, the three licence files) and the `CHANGELOG.md` the packager writes from the git history, which `tools/check_package.py` allows. Status updated in both READMEs and the wiki (*Home*, *Installation*, *Commands*). The tag `v0.1.0` is the coordinator's, after the merge; installing and loading the zip is step 26 of the M1 checklist, not run.
 - Tests: the whole suite.
 - Docs: CHANGELOG, READMEs, wiki *Home*.
 - Real client: the zip installs and loads (in the checklist).

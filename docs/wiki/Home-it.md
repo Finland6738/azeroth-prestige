@@ -6,7 +6,7 @@
 
 **Rank di prestigio, badge e classifiche per World of Warcraft: Forever.** Azeroth Prestige premia ciò che completi nel gioco con i **Prestige Points** in otto categorie, e mostra il tuo rank come badge agli altri giocatori che usano l'addon.
 
-> **Stato: in progettazione.** L'addon non è ancora disponibile. Questo manuale cresce con ogni milestone: ogni pagina arriva insieme alla funzione che descrive. Il piano è nella [roadmap](https://github.com/Finland6738/azeroth-prestige/blob/main/ROADMAP.md) (in inglese).
+> **Stato: `v0.1.0`, una prima versione di prova: solo comandi, ancora nessuna finestra.** Per ora nulla di ciò che fai nel gioco dà punti, e non è ancora stata provata nel gioco vero. Questo manuale cresce con ogni milestone: ogni pagina arriva insieme alla funzione che descrive. Il piano è nella [roadmap](https://github.com/Finland6738/azeroth-prestige/blob/main/ROADMAP.md) (in inglese).
 
 ## Cosa farà
 
@@ -25,7 +25,7 @@
 
 ## Lingue
 
-L'addon parlerà **inglese** (di default) e **italiano**, e altre lingue si potranno aggiungere in seguito. Questo manuale è in entrambe: ogni pagina ha la sua gemella italiana.
+L'addon parla **inglese** (di default) e **italiano**, e altre lingue si potranno aggiungere in seguito. Questo manuale è in entrambe: ogni pagina ha la sua gemella italiana.
 
 ## Altro
 
