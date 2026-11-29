@@ -9,6 +9,9 @@
 -- the content changes.
 --
 --   list = { { id, m = uiMapID, x, y = normalised point, r = radius in yards (5-50), v = PP (100-500), src }, ... }
+--
+-- SAMPLE entry, MADE UP, to show the format only (a comment, so it is never loaded):
+--   { id = "s01", m = 9411, x = 0.4512, y = 0.3301, r = 15, v = 250, src = "obs" },
 local _, ns = ...
 local Secrets = { version = 1, list = {} }
 ns.Secrets, ns.modules = Secrets, ns.modules or {}

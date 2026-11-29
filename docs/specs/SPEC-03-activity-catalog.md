@@ -313,6 +313,15 @@ Non serve un gruppo: un boss ucciso da soli conta. Il livello del boss rispetto 
 - Un'area, una zona o un continente che non sono in `Data/Zones.lua` danno `PAT_AREA`, ma non contano per `PAT_ZONE_FULL` e `PAT_CONTINENT`.
 - **Polling dei segreti** ([SPEC-01 §17](SPEC-01-platform-architecture.md)): un controllo largo a ogni cambio di zona o sub-zona (`ZONE_CHANGED`, `ZONE_CHANGED_INDOORS`, `ZONE_CHANGED_NEW_AREA`, `PLAYER_ENTERING_WORLD`) e ogni 10 s, solo fuori dalle istanze e solo su una mappa con segreti non consumati, trova il più vicino; entro 500 yard parte il controllo a 1 Hz (tag `pathfinder.secret`), che si ferma oltre 500 yard, in un'istanza, con lo switch spento o quando la mappa non ha più segreti. Con `Data/Secrets.lua` vuoto non c'è nessun timer.
 
+**Come il codice legge questa sezione** (M2.5, `Trackers/Pathfinder.lua`):
+
+- **Messaggio di scoperta** (`UI_INFO_MESSAGE`): la mappa, la posizione e `t` sono quelli del messaggio; se non c'è ancora un'area nuova, lo stesso punto si rilegge dopo 1 s e 2 s (`Pathfinder.AREA_RETRIES`). L'altro segnale, `MAP_EXPLORATION_UPDATED`, legge una sola volta e **vale solo se quella mappa ha già una linea di base** nella sessione: senza, un'area esplorata da tempo non si distinguerebbe da una nuova.
+- **Linea di base delle aree**: l'unione, per mappa, di tutto ciò che si è letto nella sessione. A ogni cambio di zona o sub-zona il punto di quel momento entra nella base **5 s dopo** (`Pathfinder.BASELINE_DELAY`), così una scoperta dello stesso istante viene segnalata prima; un altro cambio entro quei 5 s sostituisce la lettura in attesa.
+- **Zone e continenti** si controllano quando si registra una loro area. Un'area annullata dal boost è comunque consumata e conta per la zona; zona e continente hanno il verdetto del momento in cui si completano. Chi completa le zone in un altro modo (il backfill) usa `Pathfinder.ZoneComplete` e `ContinentComplete`.
+- **Nodi di volo**: noto = stato 0 (corrente) o 1 (raggiungibile); una lettura senza nessun nodo noto non fissa la linea di base. Il messaggio `ERR_NEWTAXIPATH` vale anche se arriva dopo l'apertura della mappa, e per un solo nodo; il `t` di quell'evento è quello del messaggio. Su una mappa con linea di base, un nodo imparato senza aprirla si registra alla visita successiva, con il verdetto di quel momento.
+- **Segreti**: mentre il controllo a 1 Hz gira, quello ogni 10 s non legge la posizione. Se il client non dice se il giocatore è in un'istanza, non si controlla; senza la dimensione della mappa (né dal client né da `Data/Zones.lua`) conta `NO_DATA` e non parte il controllo a 1 Hz. Un segreto senza `v`, coordinate o con un id non valido è ignorato.
+- **Riserve non ancora nel codice** (le texture esplorate, `C_TaxiMap.GetTaxiNodesForMap`): la prima aspetta M0.9, la seconda è del backfill (M2.7). `PAT_LEGACY` non ha codice.
+
 #### 7.12.5 Artisan
 
 **Sorgenti** (🔍 V10, salvo dove indicato).

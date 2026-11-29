@@ -766,6 +766,11 @@ Adventurer.Level(questID, traits) -> l | nil -- Data/Quests, poi il client; nil 
 Pathfinder.SECRET_RANGE = 500   Pathfinder.SECRET_HZ = 1   Pathfinder.COARSE_EVERY = 10   -- §17
 Pathfinder.Distance(x1, y1, x2, y2, w, h) -> yard   -- puro: coordinate normalizzate della stessa mappa
 Pathfinder.NEW_TAXI_WINDOW = 5               -- secondi tra ERR_NEWTAXIPATH e la lettura dei nodi
+Pathfinder.AREA_RETRIES = { 1, 1 }   .BASELINE_DELAY = 5   -- riletture di una scoperta; attesa della linea di base
+Pathfinder.CURRENT_STATE = 0   .KNOWN_STATES = { [0], [1] }   -- Enum.FlightPathState (🔍 I13)
+Pathfinder.ZoneComplete(uiMapID) -> bool     -- tutte le aree di Data/Zones consumate da PAT_AREA
+Pathfinder.ContinentComplete(uiMapID) -> bool   -- tutte le sue zone consumate da PAT_ZONE_FULL
+Pathfinder.tracker                           -- il tracker "pathfinder"; timer: pathfinder.coarse, .secret (1 Hz), .area, .baseline
 
 Artisan.Occurrence(castGUID, ms) -> string   -- Hash.Short(castGUID, 8), altrimenti i millisecondi di GetTime
 

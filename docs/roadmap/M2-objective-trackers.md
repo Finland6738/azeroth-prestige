@@ -78,7 +78,8 @@
 - Spec: SPEC-03 §7.3, SPEC-01 §17 (polling budget)
 - Scope: `Trackers/Pathfinder.lua` behind `pathfinder`: `PAT_AREA`, `PAT_ZONE_FULL`, `PAT_FLIGHT`, `PAT_SECRET` (1 Hz polling only outside instances and near a secret), `PAT_LEGACY`, `PAT_CONTINENT`; `Data/Secrets.lua` with a first curated set.
 - Done when:
-  - [ ] Every rule is one-time; crossing a border back and forth gives nothing; polling stops in instances.
+  - [x] Every rule is one-time; crossing a border back and forth gives nothing; polling stops in instances.
+  - *Done:* `Trackers/Pathfinder.lua` behind `pathfinder` (still off): areas after the discovery message, zones and continents from `Data/Zones.lua`, flight paths against a saved baseline per flight map, secrets with the polling of §17. `Tests/test_pathfinder.lua` passes the one-time rules, the border crossed back and forth, the polling that stops in instances, never starts with an empty list and reads the position at most once a second. The "first curated set" of the scope is **replaced by the proposal of Q28**: `Data/Secrets.lua` ships with its format and no real secret (the made-up sample data is in `Tests/fixtures/content_sample.lua`), so `PAT_SECRET` gives no points until the owner chooses and measures the places. `Data/Zones.lua` is empty too (Q29). `PAT_LEGACY` has no code: disabled until M0 finds a Legacy source (🔍 V7, R11, Q29). Only the primary sources are coded: the fallbacks (explored textures, nodes known from anywhere) wait for M0.9 and M2.7. No new strings.
 - Tests: `test_pathfinder.lua`.
 - Docs: wiki *Categories* (Pathfinder), CHANGELOG.
 - Real client: discoveries and flight paths (checklist).

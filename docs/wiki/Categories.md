@@ -58,6 +58,41 @@ If you miss a boss of the run (you joined late, or you were away), you can still
 
 The list of instances and bosses that ships with the addon is **still empty**: it will be filled from the game itself. Until then a boss counts only if the game tells the addon its level, and clears cannot be recognised.
 
+## Pathfinder: exploration
+
+**Not active yet.**
+
+Everything here counts **once** per character, so running back and forth over a border gives nothing.
+
+| What you do | Points | How often |
+|---|---|---|
+| Discover a new sub-zone | 25 | Once per area |
+| Explore a whole zone | 300 | Once per zone |
+| Learn a new flight path | 60 | Once per flight path |
+| Reach a hidden place chosen for the addon (a *secret*) | 100 to 500 | Once per secret |
+| Explore a whole continent (all its zones) | 2,000 | Once per continent |
+
+While you are boosted these give nothing, and the reward stays used.
+
+### Areas and zones
+
+An area counts at the moment the game tells you that you discovered it. Walking through an area you had already explored gives nothing. A whole zone is complete when every one of its areas has counted.
+
+### Flight paths
+
+The first time the addon sees the flight map of a continent, it takes note of the flight paths you already know: those give nothing now. After that, each new one counts when the addon sees it on that map. On that very first visit, the flight path you have just learned counts only if the map opens within 5 seconds of the game's message.
+
+### Secrets
+
+A secret counts when you stand within a few yards of it: on foot, alive and outside dungeons and raids. Flying over it on a flight path does not count. The addon reads your position once a second only while a secret you have not found is within 500 yards; farther away it looks every 10 seconds on a map that has secrets, and otherwise not at all.
+
+### Not yet possible
+
+- The list of **secrets** that ships with the addon is **empty** until the places are chosen and measured in the game: no secret gives points yet.
+- The list of **zones and their areas** is **still empty**: it will be filled from the game itself. Until then single areas count, but no whole zone or continent can be recognised.
+- **Legacy** rewards are not counted: the addon does not know yet how to read them from the game.
+- What you explored, and the flight paths you knew, before installing the addon will be imported once by a later version.
+
 ## Adventurer: quests and reputation
 
 **Not active yet.**
@@ -99,4 +134,4 @@ The addon takes note of your standings the first time it sees each faction, and 
 
 ## Other categories
 
-Vanguard, Pathfinder, Diplomat, Artisan, Merchant and Steward are added here as they are written.
+Vanguard, Diplomat, Artisan, Merchant and Steward are added here as they are written.

@@ -58,6 +58,41 @@ Se manchi un boss della run (sei entrato tardi, o eri assente), puoi comunque ot
 
 L'elenco delle istanze e dei boss incluso nell'addon è **ancora vuoto**: sarà riempito a partire dal gioco stesso. Fino ad allora un boss conta solo se il gioco comunica all'addon il suo livello, e i clear non si possono riconoscere.
 
+## Pathfinder: esplorazione
+
+**Non ancora attiva.**
+
+Qui tutto conta **una sola volta** per personaggio: correre avanti e indietro su un confine non dà nulla.
+
+| Cosa fai | Punti | Quante volte |
+|---|---|---|
+| Scopri una nuova sotto-zona | 25 | Una volta per area |
+| Esplori un'intera zona | 300 | Una volta per zona |
+| Impari un nuovo flight path | 60 | Una volta per flight path |
+| Raggiungi un luogo nascosto scelto per l'addon (un *segreto*) | Da 100 a 500 | Una volta per segreto |
+| Esplori un intero continente (tutte le sue zone) | 2.000 | Una volta per continente |
+
+Mentre sei boostato queste cose non danno nulla, e la ricompensa resta consumata.
+
+### Aree e zone
+
+Un'area conta nel momento in cui il gioco ti dice che l'hai scoperta. Passare in un'area che avevi già esplorato non dà nulla. Un'intera zona è completa quando tutte le sue aree sono state contate.
+
+### Flight path
+
+La prima volta che l'addon vede la mappa dei voli di un continente, prende nota dei flight path che conosci già: quelli ora non danno nulla. Da allora in poi ogni nuovo flight path conta quando l'addon lo vede su quella mappa. In quella primissima visita, il flight path appena imparato conta solo se la mappa si apre entro 5 secondi dal messaggio del gioco.
+
+### Segreti
+
+Un segreto conta quando sei a poche iarde da esso: a piedi, vivo e fuori da dungeon e raid. Sorvolarlo su un flight path non conta. L'addon legge la tua posizione una volta al secondo solo mentre un segreto non ancora trovato è entro 500 iarde; più lontano controlla ogni 10 secondi su una mappa che ha segreti, altrimenti mai.
+
+### Non ancora possibile
+
+- L'elenco dei **segreti** incluso nell'addon è **vuoto** finché i luoghi non vengono scelti e misurati in gioco: nessun segreto dà ancora punti.
+- L'elenco delle **zone e delle loro aree** è **ancora vuoto**: sarà compilato a partire dal gioco stesso. Fino ad allora contano le singole aree, ma nessuna zona intera e nessun continente si possono riconoscere.
+- Le ricompense **Legacy** non si contano: l'addon non sa ancora come leggerle dal gioco.
+- Ciò che avevi esplorato, e i flight path che conoscevi, prima di installare l'addon saranno importati una sola volta da una versione successiva.
+
 ## Adventurer: quest e reputazione
 
 **Non ancora attiva.**
@@ -99,4 +134,4 @@ L'addon prende nota dei tuoi standing la prima volta che vede ogni fazione, e co
 
 ## Altre categorie
 
-Vanguard, Pathfinder, Diplomat, Artisan, Merchant e Steward si aggiungono qui man mano che vengono scritte.
+Vanguard, Diplomat, Artisan, Merchant e Steward si aggiungono qui man mano che vengono scritte.
