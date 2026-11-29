@@ -1,6 +1,11 @@
 -- Core/Restrictions.lua (M1.4, SPEC-01 §3.2, §9.7.7): combat, encounter, chat lockdown, restricted map and trial, each
 -- change published on the bus; SafeGet; work deferred to the end of combat.
 
+-- These tests count the timers of one module, so no tracker and no import of the first start runs beside it.
+before_boot(function(M)
+	M.features = { delver = false, adventurer = false, pathfinder = false, artisan = false, backfill = false }
+end)
+
 -- Records RESTRICTIONS_CHANGED as "key=value" strings.
 local function recorder()
 	local seen = {}

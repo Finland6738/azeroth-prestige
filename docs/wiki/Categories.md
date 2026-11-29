@@ -2,7 +2,7 @@
 
 *Italiano: [[Categorie|Categories-it]]*
 
-> **Status: not active yet.** In `v0.1.0` and in the current development version nothing you do in the game gives points: every category tracker is switched off until a later test version, and none has been tried in the real game. This page describes how each category will count, and grows as the trackers are written.
+> **Status: in development, not released yet.** Delver, Pathfinder, Adventurer and Artisan are active in the current development version (`main`), together with the [[import of your past|Getting-Started]]. The released `v0.1.0` counts none of them. What the addon reads from the game is **still an assumption**: it has not been tried in the real game, and it will be checked there before the next release. The other four categories are not counted yet.
 
 Points are **Prestige Points** (PP). Every category has its own total and its own rank. A fraction of a point is dropped.
 
@@ -13,8 +13,6 @@ Points are **Prestige Points** (PP). Every category has its own total and its ow
 - **No time rewards.** Only what you complete counts.
 
 ## Delver: dungeons and raids
-
-**Not active yet.**
 
 Only **boss fights** and **completing an instance** give points: ordinary enemies give nothing. A repeatable reward is given in full every time.
 
@@ -60,8 +58,6 @@ The list of instances and bosses that ships with the addon is **still empty**: i
 
 ## Pathfinder: exploration
 
-**Not active yet.**
-
 Everything here counts **once** per character, so running back and forth over a border gives nothing.
 
 | What you do | Points | How often |
@@ -76,11 +72,11 @@ While you are boosted these give nothing, and the reward stays used.
 
 ### Areas and zones
 
-An area counts at the moment the game tells you that you discovered it. Walking through an area you had already explored gives nothing. A whole zone is complete when every one of its areas has counted.
+An area counts at the moment the game tells you that you discovered it. Walking through an area you had already explored gives nothing (what you explored before is [[imported once|Getting-Started]]). A whole zone is complete when every one of its areas has counted.
 
 ### Flight paths
 
-The first time the addon sees the flight map of a continent, it takes note of the flight paths you already know: those give nothing now. After that, each new one counts when the addon sees it on that map. On that very first visit, the flight path you have just learned counts only if the map opens within 5 seconds of the game's message.
+The first time the addon sees the flight map of a continent, it takes note of the flight paths you already know: those are not new discoveries (they come in with the [[import of your past|Getting-Started]]). After that, each new one counts when the addon sees it on that map. On that very first visit, the flight path you have just learned counts only if the map opens within 5 seconds of the game's message.
 
 ### Secrets
 
@@ -91,11 +87,8 @@ A secret counts when you stand within a few yards of it: on foot, alive and outs
 - The list of **secrets** that ships with the addon is **empty** until the places are chosen and measured in the game: no secret gives points yet.
 - The list of **zones and their areas** is **still empty**: it will be filled from the game itself. Until then single areas count, but no whole zone or continent can be recognised.
 - **Legacy** rewards are not counted: the addon does not know yet how to read them from the game.
-- What you explored, and the flight paths you knew, before installing the addon will be imported once by a later version.
 
 ## Adventurer: quests and reputation
-
-**Not active yet.**
 
 Points come only when you **turn a quest in** and when you **reach a new standing** with a faction. Accepting or abandoning a quest gives nothing.
 
@@ -124,17 +117,14 @@ In the same way, a standing gives no points if you are boosted when you reach it
 
 ### Reputation
 
-The addon takes note of your standings the first time it sees each faction, and counts what you reach **after** that. A standing lost and regained does not count twice. The game hides the factions under a closed heading of the reputation list: what you reach with one of them is counted when it shows again, if the addon had already seen it.
+The addon takes note of your standings the first time it sees each faction, and counts what you reach **after** that; the standings you already had are [[imported once|Getting-Started]]. A standing lost and regained does not count twice. The game hides the factions under a closed heading of the reputation list: what you reach with one of them is counted when it shows again, if the addon had already seen it.
 
 ### Not yet possible
 
 - The list of **storylines** that ships with the addon is **empty** until it is chosen: no storyline gives points yet.
 - **Legacy** rewards are not counted: the addon does not know yet how to read them from the game.
-- Quests you completed before installing the addon, and the standings you already had, will be imported once by a later version.
 
 ## Artisan: professions
-
-**Not active yet.**
 
 This category is about **your own** progress in your professions: skill points, recipes you learn and things you craft. Everything counts once, except crafting a recipe again.
 
@@ -163,13 +153,13 @@ The day is the realm's calendar day. Skill points, recipes and first crafts have
 
 ### Skill points
 
-The addon takes note of your skill the first time it sees each profession, and counts what you gain **after** that. Temporary or racial bonuses do not count. Each point counts once: if you drop a profession and learn it again, the points you already had give nothing. A profession you learn later counts from its first point, if the addon sees it while it is still at 1.
+The addon takes note of your skill the first time it sees each profession, and counts what you gain **after** that; the points you already had are [[imported once|Getting-Started]]. Temporary or racial bonuses do not count. Each point counts once: if you drop a profession and learn it again, the points you already had give nothing. A profession you learn later counts from its first point, if the addon sees it while it is still at 1.
 
 Gathering, fishing and disenchanting give points only through the skill points.
 
 ### Recipes and crafts
 
-The first time you open the window of each profession, the addon takes note of the recipes you already know: those give nothing now. After that, a new recipe counts when you learn it, or the next time you open the window. Windows showing another player's recipes (a link, a guild member) are ignored.
+The first time you open the window of each profession, the addon takes note of the recipes you already know: those are not new recipes (they come in with the [[import of your past|Getting-Started]]). After that, a new recipe counts when you learn it, or the next time you open the window. Windows showing another player's recipes (a link, a guild member) are ignored.
 
 A craft counts only for a recipe the addon knows: one you learned while it was on, or one it saw in your profession window.
 
@@ -177,8 +167,7 @@ A craft counts only for a recipe the addon knows: one you learned while it was o
 
 - The list of recipes with the **skill they require** and the **rare** ones is **still empty**: it will be filled from the game itself. Until then every recipe counts as requiring no skill: 10 points, and none is treated as rare. A recipe counted this way is not counted again later.
 - Crafting **for other players** comes in a later version.
-- The skill and the recipes you had before installing the addon will be imported once by a later version.
 
 ## Other categories
 
-Vanguard, Diplomat, Merchant and Steward are added here as they are written.
+Vanguard, Diplomat, Merchant and Steward give no points yet; they are added here as they are written.

@@ -77,7 +77,7 @@ local function count(rule) return #events(rule) end
 
 local function on(level)
 	return function(M)
-		M.features = { delver = true }
+		M.features = { delver = true, backfill = false }
 		M.player.level = level or 55
 	end
 end
@@ -198,7 +198,7 @@ describe("acceptance cases (SPEC-10 §20)", function()
 		for _, me in ipairs({ { name = "Alfa", level = 55 }, { name = "Bravo", level = 58 },
 			{ name = "Charlie", level = 60 } }) do
 			T.boot(function(M)
-				M.features = { delver = true }
+				M.features = { delver = true, backfill = false }
 				M.player.name, M.player.level = me.name, me.level
 			end)
 			content()
@@ -920,7 +920,8 @@ end)
 ---------------------------------------------------------------------------------------------------------------------
 describe("the switch and the saved data", function()
 	it("with the switch off registers nothing, writes nothing and records nothing", function()
-		eq(NS.Features.delver, false)
+		T.boot(function(M) M.features = { delver = false, backfill = false } end)
+		falsy(NS.Features.delver)
 		notNil(NS.Delver.tracker)
 		deepEq(tracker().listening, {})
 		content()
@@ -961,7 +962,7 @@ describe("the switch and the saved data", function()
 
 	it("drops a damaged saved run or encounter without an error", function()
 		T.boot(function(M)
-			M.features = { delver = true }
+			M.features = { delver = true, backfill = false }
 			M.player.level = 55
 			M.SetSavedVariables{ AzerothPrestigeCharDB = { schema = 1,
 				trackers = { delver = { run = { i = "x" }, enc = { e = 90011 } } } } }

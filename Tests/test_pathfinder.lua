@@ -41,7 +41,7 @@ end
 
 local function on(level)
 	return function(M)
-		M.features = { pathfinder = true }
+		M.features = { pathfinder = true, backfill = false }
 		M.player.level = level or 30
 	end
 end
@@ -801,7 +801,8 @@ describe("the switch and the saved data", function()
 	end
 
 	it("with the switch off registers nothing, starts no timer, writes nothing and records nothing", function()
-		eq(NS.Features.pathfinder, false)
+		T.boot(function(M) M.features = { pathfinder = false, backfill = false } end)
+		falsy(NS.Features.pathfinder)
 		notNil(tracker())
 		deepEq(tracker().listening, {})
 		everything()

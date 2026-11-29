@@ -15,7 +15,7 @@ local MILESTONES = {
 
 -- The milestones that are complete: the last step of a milestone adds it here when it turns its switches on
 -- (docs/RELEASING.md checks that every other switch is off).
-local COMPLETE = {}
+local COMPLETE = { M2 = true }
 
 local function allSwitches()
 	local names = {}
@@ -114,19 +114,20 @@ describe("IMPLIES", function()
 end)
 
 describe("a test turns switches on", function()
-	before_boot(function(M) M.features = { network = true, delver = true } end)
+	before_boot(function(M) M.features = { network = true, delver = false } end)
 
 	it("before the addon loads, leaving the others as shipped", function()
 		eq(NS.Features.network, true)
-		truthy(NS.Features.On("delver"))
-		falsy(NS.Features.On("adventurer"))
+		falsy(NS.Features.On("delver"))
+		truthy(NS.Features.On("adventurer"))
+		falsy(NS.Features.On("ui"))
 	end)
 
 	it("and they stay through a /reload", function()
 		Mock.Reload()
 		eq(NS.Features.network, true)
-		eq(NS.Features.delver, true)
-		eq(NS.Features.adventurer, false)
+		eq(NS.Features.delver, false)
+		eq(NS.Features.adventurer, true)
 	end)
 end)
 
@@ -143,6 +144,86 @@ describe("the switches are constants of the build", function()
 	end)
 end)
 
+-- M2.8: the four category trackers and the import ship on; the later milestones ship off.
+local M2_EVENTS = {
+	delver = { "ENCOUNTER_END", "ENCOUNTER_START", "INSTANCE_ENCOUNTER_ENGAGE_UNIT", "PLAYER_ENTERING_WORLD",
+		"PLAYER_FLAGS_CHANGED" },
+	adventurer = { "PLAYER_ENTERING_WORLD", "QUEST_ACCEPTED", "QUEST_LOG_UPDATE", "QUEST_REMOVED", "QUEST_TURNED_IN",
+		"UPDATE_FACTION" },
+	pathfinder = { "MAP_EXPLORATION_UPDATED", "PLAYER_ENTERING_WORLD", "TAXIMAP_OPENED", "TAXI_NODE_STATUS_CHANGED",
+		"UI_INFO_MESSAGE", "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA" },
+	artisan = { "NEW_RECIPE_LEARNED", "SKILL_LINES_CHANGED", "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_SHOW",
+		"UNIT_SPELLCAST_SUCCEEDED" },
+}
+
+local function listened(name)
+	local out = {}
+	for event in pairs(NS.Trackers.Get(name).listening) do out[#out + 1] = event end
+	table.sort(out)
+	return out
+end
+
+describe("the M2 switches as shipped", function()
+	it("are on, and the switches of M3 and later are off", function()
+		for _, name in ipairs(MILESTONES.M2) do
+			eq(NS.Features[name], true, name)
+			truthy(NS.Features.On(name), name)
+		end
+		for _, milestone in ipairs({ "M3", "M4", "M5", "M6", "M7" }) do
+			for _, name in ipairs(MILESTONES[milestone]) do
+				eq(NS.Features[name], false, name)
+				falsy(NS.Features.On(name), name)
+			end
+		end
+	end)
+
+	for name, events in pairs(M2_EVENTS) do
+		it("start the " .. name .. " tracker, which registers its game events and handles them", function()
+			local tracker = NS.Trackers.Get(name)
+			truthy(tracker.running)
+			deepEq(listened(name), events)
+			local before = tracker.counts.events
+			local event = events[1]
+			Mock.Fire(event)
+			eq(tracker.counts.events, before + 1, event .. " reaches the tracker")
+			eq(tracker.counts.errors, 0)
+		end)
+	end
+
+	it("start the import of the first start", function()
+		truthy(NS.Scheduler.Has("backfill.start"))
+		Mock.Advance(60)
+		truthy(AzerothPrestigeCharDB.trackers.bf.finished)
+		eq(#Mock.errors, 0)
+	end)
+end)
+
+describe("with the M2 switches off nothing of the trackers runs", function()
+	before_boot(function(M)
+		local off = {}
+		for _, name in ipairs(MILESTONES.M2) do off[name] = false end
+		M.features = off
+	end)
+
+	it("registers no game event, starts no timer and writes no state", function()
+		eq(NS.Scheduler.Count(), 0)
+		for name, events in pairs(M2_EVENTS) do
+			falsy(NS.Trackers.Get(name).running, name)
+			deepEq(listened(name), {})
+			for _, event in ipairs(events) do Mock.Fire(event) end
+			eq(NS.Trackers.Get(name).counts.events, 0, name)
+		end
+		Mock.Advance(60)
+		for _, tag in ipairs({ "artisan.login", "artisan.scan", "backfill.start", "pathfinder.baseline",
+			"pathfinder.coarse", "pathfinder.secret" }) do
+			falsy(NS.Scheduler.Has(tag), tag)
+		end
+		deepEq(AzerothPrestigeCharDB.trackers, {})
+		deepEq(AzerothPrestigeCharDB.ledger, {})
+		falsy(output():find("Welcome", 1, true), "no welcome of the import")
+	end)
+end)
+
 -- M1 ships nothing behind a switch: with every switch off or on the addon says and does the same.
 local function m1Behaviour()
 	describe("loads and answers /azp help", function()
@@ -153,7 +234,7 @@ local function m1Behaviour()
 			deepEq(Mock.PlainOutput(), {
 				"Azeroth Prestige: Commands (/azp or /prestige):",
 				"Azeroth Prestige: /azp help - show this list",
-				"Azeroth Prestige: /azp stats - your points and ranks",
+				"Azeroth Prestige: /azp stats - your points and ranks; add a category for its last events",
 				"Azeroth Prestige: /azp debug - a report to copy into a bug report",
 				"Azeroth Prestige: /azp sim - add simulated events: <ruleId> [1-50], or clear",
 			})

@@ -2,7 +2,7 @@
 
 *English: [[Commands|Commands]]*
 
-> **Stato: `v0.1.0`, una prima versione di prova: solo comandi, ancora nessuna finestra.** Questa pagina elenca ciò che l'addon fa oggi; non è ancora stato provato nel gioco vero.
+> **Stato: `v0.1.0`, una prima versione di prova: solo comandi, ancora nessuna finestra.** Questa pagina descrive la versione di sviluppo attuale, dove `/azp stats` accetta anche una categoria e quattro categorie danno punti; nessuna delle due cose è ancora pubblicata, e nulla è stato provato nel gioco vero.
 
 I comandi si scrivono in chat. `/azp` e `/prestige` sono lo stesso comando: usa quello che preferisci.
 
@@ -11,6 +11,7 @@ I comandi si scrivono in chat. `/azp` e `/prestige` sono lo stesso comando: usa 
 | `/azp` | L'elenco dei comandi |
 | `/azp help` | L'elenco dei comandi |
 | `/azp stats` | I tuoi punti e i tuoi rank |
+| `/azp stats <categoria>` | Una categoria con i suoi ultimi eventi, per esempio `/azp stats delver` |
 | `/azp debug` | Un rapporto da copiare in una segnalazione |
 
 Un comando che non esiste risponde con un breve messaggio che rimanda a `/azp help`. Le maiuscole non contano (`/azp HELP` funziona).
@@ -21,7 +22,16 @@ Per ognuna delle otto categorie mostra il tuo tier e la divisione, i tuoi Presti
 
 I nomi di categorie e tier sono in inglese in tutte le lingue.
 
-In questa versione l'addon non guarda ancora ciò che fai nel gioco, quindi un personaggio parte e resta a Wood IV con 0 PP. Le prime attività che danno punti arrivano con le prossime versioni di prova.
+Nella versione di sviluppo, Delver, Pathfinder, Adventurer e Artisan danno punti (vedi [[Categorie|Categories-it]]) e il tuo passato [[si importa una volta|Getting-Started-it]]. Nella `v0.1.0` pubblicata nulla di ciò che fai nel gioco dà ancora punti.
+
+## Una categoria: `/azp stats <categoria>`
+
+Scrivi il nome della categoria o le sue tre lettere: `/azp stats delver` e `/azp stats DEL` sono la stessa cosa. Le sigle sono VAN, DEL, PAT, ADV, DIP, ART, MER e STE. Mostra:
+
+- il tier, la divisione e i punti della categoria, e quanti punti mancano per la divisione successiva;
+- i suoi **ultimi cinque eventi**, dal più recente: quanto tempo fa, il codice dell'attività (per esempio `DEL_BOSS`, un boss di dungeon) e i punti. Un evento che vale 0 punti dice perché. Un evento arrivato con l'import dice *importato*, e il suo tempo è quello dell'import.
+
+Gli eventi più vecchi di circa un mese si conservano solo come totali, quindi non compaiono. A un nome che l'addon non conosce risponde con l'elenco delle categorie.
 
 ## Segnalare un problema: `/azp debug`
 

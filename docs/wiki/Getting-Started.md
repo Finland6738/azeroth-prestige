@@ -2,7 +2,7 @@
 
 *Italiano: [[Primi passi|Getting-Started-it]]*
 
-> **Status: not active yet.** In `v0.1.0` and in the current development version the import described here is switched off, like every category: nothing is imported and no welcome is shown. It has not been tried in the real game yet. This page describes how it will work.
+> **Status: in development, not released yet.** The import described here is active in the current development version (`main`), with the Delver, Pathfinder, Adventurer and Artisan categories; the released `v0.1.0` imports nothing. What it reads from the game is **still an assumption**: it has not been tried in the real game yet. Whole zones, continents and storylines cannot be recognised yet, because their lists are still empty (see [[Categories]]).
 
 ## You installed the addon late? Your past still counts
 
@@ -32,4 +32,4 @@ The game shows your recipes only with the **profession window** open, and some f
 
 ## What you can check
 
-`/azp stats` shows your points by category after the import. `/azp debug` has a *Backfill* section with the parts already done and the number of imported activities; it holds no character or realm name.
+`/azp stats` shows your points by category after the import, and `/azp stats <category>` the latest events of one, marked as imported when they come from here (see [[Commands]]). `/azp debug` has a *Backfill* section with the parts already done and the number of imported activities; it holds no character or realm name.

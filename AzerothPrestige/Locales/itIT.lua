@@ -15,7 +15,7 @@ L["WARN_READ_ONLY"] = "I tuoi dati salvati vengono da una versione più nuova di
 -- Help
 L["HELP_HEADER"] = "Comandi (/azp o /prestige):"
 L["HELP_HELP"] = "mostra questo elenco"
-L["HELP_STATS"] = "i tuoi punti e i tuoi rank"
+L["HELP_STATS"] = "i tuoi punti e i tuoi rank; con una categoria, i suoi ultimi eventi"
 L["HELP_DEBUG"] = "un rapporto da copiare in una segnalazione"
 L["HELP_SIM"] = "aggiunge eventi simulati: <ruleId> [1-50], oppure clear"
 
@@ -39,6 +39,17 @@ L["STATS_CATEGORY_TOP"] = "%s (%s): %s %s, %d PP; la divisione più alta"
 L["STATS_GLOBAL"] = "Global Prestige: %s %s, %d; mancano %d a %s %s; categorie a Silver IV o più: %d"
 L["STATS_GLOBAL_TOP"] = "Global Prestige: %s %s, %d; la divisione più alta; categorie a Silver IV o più: %d"
 L["STATS_LEDGER"] = "Registro: eventi %d, riepiloghi di eventi vecchi %d; dati salvati circa %d KB"
+L["STATS_EVENTS_HEADER"] = "Ultimi eventi, dal più recente:"
+L["STATS_EVENT"] = "%s: %s, %d PP"
+L["STATS_EVENT_VOID"] = "%s: %s, %d PP (%s)"
+L["STATS_NO_EVENTS"] = "Nessun evento recente in questa categoria."
+L["STATS_IMPORTED"] = "importato %s"
+L["STATS_AGE_NOW"] = "proprio ora"
+L["STATS_AGE_MINUTES"] = "%d min fa"
+L["STATS_AGE_HOURS"] = "%d h fa"
+L["STATS_AGE_DAYS"] = "%d g fa"
+L["STATS_UNKNOWN_CATEGORY"] = "Categoria sconosciuta '%s'."
+L["STATS_CATEGORIES"] = "Scrivi /azp stats seguito da una di queste: %s"
 
 -- Categories
 L["CAT_VAN_DESC"] = "giocatore contro giocatore"

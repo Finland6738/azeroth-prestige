@@ -1,4 +1,4 @@
--- Core/Commands.lua (M1.10, SPEC-01 §9.7.15, SPEC-10 §20.2, SPEC-11 Q22): /azp stats, /azp debug and /azp sim in
+-- Core/Commands.lua (M1.10 and M2.8, SPEC-01 §9.7.15, SPEC-10 §20.2, SPEC-11 Q22): /azp stats [category], /azp debug and /azp sim in
 -- English and in Italian, the refusal of sim outside development builds, the simulated events (tl = 0, src = "SIM",
 -- kept through /reload without duplicates, left out of the digest, removed by sim clear) and the exit criterion of
 -- milestone M1. New in Azeroth Prestige.
@@ -70,6 +70,92 @@ describe("/azp stats", function()
 		contains(run("/azp stats"), "Your Prestige:")
 		NS.Config.db.char = nil
 		contains(run("/azp stats"), "Ledger: 0 event(s)")
+		eq(#Mock.errors, 0)
+	end)
+end)
+
+describe("/azp stats <category>", function()
+	-- An event recorded `ago` seconds before now, through the ledger.
+	local function record(rule, key, ago, opts)
+		opts = opts or {}
+		opts.t = NS.Compat.Time.Server() - (ago or 0)
+		local c = {}
+		for k, v in pairs(NS.Ruleset.Rule(1, rule).sample or {}) do c[k] = v end
+		return truthy(NS.Ledger:Record(rule, key, c, opts))
+	end
+
+	it("shows the category's points, rank and next division, then says there are no events", function()
+		run("/azp stats delver")
+		deepEq(lines(), {
+			"Delver (dungeons and raids): Wood IV, 0 PP; 100 PP to Wood III",
+			"No recent events in this category.",
+		})
+	end)
+
+	it("takes the id or the name, whatever the case", function()
+		for _, line in ipairs({ "/azp stats DEL", "/azp stats del", "/azp stats Delver", "/azp STATS dElVeR" }) do
+			contains(run(line), "Delver (dungeons and raids):", line)
+		end
+		for _, cat in ipairs(NS.Ladder.CATEGORIES) do
+			eq(NS.Commands.FindCategory(cat), cat)
+			eq(NS.Commands.FindCategory(NS.Ladder.CATEGORY_NAMES[cat]:lower()), cat)
+		end
+	end)
+
+	it("lists the newest events of that category only, with their age", function()
+		record("DEL_BOSS", "enc:1", 3 * 86400)
+		record("DEL_BOSS", "enc:2", 2 * 3600 + 5)
+		record("DEL_BOSS", "enc:3", 125)
+		record("DEL_BOSS", "enc:4", 0)
+		record("PAT_AREA", "area:1", 0)
+		run("/azp stats del")
+		local got = lines()
+		eq(#got, 6)
+		contains(got[1], "Delver (dungeons and raids): Wood II, 220 PP;")
+		eq(got[2], "Last events, newest first:")
+		eq(got[3], "just now: DEL_BOSS, 55 PP")
+		eq(got[4], "2 min ago: DEL_BOSS, 55 PP")
+		eq(got[5], "2 h ago: DEL_BOSS, 55 PP")
+		eq(got[6], "3 d ago: DEL_BOSS, 55 PP")
+		falsy(output():find("PAT_AREA", 1, true))
+	end)
+
+	it("lists five events at most", function()
+		for i = 1, 8 do record("PAT_AREA", "area:" .. i, (8 - i) * 60) end
+		run("/azp stats pathfinder")
+		local got = lines()
+		eq(#got, 2 + NS.Commands.LAST_EVENTS)
+		eq(NS.Commands.LAST_EVENTS, 5)
+		eq(got[3], "just now: PAT_AREA, 25 PP")
+		eq(got[7], "4 min ago: PAT_AREA, 25 PP")
+	end)
+
+	it("says why an event gave 0 points and which events were imported", function()
+		record("PAT_AREA", "area:1", 60, { src = "BF", tl = 2 })
+		record("PAT_AREA", "area:2", 0, { why = "BOOST:G" })
+		run("/azp stats pat")
+		eq(lines()[3], "just now: PAT_AREA, 0 PP (a group member is 10 or more levels above you)")
+		eq(lines()[4], "imported 1 min ago: PAT_AREA, 25 PP")
+	end)
+
+	it("answers an unknown category with the list of the categories, with the pipe doubled", function()
+		Mock.ClearOutput()
+		Mock.Slash("/azp stats no|pe")
+		contains(Mock.output[1], "Unknown category 'no||pe'.")
+		eq(#Mock.output, 2)
+		run("/azp stats boh")
+		eq(lines()[2], "Type /azp stats followed by one of: Vanguard (VAN), Delver (DEL), Pathfinder (PAT), "
+			.. "Adventurer (ADV), Diplomat (DIP), Artisan (ART), Merchant (MER), Steward (STE)")
+		for _, line in ipairs({ "/azp stats del pat", "/azp stats gp" }) do
+			contains(run(line), "Unknown category", line)
+		end
+	end)
+
+	it("answers in read-only mode and before any saved data", function()
+		T.boot(function(M) M.SetSavedVariables{ AzerothPrestigeCharDB = { schema = 99 } } end)
+		contains(run("/azp stats art"), "Artisan (professions):")
+		NS.Config.db.char = nil
+		contains(run("/azp stats art"), "No recent events in this category.")
 		eq(#Mock.errors, 0)
 	end)
 end)
@@ -219,7 +305,7 @@ describe("an Italian client", function()
 
 	it("lists the commands in Italian", function()
 		local text = run("/azp help")
-		contains(text, "/azp stats - i tuoi punti e i tuoi rank")
+		contains(text, "/azp stats - i tuoi punti e i tuoi rank; con una categoria, i suoi ultimi eventi")
 		contains(text, "/azp debug - un rapporto da copiare in una segnalazione")
 		contains(text, "/azp sim - aggiunge eventi simulati: <ruleId> [1-50], oppure clear")
 	end)
@@ -233,6 +319,28 @@ describe("an Italian client", function()
 		contains(got[11], "Registro: eventi 0, riepiloghi di eventi vecchi 0; dati salvati circa ")
 		for _, cat in ipairs(NS.Ladder.CATEGORIES) do AzerothPrestigeCharDB.points[cat] = 2000000 end
 		contains(run("/azp stats"), "la divisione più alta")
+	end)
+
+	it("answers stats of a category in Italian", function()
+		run("/azp stats delver")
+		deepEq(lines(), {
+			"Delver (spedizioni e incursioni): Wood IV, 0 PP; mancano 100 PP a Wood III",
+			"Nessun evento recente in questa categoria.",
+		})
+		run("/azp sim DEL_BOSS 1")
+		Mock.Advance(3700)
+		run("/azp stats del")
+		eq(lines()[2], "Ultimi eventi, dal più recente:")
+		eq(lines()[3], "1 h fa: DEL_BOSS, 55 PP")
+		run("/azp sim VAN_MIL_OBJ")
+		run("/azp stats van")
+		eq(lines()[3], "proprio ora: VAN_MIL_OBJ, 0 PP (questa attività è spenta)")
+		truthy(NS.Ledger:Record("PAT_AREA", "area:1", {}, { src = "BF", tl = 2, t = NS.Compat.Time.Server() - 172800 }))
+		run("/azp stats pat")
+		eq(lines()[3], "importato 2 g fa: PAT_AREA, 25 PP")
+		run("/azp stats boh")
+		eq(lines()[1], "Categoria sconosciuta 'boh'.")
+		contains(lines()[2], "Scrivi /azp stats seguito da una di queste: Vanguard (VAN), Delver (DEL),")
 	end)
 
 	it("answers sim in Italian", function()

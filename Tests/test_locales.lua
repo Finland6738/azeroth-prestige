@@ -8,7 +8,8 @@ local ADDON = "AzerothPrestige"
 local BASE = "enUS"
 
 -- Strings that are the same in every language on purpose: names.
-local SAME = { ADDON_TITLE = true }
+-- STATS_EVENT*: only placeholders, punctuation and "PP".
+local SAME = { ADDON_TITLE = true, STATS_EVENT = true, STATS_EVENT_VOID = true }
 
 -- The only keys the code composes (SPEC-01 §9.10): { prefix, suffix, { values } }. Every member must exist in English.
 -- The step that adds a family adds it here: CAT_<ID>_DESC with the categories (M1.6, M1.10), WHY_<REASON> with the

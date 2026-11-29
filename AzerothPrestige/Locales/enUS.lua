@@ -15,7 +15,7 @@ L["WARN_READ_ONLY"] = "Your saved data comes from a newer version of Azeroth Pre
 -- Help
 L["HELP_HEADER"] = "Commands (/azp or /prestige):"
 L["HELP_HELP"] = "show this list"
-L["HELP_STATS"] = "your points and ranks"
+L["HELP_STATS"] = "your points and ranks; add a category for its last events"
 L["HELP_DEBUG"] = "a report to copy into a bug report"
 L["HELP_SIM"] = "add simulated events: <ruleId> [1-50], or clear"
 
@@ -39,6 +39,17 @@ L["STATS_CATEGORY_TOP"] = "%s (%s): %s %s, %d PP; the highest division"
 L["STATS_GLOBAL"] = "Global Prestige: %s %s, %d; %d to %s %s; categories at Silver IV or above: %d"
 L["STATS_GLOBAL_TOP"] = "Global Prestige: %s %s, %d; the highest division; categories at Silver IV or above: %d"
 L["STATS_LEDGER"] = "Ledger: %d event(s), %d summary(ies) of old events; saved data about %d KB"
+L["STATS_EVENTS_HEADER"] = "Last events, newest first:"
+L["STATS_EVENT"] = "%s: %s, %d PP"
+L["STATS_EVENT_VOID"] = "%s: %s, %d PP (%s)"
+L["STATS_NO_EVENTS"] = "No recent events in this category."
+L["STATS_IMPORTED"] = "imported %s"
+L["STATS_AGE_NOW"] = "just now"
+L["STATS_AGE_MINUTES"] = "%d min ago"
+L["STATS_AGE_HOURS"] = "%d h ago"
+L["STATS_AGE_DAYS"] = "%d d ago"
+L["STATS_UNKNOWN_CATEGORY"] = "Unknown category '%s'."
+L["STATS_CATEGORIES"] = "Type /azp stats followed by one of: %s"
 
 -- Categories
 L["CAT_VAN_DESC"] = "player versus player"

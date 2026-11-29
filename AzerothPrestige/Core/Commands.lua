@@ -1,5 +1,5 @@
--- Commands: /azp stats, /azp debug and, in development builds, /azp sim (SPEC-01 §9.7.15, SPEC-10 §20.2, SPEC-11
--- Q22). Lua 5.1. New in Azeroth Prestige.
+-- Commands: /azp stats [category], /azp debug and, in development builds, /azp sim (SPEC-01 §9.7.15, SPEC-10 §20.2,
+-- SPEC-11 Q22). Lua 5.1. New in Azeroth Prestige.
 --
 -- Every answer is localized (Locales/); category and tier names are English proper names (ADR 0010 point 3). The
 -- file loads before Data/ and Domain/, so it reads Ladder, Scoring, Ledger and Ruleset only when a command runs.
@@ -15,6 +15,7 @@ local concat, tsort = table.concat, table.sort
 local addon, L = ns.addon, ns.L
 
 Commands.SIM_MAX = 50   -- events of one /azp sim
+Commands.LAST_EVENTS = 5   -- events listed by /azp stats <category>
 
 -- What the player typed is shown back: a doubled "|" cannot start a chat escape sequence.
 local function typed(text) return (tostring(text):gsub("|", "||")) end
@@ -33,24 +34,31 @@ local function description(cat)
 	return rawget(L, "CAT_" .. cat .. "_DESC") or cat
 end
 
+-- The text of a reason of a 0-point event (WHY_<REASON>), the code itself when there is none.
+local function reasonText(why)
+	return rawget(L, "WHY_" .. why:gsub("[^%w]", "_")) or why
+end
+
+-- The line of one category: its rank, its points and the next division.
+local function categoryLine(cat, pp)
+	local Ladder, Scoring = ns.Ladder, ns.Scoring
+	local rank = Scoring.Rank(pp) or Scoring.Rank(0)
+	local tier, division = rankNames(rank.step)
+	local name = Ladder.CATEGORY_NAMES[cat]
+	if rank.nextThreshold then
+		local nextTier, nextDivision = rankNames(rank.step + 1)
+		return L["STATS_CATEGORY"]:format(name, description(cat), tier, division, pp, rank.toNext, nextTier,
+			nextDivision)
+	end
+	return L["STATS_CATEGORY_TOP"]:format(name, description(cat), tier, division, pp)
+end
+
 -- The lines of /azp stats: one per category, the Global Prestige and the size of the ledger.
 function Commands.StatsLines()
 	local Ladder, Scoring, Ledger, Config = ns.Ladder, ns.Scoring, ns.Ledger, ns.Config
 	local points = Ledger:Points()
 	local lines = { L["STATS_HEADER"] }
-	for _, cat in ipairs(Ladder.CATEGORIES) do
-		local pp = points[cat] or 0
-		local rank = Scoring.Rank(pp) or Scoring.Rank(0)
-		local tier, division = rankNames(rank.step)
-		local name = Ladder.CATEGORY_NAMES[cat]
-		if rank.nextThreshold then
-			local nextTier, nextDivision = rankNames(rank.step + 1)
-			lines[#lines + 1] = L["STATS_CATEGORY"]:format(name, description(cat), tier, division, pp, rank.toNext,
-				nextTier, nextDivision)
-		else
-			lines[#lines + 1] = L["STATS_CATEGORY_TOP"]:format(name, description(cat), tier, division, pp)
-		end
-	end
+	for _, cat in ipairs(Ladder.CATEGORIES) do lines[#lines + 1] = categoryLine(cat, points[cat] or 0) end
 	local gp, n = Ledger:GP()
 	local rank = Scoring.Rank(gp, true) or Scoring.Rank(0, true)
 	local tier, division = rankNames(rank.step)
@@ -67,8 +75,77 @@ function Commands.StatsLines()
 	return lines
 end
 
-function Commands.Stats()
-	for _, line in ipairs(Commands.StatsLines()) do addon:Print(line) end
+-- The category that matches what was typed, its id ("del") or its name ("delver"), whatever the case, or nil.
+function Commands.FindCategory(text)
+	local Ladder = ns.Ladder
+	local wanted = tostring(text):upper()
+	for _, cat in ipairs(Ladder.CATEGORIES) do
+		if wanted == cat or wanted == Ladder.CATEGORY_NAMES[cat]:upper() then return cat end
+	end
+	return nil
+end
+
+-- "just now", "5 min ago", "3 h ago", "2 d ago": the age of an event of the time t. A relative age needs no time zone.
+local function age(t, now)
+	local seconds = now - t
+	if seconds < 60 then return L["STATS_AGE_NOW"] end
+	if seconds < 3600 then return L["STATS_AGE_MINUTES"]:format(mathFloor(seconds / 60)) end
+	if seconds < 86400 then return L["STATS_AGE_HOURS"]:format(mathFloor(seconds / 3600)) end
+	return L["STATS_AGE_DAYS"]:format(mathFloor(seconds / 86400))
+end
+
+-- One event: "<age>: <ruleId>, <pp> PP", with the reason of a 0-point one. An imported event (src "BF") says so: its
+-- time is the one of the import, not of the activity. Rule ids are not translated (they have no display name yet).
+local function eventLine(ev, now)
+	local when = age(ev.t, now)
+	if ev.src == "BF" then when = L["STATS_IMPORTED"]:format(when) end
+	if ev.why ~= nil then return L["STATS_EVENT_VOID"]:format(when, ev.r, ev.pp or 0, reasonText(ev.why)) end
+	return L["STATS_EVENT"]:format(when, ev.r, ev.pp or 0)
+end
+
+-- The lines of /azp stats <category>: the category's line, then its newest events in the ledger (at most
+-- LAST_EVENTS; the events older than a month are only totals in compact).
+function Commands.CategoryLines(cat)
+	local Ledger = ns.Ledger
+	local lines = { categoryLine(cat, Ledger:Points()[cat] or 0) }
+	local now = ns.Compat.Time.Server() or 0
+	local events = {}
+	for ev in Ledger:Iterate({ cat = cat }) do
+		events[#events + 1] = eventLine(ev, now)
+		if #events >= Commands.LAST_EVENTS then break end
+	end
+	if #events == 0 then
+		lines[#lines + 1] = L["STATS_NO_EVENTS"]
+	else
+		lines[#lines + 1] = L["STATS_EVENTS_HEADER"]
+		for _, line in ipairs(events) do lines[#lines + 1] = line end
+	end
+	return lines
+end
+
+-- "Vanguard (VAN), Delver (DEL), ..."
+local function categoryList()
+	local Ladder = ns.Ladder
+	local out = {}
+	for _, cat in ipairs(Ladder.CATEGORIES) do out[#out + 1] = ("%s (%s)"):format(Ladder.CATEGORY_NAMES[cat], cat) end
+	return concat(out, ", ")
+end
+
+-- /azp stats [category]. args = the words after "stats".
+function Commands.Stats(args)
+	local lines
+	if args and args[1] then
+		local cat = #args == 1 and Commands.FindCategory(args[1]) or nil
+		if cat then
+			lines = Commands.CategoryLines(cat)
+		else
+			lines = { L["STATS_UNKNOWN_CATEGORY"]:format(typed(concat(args, " "))),
+				L["STATS_CATEGORIES"]:format(categoryList()) }
+		end
+	else
+		lines = Commands.StatsLines()
+	end
+	for _, line in ipairs(lines) do addon:Print(line) end
 end
 
 ---------------------------------------------------------------------------------------------------------------------
@@ -87,11 +164,6 @@ local function findRule(text)
 	local id = tostring(text):upper()
 	if ns.Ruleset.Rule(ns.Ruleset.Current(), id) then return id end
 	return nil
-end
-
--- The text of a reason of a 0-point event (WHY_<REASON>), the code itself when there is none.
-local function reasonText(why)
-	return rawget(L, "WHY_" .. why:gsub("[^%w]", "_")) or why
 end
 
 -- "reason: n" pairs of a table reason -> count, in alphabetical order.

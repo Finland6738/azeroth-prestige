@@ -593,13 +593,17 @@ Diagnostics.Box() -> frame | nil             -- il riquadro, dopo il primo Show
 
 Commands.SIM_MAX = 50
 Commands.StatsLines() -> list                -- le righe di /azp stats, tradotte
-Commands.Stats()   Commands.Debug()   Commands.Sim(args)
+Commands.LAST_EVENTS = 5                     -- eventi elencati da /azp stats <categoria> (M2.8)
+Commands.FindCategory(testo) -> cat | nil    -- id o nome inglese della categoria, maiuscole indifferenti (M2.8)
+Commands.CategoryLines(cat) -> list          -- le righe di /azp stats <categoria>, tradotte (M2.8)
+Commands.Stats(args)   Commands.Debug()   Commands.Sim(args)
 ```
 
 | Comando | Cosa fa | Chi |
 | --- | --- | --- |
 | `/azp`, `/azp help` | Elenco dei comandi | tutti (M1.2) |
 | `/azp stats` | Per categoria: descrizione breve, rank, PP, PP alla divisione successiva; GP e `N`; eventi del ledger, chiavi di `compact` e dimensione stimata dei SavedVariables (§10.3) | tutti |
+| `/azp stats <categoria>` | La riga della categoria (rank, PP, divisione successiva) e i suoi ultimi `LAST_EVENTS` eventi del ledger, dal più recente: età relativa, `ruleId`, PP, motivo di quelli a 0 punti; quelli del backfill sono segnati come importati. `<categoria>` è l'id (`DEL`) o il nome (`Delver`). Un nome sconosciuto, o più parole, risponde con l'elenco delle categorie (M2.8) | tutti |
 | `/azp debug` | Report: versione, client, Interface, locale, tipo di realm, switch, ultimi errori, restrizioni, schemi e sola lettura, dimensioni, stato BOOSTED, listener del bus, timer, ultimi avvisi. Nessun nome | tutti |
 | `/azp sim <ruleId> [n]` | `n` eventi (1–50, default 1) della regola, registrati con `Ledger:Record` (quindi con verdetto anti-boost, DR e limiti veri), ciascuno con un soggetto diverso (`sim:<ora>-<numero>`), il contesto `sample` della regola, `tl = 0`, `src = "SIM"`, mai trasmessi. Risponde con eventi aggiunti e PP, il motivo di quelli a 0 punti (`WHY_<MOTIVO>`) e il codice di quelli rifiutati | solo build di sviluppo (Q22) |
 | `/azp sim clear` | Toglie dal ledger gli eventi `SIM` e ricalcola | solo build di sviluppo (Q22) |
@@ -627,7 +631,7 @@ Le callback dell'API pubblica di §19.2 (`PROMOTION`, `PROFILE_UPDATED`, `LEGEND
 
 ### 9.9 Feature switch
 
-`AzerothPrestige/Core/Features.lua` ([ADR 0017](../adr/0017-feature-switches.md)) nasce in M1.2 con **tutti gli switch spenti**. M1 non ne ha: comandi, ledger, scoring e anti-boost fanno parte di `v0.1.0` e non hanno nulla di visibile da nascondere. Ogni milestone accende i suoi switch nel suo ultimo step; lo step di preparazione al rilascio controlla che quelli delle milestone successive siano spenti, e `Tests/test_features.lua` prova i due stati.
+`AzerothPrestige/Core/Features.lua` ([ADR 0017](../adr/0017-feature-switches.md)) nasce in M1.2 con **tutti gli switch spenti**. M1 non ne ha: comandi, ledger, scoring e anti-boost fanno parte di `v0.1.0` e non hanno nulla di visibile da nascondere. Lo step M2.8 ha acceso `delver`, `adventurer`, `pathfinder`, `artisan` e `backfill`. Ogni milestone accende i suoi switch nel suo ultimo step; lo step di preparazione al rilascio controlla che quelli delle milestone successive siano spenti, e `Tests/test_features.lua` prova i due stati.
 
 | Switch | Milestone | Cosa copre (spento: niente eventi registrati, niente scritto, inviato o mostrato) |
 | --- | --- | --- |
@@ -827,7 +831,7 @@ Fatto in M2.2: tutti questi accessori sono in `Core/Compat.lua` con le loro voci
 
 - **Stato salvato**: `CharDB.trackers` ([SPEC-04 §10.1](SPEC-04-data-model.md)), una tabella per tracker più `bf` per il backfill. Arriva con il suo default (tabella vuota) senza migrazione (§10.6 punto 7): lo aggiunge M2.2 a `Config.defaults`.
 - **Bus** (§9.8): M2.7 aggiunge `BACKFILL_DONE(n, points)` (eventi importati e punti per categoria, alla fine dell'import del primo avvio) e il quinto argomento `src` di `PROMOTION` (`"BF"` per le promozioni nate dal backfill, nil altrimenti): le celebrazioni di M3 le saltano e mostrano un solo benvenuto. Nessun altro evento nuovo: la cronologia di M3 legge `LEDGER_APPENDED`.
-- **Testi** (§9.10): nuova area `BF_` (`BF_WELCOME`, `BF_LATE`) in M2.7, e le righe di `/azp stats <categoria>` nell'area `STATS_` in M2.8. Gli scarti dei tracker (`AFK`, `PRESENCE`, …) compaiono solo in `/azp debug`, in inglese, senza chiavi di traduzione.
+- **Testi** (§9.10): nuova area `BF_` (`BF_WELCOME`, `BF_LATE`) in M2.7, e le righe di `/azp stats <categoria>` nell'area `STATS_` in M2.8 (`STATS_EVENTS_HEADER`, `STATS_EVENT`, `STATS_EVENT_VOID`, `STATS_NO_EVENTS`, `STATS_IMPORTED`, `STATS_AGE_NOW`, `STATS_AGE_MINUTES`, `STATS_AGE_HOURS`, `STATS_AGE_DAYS`, `STATS_UNKNOWN_CATEGORY`, `STATS_CATEGORIES`; i `ruleId` non si traducono). Gli scarti dei tracker (`AFK`, `PRESENCE`, …) compaiono solo in `/azp debug`, in inglese, senza chiavi di traduzione.
 - **Debug**: una sezione per tracker (§9.12.1) e una per il backfill (fonti fatte, eventi, import ritardati), senza nomi di giocatori.
 
 ## 17. Prestazioni e budget

@@ -1,6 +1,11 @@
 -- Adapted from Azeroth Accord (Tests/test_mock.lua), same owner, GPL-3.0 (ADR 0013).
 -- Tests of the mock client and of the assertion library themselves: they pin the behaviour later tests rely on.
 
+-- These tests count the timers of one module, so no tracker and no import of the first start runs beside it.
+before_boot(function(M)
+	M.features = { delver = false, adventurer = false, pathfinder = false, artisan = false, backfill = false }
+end)
+
 describe("the assertion library", function()
 	it("fails with the expected and the actual value", function()
 		contains(raises(function() eq(1, 2) end), "expected 2, got 1")

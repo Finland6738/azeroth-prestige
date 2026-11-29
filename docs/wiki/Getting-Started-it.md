@@ -2,7 +2,7 @@
 
 *English: [[Getting Started|Getting-Started]]*
 
-> **Stato: non ancora attivo.** Nella `v0.1.0` e nella versione di sviluppo attuale l'import descritto qui è spento, come ogni categoria: non si importa nulla e non compare nessun benvenuto. Non è ancora stato provato nel gioco vero. Questa pagina descrive come funzionerà.
+> **Stato: in sviluppo, non ancora pubblicato.** L'import descritto qui è attivo nella versione di sviluppo attuale (`main`), con le categorie Delver, Pathfinder, Adventurer e Artisan; la `v0.1.0` pubblicata non importa nulla. Ciò che legge dal gioco è **ancora un'ipotesi**: non è ancora stato provato nel gioco vero. Zone intere, continenti e storyline non si possono ancora riconoscere, perché i loro elenchi sono ancora vuoti (vedi [[Categorie|Categories-it]]).
 
 ## Hai installato l'addon tardi? Il tuo passato conta lo stesso
 
@@ -32,4 +32,4 @@ Il gioco mostra le tue ricette solo con la **finestra della professione** aperta
 
 ## Cosa puoi controllare
 
-`/azp stats` mostra i tuoi punti per categoria dopo l'import. `/azp debug` ha una sezione *Backfill* con le parti già fatte e il numero di attività importate; non contiene nomi di personaggi o di reami.
+`/azp stats` mostra i tuoi punti per categoria dopo l'import, e `/azp stats <categoria>` gli ultimi eventi di una, segnati come importati quando vengono da qui (vedi [[Comandi|Commands-it]]). `/azp debug` ha una sezione *Backfill* con le parti già fatte e il numero di attività importate; non contiene nomi di personaggi o di reami.

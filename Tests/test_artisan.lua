@@ -43,7 +43,7 @@ end
 
 local function on(level)
 	return function(M)
-		M.features = { artisan = true }
+		M.features = { artisan = true, backfill = false }
 		M.player.level = level or 30
 	end
 end
@@ -662,7 +662,8 @@ describe("the switch and the saved data", function()
 	end
 
 	it("with the switch off registers nothing, starts no timer, writes nothing and records nothing", function()
-		eq(NS.Features.artisan, false)
+		T.boot(function(M) M.features = { artisan = false, backfill = false } end)
+		falsy(NS.Features.artisan)
 		notNil(tracker())
 		deepEq(tracker().listening, {})
 		falsy(NS.Scheduler.Has("artisan.login"))

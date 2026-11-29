@@ -491,7 +491,7 @@ ns.Professions = {
 | `artisan` | `Trackers/Artisan.lua`: skill, ricette, craft | idem |
 | `backfill` | `Trackers/Backfill.lua`: l'import di §7.12.6, fonte per fonte, per le categorie accese | nessun import e nessun benvenuto; i tracker accesi fissano comunque le loro linee di base, e quando `backfill` si accende importa anche ciò che vi era già |
 
-Tutti spenti fino a M2.8, che li accende insieme. Il Legacy non ha uno switch suo: finché M0.9 non trova una fonte (V7) non c'è codice, e la categoria non registra nulla per esso (rischio R11).
+Lo step M2.8 li ha accesi insieme; le sorgenti restano 🔍 fino a M0.9. Il Legacy non ha uno switch suo: finché M0.9 non trova una fonte (V7) non c'è codice, e la categoria non registra nulla per esso (rischio R11).
 
 #### 7.12.10 Ipotesi da confermare con il probe (M0.9)
 

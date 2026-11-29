@@ -385,7 +385,7 @@ end)
 
 ---------------------------------------------------------------------------------------------------------------------
 describe("a category switched on later", function()
-	before_boot(switches({ backfill = true, adventurer = true }))
+	before_boot(switches({ backfill = true, adventurer = true, pathfinder = false, artisan = false }))
 
 	it("leaves the sources of a category that is off to do, and imports them when its switch is on", function()
 		content()

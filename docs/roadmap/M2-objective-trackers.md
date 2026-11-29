@@ -116,7 +116,8 @@
 - Depends on: M2.7
 - Scope: turn on `delver`, `adventurer`, `pathfinder`, `artisan`, `backfill`; `/azp stats <category>` with the last events; README and wiki status.
 - Done when:
-  - [ ] `test_features.lua` proves the M2 switches on and the later ones off.
+  - [x] `test_features.lua` proves the M2 switches on and the later ones off.
+  - *Done:* `delver`, `adventurer`, `pathfinder`, `artisan` and `backfill` are on in `Core/Features.lua`; every switch of M3 and later stays off. `Tests/test_features.lua` proves both, that each tracker registers its game events and handles them with its switch on, that the import is armed, and that with the five off nothing of them runs. `/azp stats <category>` (id or name) shows the category's line and its last five events, with an answer for an unknown category, in English and Italian (`Tests/test_commands.lua`). The tests of one module now say which switches they need. The event sources stay assumptions I1-I22 until M0.9, and nothing was tried in the real client (M2.9).
 - Tests: the whole suite.
 - Docs: READMEs, wiki, CHANGELOG.
 - Real client: the checklist.

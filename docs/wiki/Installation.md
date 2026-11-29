@@ -2,7 +2,7 @@
 
 *Italiano: [[Installazione|Installation-it]]*
 
-> **Status: `v0.1.0`, a first test version.** The addon has no window and does not count anything you do in the game so far: it only answers its [[commands|Commands]]. It has not yet been loaded in the real game.
+> **Status: `v0.1.0`, a first test version.** The addon has no window. The released version does not count anything you do in the game: it only answers its [[commands|Commands]]. A copy installed from the source code (the development version) also counts four [[categories|Categories]]. It has not yet been loaded in the real game.
 
 Azeroth Prestige is for **World of Warcraft: Forever** only (Interface 16001).
 

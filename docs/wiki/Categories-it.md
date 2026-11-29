@@ -2,7 +2,7 @@
 
 *English: [[Categories|Categories]]*
 
-> **Stato: non ancora attive.** Nella `v0.1.0` e nella versione di sviluppo attuale nulla di ciò che fai nel gioco dà punti: ogni tracker di categoria resta spento fino a una versione di prova successiva, e nessuno è stato provato nel gioco vero. Questa pagina descrive come conterà ogni categoria, e cresce man mano che i tracker vengono scritti.
+> **Stato: in sviluppo, non ancora pubblicate.** Delver, Pathfinder, Adventurer e Artisan sono attive nella versione di sviluppo attuale (`main`), insieme all'[[import del tuo passato|Getting-Started-it]]. La `v0.1.0` pubblicata non ne conta nessuna. Ciò che l'addon legge dal gioco è **ancora un'ipotesi**: non è stato provato nel gioco vero, e verrà verificato lì prima della prossima versione. Le altre quattro categorie non si contano ancora.
 
 I punti sono i **Prestige Points** (PP). Ogni categoria ha il suo totale e il suo rank. Le frazioni di punto si scartano.
 
@@ -13,8 +13,6 @@ I punti sono i **Prestige Points** (PP). Ogni categoria ha il suo totale e il su
 - **Il tempo non si premia.** Conta solo ciò che completi.
 
 ## Delver: dungeon e raid
-
-**Non ancora attiva.**
 
 Danno punti solo i **combattimenti con i boss** e il **completamento di un'istanza**: i nemici comuni non danno nulla. Una ricompensa ripetibile vale per intero ogni volta.
 
@@ -60,8 +58,6 @@ L'elenco delle istanze e dei boss incluso nell'addon è **ancora vuoto**: sarà 
 
 ## Pathfinder: esplorazione
 
-**Non ancora attiva.**
-
 Qui tutto conta **una sola volta** per personaggio: correre avanti e indietro su un confine non dà nulla.
 
 | Cosa fai | Punti | Quante volte |
@@ -76,11 +72,11 @@ Mentre sei boostato queste cose non danno nulla, e la ricompensa resta consumata
 
 ### Aree e zone
 
-Un'area conta nel momento in cui il gioco ti dice che l'hai scoperta. Passare in un'area che avevi già esplorato non dà nulla. Un'intera zona è completa quando tutte le sue aree sono state contate.
+Un'area conta nel momento in cui il gioco ti dice che l'hai scoperta. Passare in un'area che avevi già esplorato non dà nulla (ciò che avevi esplorato prima [[si importa una volta|Getting-Started-it]]). Un'intera zona è completa quando tutte le sue aree sono state contate.
 
 ### Flight path
 
-La prima volta che l'addon vede la mappa dei voli di un continente, prende nota dei flight path che conosci già: quelli ora non danno nulla. Da allora in poi ogni nuovo flight path conta quando l'addon lo vede su quella mappa. In quella primissima visita, il flight path appena imparato conta solo se la mappa si apre entro 5 secondi dal messaggio del gioco.
+La prima volta che l'addon vede la mappa dei voli di un continente, prende nota dei flight path che conosci già: quelli non sono nuove scoperte (arrivano con l'[[import del tuo passato|Getting-Started-it]]). Da allora in poi ogni nuovo flight path conta quando l'addon lo vede su quella mappa. In quella primissima visita, il flight path appena imparato conta solo se la mappa si apre entro 5 secondi dal messaggio del gioco.
 
 ### Segreti
 
@@ -91,11 +87,8 @@ Un segreto conta quando sei a poche iarde da esso: a piedi, vivo e fuori da dung
 - L'elenco dei **segreti** incluso nell'addon è **vuoto** finché i luoghi non vengono scelti e misurati in gioco: nessun segreto dà ancora punti.
 - L'elenco delle **zone e delle loro aree** è **ancora vuoto**: sarà compilato a partire dal gioco stesso. Fino ad allora contano le singole aree, ma nessuna zona intera e nessun continente si possono riconoscere.
 - Le ricompense **Legacy** non si contano: l'addon non sa ancora come leggerle dal gioco.
-- Ciò che avevi esplorato, e i flight path che conoscevi, prima di installare l'addon saranno importati una sola volta da una versione successiva.
 
 ## Adventurer: quest e reputazione
-
-**Non ancora attiva.**
 
 I punti arrivano solo quando **consegni una quest** e quando **raggiungi un nuovo standing** con una fazione. Accettare o abbandonare una quest non dà nulla.
 
@@ -124,17 +117,14 @@ Allo stesso modo, uno standing non dà punti se sei boostato quando lo raggiungi
 
 ### Reputazione
 
-L'addon prende nota dei tuoi standing la prima volta che vede ogni fazione, e conta ciò che raggiungi **dopo**. Uno standing perso e riguadagnato non conta due volte. Il gioco nasconde le fazioni sotto un'intestazione chiusa della lista della reputazione: ciò che raggiungi con una di queste si conta quando torna visibile, se l'addon l'aveva già vista.
+L'addon prende nota dei tuoi standing la prima volta che vede ogni fazione, e conta ciò che raggiungi **dopo**; gli standing che avevi già [[si importano una volta|Getting-Started-it]]. Uno standing perso e riguadagnato non conta due volte. Il gioco nasconde le fazioni sotto un'intestazione chiusa della lista della reputazione: ciò che raggiungi con una di queste si conta quando torna visibile, se l'addon l'aveva già vista.
 
 ### Non ancora possibile
 
 - L'elenco delle **storyline** incluso nell'addon è **vuoto** finché non vengono scelte: nessuna storyline dà ancora punti.
 - Le ricompense **Legacy** non si contano: l'addon non sa ancora come leggerle dal gioco.
-- Le quest completate prima di installare l'addon, e gli standing che avevi già, saranno importati una sola volta da una versione successiva.
 
 ## Artisan: professioni
-
-**Non ancora attiva.**
 
 Questa categoria riguarda i **tuoi** progressi nelle professioni: punti di skill, ricette che impari e oggetti che crei. Tutto conta una sola volta, tranne il rifare una ricetta.
 
@@ -163,13 +153,13 @@ Il giorno è quello del calendario del realm. Punti di skill, ricette e primi cr
 
 ### Punti di skill
 
-L'addon prende nota del tuo skill la prima volta che vede ogni professione, e conta ciò che guadagni **dopo**. I bonus temporanei o di razza non contano. Ogni punto conta una volta sola: se abbandoni una professione e la reimpari, i punti che avevi già non danno nulla. Una professione imparata più avanti conta dal primo punto, se l'addon la vede quando è ancora a 1.
+L'addon prende nota del tuo skill la prima volta che vede ogni professione, e conta ciò che guadagni **dopo**; i punti che avevi già [[si importano una volta|Getting-Started-it]]. I bonus temporanei o di razza non contano. Ogni punto conta una volta sola: se abbandoni una professione e la reimpari, i punti che avevi già non danno nulla. Una professione imparata più avanti conta dal primo punto, se l'addon la vede quando è ancora a 1.
 
 Raccolta, pesca e disincanto danno punti solo attraverso i punti di skill.
 
 ### Ricette e craft
 
-La prima volta che apri la finestra di ogni professione, l'addon prende nota delle ricette che conosci già: quelle ora non danno nulla. Da allora in poi una ricetta nuova conta quando la impari, oppure la volta successiva che apri la finestra. Le finestre che mostrano le ricette di un altro giocatore (un link, un membro di gilda) vengono ignorate.
+La prima volta che apri la finestra di ogni professione, l'addon prende nota delle ricette che conosci già: quelle non sono ricette nuove (arrivano con l'[[import del tuo passato|Getting-Started-it]]). Da allora in poi una ricetta nuova conta quando la impari, oppure la volta successiva che apri la finestra. Le finestre che mostrano le ricette di un altro giocatore (un link, un membro di gilda) vengono ignorate.
 
 Un craft conta solo per una ricetta che l'addon conosce: una imparata mentre era attivo, o una vista nella finestra della tua professione.
 
@@ -177,8 +167,7 @@ Un craft conta solo per una ricetta che l'addon conosce: una imparata mentre era
 
 - L'elenco delle ricette con lo **skill richiesto** e di quelle **rare** è **ancora vuoto**: sarà compilato a partire dal gioco stesso. Fino ad allora ogni ricetta conta come se non richiedesse skill: 10 punti, e nessuna è trattata come rara. Una ricetta contata così non viene ricontata in seguito.
 - Il craft **per altri giocatori** arriva in una versione successiva.
-- Lo skill e le ricette che avevi prima di installare l'addon saranno importati una sola volta da una versione successiva.
 
 ## Altre categorie
 
-Vanguard, Diplomat, Merchant e Steward si aggiungono qui man mano che vengono scritte.
+Vanguard, Diplomat, Merchant e Steward non danno ancora punti; si aggiungono qui man mano che vengono scritte.

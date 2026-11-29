@@ -8,7 +8,14 @@ local REAL = { "delver", "adventurer", "pathfinder", "artisan" }   -- the addon'
 
 local function Tr() return NS.Trackers end
 local function level(n) return function(M) M.player.level = n end end
-local function switches(list) return function(M) M.features = list end end
+-- The switches of the real trackers and of the import are off here unless a test turns one on: the fakes are alone.
+local function switches(list)
+	return function(M)
+		M.features = { delver = false, adventurer = false, pathfinder = false, artisan = false, backfill = false }
+		for name, on in pairs(list or {}) do M.features[name] = on end
+	end
+end
+before_boot(switches())
 
 -- A fake tracker of the category `cat` on the switch `switch`, registered after the login.
 local function fake(name, switch, cat, start)
@@ -97,14 +104,11 @@ end)
 
 ---------------------------------------------------------------------------------------------------------------------
 describe("the registry", function()
-	it("loads after the ledger, with the real trackers registered and every M2 switch off", function()
+	it("loads after the ledger, with the real trackers registered", function()
 		notNil(NS.Trackers)
 		eq(NS.modules.Trackers, NS.Trackers)
 		deepEq(Tr().Names(), REAL)
 		truthy(Tr().started, "started at PLAYER_LOGIN")
-		for _, name in ipairs({ "delver", "adventurer", "pathfinder", "artisan", "backfill" }) do
-			eq(NS.Features[name], false, name)
-		end
 		local order = {}
 		for i, file in ipairs(Mock.loadedFiles) do order[file] = i end
 		truthy(order["AzerothPrestige/Trackers/Base.lua"] > order["AzerothPrestige/Domain/Ledger.lua"])
@@ -379,7 +383,7 @@ describe("the saved state of a tracker", function()
 
 	it("comes back empty when it has the wrong type, with an issue", function()
 		T.boot(function(M)
-			M.features = { delver = true }
+			switches({ delver = true })(M)
 			M.SetSavedVariables{ AzerothPrestigeCharDB = { schema = 1, trackers = { alpha = 5, beta = { x = 1 } } } }
 		end)
 		local t = fake("alpha")
@@ -390,7 +394,7 @@ describe("the saved state of a tracker", function()
 
 	it("a trackers table of the wrong type is reset by the validation of the saved data", function()
 		T.boot(function(M)
-			M.features = { delver = true }
+			switches({ delver = true })(M)
 			M.SetSavedVariables{ AzerothPrestigeCharDB = { schema = 1, trackers = "x" } }
 		end)
 		deepEq(AzerothPrestigeCharDB.trackers, {})

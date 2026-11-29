@@ -6,7 +6,7 @@ local _, ns = ...
 
 local Features = {
 	-- M2: category trackers and the import at first install
-	delver = false, adventurer = false, pathfinder = false, artisan = false, backfill = false,
+	delver = true, adventurer = true, pathfinder = true, artisan = true, backfill = true,
 	-- M3: interface and celebrations
 	ui = false, celebrations = false,
 	-- M4: network and badges

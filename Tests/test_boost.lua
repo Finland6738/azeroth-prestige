@@ -4,6 +4,11 @@
 -- cases A15-A19 of SPEC-10 §20. New in Azeroth Prestige.
 --
 -- The clock starts at 2026-01-01 00:00:00 UTC. Mock.Advance runs the timers (frames of 0.1 s); Mock.StepClock jumps.
+-- These tests count the timers of one module, so no tracker and no import of the first start runs beside it.
+before_boot(function(M)
+	M.features = { delver = false, adventurer = false, pathfinder = false, artisan = false, backfill = false }
+end)
+
 local T0 = 1767225600
 
 local function B() return NS.Boost end

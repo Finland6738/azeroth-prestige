@@ -40,7 +40,7 @@ end
 
 local function on(level)
 	return function(M)
-		M.features = { adventurer = true }
+		M.features = { adventurer = true, backfill = false }
 		M.player.level = level or 30
 	end
 end
@@ -808,7 +808,8 @@ end)
 ---------------------------------------------------------------------------------------------------------------------
 describe("the switch and the saved data", function()
 	it("with the switch off registers nothing, writes nothing and records nothing", function()
-		eq(NS.Features.adventurer, false)
+		T.boot(function(M) M.features = { adventurer = false, backfill = false } end)
+		falsy(NS.Features.adventurer)
 		notNil(tracker())
 		deepEq(tracker().listening, {})
 		Mock.reputation.Set({ { factionID = FACTION, reaction = 4 } })
