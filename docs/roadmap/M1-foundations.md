@@ -166,7 +166,8 @@
 - Depends on: M1.10
 - Scope: `docs/checklists/M1.md`: load, `/azp help` in both languages, `sim` and `/reload`, `stats`, a group with a higher-level player (BOOSTED), the secret-value and lockdown states seen in `/azp debug`.
 - Done when:
-  - [ ] The checklist covers the exit criterion and the "real client" items of M1.2-M1.10.
+  - [x] The checklist covers the exit criterion and the "real client" items of M1.2-M1.10.
+  - *Done:* [`docs/checklists/M1.md`](../checklists/M1.md), 26 steps: install and load, the commands in English and Italian, `sim` with `/reload` and relog, speed of 500 events, boost triggers G and A1-A3, quest and reputation flags, restriction states, realm name, realm calendar time, two characters and rename, read-only data, the release zip. A4 cannot be tried until M2 watches trades. The owner has not run it yet.
 - Tests: `check_docs.py`.
 - Docs: `docs/checklists/README.md`, CHANGELOG.
 - Real client: the owner runs it.
