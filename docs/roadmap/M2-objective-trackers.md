@@ -128,7 +128,8 @@
 - Depends on: M2.8
 - Scope: `docs/checklists/M2.md`: dungeon and raid runs, quests, exploration, professions, backfill, a boosted run.
 - Done when:
-  - [ ] The checklist covers the exit criterion and the "real client" items of M2.
+  - [x] The checklist covers the exit criterion and the "real client" items of M2.
+  - *Done:* [`docs/checklists/M2.md`](../checklists/M2.md): 43 steps (the import, dungeon and raid runs, quests, exploration, professions, a boosted run, `/azp stats` in both languages) and the assumptions I1-I22. With the shipped content tables empty, clears, whole zones, secrets, storylines and rare recipes can be tried only through the optional hand edits it describes; `/azp where` and `/azp export content` do not exist yet. Not run in the game.
 - Tests: `check_docs.py`.
 - Docs: `docs/checklists/README.md`, CHANGELOG.
 - Real client: the owner runs it.
