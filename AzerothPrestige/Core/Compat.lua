@@ -4,7 +4,7 @@
 -- Adapted from Azeroth Accord (Core/Compat.lua), same owner, GPL-3.0 (ADR 0013): Resolve, Call, the secret values,
 -- Player, the time and the timers come from there; guild, club, LFG, professions, guild bank, calendar, BattleTag and
 -- channels are left out; the chat restrictions moved to Core/Restrictions.lua; Client, Group.MemberLevels, Unit,
--- NamePlates, Auras, Instance, Quests and Reputation are new.
+-- NamePlates, Auras, Instance, Quests and Reputation are new, and so are Map, Taxi, Professions, Text and PvP (M2.2).
 --
 -- Every API used is listed in Compat.API, and Tests/test_compat.lua checks each path against the WoW Forever API dump
 -- (../WoW-Addons/docs/api.json, read only, ADR 0002); the paths the dump lacks are marked `absent`. The M0 probe results
@@ -65,6 +65,42 @@ Compat.API = {
 	{ id = "Restrictions.combat", path = "InCombatLockdown" },
 	{ id = "Restrictions.encounter", path = "C_InstanceEncounter.IsEncounterInProgress" },
 	{ id = "Restrictions.chatLockdown", path = "C_ChatInfo.InChatMessagingLockdown", note = "🔍 V5" },
+	-- M2.2: the accessors of the trackers (SPEC-01 §9.12.3, the assumptions I1-I22 of SPEC-03 §7.12.10, all 🔍)
+	{ id = "Instance.Details", path = "GetInstanceInfo", note = "🔍 I3" },
+	{ id = "Instance.EncounterInProgress", path = "C_InstanceEncounter.IsEncounterInProgress", note = "🔍 I1" },
+	{ id = "Instance.LockoutDone", path = "C_RaidLocks.IsEncounterComplete", note = "🔍 I4" },
+	{ id = "Instance.LockoutId", path = "GetNumSavedInstances", note = "🔍 Q30" },
+	{ id = "Instance.LockoutId", path = "GetSavedInstanceInfo", note = "🔍 Q30" },
+	{ id = "Instance.DungeonLevels", path = "GetLFGDungeonInfo", note = "🔍 I5" },
+	{ id = "Unit.IsAFK", path = "UnitIsAFK", note = "🔍 I2" },
+	{ id = "Unit.IsDeadOrGhost", path = "UnitIsDeadOrGhost" },
+	{ id = "Unit.OnTaxi", path = "UnitOnTaxi", note = "🔍 I15" },
+	{ id = "Unit.BossLevel", path = "UnitLevel", note = "boss1..boss5 🔍 I5" },
+	{ id = "Quests.Traits", path = "C_QuestLog.GetQuestDifficultyLevel", note = "🔍 I8" },
+	{ id = "Quests.Traits", path = "C_QuestLog.GetQuestTagInfo", note = "🔍 I7" },
+	{ id = "Quests.Traits", path = "C_QuestLog.IsRepeatableQuest", note = "🔍 I7" },
+	{ id = "Quests.Traits", path = "C_QuestLog.GetLogIndexForQuestID", note = "🔍 I7" },
+	{ id = "Quests.IsCompleted", path = "C_QuestLog.IsQuestFlaggedCompleted", note = "🔍 I6" },
+	{ id = "Quests.AllCompleted", path = "C_QuestLog.GetAllCompletedQuestIDs", note = "🔍 I9" },
+	{ id = "Quests.RequestLoad", path = "C_QuestLog.RequestLoadQuestByID", note = "🔍 I8" },
+	{ id = "Map.Best", path = "C_Map.GetBestMapForUnit", note = "🔍 I14" },
+	{ id = "Map.Position", path = "C_Map.GetPlayerMapPosition", note = "🔍 I14" },
+	{ id = "Map.WorldSize", path = "C_Map.GetMapWorldSize", note = "🔍 I14" },
+	{ id = "Map.ExploredAreas", path = "C_MapExplorationInfo.GetExploredAreaIDsAtPosition", note = "🔍 I12" },
+	{ id = "Map.ExploredAreas", path = "CreateVector2D", note = "a plain { x, y } without it" },
+	{ id = "Map.ExploredOverlays", path = "C_MapExplorationInfo.GetExploredMapTextures", note = "🔍 I12" },
+	{ id = "Taxi.MapID", path = "GetTaxiMapID", note = "🔍 I13" },
+	{ id = "Taxi.Nodes", path = "C_TaxiMap.GetAllTaxiNodes", note = "🔍 I13" },
+	{ id = "Taxi.KnownOnMap", path = "C_TaxiMap.GetTaxiNodesForMap", note = "🔍 I13" },
+	{ id = "Professions.List", path = "GetProfessions", note = "🔍 I16" },
+	{ id = "Professions.List", path = "GetProfessionInfo", note = "🔍 I16" },
+	{ id = "Professions.Recipes", path = "C_TradeSkillUI.GetAllRecipeIDs", note = "with the window open 🔍 I17" },
+	{ id = "Professions.Recipes", path = "C_TradeSkillUI.GetRecipeInfo", note = "with the window open 🔍 I17" },
+	{ id = "Text.Matches", path = "ERR_ZONE_EXPLORED", absent = true, note = "a FrameXML global string 🔍 I12" },
+	{ id = "Text.Matches", path = "ERR_ZONE_EXPLORED_XP", absent = true, note = "a FrameXML global string 🔍 I12" },
+	{ id = "Text.Matches", path = "ERR_NEWTAXIPATH", absent = true, note = "a FrameXML global string 🔍 I13" },
+	{ id = "Time.Precise", path = "debugprofilestop" },
+	{ id = "PvP.LifetimeHK", path = "GetPVPLifetimeStats" },
 }
 
 ---------------------------------------------------------------------------------------------------------------------
@@ -353,6 +389,20 @@ function Unit.AffectingCombat(unit)
 	return bool(first("UnitAffectingCombat", unit))
 end
 
+-- AFK, dead or ghost, on a flight path: nil when the answer is secret or missing (🔍 I2, I15).
+function Unit.IsAFK(unit) return bool(first("UnitIsAFK", unit)) end
+function Unit.IsDeadOrGhost(unit) return bool(first("UnitIsDeadOrGhost", unit)) end
+function Unit.OnTaxi(unit) return bool(first("UnitOnTaxi", unit)) end
+
+-- The level of "boss<i>" (i = 1..5) during an encounter, only a number above 0 (-1, 0 and secret give nil): a fallback
+-- of the level table (SPEC-03 §7.12.7, 🔍 I5).
+function Unit.BossLevel(i)
+	if type(i) ~= "number" or i < 1 or i > 5 or i ~= floor(i) then return nil end
+	local v = num(first("UnitLevel", "boss" .. i))
+	if v and v > 0 and v == floor(v) then return v end
+	return nil
+end
+
 Compat.NamePlates = {}
 
 -- The tokens ("nameplate3") of the nameplates the client shows and lets the addon touch (forbidden plates are not in
@@ -402,6 +452,64 @@ function Instance.Info()
 	return inside and true or false, kind
 end
 
+local function int(v)
+	v = num(v)
+	if v and v >= 0 and v == floor(v) then return v end
+	return nil
+end
+local function id(v)
+	v = int(v)
+	if v and v > 0 then return v end
+	return nil
+end
+
+-- The instance the player is in: { instanceID, difficultyID, maxPlayers, instanceType, lfgID } (GetInstanceInfo 🔍 I3),
+-- nil when the instance id is not readable. lfgID is nil when the client gives none.
+function Instance.Details()
+	local v = call("GetInstanceInfo")
+	if not v then return nil end
+	local instanceID = id(v[8])
+	if not instanceID then return nil end
+	local kind = str(v[2])
+	return { instanceID = instanceID, difficultyID = int(v[3]) or 0, maxPlayers = int(v[5]) or 0,
+		instanceType = INSTANCE_TYPES[kind or ""] and kind or nil, lfgID = id(v[10]) }
+end
+
+-- true while a boss encounter runs (🔍 I1); nil when the client does not say.
+function Instance.EncounterInProgress()
+	return bool(first("C_InstanceEncounter.IsEncounterInProgress"))
+end
+
+-- true when the lockout says the encounter is done (a kill the addon did not see, 🔍 I4); nil when unknown.
+function Instance.LockoutDone(instanceID, encounterID, difficultyID)
+	if not (id(instanceID) and id(encounterID) and int(difficultyID)) then return nil end
+	return bool(first("C_RaidLocks.IsEncounterComplete", instanceID, encounterID, difficultyID))
+end
+
+Instance.MAX_SAVED = 100
+
+-- The id of the player's active lockout of the instance (GetSavedInstanceInfo, 14th value = the instance id, Q30 🔍),
+-- nil when there is none or it is not readable.
+function Instance.LockoutId(instanceID)
+	if not id(instanceID) then return nil end
+	local n = int(first("GetNumSavedInstances")) or 0
+	for i = 1, min(n, Instance.MAX_SAVED) do
+		local v = call("GetSavedInstanceInfo", i)
+		if v and id(v[14]) == instanceID and v[5] == true then return num(v[2]) end
+	end
+	return nil
+end
+
+-- min, max level of an LFG dungeon (GetLFGDungeonInfo, the 4th and 5th values; the fallback of L, 🔍 I5), nil when
+-- unknown. The LFG id is Instance.Details().lfgID.
+function Instance.DungeonLevels(lfgID)
+	if not id(lfgID) then return nil end
+	local v = call("GetLFGDungeonInfo", lfgID)
+	local lo, hi = v and id(v[4]), v and id(v[5])
+	if lo and hi and lo <= hi then return lo, hi end
+	return nil
+end
+
 ---------------------------------------------------------------------------------------------------------------------
 -- Quest log and reputation (the anti-boost flags of SPEC-02 §8.6.2)
 ---------------------------------------------------------------------------------------------------------------------
@@ -434,6 +542,51 @@ function Quests.Progress()
 	return out
 end
 
+-- The traits of a quest: { l, elite, tag, repeatable, frequency }, each nil when unreadable (🔍 I7, I8); nil when none
+-- is readable. frequency comes from the quest log, so only for a quest in the log.
+function Quests.Traits(questID)
+	if not id(questID) then return nil end
+	local out = { l = id(first("C_QuestLog.GetQuestDifficultyLevel", questID)) }
+	local tag = first("C_QuestLog.GetQuestTagInfo", questID)
+	out.elite = bool(field(tag, "isElite"))
+	out.tag = id(field(tag, "tagID"))
+	out.repeatable = bool(first("C_QuestLog.IsRepeatableQuest", questID))
+	local index = id(first("C_QuestLog.GetLogIndexForQuestID", questID))
+	if index then out.frequency = int(field(first("C_QuestLog.GetInfo", index), "frequency")) end
+	if out.l == nil and out.elite == nil and out.tag == nil and out.repeatable == nil and out.frequency == nil then
+		return nil
+	end
+	return out
+end
+
+-- true when the quest is flagged completed (🔍 I6); nil when unknown.
+function Quests.IsCompleted(questID)
+	if not id(questID) then return nil end
+	return bool(first("C_QuestLog.IsQuestFlaggedCompleted", questID))
+end
+
+Quests.MAX_COMPLETED = 50000
+
+-- The ids of the completed quests (🔍 I9), unreadable entries left out; nil when the client does not answer.
+function Quests.AllCompleted()
+	local list = first("C_QuestLog.GetAllCompletedQuestIDs")
+	if type(list) ~= "table" then return nil end
+	local out = {}
+	for i = 1, Quests.MAX_COMPLETED do
+		local v = field(list, i)
+		if v == nil then break end
+		v = id(v)
+		if v then out[#out + 1] = v end
+	end
+	return out
+end
+
+-- Asks the client for the data of a quest that is not in the log (🔍 I8). true when the call ran.
+function Quests.RequestLoad(questID)
+	if not id(questID) then return false end
+	return (Compat.Call("C_QuestLog.RequestLoadQuestByID", questID)) == AVAILABLE
+end
+
 local Reputation = {}
 Compat.Reputation = Reputation
 Reputation.MAX = 300
@@ -453,6 +606,190 @@ function Reputation.Standings()
 end
 
 ---------------------------------------------------------------------------------------------------------------------
+-- Map, flight paths, professions, texts, PvP (the trackers of M2, SPEC-01 §9.12.3, all 🔍)
+---------------------------------------------------------------------------------------------------------------------
+local Map = {}
+Compat.Map = Map
+
+local function unit01(v)
+	v = num(v)
+	if v and v >= 0 and v <= 1 then return v end
+	return nil
+end
+
+-- The uiMapID the player is on, nil when unknown (🔍 I14).
+function Map.Best() return id(first("C_Map.GetBestMapForUnit", "player")) end
+
+-- The player's normalised position on the map: x, y in [0, 1]; nil when unknown (inside instances the client gives
+-- none, 🔍 I14).
+function Map.Position(mapID)
+	if not id(mapID) then return nil end
+	local pos = first("C_Map.GetPlayerMapPosition", mapID, "player")
+	local x, y = unit01(field(pos, "x")), unit01(field(pos, "y"))
+	if x and y then return x, y end
+	return nil
+end
+
+-- The size of the map in yards: w, h above 0; nil when unknown (the fallback is w, h of Data/Zones.lua, 🔍 I14).
+function Map.WorldSize(mapID)
+	if not id(mapID) then return nil end
+	local v = call("C_Map.GetMapWorldSize", mapID)
+	local w, h = v and num(v[1]), v and num(v[2])
+	if w and h and w > 0 and h > 0 then return w, h end
+	return nil
+end
+
+-- A set of ids out of a list the client gave; nil when it is not a table.
+local function idSet(list, key, max)
+	if type(list) ~= "table" or IsSecret(list) then return nil end
+	local out = {}
+	for i = 1, max do
+		local entry = field(list, i)
+		if entry == nil then break end
+		local v = id(key and field(entry, key) or entry)
+		if v then out[v] = true end
+	end
+	return out
+end
+
+Map.MAX = 500
+
+-- The areas explored at a point of the map: { [areaID] = true }; nil when the client does not answer (🔍 I12).
+function Map.ExploredAreas(mapID, x, y)
+	if not (id(mapID) and unit01(x) and unit01(y)) then return nil end
+	local point = first("CreateVector2D", x, y)
+	if type(point) ~= "table" then point = { x = x, y = y } end
+	return idSet(first("C_MapExplorationInfo.GetExploredAreaIDsAtPosition", mapID, point), nil, Map.MAX)
+end
+
+-- The file ids of the explored overlays of a map: { [fileID] = true } (the fallback of I12); nil when unknown.
+function Map.ExploredOverlays(mapID)
+	if not id(mapID) then return nil end
+	local list = first("C_MapExplorationInfo.GetExploredMapTextures", mapID)
+	if type(list) ~= "table" or IsSecret(list) then return nil end
+	local out = {}
+	for i = 1, Map.MAX do
+		local info = field(list, i)
+		if info == nil then break end
+		local ids = field(info, "fileDataIDs")
+		for j = 1, 50 do
+			local f = id(field(ids, j))
+			if not f then break end
+			out[f] = true
+		end
+	end
+	return out
+end
+
+local Taxi = {}
+Compat.Taxi = Taxi
+Taxi.MAX = 300
+
+-- The uiMapID of the flight map open now (🔍 I13), nil when none.
+function Taxi.MapID() return id(first("GetTaxiMapID")) end
+
+-- The nodes of the open flight map: { [nodeID] = state } (Enum.FlightPathState: 0 current, 1 reachable,
+-- 2 unreachable); nil when the client does not answer (🔍 I13).
+function Taxi.Nodes(mapID)
+	if not id(mapID) then return nil end
+	local list = first("C_TaxiMap.GetAllTaxiNodes", mapID)
+	if type(list) ~= "table" or IsSecret(list) then return nil end
+	local out = {}
+	for i = 1, Taxi.MAX do
+		local node = field(list, i)
+		if node == nil then break end
+		local nodeID, state = id(field(node, "nodeID")), int(field(node, "state"))
+		if nodeID and state then out[nodeID] = state end
+	end
+	return out
+end
+
+-- The nodes of a map the player knows, from anywhere: { [nodeID] = true }; nil when unknown (🔍 I13).
+function Taxi.KnownOnMap(mapID)
+	if not id(mapID) then return nil end
+	local list = first("C_TaxiMap.GetTaxiNodesForMap", mapID)
+	if type(list) ~= "table" or IsSecret(list) then return nil end
+	local out = {}
+	for i = 1, Taxi.MAX do
+		local node = field(list, i)
+		if node == nil then break end
+		local nodeID = id(field(node, "nodeID"))
+		if nodeID and field(node, "isUndiscovered") ~= true then out[nodeID] = true end
+	end
+	return out
+end
+
+local Professions = {}
+Compat.Professions = Professions
+Professions.MAX_RECIPES = 2000
+
+-- The professions of the player: { { slot, skillLine, rank, max } } in the order of GetProfessions (prof1, prof2,
+-- archaeology, fishing, cooking), rank without modifiers (🔍 I16). Unreadable ones are left out.
+function Professions.List()
+	local out = {}
+	local slots = call("GetProfessions")
+	if not slots then return out end
+	for slot = 1, 5 do
+		local index = id(slots[slot])
+		local v = index and call("GetProfessionInfo", index)
+		local skillLine, rank, max = v and id(v[7]), v and int(v[3]), v and int(v[4])
+		if skillLine and rank and max then
+			out[#out + 1] = { slot = slot, skillLine = skillLine, rank = rank, max = max }
+		end
+	end
+	return out
+end
+
+-- The recipes of the open profession window: { [recipeID] = { learned } }; nil when no window is open or the
+-- client does not answer (🔍 I17). The skill a recipe requires comes from Data/Professions.lua until V10 names a field
+-- of the client (🔍 I18).
+function Professions.Recipes()
+	local list = first("C_TradeSkillUI.GetAllRecipeIDs")
+	if type(list) ~= "table" or IsSecret(list) then return nil end
+	local out = {}
+	for i = 1, Professions.MAX_RECIPES do
+		local recipeID = field(list, i)
+		if recipeID == nil then break end
+		recipeID = id(recipeID)
+		local info = recipeID and first("C_TradeSkillUI.GetRecipeInfo", recipeID)
+		local learned = bool(field(info, "learned"))
+		if recipeID and learned ~= nil then out[recipeID] = { learned = learned } end
+	end
+	return out
+end
+
+local Text = {}
+Compat.Text = Text
+local PATTERNS = {}   -- global name -> { format, pattern }
+
+-- The Lua pattern of a format string of the client: the magic characters escaped, %s and %d (also %1$s) as captures.
+function Text.Pattern(format)
+	if type(format) ~= "string" or format == "" then return nil end
+	local out = format:gsub("[%^%$%(%)%.%[%]%*%+%-%?]", "%%%0")
+	out = out:gsub("%%%d?%%?%$?([sd])", function(kind) return kind == "d" and "(%d+)" or "(.+)" end)
+	return "^" .. out .. "$"
+end
+
+-- true when text follows the format of the client's global string (ERR_ZONE_EXPLORED, ERR_ZONE_EXPLORED_XP,
+-- ERR_NEWTAXIPATH, 🔍 I12, I13), false when not; nil when the string or the text is not readable.
+function Text.Matches(globalName, text)
+	if type(globalName) ~= "string" or IsSecret(text) or type(text) ~= "string" then return nil end
+	local format = Resolve(globalName)
+	if IsSecret(format) or type(format) ~= "string" or format == "" then return nil end
+	local cached = PATTERNS[globalName]
+	if not cached or cached.format ~= format then
+		cached = { format = format, pattern = Text.Pattern(format) }
+		PATTERNS[globalName] = cached
+	end
+	return text:find(cached.pattern) ~= nil
+end
+
+Compat.PvP = {}
+
+-- The lifetime honorable kills (GetPVPLifetimeStats), nil when unknown: saved by the backfill for M5.
+function Compat.PvP.LifetimeHK() return int(first("GetPVPLifetimeStats")) end
+
+---------------------------------------------------------------------------------------------------------------------
 -- Time, timers, chat
 ---------------------------------------------------------------------------------------------------------------------
 local Time = {}
@@ -468,6 +805,14 @@ end
 -- Monotonic seconds with sub-second precision (GetTime); nil when the client does not say.
 function Time.Monotonic()
 	return num(first("GetTime"))
+end
+
+-- Milliseconds of a precise clock (debugprofilestop), else GetTime x 1000, else 0: the slices of the backfill.
+function Time.Precise()
+	local ms = num(first("debugprofilestop"))
+	if ms then return ms end
+	local s = Time.Monotonic()
+	return s and s * 1000 or 0
 end
 
 -- { year, month, day } of the realm's calendar (C_DateAndTime.GetCurrentCalendarTime 🔍), else the UTC date of

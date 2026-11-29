@@ -39,7 +39,8 @@
 - Spec: SPEC-03 conventions, SPEC-02 §8.3, §8.5
 - Scope: `Trackers/Base.lua` (build a `PrestigeEvent` with context `pl`, `gmx`, `l`; eligibility; anti-alt hook for counterparties in `myChars`; hand-off to the Ledger), the content tables of M2.1 with their generator or curation notes (no data copied from third-party databases), the mock events they need.
 - Done when:
-  - [ ] An event built by the framework reaches the ledger with its context and is voided when BOOSTED.
+  - [x] An event built by the framework reaches the ledger with its context and is voided when BOOSTED.
+  - *Done:* `Trackers/Base.lua` with the Compat accessors of SPEC-01 §9.12.3 and the mock `Tests/mock/69_trackers.lua`; `Tests/test_trackers_base.lua` proves the path with a fake tracker (`pl`, `gmx`, `l` in the ledger, `BOOST:G` when BOOSTED, `ALT` for a counterpart in `myChars`). The five content tables ship empty (format, readers, curation notes; Q29), checked by `Tests/test_content.lua` with made-up data in `Tests/fixtures/content_sample.lua`. `/azp export content` and `tools/gen_content.py` wait for M0.9.
 - Tests: `test_trackers_base.lua`, mock additions.
 - Docs: CHANGELOG.
 - Real client: nothing.

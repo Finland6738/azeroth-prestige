@@ -33,6 +33,28 @@ local function accessors()
 		{ "Errors.SetHandler", function() return C.Errors.SetHandler(function() end) end },
 		{ "UI.CreateFrame", function() return C.UI.CreateFrame("Frame") ~= nil end },
 		{ "UI.Parent", function() return C.UI.Parent() ~= nil end },
+		-- M2.2 (SPEC-01 §9.12.3)
+		{ "Instance.Details", C.Instance.Details }, { "Instance.EncounterInProgress", C.Instance.EncounterInProgress },
+		{ "Instance.LockoutDone", function() return C.Instance.LockoutDone(9002, 90021, 9) end },
+		{ "Instance.LockoutId", function() return C.Instance.LockoutId(9002) end },
+		{ "Instance.DungeonLevels", function() return C.Instance.DungeonLevels(55) end },
+		{ "Unit.IsAFK", function() return C.Unit.IsAFK("player") end },
+		{ "Unit.IsDeadOrGhost", function() return C.Unit.IsDeadOrGhost("player") end },
+		{ "Unit.OnTaxi", function() return C.Unit.OnTaxi("player") end },
+		{ "Unit.BossLevel", function() return C.Unit.BossLevel(1) end },
+		{ "Quests.Traits", function() return C.Quests.Traits(812) end },
+		{ "Quests.IsCompleted", function() return C.Quests.IsCompleted(812) end },
+		{ "Quests.AllCompleted", C.Quests.AllCompleted },
+		{ "Quests.RequestLoad", function() return C.Quests.RequestLoad(812) end },
+		{ "Map.Best", C.Map.Best }, { "Map.Position", function() return C.Map.Position(9411) end },
+		{ "Map.WorldSize", function() return C.Map.WorldSize(9411) end },
+		{ "Map.ExploredAreas", function() return C.Map.ExploredAreas(9411, 0.5, 0.5) end },
+		{ "Map.ExploredOverlays", function() return C.Map.ExploredOverlays(9411) end },
+		{ "Taxi.MapID", C.Taxi.MapID }, { "Taxi.Nodes", function() return C.Taxi.Nodes(9414) end },
+		{ "Taxi.KnownOnMap", function() return C.Taxi.KnownOnMap(9414) end },
+		{ "Professions.List", C.Professions.List }, { "Professions.Recipes", C.Professions.Recipes },
+		{ "Text.Matches", function() return C.Text.Matches("ERR_ZONE_EXPLORED", "Discovered: Somewhere") end },
+		{ "Time.Precise", C.Time.Precise }, { "PvP.LifetimeHK", C.PvP.LifetimeHK },
 	}
 end
 
@@ -75,6 +97,19 @@ local function busy()
 	Mock.quests.Set{ { header = true }, { questID = 812, objectives = { { numFulfilled = 2, numRequired = 8 } } } }
 	Mock.reputation.Set{ { factionID = 69, standing = 3000 } }
 	Mock.SetInstance("party")
+	-- M2.2
+	Mock.EnterInstance{ instanceID = 9002, difficultyID = 9, maxPlayers = 40, type = "raid", lfgID = 55 }
+	Mock.lockouts[1] = { instanceID = 9002, lockoutID = 77, difficultyID = 9, done = { [90021] = true } }
+	Mock.lfg[55] = { min = 55, max = 60 }
+	Mock.bossLevels[1] = 62
+	Mock.questData[812] = { l = 30, elite = true, tag = 81, frequency = 0 }
+	Mock.completed[812] = true
+	Mock.map.best, Mock.map.x, Mock.map.y = 9411, 0.5, 0.5
+	Mock.map.sizes[9411], Mock.map.explored[9411], Mock.map.overlays[9411] = { 3200, 2133 }, { 90362 }, { 1001 }
+	Mock.taxi.open, Mock.taxi.nodes[9414], Mock.taxi.known[9414] = 9414, { { nodeID = 23, state = 1 } }, { 23 }
+	Mock.professions[1] = { skillLine = 9171, rank = 225, max = 300 }
+	Mock.recipes.open, Mock.recipes.list[92329] = true, true
+	Mock.pvp.hk = 12
 end
 
 describe("Resolve and Call", function()
@@ -332,6 +367,152 @@ describe("the accessors", function()
 		DEFAULT_CHAT_FRAME = nil
 		falsy(NS.Compat.Chat.Line("three"), "print() when there is no chat frame")
 		eq(Mock.PlainOutput()[3], "three")
+	end)
+end)
+
+describe("the accessors of the trackers (M2.2, all 🔍)", function()
+	local C
+	before_boot(function() end)
+
+	it("read the instance details, the lockouts and the LFG levels", function()
+		C = NS.Compat
+		isNil(C.Instance.Details(), "outside an instance the id is 0")
+		Mock.EnterInstance{ instanceID = 9001, difficultyID = 1, maxPlayers = 5, type = "party", lfgID = 55 }
+		deepEq(C.Instance.Details(), { instanceID = 9001, difficultyID = 1, maxPlayers = 5, instanceType = "party",
+			lfgID = 55 })
+		falsy(C.Instance.EncounterInProgress())
+		Mock.StartEncounter(90011)
+		truthy(C.Instance.EncounterInProgress())
+		Mock.EndEncounter(true)
+		Mock.lockouts[1] = { instanceID = 9002, lockoutID = 77, difficultyID = 9, done = { [90021] = true } }
+		eq(C.Instance.LockoutDone(9002, 90021, 9), true)
+		eq(C.Instance.LockoutDone(9002, 90022, 9), false)
+		isNil(C.Instance.LockoutDone(9002, "x", 9))
+		eq(C.Instance.LockoutId(9002), 77)
+		isNil(C.Instance.LockoutId(9001))
+		Mock.lockouts[1].locked = false
+		isNil(C.Instance.LockoutId(9002), "an expired lockout is not the run's")
+		Mock.lfg[55] = { min = 52, max = 58 }
+		deepEq({ C.Instance.DungeonLevels(55) }, { 52, 58 })
+		isNil(C.Instance.DungeonLevels(56))
+		Mock.EnterInstance(nil)
+		isNil(C.Instance.Details())
+	end)
+
+	it("read AFK, dead, taxi and the boss levels, nil when secret", function()
+		C = NS.Compat
+		eq(C.Unit.IsAFK("player"), false)
+		Mock.SetAFK(true)
+		eq(C.Unit.IsAFK("player"), true)
+		Mock.flags.dead, Mock.flags.taxi = true, true
+		eq(C.Unit.IsDeadOrGhost("player"), true)
+		eq(C.Unit.OnTaxi("player"), true)
+		Mock.HideReturns("UnitIsAFK")
+		isNil(C.Unit.IsAFK("player"))
+		isNil(C.Unit.BossLevel(1), "no boss: level 0")
+		Mock.bossLevels[1], Mock.bossLevels[2] = 62, -1
+		eq(C.Unit.BossLevel(1), 62)
+		isNil(C.Unit.BossLevel(2), "-1 is not a level")
+		isNil(C.Unit.BossLevel(6))
+		isNil(C.Unit.BossLevel("1"))
+	end)
+
+	it("read the traits of a quest, the completed ones, and ask for one", function()
+		C = NS.Compat
+		Mock.quests.Set{ { questID = 812, level = 31 } }
+		Mock.questData[812] = { elite = true, tag = 81, frequency = 1 }
+		deepEq(C.Quests.Traits(812), { l = 31, elite = true, tag = 81, repeatable = false, frequency = 1 })
+		Mock.questData[900] = { l = 12, repeatable = true }
+		deepEq(C.Quests.Traits(900), { l = 12, repeatable = true }, "out of the log: no frequency, no tag")
+		isNil(C.Quests.Traits(0))
+		Mock.HideReturns("C_QuestLog.GetQuestDifficultyLevel")
+		Mock.HideReturns("C_QuestLog.IsRepeatableQuest")
+		Mock.HideReturns("C_QuestLog.GetLogIndexForQuestID")
+		isNil(C.Quests.Traits(901), "nothing readable")
+		eq(C.Quests.IsCompleted(812), false)
+		Mock.TurnIn(812)
+		eq(C.Quests.IsCompleted(812), true)
+		Mock.completed[5] = true
+		deepEq(C.Quests.AllCompleted(), { 5, 812 })
+		eq(C.Quests.RequestLoad(901), true)
+		deepEq(Mock.questLoads, { 901 })
+		eq(C.Quests.RequestLoad(-1), false)
+	end)
+
+	it("read the map, the position, the size and the explored areas and overlays", function()
+		C = NS.Compat
+		isNil(C.Map.Best())
+		Mock.map.best, Mock.map.x, Mock.map.y = 9411, 0.25, 0.75
+		eq(C.Map.Best(), 9411)
+		deepEq({ C.Map.Position(9411) }, { 0.25, 0.75 })
+		isNil(C.Map.Position(9412), "a map the player is not on")
+		isNil(C.Map.WorldSize(9411), "0 x 0 is unknown")
+		Mock.map.sizes[9411] = { 3200, 2133 }
+		deepEq({ C.Map.WorldSize(9411) }, { 3200, 2133 })
+		isNil(C.Map.ExploredAreas(9411, 0.5, 0.5), "no answer")
+		Mock.Discover(90362, "Somewhere")
+		deepEq(C.Map.ExploredAreas(9411, 0.5, 0.5), { [90362] = true })
+		isNil(C.Map.ExploredAreas(9411, 1.5, 0.5))
+		CreateVector2D = nil
+		deepEq(C.Map.ExploredAreas(9411, 0.5, 0.5), { [90362] = true }, "a plain { x, y } without CreateVector2D")
+		Mock.map.overlays[9411] = { 1001, 1002 }
+		deepEq(C.Map.ExploredOverlays(9411), { [1001] = true, [1002] = true })
+		Mock.SetInstance("party")
+		isNil(C.Map.Position(9411), "no position inside an instance")
+	end)
+
+	it("read the flight map and the known nodes", function()
+		C = NS.Compat
+		isNil(C.Taxi.MapID())
+		Mock.taxi.nodes[9414] = { { nodeID = 23, state = 0 }, { nodeID = 24, state = 1 }, { nodeID = 25, state = 2 } }
+		Mock.taxi.known[9414] = { 23, 24 }
+		Mock.OpenTaxi(9414)
+		eq(C.Taxi.MapID(), 9414)
+		deepEq(C.Taxi.Nodes(9414), { [23] = 0, [24] = 1, [25] = 2 })
+		deepEq(C.Taxi.KnownOnMap(9414), { [23] = true, [24] = true })
+		Mock.LearnTaxi(9414, 25)
+		deepEq(C.Taxi.KnownOnMap(9414), { [23] = true, [24] = true, [25] = true })
+		deepEq(C.Taxi.Nodes(9999), {})
+	end)
+
+	it("read the professions and the recipes of the open window", function()
+		C = NS.Compat
+		deepEq(C.Professions.List(), {})
+		Mock.professions[1] = { skillLine = 9171, rank = 225, max = 300 }
+		Mock.professions[5] = { skillLine = 9185, rank = 10, max = 75 }
+		deepEq(C.Professions.List(), { { slot = 1, skillLine = 9171, rank = 225, max = 300 },
+			{ slot = 5, skillLine = 9185, rank = 10, max = 75 } })
+		Mock.recipes.list[92329], Mock.recipes.list[97187] = true, false
+		deepEq(C.Professions.Recipes(), {}, "the window is closed")
+		Mock.recipes.open = true
+		deepEq(C.Professions.Recipes(), { [92329] = { learned = true }, [97187] = { learned = false } })
+	end)
+
+	it("match a text against the format of a global string", function()
+		C = NS.Compat
+		eq(C.Text.Matches("ERR_ZONE_EXPLORED", "Discovered: The Old Mill"), true)
+		eq(C.Text.Matches("ERR_ZONE_EXPLORED", "Discovered The Old Mill: 120 experience gained"), false)
+		eq(C.Text.Matches("ERR_ZONE_EXPLORED_XP", "Discovered The Old Mill: 120 experience gained"), true)
+		eq(C.Text.Matches("ERR_ZONE_EXPLORED_XP", "Discovered The Old Mill: many experience gained"), false)
+		eq(C.Text.Matches("ERR_NEWTAXIPATH", "New flight path discovered!"), true)
+		eq(C.Text.Matches("ERR_NEWTAXIPATH", "New flight path discovered!!"), false)
+		eq(C.Text.Pattern("%1$s (%d%%)."), "^(.+) %((%d+)%%%)%.$")
+		isNil(C.Text.Matches("NO_SUCH_STRING", "x"))
+		isNil(C.Text.Matches("ERR_NEWTAXIPATH", Mock.SECRET))
+		ERR_NEWTAXIPATH = "Nuovo percorso di volo scoperto!"
+		eq(C.Text.Matches("ERR_NEWTAXIPATH", "Nuovo percorso di volo scoperto!"), true, "the locale's own text")
+	end)
+
+	it("read the precise clock and the lifetime kills", function()
+		C = NS.Compat
+		eq(C.Time.Precise(), GetTime() * 1000)
+		debugprofilestop = nil
+		eq(C.Time.Precise(), GetTime() * 1000, "GetTime x 1000 without debugprofilestop")
+		eq(C.PvP.LifetimeHK(), 0)
+		Mock.pvp.hk = 812
+		eq(C.PvP.LifetimeHK(), 812)
+		Mock.HideReturns("GetPVPLifetimeStats")
+		isNil(C.PvP.LifetimeHK())
 	end)
 end)
 

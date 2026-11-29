@@ -707,23 +707,34 @@ Trackers.Register(name, def) -> tracker      -- def = { switch, cat, start = fun
 Trackers.Get(name) -> tracker | nil          Trackers.Names() -> list   -- in ordine di registrazione
 Trackers.IsAlt(charKeyOrGuid) -> bool        -- Config:IsMyChar (§8.5): per i tracker con controparti (M5)
 Trackers.Key(kind, ...) -> k | nil, reason   -- "enc:1234", "qr:812@1764200000", "rc:2329#a1b2c3d4": costruisce e
-                                             -- controlla la forma di SPEC-04 §10.5 (≤ 64 byte, niente "\31", "#" una volta)
+                                             -- controlla la forma di SPEC-04 §10.5 (≤ 64 byte, niente "\31", "#" una volta);
+                                             -- i tipi e le loro parti sono in Trackers.KINDS; reason "BAD_KIND" | "BAD_PART" | "BAD_KEY"
+Trackers.CheckKey(k) -> nil | motivo         -- solo la forma di §10.5 (anche i tipi di M5, come "opp:")
+Trackers.CheckContext(c, counterpart) -> nil | campo   -- solo i campi di Trackers.CONTEXT (l, d, g, r, v, s, sec, rs, lp,
+                                             -- più pl e gmx), numeri finiti, stringhe o booleani; `o` solo con counterpart
+Trackers.StartAll()                          -- ns.OnEnable: avvia i tracker registrati con lo switch acceso
 
 tracker:On() -> bool                         -- Features.On(def.switch), letto a ogni chiamata
+tracker:Start() -> bool                      -- def.start una volta, solo con lo switch acceso (un errore va nel log); un
+                                             -- tracker registrato dopo il login parte subito
 tracker:Listen(event, fn, unit)              -- AceEvent (RegisterUnitEvent con unit); fn gira solo con lo switch acceso,
                                              -- in pcall (un errore va in Log.Error, mai fuori); un evento che il
                                              -- client non ha: Log.Warn, come in Restrictions
 tracker:Record(ruleId, k, c, opts) -> ev | nil, reason
-                                             -- switch acceso, ruleId della categoria del tracker, k valido, regola
+                                             -- switch acceso, ruleId della categoria del tracker, k valido, contesto
+                                             -- valido (CheckContext, `o` solo per le regole con controparte), regola
                                              -- once non già consumata, poi Ledger:Record(ruleId, k, c, opts);
-                                             -- reason in più: "OFF_SWITCH" | "WRONG_CAT" | "BAD_KEY" | "CONSUMED"
+                                             -- reason in più: "OFF_SWITCH" | "NO_RULE" | "WRONG_CAT" | "BAD_KEY" |
+                                             -- "BAD_CONTEXT" | "CONSUMED"
 tracker:Consumed(ruleId, subject) -> bool    -- Ledger:IsConsumed
 tracker:Skip(reason)                         -- un evento di gioco non eleggibile (SPEC-03 §7.12.1): solo un contatore
-tracker:State() -> table                     -- CharDB.trackers[name], creato se manca; in sola lettura una copia di sessione
+tracker:State() -> table                     -- CharDB.trackers[name], creato se manca (di tipo sbagliato: vuoto, con un
+                                             -- problema in Config.issues); in sola lettura una copia di sessione, con lo
+                                             -- switch spento una tabella di sessione vuota (niente stato scritto)
 tracker:DebugLines()                         -- switch, eventi registrati, eventi registrati nel ledger e scarti per motivo
 ```
 
-`Trackers.Register` aggiunge la sezione di debug del tracker (`addon:AddDebugSection`). Un tracker non legge mai il client fuori da `Compat` e `Restrictions` (il controllo di `test_compat` vale anche per `Trackers/`). I test di M2.2 provano il percorso completo con un tracker finto: un evento costruito dal framework arriva nel ledger con il suo contesto (`pl`, `gmx`, `l`) ed è annullato quando lo stato è BOOSTED.
+`Trackers.Register` aggiunge la sezione di debug del tracker (`addon:AddDebugSection`, titolo `Tracker <nome>`). AceEvent non ha `RegisterUnitEvent`: con `unit`, `Listen` registra l'evento e scarta quelli il cui primo argomento è un'altra unità. La regola anti-alt resta di `Ledger:Record` (`why = "ALT"` per una regola `counterpart` con `c.o` tra i personaggi dell'account); `Trackers.IsAlt` serve ai tracker di M5 che devono lasciar fuori gli alt prima ancora di registrare (`DIP_HELP_LOW`). Un tracker non legge mai il client fuori da `Compat` e `Restrictions` (il controllo di `test_compat` vale anche per `Trackers/`). I test di M2.2 provano il percorso completo con un tracker finto: un evento costruito dal framework arriva nel ledger con il suo contesto (`pl`, `gmx`, `l`) ed è annullato quando lo stato è BOOSTED.
 
 #### 9.12.2 I tracker (M2.3–M2.7)
 
@@ -758,11 +769,12 @@ Backfill:Run(now)                            -- avvia o riprende (al CORE_READY 
 Come in §9.7.5: ogni chiamata è protetta, un valore secret diventa `nil`, un'API mancante restituisce `nil` (o una tabella vuota), e ogni nome entra in `Compat.API` per il controllo sul dump.
 
 ```lua
-Compat.Instance.Details() -> { instanceID, difficultyID, maxPlayers, instanceType } | nil   -- GetInstanceInfo
+Compat.Instance.Details() -> { instanceID, difficultyID, maxPlayers, instanceType, lfgID } | nil   -- GetInstanceInfo
 Compat.Instance.EncounterInProgress() -> bool | nil          -- C_InstanceEncounter.IsEncounterInProgress
 Compat.Instance.LockoutDone(instanceID, encounterID, difficultyID) -> bool | nil   -- C_RaidLocks.IsEncounterComplete
 Compat.Instance.LockoutId(instanceID) -> id | nil            -- GetSavedInstanceInfo (raid, Q30)
-Compat.Instance.DungeonLevels(instanceID) -> min, max | nil  -- GetLFGDungeonInfo / C_LFGInfo.GetDungeonInfo (riserva di L)
+Compat.Instance.DungeonLevels(lfgID) -> min, max | nil       -- GetLFGDungeonInfo con l'lfgID di Details (riserva di L;
+                                                             -- C_LFGInfo.GetDungeonInfo dà solo nome e icona)
 Compat.Unit.IsAFK(unit)  .IsDeadOrGhost(unit)  .OnTaxi(unit)  -- nil se secret
 Compat.Unit.BossLevel(i) -> level | nil                      -- UnitLevel("boss<i>"), solo un numero > 0 (riserva di L)
 Compat.Quests.Traits(questID) -> { l, elite, tag, repeatable, frequency } | nil
@@ -772,12 +784,16 @@ Compat.Map.ExploredAreas(mapID, x, y) -> { [areaID] = true } | nil   -- GetExplo
 Compat.Map.ExploredOverlays(mapID) -> { [fileID] = true } | nil      -- GetExploredMapTextures (riserva)
 Compat.Taxi.MapID() -> id | nil   .Nodes(mapID) -> { [nodeID] = state } | nil   .KnownOnMap(mapID) -> set | nil
 Compat.Professions.List() -> { { slot, skillLine, rank, max } }     -- rank senza modificatori
-Compat.Professions.Recipes() -> { [recipeID] = { learned, rs } } | nil   -- con la finestra aperta (V10)
+Compat.Professions.Recipes() -> { [recipeID] = { learned } } | nil   -- con la finestra aperta (V10); lo skill
+                                                             -- richiesto viene da Data/Professions finché V10 non trova un campo
 Compat.Text.Matches(globalName, text) -> bool | nil          -- il testo segue il formato della stringa globale
                                                              -- (ERR_ZONE_EXPLORED, ERR_ZONE_EXPLORED_XP, ERR_NEWTAXIPATH)
+Compat.Text.Pattern(format) -> pattern | nil                 -- il pattern Lua del formato (%s, %d, %1$s catturati)
 Compat.Time.Precise() -> ms                                  -- debugprofilestop: le fette del backfill
 Compat.PvP.LifetimeHK() -> n | nil                           -- GetPVPLifetimeStats: salvato dal backfill per M5
 ```
+
+Fatto in M2.2: tutti questi accessori sono in `Core/Compat.lua` con le loro voci in `Compat.API` (tutte nel dump tranne le tre stringhe globali, segnate `absent`), e il client finto li imita in `Tests/mock/69_trackers.lua` come la specifica li suppone, con gli eventi che servono ai tracker (`QUEST_TURNED_IN`, `UI_INFO_MESSAGE`, `TAXIMAP_OPENED`, `SKILL_LINES_CHANGED`, `NEW_RECIPE_LEARNED`, `PLAYER_FLAGS_CHANGED`). Restano 🔍 fino a M0.9.
 
 #### 9.12.4 Stato, eventi, testi
 

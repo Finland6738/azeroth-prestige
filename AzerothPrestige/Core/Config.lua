@@ -68,6 +68,7 @@ Config.defaults = {
 		compact = {},             -- ["ruleId:subject"] = { n, pp, pv, t1, t2 }
 		oneTime = {},             -- ["ruleId:subject"] = time it was used
 		boost = { spans = {}, quests = {}, reps = {} },   -- the anti-boost state (Domain/Boost.lua, M1.9)
+		trackers = {},            -- the state of the trackers, one table per tracker (Trackers/Base.lua, M2.2)
 		bad = {},                 -- { why, at, from, e }: data that failed the validation, kept for debugging
 		settings = {},            -- the character's settings (M3, M4)
 	},
@@ -96,6 +97,7 @@ Config.rules = {
 	["char.boost.spans"] = { type = "table", keepBad = true },
 	["char.boost.quests"] = { type = "table", keepBad = true },
 	["char.boost.reps"] = { type = "table", keepBad = true },
+	["char.trackers"] = { type = "table", keepBad = true },
 	["char.bad"] = { type = "table" },
 	["char.settings"] = { type = "table" },
 }
@@ -140,6 +142,7 @@ local function issue(text)
 	if #Config.issues < Config.MAX_ISSUES then Config.issues[#Config.issues + 1] = text end
 	if ns.Log then ns.Log.Warn("Config", "%s", text) end
 end
+Config.Issue = issue   -- a problem another module finds in the saved data (Trackers/Base.lua: a part of trackers)
 
 local function isFinite(v)
 	return type(v) == "number" and v == v and v ~= huge and v ~= -huge
