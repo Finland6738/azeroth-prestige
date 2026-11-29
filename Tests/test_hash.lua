@@ -51,6 +51,30 @@ describe("SHA-256", function()
 		eq(H().SHA256Hex(12), H().SHA256Hex("12"), "a number is hashed as its text")
 	end)
 
+	it("works with the bit library of WoW Forever, which has no ror, and with LuaBitOp, which has one", function()
+		isNil(bit.ror, "the mock's bit is the one of WoW Forever")
+		local forever = H().SHA256Hex("abc")
+		eq(forever, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+		eq(H().SHA256Hex(""), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
+		Mock.LuaBitOp()
+		notNil(bit.ror)
+		eq(H().SHA256Hex("abc"), forever, "the same digest with the client's ror")
+		eq(H().SHA256Hex(string.rep("a", 1000)), (function() bit.ror = nil; return H().SHA256Hex(string.rep("a", 1000)) end)())
+	end)
+
+	it("rotates right with plain arithmetic like bit.ror", function()
+		local R = H().RorArith
+		eq(R(1, 1), 2147483648)
+		eq(R(0x80000000, 31), 1)
+		eq(R(0x12345678, 8), 0x78123456)
+		eq(R(4294967295, 7), 4294967295)
+		eq(R(0, 13), 0)
+	end)
+
+	it("an event gets its eventId on WoW Forever (no NO_HASH, seen in game)", function()
+		notNil(NS.Ledger.EventId("Testchar-Ashgrove-Forever", "ART_SKILL", "sk:165:48", 1764115200))
+	end)
+
 	it("fails one call, never the addon, when the client has no bit library", function()
 		bit = nil
 		local d, err = H().SHA256("abc")

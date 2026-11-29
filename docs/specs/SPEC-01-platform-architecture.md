@@ -471,7 +471,7 @@ Hash.Short(msg, n) -> hex                    -- i primi n caratteri esadecimali 
 Hash.Fast(s) -> intero a 32 bit              -- non crittografico: solo per i digest di rete (M4)
 ```
 
-Modulo puro: la libreria `bit` del client si legge alla chiamata, quindi un client senza di essa fa fallire una chiamata (`nil, "no bit library"`), mai l'addon. `Tests/test_hash.lua` prova i vettori di FIPS 180-2.
+Modulo puro: la libreria `bit` del client si legge alla chiamata, quindi un client senza di essa fa fallire una chiamata (`nil, "no bit library"`), mai l'addon. `Tests/test_hash.lua` prova i vettori di FIPS 180-2. La libreria `bit` di WoW Forever ha `band`, `bor`, `bxor`, `bnot`, `lshift`, `rshift` e `arshift`, con risultati senza segno, ma **non ha `ror`, `rol` né `tobit`** (visto in gioco il 2026-11-29). Prima `Hash` pretendeva `bit.ror`, così in gioco ogni `eventId` falliva e il registro rifiutava ogni evento (`NO_HASH`). Ora, senza `ror`, la rotazione si fa con l'aritmetica (`Hash.RorArith`, esatta nei double di Lua). Il mock imita la libreria di Forever; `Mock.LuaBitOp()` dà quella completa, e il digest è lo stesso con tutte e due.
 
 #### 9.7.13 `Domain/Ledger.lua` (M1.8)
 

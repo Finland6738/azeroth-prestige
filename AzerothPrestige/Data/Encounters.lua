@@ -3,9 +3,10 @@
 --
 -- Curation notes (SPEC-11 Q29, risk R13): nothing here is copied from a third-party database. The entries come from
 -- the development export that the owner runs once in the game (src = "api", read from the client's own API) or from
--- what the owner observes in the game and writes by hand (src = "obs"). Until that export exists the tables are empty:
--- an encounter the table does not know falls back to the boss level or the LFG levels the client gives, else no event
--- (NO_LEVEL, Q26). The format and the checks are in Tests/test_content.lua, with made-up sample data in
+-- what the owner observes in the game (src = "obs"): written by hand, or the bosses a development build records while
+-- the owner plays (the part "observed" of the export, M2.13, SPEC-11 Q33; on WoW Forever the journal is empty). Until
+-- that export exists the tables are empty: an encounter the table does not know falls back to the boss level or the
+-- LFG levels the client gives, else no event (NO_LEVEL, Q26). The format and the checks are in Tests/test_content.lua, with made-up sample data in
 -- Tests/fixtures/content_sample.lua (never shipped). Raise `version` whenever the content changes; a corrected value
 -- counts only for the events after it (the context saves l).
 --

@@ -196,7 +196,10 @@ end
 function debugstack() return H.traceback("", 2) end
 function GetFramerate() return 60 end
 
--- The LuaBitOp library of the client (signed 32-bit results), written with arithmetic because Lua 5.1 has no operators.
+-- The `bit` library of WoW Forever, written with arithmetic because Lua 5.1 has no operators. Seen in game on 2026-11-29:
+-- band, bor, bxor, bnot, lshift, rshift and arshift, with unsigned results (bit.bxor(4294967295, 1) = 4294967294), and
+-- no ror, rol nor tobit. Mock.LuaBitOp() turns it into the full LuaBitOp library (signed results, with ror and rol),
+-- the other library a client may have.
 do
 	local MOD = 4294967296
 	local function norm(x)
@@ -229,24 +232,35 @@ do
 			return norm(acc)
 		end
 	end
-	bit = {
-		tobit = norm,
-		band = fold(band, 1), bor = fold(bor, 2), bxor = fold(bxor, 3),
-		bnot = function(x) return norm(-u(x) - 1) end,
-		lshift = function(x, n) return norm(u(x) * 2 ^ (n % 32)) end,
-		rshift = function(x, n) return norm(math.floor(u(x) / 2 ^ (n % 32))) end,
-		arshift = function(x, n)
-			n = n % 32
-			return norm(math.floor(norm(x) / 2 ^ n))
-		end,
-		rol = function(x, n) n = n % 32; x = u(x); return norm(x * 2 ^ n % MOD + math.floor(x / 2 ^ (32 - n))) end,
-		ror = function(x, n) n = n % 32; x = u(x); return norm(math.floor(x / 2 ^ n) + x * 2 ^ (32 - n) % MOD) end,
-		bswap = function(x)
+	local function library(out)   -- out: norm (LuaBitOp, signed) or u (Forever, unsigned)
+		local function fold2(op, code)
+			local f = fold(op, code)
+			return function(...) return out(f(...)) end
+		end
+		return {
+			band = fold2(band, 1), bor = fold2(bor, 2), bxor = fold2(bxor, 3),
+			bnot = function(x) return out(-u(x) - 1) end,
+			lshift = function(x, n) return out(u(x) * 2 ^ (n % 32)) end,
+			rshift = function(x, n) return out(math.floor(u(x) / 2 ^ (n % 32))) end,
+			arshift = function(x, n)
+				n = n % 32
+				return out(math.floor(norm(x) / 2 ^ n))
+			end,
+		}
+	end
+	bit = library(u)
+	function Mock.LuaBitOp()
+		bit = library(norm)
+		bit.tobit = norm
+		bit.rol = function(x, n) n = n % 32; x = u(x); return norm(x * 2 ^ n % MOD + math.floor(x / 2 ^ (32 - n))) end
+		bit.ror = function(x, n) n = n % 32; x = u(x); return norm(math.floor(x / 2 ^ n) + x * 2 ^ (32 - n) % MOD) end
+		bit.bswap = function(x)
 			x = u(x)
 			local b0, b1, b2, b3 = x % 256, math.floor(x / 256) % 256, math.floor(x / 65536) % 256, math.floor(x / 16777216)
 			return norm(b0 * 16777216 + b1 * 65536 + b2 * 256 + b3)
-		end,
-	}
+		end
+		return bit
+	end
 end
 
 -- Enumerations used by the addon. Names and values of Enum.CompressionMethod, CompressionLevel and Base64Variant are

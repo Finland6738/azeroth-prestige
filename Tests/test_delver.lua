@@ -630,6 +630,20 @@ describe("the level of a boss (SPEC-03 §7.12.7)", function()
 		eq(skipped().NO_DATA, 1)
 	end)
 
+	it("a boss the observed merge added to a known instance gives the boss rules and does not block the full clear",
+		function()
+		-- tools/gen_content.py (M2.13, Q33): a boss observed after its instance entered the table is in `encounters`
+		-- only, in neither `bosses` nor `optional`, until the owner places it by hand.
+		content()
+		NS.Encounters.encounters[90017] = { i = DUNGEON, src = "obs" }
+		enter()
+		clearAll({ BOSSES[1], BOSSES[2], 90017, BOSSES[3], BOSSES[4], BOSSES[5] })
+		eq(count("DEL_BOSS"), 6)
+		eq(events("DEL_BOSS")[3].c.l, 55, "the level of its instance")
+		eq(count("DEL_FULL_CLEAR"), 1)
+		eq(count("DEL_CLEAR"), 1)
+	end)
+
 	it("with the empty tables that ship, a kill without a client level is left for later", function()
 		enter()
 		kill(90011)

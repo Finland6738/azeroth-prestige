@@ -1,5 +1,5 @@
 """Turns a content export of the game into the content tables of AzerothPrestige/Data/ (SPEC-03 §7.12.8, SPEC-11 Q29,
-risk R13). New in Azeroth Prestige (step M2.10).
+Q33, Q34, risk R13). New in Azeroth Prestige (step M2.10; observed bosses and complete zones: step M2.13).
 
 The export is the text that `/azp export content` writes into the copy window of a development build (Core/Export.lua):
 the owner runs it once in the game and pastes it into an issue. Nothing here comes from a third-party database: every
@@ -7,19 +7,30 @@ value is one the client gave. Usage:
 
   python -I -X utf8 tools/gen_content.py <export.txt> [<more exports> ...] [--dry-run]
 
-Several exports (or several blocks in one file: one per profession window for the recipes) are merged. Lines outside
-the blocks (the text of an issue, a ``` fence) are ignored. A block that is malformed, cut, changed by hand (its count
-or its hash does not match) or of a newer format than this tool is refused, and nothing is written.
+Several exports (or several blocks in one file: one per profession window for the recipes, one per character for the
+zones) are merged. Lines outside the blocks (the text of an issue, a ``` fence) are ignored. A block that is malformed,
+cut, changed by hand (its count or its hash does not match) or of a newer format than this tool is refused, and nothing
+is written. Format 2 (M2.13) adds the C line (the exporting character: a random export id and its level, never a name)
+and the part "observed"; format 1 blocks are still read.
 
 What it writes, between the `-- @content-begin` and `-- @content-end` lines of each Data file:
   * Encounters.lua (part "encounters"): an instance of the journal with its level and size from the LFG dungeons
     (l = the highest max level, at most 63; g = the LFG size, else 5 for a dungeon), its encounters in the journal's
     order as `bosses`, the last one as `last`, `optional` empty. An instance without a level, a raid without a size, or
     without encounters is left out and listed in the report: a hand entry (src = "obs") fills it.
-  * Zones.lua (part "zones"): a zone with its continent, its size and the explored areas of the export (an area found
-    in several zones goes to the one with the most points of the grid, then the lower id). A zone without a continent,
-    a size or areas is left out and listed. The areas are those the exporting character has explored: export with a
-    character that has explored every zone.
+  * Encounters.lua (part "observed", SPEC-11 Q33): the bosses a development build saw the player finish. An instance
+    not in the table gets the kills of its longest observed run as `bosses` (in their order, the last one as `last`),
+    its other observed bosses as `optional`, the level of observed_level() and g = its size (5 for a dungeon), all with
+    src = "obs". An instance already in the table is kept: its observed bosses the table lacks are added to
+    `encounters` only, and listed. An instance without a level, a raid without a size of 10, 20 or 40, or without a
+    kill is left out and listed.
+  * Zones.lua (part "zones"): a zone with its continent, its size and the explored areas of the exports (an area found
+    in several zones goes to the one with the most points of the grid, then the lower id), only when zone_proof()
+    proves it complete (SPEC-11 Q34): at least two characters (their C lines) have explored exactly all the areas any
+    export shows there, one export comes from a new character (level 1), and the zone has an area that new character
+    has not (a zone a new character sees explored, such as a starting zone, is not proven by it). Every zone left out
+    is listed with the reason; so are the flight maps that are no continent of the table, and the flight nodes a new
+    character lists as known (Trackers/Backfill.lua would import them).
   * Professions.lua (part "recipes"): the skill lines (sec = the slot after the first two) and the recipes, added to
     those already there (rs and rare are not given by the client, 🔍 I18: a hand entry gives them).
   * Quests.lua and Secrets.lua: no export part feeds them; their hand entries are checked and written back.
@@ -39,10 +50,10 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, "AzerothPrestige", "Data")
 
-FORMAT = 1
+FORMAT = 2   # 1: M2.10; 2: M2.13, the C line and the part "observed"
 HEADER = re.compile(r"^AZP-CONTENT (\d+)$")
 END = re.compile(r"^END (\d+) (\d+)$")
-PARTS = ("encounters", "zones", "recipes")
+PARTS = ("encounters", "observed", "zones", "recipes")
 TABLES = ("Encounters", "Quests", "Zones", "Secrets", "Professions")
 FIELDS = {   # the fields of each table, in the order they are written
     "Encounters": ("version", "instances", "encounters"),
@@ -53,6 +64,8 @@ FIELDS = {   # the fields of each table, in the order they are written
 }
 BEGIN_MARK, END_MARK = "-- @content-begin", "-- @content-end"
 MAX_LEVEL, SIZES, PRIMARY_SLOTS = 63, (5, 10, 20, 40), 2
+PROOF_CHARACTERS = 2       # SPEC-11 Q34: the characters that must have explored all the areas of a zone
+NEW_CHARACTER_LEVEL = 1    # SPEC-11 Q34: an export of a character of this level shows what is explored by default
 
 
 class ExportError(Exception):
@@ -135,14 +148,23 @@ KINDS = {
     "A": ({"z", "x", "y"}, {"n"}),
     "P": ({"slot"}, {"rank", "max"}),
     "R": ({"p", "learned"}, set()),
+    "C": (set(), {"level"}),
+    "V": ({"raid"}, {"size", "min", "max"}),
+    "O": ({"i", "kills", "wipes"}, {"bl"}),
 }
+LISTS = ("T", "S")   # <kind> <id> <id>,<id>,...: the flight nodes of a map, the kills of an instance's longest run
 
 
 def parse(text):
-    """The merged content of every block: {parts, client, rows: {kind: [row]}, notes: {source: count}}. A row is
-    {"id", fields..., "name"}; a T row is {"id": continent, "nodes": [...]}."""
-    out = {"parts": set(), "client": None, "rows": {k: [] for k in list(KINDS) + ["T"]}, "notes": {}}
-    for _, body, start in blocks(text):
+    """The merged content of every block: {parts, client, rows: {kind: [row]}, notes: {source: count}, blocks}. A row
+    is {"id", fields..., "name", "blk"} (blk = the index of its block); a T or S row is {"id", "nodes": [...], "blk"}.
+    blocks[i] = {"fmt", "start", "parts", "char", "level"}: char and level come from the block's C line (None without
+    one, as in format 1)."""
+    out = {"parts": set(), "client": None, "rows": {k: [] for k in list(KINDS) + list(LISTS)}, "notes": {},
+           "blocks": []}
+    for blk, (fmt, body, start) in enumerate(blocks(text)):
+        info = {"fmt": fmt, "start": start, "parts": set(), "char": None, "level": None}
+        out["blocks"].append(info)
         for offset, line in enumerate(body):
             where = f"line {start + offset + 1}"
             if not line or line.startswith("#"):
@@ -156,6 +178,7 @@ def parse(text):
                 if len(words) != 2 or words[1] not in PARTS:
                     raise ExportError(f"{where}: unknown part {' '.join(words[1:])!r}")
                 out["parts"].add(words[1])
+                info["parts"].add(words[1])
             elif kind == "N":
                 if len(words) != 3:
                     raise ExportError(f"{where}: a note needs a source and a count")
@@ -163,11 +186,11 @@ def parse(text):
                 if not isinstance(count, int) or count < 0:
                     raise ExportError(f"{where}: {words[2]!r} is not a count")
                 out["notes"][words[1]] = out["notes"].get(words[1], 0) + count
-            elif kind == "T":
+            elif kind in LISTS:
                 if len(words) != 3:
-                    raise ExportError(f"{where}: a T line needs a map and its nodes")
-                out["rows"]["T"].append({"id": ident(words[1], where),
-                                         "nodes": [ident(n, where) for n in words[2].split(",")]})
+                    raise ExportError(f"{where}: a {kind} line needs an id and a list of ids")
+                out["rows"][kind].append({"id": ident(words[1], where), "blk": blk,
+                                          "nodes": [ident(n, where) for n in words[2].split(",")]})
             elif kind in KINDS:
                 if len(words) < 2:
                     raise ExportError(f"{where}: a {kind} line needs an id")
@@ -181,6 +204,11 @@ def parse(text):
                 if not need <= set(row) - {"id"} or not set(row) - {"id"} <= need | may:
                     raise ExportError(f"{where}: a {kind} line needs {sorted(need)} and may have {sorted(may)}")
                 row["name"] = name.strip() or None
+                row["blk"] = blk
+                if kind == "C":
+                    if info["char"] is not None:
+                        raise ExportError(f"{where}: a block has one C line")
+                    info["char"], info["level"] = row["id"], row.get("level")
                 out["rows"][kind].append(row)
             else:
                 raise ExportError(f"{where}: unknown line kind {kind!r}")
@@ -560,6 +588,50 @@ def build_encounters(current, export, report, names):
     return {"version": current.get("version", 1), "instances": instances, "encounters": encounters}
 
 
+def zone_proof(export):
+    """SPEC-11 Q34, its one place: the zones the exports prove complete. Returns ({uiMapID: the set of its areas},
+    {uiMapID: why it is not proven}). The client never says how many areas a zone has, so a zone is complete only when
+    every check holds:
+      1. at least PROOF_CHARACTERS characters (told apart by the export id of their C line; a block without one, as in
+         format 1, proves nothing) of a level above NEW_CHARACTER_LEVEL have explored exactly all the areas that any
+         export shows on the zone (the same character exported twice counts once, with the areas of both);
+      2. one export comes from a new character (level NEW_CHARACTER_LEVEL): it shows what the client marks explored
+         without a visit;
+      3. the zone has an area that the new characters have not: a zone they already see explored (a starting zone,
+         Moonglade) is not proven by what they see."""
+    blocks = export["blocks"]
+    union, explorers, default = {}, {}, {}
+    for row in export["rows"]["A"]:
+        zone, area, info = row["z"], row["id"], blocks[row["blk"]]
+        union.setdefault(zone, set()).add(area)
+        if info["char"] is None or info["level"] is None:
+            continue
+        if info["level"] == NEW_CHARACTER_LEVEL:
+            default.setdefault(zone, set()).add(area)
+        elif info["level"] > NEW_CHARACTER_LEVEL:
+            explorers.setdefault(zone, {}).setdefault(info["char"], set()).add(area)
+    baseline = any(b["char"] is not None and b["level"] == NEW_CHARACTER_LEVEL and "zones" in b["parts"]
+                   for b in blocks)
+    proven, why = {}, {}
+    for zone in sorted({row["id"] for row in export["rows"]["Z"]}):
+        areas = union.get(zone, set())
+        if not areas:
+            why[zone] = "no export has explored areas there"
+            continue
+        full = [c for c, seen in explorers.get(zone, {}).items() if seen == areas]
+        if len(full) < PROOF_CHARACTERS:
+            why[zone] = (f"{len(full)} character(s) explored all its {len(areas)} known areas, "
+                         f"{PROOF_CHARACTERS} are needed")
+        elif not baseline:
+            why[zone] = (f"no export from a new character (level {NEW_CHARACTER_LEVEL}): the areas explored by "
+                         "default are not known")
+        elif areas <= default.get(zone, set()):
+            why[zone] = "a new character already has all its areas: they look explored by default"
+        else:
+            proven[zone] = areas
+    return proven, why
+
+
 def build_zones(current, export, report, names):
     zones = hand(current.get("zones"))
     taken = {a.get("a") for z in zones.values() for a in z.get("areas") or []}
@@ -572,8 +644,15 @@ def build_zones(current, export, report, names):
     for row in best.values():
         if row["id"] not in taken and 0 <= row["x"] <= 1 and 0 <= row["y"] <= 1:
             areas.setdefault(row["z"], []).append(row)
-    for row in sorted(export["rows"]["Z"], key=lambda r: r["id"]):
-        mid = row["id"]
+    proven, why = zone_proof(export)
+    rows = {}   # uiMapID -> its Z row, the fields of every block merged (the first value of each wins)
+    for row in export["rows"]["Z"]:
+        merged = rows.setdefault(row["id"], {})
+        for k, v in row.items():
+            if merged.get(k) is None:
+                merged[k] = v
+    for mid in sorted(rows):
+        row = rows[mid]
         names[("zones", mid)] = row["name"]
         if mid in zones:
             continue
@@ -584,10 +663,122 @@ def build_zones(current, export, report, names):
         if missing:
             report.append(f"zone {mid} ({row['name'] or 'no name'}) left out, it has no {' and no '.join(missing)}")
             continue
+        if mid not in proven:
+            report.append(f"zone {mid} ({row['name'] or 'no name'}) left out, not proven complete: {why[mid]}")
+            continue
         zones[mid] = {"c": row["c"], "w": row["w"], "h": row["h"], "src": "api",
                       "areas": [{"a": a["id"], "x": round(float(a["x"]), 4), "y": round(float(a["y"]), 4)}
                                 for a in mine]}
+    anonymous = sum(1 for b in export["blocks"] if "zones" in b["parts"] and b["char"] is None)
+    if anonymous:
+        report.append(f"{anonymous} zones block(s) without a C line (format 1): they prove no zone, export zones again "
+                      "with this version")
+    flights(zones, export, report)
     return {"version": current.get("version", 1), "zones": zones}
+
+
+def flights(zones, export, report):
+    """The checks of the T lines (no table holds flight nodes): the maps that are not the continent of a zone in the
+    table, and the nodes a new character lists as known, which Trackers/Backfill.lua would award as PAT_FLIGHT."""
+    continents = {z.get("c") for z in zones.values()}
+    maps = sorted({row["id"] for row in export["rows"]["T"]})
+    unknown = [m for m in maps if m not in continents]
+    if unknown:
+        report.append(f"flight nodes of map(s) {', '.join(map(str, unknown))} not checked: no zone in the table is on "
+                      "that continent")
+    for row in export["rows"]["T"]:
+        info = export["blocks"][row["blk"]]
+        if info["char"] is not None and info["level"] == NEW_CHARACTER_LEVEL and row["nodes"]:
+            report.append(f"WARNING: a new character lists {len(row['nodes'])} flight nodes of map {row['id']} as "
+                          "known: the client's known nodes (C_TaxiMap.GetTaxiNodesForMap) are not trustworthy, and "
+                          "Trackers/Backfill.lua imports PAT_FLIGHT from them on every continent of Data/Zones.lua")
+
+
+def observed_level(run, levels, instance):
+    """SPEC-11 Q33 (a), its one place: the level of an instance built from observed runs. run = its bosses in kill
+    order, levels = {encounterID: the highest boss-unit level read in its kills}, instance = its V row. The level of
+    the last boss of the run, else the highest of its bosses, else the highest level of its LFG dungeon (max); at most
+    MAX_LEVEL; None when nothing gives one. A boss whose own level differs keeps it in its encounter entry."""
+    level = levels.get(run[-1]) if run else None
+    if level is None:
+        level = max((levels[e] for e in run if e in levels), default=None)
+    if level is None and is_id(instance.get("max")):
+        level = instance["max"]
+    return min(level, MAX_LEVEL) if level is not None else None
+
+
+def build_observed(table, export, report, names):
+    """Adds the observed bosses (part "observed") to the Encounters table `table` (see the docstring at the top)."""
+    instances, encounters = dict(table.get("instances") or {}), dict(table.get("encounters") or {})
+    rows = export["rows"]
+    visits, bosses, runs = {}, {}, {}
+    for row in rows["V"]:   # a later block (the observations grow) gives the fields it has
+        visits.setdefault(row["id"], {}).update({k: v for k, v in row.items() if v is not None})
+    for row in rows["O"]:   # the row with the most kills and wipes is the newest
+        old = bosses.get(row["id"])
+        if old is None or row["kills"] + row["wipes"] > old["kills"] + old["wipes"]:
+            bosses[row["id"]] = row
+    for row in rows["S"]:
+        if len(row["nodes"]) > len(runs.get(row["id"], [])):
+            runs[row["id"]] = row["nodes"]
+    owner = {eid: e.get("i") for eid, e in encounters.items()}
+    for iid, inst in instances.items():
+        for boss in list(inst.get("bosses") or []) + list(inst.get("optional") or []):
+            owner.setdefault(boss, iid)
+    for iid in sorted(visits):
+        visit = visits[iid]
+        label = f"instance {iid} ({visit.get('name') or 'no name'})"
+        names[("instances", iid)] = visit.get("name")
+        mine = []
+        for o in sorted((o for o in bosses.values() if o["i"] == iid), key=lambda o: o["id"]):
+            names[("encounters", o["id"])] = o["name"]
+            if owner.get(o["id"], iid) != iid:
+                report.append(f"observed boss {o['id']} ({o['name'] or 'no name'}) left out: the table has it in "
+                              f"instance {owner[o['id']]}")
+            else:
+                mine.append(o)
+        levels = {o["id"]: o["bl"] for o in mine if is_level(o.get("bl"))}
+
+        def entry(eid, level=None):
+            out = {"i": iid, "src": "obs"}
+            if eid in levels and levels[eid] != level:
+                out["l"] = levels[eid]
+            return out
+
+        if iid in instances:
+            new = [o["id"] for o in mine if o["id"] not in encounters]
+            for eid in new:
+                encounters[eid] = entry(eid)
+                owner[eid] = iid
+            if new:
+                report.append(f"{label} is already in the table: observed boss(es) {', '.join(map(str, new))} added to "
+                              "its encounters only; add them by hand to bosses or optional")
+            continue
+        ids = {o["id"] for o in mine}
+        run = []
+        for eid in runs.get(iid, []):
+            if eid in ids and eid not in run:
+                run.append(eid)
+        raid = visit.get("raid") == 1
+        size = visit.get("size") if raid else 5
+        if size not in SIZES:
+            size = None
+        level = observed_level(run, levels, visit)
+        missing = [what for what, ok in (("level", level is not None), ("size of 10, 20 or 40", size is not None),
+                                         ("kill in a run", bool(run))) if not ok]
+        if missing:
+            report.append(f"{label} left out, it has no {' and no '.join(missing)}: play it again or add it by hand "
+                          "with src = \"obs\"")
+            continue
+        optional = sorted(ids - set(run))
+        instances[iid] = {"l": level, "g": size, "raid": raid, "last": run[-1], "bosses": run, "optional": optional,
+                          "src": "obs"}
+        for eid in run + optional:
+            encounters[eid] = entry(eid, level)
+            owner[eid] = iid
+        report.append(f"{label} from observed runs: level {level}, {len(run)} bosses in its longest run (the last "
+                      f"{run[-1]}), {len(optional)} optional: check it against the game")
+    return {"version": table.get("version", 1), "instances": instances, "encounters": encounters}
 
 
 def build_professions(current, export, report, names):
@@ -629,6 +820,8 @@ def generate(export_text, sources):
     new = {name: dict(current[name]) for name in TABLES}
     if "encounters" in export["parts"]:
         new["Encounters"] = build_encounters(current["Encounters"], export, report, names)
+    if "observed" in export["parts"]:
+        new["Encounters"] = build_observed(new["Encounters"], export, report, names)
     if "zones" in export["parts"]:
         new["Zones"] = build_zones(current["Zones"], export, report, names)
     if "recipes" in export["parts"]:
@@ -647,7 +840,8 @@ def generate(export_text, sources):
         if text != sources[name]:
             out[name] = text
     head = [f"export of {export['client'] or 'an unknown client'}, parts: {', '.join(sorted(export['parts']))}"]
-    for kind, label in (("I", "instances"), ("E", "encounters"), ("L", "LFG dungeons"), ("Z", "zones"),
+    for kind, label in (("C", "character lines"), ("I", "instances"), ("E", "encounters"), ("L", "LFG dungeons"),
+                        ("V", "instances with observed bosses"), ("O", "observed bosses"), ("Z", "zones"),
                         ("A", "areas"), ("T", "flight maps (not used by any table)"), ("P", "professions"),
                         ("R", "recipes")):
         if export["rows"][kind]:
@@ -734,10 +928,10 @@ def self_test(problems):
         fail("a raid without level and size was not left out and reported")
     if enc["encounters"].get(90011) != {"i": 9001, "src": "api"} or enc["version"] != 2:
         fail(f"the encounters or the version are wrong: {enc}")
-    zones = tables["Zones"]["zones"]
-    if sorted(zones) != [9411, 9412] or [a["a"] for a in zones[9411]["areas"]] != [90362] \
-            or zones[9412]["areas"] != [{"a": 90363, "x": 0.1, "y": 0.1}]:
-        fail(f"the zones are wrong: {zones}")
+    if tables["Zones"]["zones"] or "Zones" in out \
+            or not any("zone 9411" in r and "not proven complete" in r for r in report) \
+            or not any("zone 9413" in r and "no continent" in r for r in report):
+        fail(f"one export proved a zone, or the zones left out are not listed: {report}")
     prof = tables["Professions"]
     if prof["lines"] != {9171: {"sec": False}, 9185: {"sec": True}} or sorted(prof["recipes"]) != [92329, 97187]:
         fail(f"the professions are wrong: {prof}")
@@ -818,8 +1012,130 @@ def self_test(problems):
         fail(str(e))
 
 
+ZONE_BLOCKS = {   # made-up zones blocks of four characters: 9411 complete, 9412 and 9416 partial, 9415 by default
+    "new": ["C 7001 level=1", "part zones", "Z 9411 c=9414 w=3200 h=2133 # Made-up Vale", "Z 9415 c=9414 w=900 h=600",
+            "A 90380 z=9415 x=0.5 y=0.5 n=200", "T 9414 23,24,25"],
+    "a": ["C 7002 level=60", "part zones", "Z 9411 c=9414 w=3200 h=2133 # Made-up Vale", "Z 9412 c=9414 w=10 h=10",
+          "Z 9415 c=9414 w=900 h=600", "Z 9416 c=9414 w=10 h=10", "Z 9417 c=9418 w=10 h=10",
+          "A 90362 z=9411 x=0.25 y=0.5 n=800", "A 90363 z=9411 x=0.75 y=0.5 n=790", "A 90364 z=9412 x=0.5 y=0.5 n=9",
+          "A 90380 z=9415 x=0.5 y=0.5 n=200", "A 90390 z=9416 x=0.2 y=0.2 n=5", "A 90391 z=9416 x=0.8 y=0.8 n=5",
+          "A 90399 z=9417 x=0.5 y=0.5 n=5", "T 9414 23", "T 9419 31"],
+    "b": ["C 7003 level=58", "part zones", "Z 9411 c=9414 w=3200 h=2133", "Z 9412 c=9414 w=10 h=10",
+          "Z 9415 c=9414 w=900 h=600", "Z 9416 c=9414 w=10 h=10", "Z 9417 c=9418 w=10 h=10",
+          "A 90362 z=9411 x=0.26 y=0.5 n=799", "A 90363 z=9411 x=0.74 y=0.5 n=800", "A 90364 z=9412 x=0.5 y=0.5 n=9",
+          "A 90365 z=9412 x=0.1 y=0.1 n=9", "A 90380 z=9415 x=0.5 y=0.5 n=200", "A 90390 z=9416 x=0.2 y=0.2 n=5",
+          "A 90398 z=9417 x=0.1 y=0.1 n=5", "A 90399 z=9417 x=0.5 y=0.5 n=5"],
+    "a again": ["C 7002 level=60", "part zones", "Z 9417 c=9418 w=10 h=10", "A 90398 z=9417 x=0.1 y=0.1 n=5"],
+}
+
+OBSERVED = [   # a made-up observed block: a dungeon played to the end, a raid without level, one without a valid size
+    "C 7002 level=60", "part observed", "V 9101 raid=0 size=5 min=20 max=26 # Made-up Crypt",
+    "O 91011 i=9101 kills=2 wipes=1 bl=24 # Gate Ghoul", "O 91012 i=9101 kills=2 wipes=0 bl=25",
+    "O 91013 i=9101 kills=1 wipes=0 bl=27 # Crypt Lord", "O 91014 i=9101 kills=0 wipes=2", "S 9101 91011,91012,91013",
+    "V 9102 raid=1 size=40 # Made-up Hall", "O 91021 i=9102 kills=1 wipes=0", "S 9102 91021",
+    "V 9103 raid=1 size=25", "O 91031 i=9103 kills=1 wipes=0 bl=60", "S 9103 91031", "N observed 6",
+]
+
+
+def self_test_zones(fail, empty):
+    def zones_of(*names):
+        text = "".join(sample_export(ZONE_BLOCKS[n]) for n in names)
+        out, report, _ = generate(text, empty)
+        return normalize("Zones", read_block(out.get("Zones", empty["Zones"]), "Zones"))["zones"], report
+
+    try:
+        zones, report = zones_of("new", "a", "b")
+        if sorted(zones) != [9411] or [a["a"] for a in zones[9411]["areas"]] != [90362, 90363] \
+                or zones[9411]["areas"][0] != {"a": 90362, "x": 0.25, "y": 0.5}:
+            fail(f"two characters with all the areas did not prove only zone 9411: {zones}")
+        for zone, why in ((9412, "1 character(s) explored all its 2 known areas"), (9416, "1 character(s)"),
+                          (9415, "explored by default")):
+            if not any(f"zone {zone} " in r and why in r for r in report):
+                fail(f"zone {zone} was not refused for {why!r}: {report}")
+        if not any("WARNING: a new character lists 3 flight nodes of map 9414" in r for r in report) \
+                or not any("map(s) 9419 not checked" in r for r in report):
+            fail(f"the flight nodes were not checked: {report}")
+        zones, report = zones_of("a", "b")
+        if zones or not any("zone 9411 " in r and "no export from a new character" in r for r in report):
+            fail(f"zones were proven without a new character: {zones}")
+        zones, report = zones_of("new", "a", "a again")
+        if zones:
+            fail(f"one character exported twice proved {sorted(zones)}")
+        zones, report = zones_of("new", "a", "b", "a again")
+        if 9417 not in zones:
+            fail("a zone proven by two characters, one of them with two blocks, was refused")
+        anonymous = sample_export([line for line in ZONE_BLOCKS["a"] if not line.startswith("C ")]) \
+            + sample_export([line for line in ZONE_BLOCKS["b"] if not line.startswith("C ")], fmt=1) \
+            + sample_export(ZONE_BLOCKS["new"])
+        out, report, _ = generate(anonymous, empty)
+        if "Zones" in out or not any("2 zones block(s) without a C line" in r for r in report):
+            fail("blocks without a character proved a zone")
+    except (ExportError, LuaError) as e:
+        fail(f"the zones blocks were refused: {e}")
+    try:
+        generate(sample_export(["C 1 level=1", "C 2 level=1", "part zones"]), empty)
+        fail("a block with two C lines was accepted")
+    except ExportError as e:
+        if "one C line" not in str(e):
+            fail(f"two C lines were refused for another reason: {e}")
+
+
+def self_test_observed(fail, empty):
+    try:
+        out, report, _ = generate(sample_export(OBSERVED), empty)
+    except (ExportError, LuaError) as e:
+        return fail(f"the observed block was refused: {e}")
+    enc = normalize("Encounters", read_block(out["Encounters"], "Encounters"))
+    if enc["instances"].get(9101) != {"l": 27, "g": 5, "raid": False, "last": 91013, "bosses": [91011, 91012, 91013],
+                                      "optional": [91014], "src": "obs"}:
+        fail(f"the observed dungeon is wrong: {enc['instances'].get(9101)}")
+    if enc["encounters"].get(91011) != {"i": 9101, "l": 24, "src": "obs"} \
+            or enc["encounters"].get(91013) != {"i": 9101, "src": "obs"} \
+            or enc["encounters"].get(91014) != {"i": 9101, "src": "obs"} or enc["version"] != 2:
+        fail(f"the observed bosses are wrong: {enc['encounters']}")
+    if 9102 in enc["instances"] or 9103 in enc["instances"] \
+            or not any("instance 9102" in r and "no level" in r for r in report) \
+            or not any("instance 9103" in r and "no size of 10, 20 or 40" in r for r in report):
+        fail(f"the raids without level or size were not left out and listed: {report}")
+    if "Gate Ghoul" not in out["Encounters"] or "Made-up Crypt" not in out["Encounters"]:
+        fail("the observed names are not in the comments")
+    # The same block again changes nothing; a newer one with one more boss adds it to the encounters only.
+    sources = {**empty, "Encounters": out["Encounters"]}
+    try:
+        again, _, _ = generate(sample_export(OBSERVED), sources)
+        if again:
+            fail(f"the same observed block changed {sorted(again)}")
+        more = OBSERVED[:-1] + ["O 91015 i=9101 kills=1 wipes=0 bl=26", "N observed 7"]
+        grown, report, _ = generate(sample_export(OBSERVED) + sample_export(more), sources)
+        grown = normalize("Encounters", read_block(grown["Encounters"], "Encounters"))
+        if grown["instances"][9101]["bosses"] != [91011, 91012, 91013] \
+                or grown["encounters"].get(91015) != {"i": 9101, "l": 26, "src": "obs"} \
+                or not any("91015 added to its encounters only" in r for r in report):
+            fail(f"a boss observed later was not added to the encounters only: {grown}")
+        # A boss the table has in another instance stays there.
+        taken = sample_export(["part observed", "V 9104 raid=0", "O 91011 i=9104 kills=1 wipes=0 bl=20",
+                               "S 9104 91011"])
+        _, report, _ = generate(taken, sources)
+        if not any("observed boss 91011" in r and "instance 9101" in r for r in report):
+            fail(f"a boss of another instance was not refused: {report}")
+    except (ExportError, LuaError) as e:
+        fail(f"a second observed run was refused: {e}")
+    # The level: the last boss, else the highest boss, else the LFG dungeon, at most MAX_LEVEL.
+    for run, levels, visit, expect in (([1, 2], {1: 30, 2: 28}, {}, 28), ([1, 2], {1: 30}, {"max": 40}, 30),
+                                       ([1], {}, {"max": 70}, MAX_LEVEL), ([1], {}, {}, None)):
+        if observed_level(run, levels, visit) != expect:
+            fail(f"observed_level({run}, {levels}, {visit}) is not {expect}")
+
+
 def check(problems):
     self_test(problems)
+
+    def fail(text):
+        problems.append(f"tools/gen_content.py: {text}")
+
+    empty = {name: "local x\n" + render(name, normalize(name, {}), {}) for name in TABLES}
+    self_test_zones(fail, empty)
+    self_test_observed(fail, empty)
 
 
 if __name__ == "__main__":

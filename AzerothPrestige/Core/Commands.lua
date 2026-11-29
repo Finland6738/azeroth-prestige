@@ -262,6 +262,12 @@ local function exportDone(parts, text, stats)
 		if part == "zones" then
 			addon:Print(L["CMD_EXPORT_ZONES_DONE"]:format(stats.zones or 0, stats.explored or 0, stats.areas or 0))
 			if (stats.explored or 0) < ns.Export.FEW_ZONES then addon:Print(L["CMD_EXPORT_FEW_ZONES"]) end
+		elseif part == "observed" then
+			if (stats.observed or 0) == 0 then
+				addon:Print(L["CMD_EXPORT_NO_OBSERVED"])
+			else
+				addon:Print(L["CMD_EXPORT_OBSERVED_DONE"]:format(stats.observed, stats.observedInstances or 0))
+			end
 		elseif part == "recipes" then
 			if (stats.recipes or 0) == 0 then
 				addon:Print(L["CMD_EXPORT_NO_RECIPES"])
@@ -272,7 +278,7 @@ local function exportDone(parts, text, stats)
 	end
 end
 
--- /azp export content [encounters|zones|recipes] and /azp export cancel. args = the words after "export".
+-- /azp export content [encounters|observed|zones|recipes] and /azp export cancel. args = the words after "export".
 function Commands.Export(args)
 	if devOnly("export") then return end
 	local Export = ns.Export

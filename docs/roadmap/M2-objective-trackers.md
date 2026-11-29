@@ -239,9 +239,10 @@
   - **Complete zones.** Make `gen_content.py` merge several zone exports and keep only zones it can prove complete. Ignore zones flagged as explored by default on new characters, such as starting zones and Moonglade, unless an export proves them. Validate flight nodes against the known continents. A zone that is not complete stays out, and the PR or report lists it.
   - **Instructions:** checklist M2 steps 44–46 and the wiki *Commands* page (both languages) say how to collect observed bosses (play dungeons and raids, then export) and complete zones.
 - Done when:
-  - [ ] A mock dungeon run recorded, exported and merged gives an `Encounters.lua` that Delver reads and that awards `DEL_BOSS` and the clear rules in the offline tests.
-  - [ ] The zone merge keeps only complete zones; the issue #42 export, run through it, gives no partial zone; a test proves a partial zone is refused.
-  - [ ] The new owner questions are in SPEC-11 with a proposal.
+  - [x] A mock dungeon run recorded, exported and merged gives an `Encounters.lua` that Delver reads and that awards `DEL_BOSS` and the clear rules in the offline tests.
+  - [x] The zone merge keeps only complete zones; the issue #42 export, run through it, gives no partial zone; a test proves a partial zone is refused.
+  - [x] The new owner questions are in SPEC-11 with a proposal.
+  - *Done:* `Core/Export.lua` (debug block only) records every encounter finished in a dungeon or raid into `AzerothPrestigeDB.dev.observed`, with the boss-unit level, the instance of `GetInstanceInfo` and its longest run (Q30); export format 2 adds `part observed` (`V`, `O`, `S` lines) and the `C` line (a random export id and the level, never a name). `tools/gen_content.py` merges it into `Data/Encounters.lua` with `src = "obs"` (new **Q33**: the level of the last boss, else the highest boss, else the LFG maximum; an unknown boss stays as Q26), and keeps a zone only when `zone_proof` proves it (new **Q34**: two characters with all its areas, one new character, no zone proven by default areas); every zone left out is listed, and the flight nodes are checked. `Tests/test_export.lua` plays a mock dungeon run, exports and merges it, and Delver then awards `DEL_BOSS`, `DEL_CLEAR`, `DEL_FULL_CLEAR`; a partial zone is refused there and in the generator's self-test. The issue #42 export gives no zone (one format-1 block, no character). No game data shipped; nothing tried in the real client.
 - Tests: `test_export.lua`, `test_delver.lua`, the `gen_content.py` self-test, the whole suite.
 - Docs: SPEC-03, SPEC-11, checklist M2, wiki *Commands* (both languages), CHANGELOG.
 - Real client: the owner plays a few dungeons and exports; the data PR follows before M2.14.

@@ -411,7 +411,7 @@ describe("the accessors of the trackers (M2.2, all 🔍)", function()
 		isNil(C.Instance.Details(), "outside an instance the id is 0")
 		Mock.EnterInstance{ instanceID = 9001, difficultyID = 1, maxPlayers = 5, type = "party", lfgID = 55 }
 		deepEq(C.Instance.Details(), { instanceID = 9001, difficultyID = 1, maxPlayers = 5, instanceType = "party",
-			lfgID = 55 })
+			lfgID = 55, name = "Instance 9001" })
 		falsy(C.Instance.EncounterInProgress())
 		Mock.StartEncounter(90011)
 		truthy(C.Instance.EncounterInProgress())

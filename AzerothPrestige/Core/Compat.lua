@@ -501,8 +501,9 @@ local function id(v)
 	return nil
 end
 
--- The instance the player is in: { instanceID, difficultyID, maxPlayers, instanceType, lfgID } (GetInstanceInfo 🔍 I3),
--- nil when the instance id is not readable. lfgID is nil when the client gives none.
+-- The instance the player is in: { instanceID, difficultyID, maxPlayers, instanceType, lfgID, name } (GetInstanceInfo
+-- 🔍 I3), nil when the instance id is not readable. lfgID and name (the client's, only for the comments of the content
+-- export, M2.13) are nil when the client gives none.
 function Instance.Details()
 	local v = call("GetInstanceInfo")
 	if not v then return nil end
@@ -510,7 +511,7 @@ function Instance.Details()
 	if not instanceID then return nil end
 	local kind = str(v[2])
 	return { instanceID = instanceID, difficultyID = int(v[3]) or 0, maxPlayers = int(v[5]) or 0,
-		instanceType = INSTANCE_TYPES[kind or ""] and kind or nil, lfgID = id(v[10]) }
+		instanceType = INSTANCE_TYPES[kind or ""] and kind or nil, lfgID = id(v[10]), name = str(v[1]) }
 end
 
 -- true while a boss encounter runs (🔍 I1); nil when the client does not say.

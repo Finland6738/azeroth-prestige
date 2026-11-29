@@ -237,8 +237,8 @@ local function m1Behaviour()
 				"Azeroth Prestige: /azp stats - your points and ranks; add a category for its last events",
 				"Azeroth Prestige: /azp debug - a report to copy into a bug report",
 				"Azeroth Prestige: /azp sim - add simulated events: <ruleId> [1-50], or clear",
-				"Azeroth Prestige: /azp export - content [encounters, zones or recipes]: what the game gives for the content "
-					.. "tables, to paste into an issue; cancel: stops it",
+				"Azeroth Prestige: /azp export - content [encounters, observed, zones or recipes]: what the game gives "
+					.. "for the content tables, to paste into an issue; cancel: stops it",
 				"Azeroth Prestige: /azp where - your map and position, for measuring a secret",
 			})
 			falsy(output():find("coming", 1, true))

@@ -3,8 +3,10 @@
 -- the trackers read and that award a clear, a full clear, a whole zone and a rare recipe; both commands exist only in
 -- development builds and answer in English and Italian; the code is gone once the packager comments out the debug
 -- block; the export skips the zones the character has not explored, says how far it got, can be cancelled and writes a
--- hash above the client's 32-bit %d (the fixes after the first run in game). Every id, name and value here is made up
--- (never game data). New in Azeroth Prestige.
+-- hash above the client's 32-bit %d (the fixes after the first run in game). Since M2.13: the bosses a development build
+-- observes in a dungeon run, exported and merged, give a table on which Delver awards the boss and clear rules; the zones
+-- enter the table only when two characters explored all their areas (SPEC-11 Q33, Q34). Every id, name and value here
+-- is made up (never game data). New in Azeroth Prestige.
 local DUNGEON, RAID, ZONE, OTHER_ZONE, CONTINENT, WORLD = 9001, 9002, 9411, 9412, 9414, 9400
 local BOSSES = { 90011, 90012, 90013 }
 local A1, A2, A3 = 90362, 90363, 90370
@@ -102,6 +104,22 @@ local function load(name, source)
 	return private[name]
 end
 
+-- The zones export of another character: a new export id, its level and what it explored ({ [mapID] = { areaID } }).
+local function zonesOf(level, explored)
+	NS.Config.db.char.dev = nil
+	Mock.player.level = level
+	Mock.map.explored[ZONE], Mock.map.explored[OTHER_ZONE] = explored[ZONE] or {}, explored[OTHER_ZONE] or {}
+	local text = export("zones")
+	Mock.player.level = 55
+	return text
+end
+
+-- The zones blocks that prove both zones (Q34): a new character, then two that explored everything.
+local function provingZones()
+	return zonesOf(1, {}) .. "\n" .. zonesOf(58, { [ZONE] = { A1, A2 }, [OTHER_ZONE] = { A3 } }) .. "\n"
+		.. zonesOf(60, { [ZONE] = { A1, A2 }, [OTHER_ZONE] = { A3 } })
+end
+
 -- The export through the generator into the live tables of the addon.
 local function generateAndUse(text, changes)
 	local result = T.genContent(text, sources(changes))
@@ -124,14 +142,15 @@ describe("the export of the mock client", function()
 		content()
 		local text = export()
 		local all = lines(text)
-		eq(all[1], "AZP-CONTENT 1")
+		eq(all[1], "AZP-CONTENT 2")
 		local n, hash = all[#all]:match("^END (%d+) (%d+)$")
 		notNil(n, all[#all])
 		eq(tonumber(n), #all - 2)
 		local body = table.concat(all, "\n", 2, #all - 1)
 		eq(tonumber(hash), NS.Hash.Fast(body))
 		contains(text, "\nclient ")
-		contains(text, "\npart encounters\npart zones\npart recipes\n")
+		contains(text, "\npart encounters\npart observed\npart zones\npart recipes\n")
+		truthy(text:find("\nC %d+ level=55\npart encounters\n"), "the character: an export id and its level")
 		contains(output(), "Content export ready: ")
 		contains(output(), "Press Ctrl+C and paste it into an issue")
 	end)
@@ -188,7 +207,8 @@ describe("the export of the mock client", function()
 	it("refuses what it does not know", function()
 		for _, line in ipairs({ "/azp export", "/azp export zones", "/azp export content quests",
 			"/azp export content zones more", "/azp export cancel now" }) do
-			contains(run(line), "Usage: /azp export content [encounters, zones or recipes], or /azp export cancel", line)
+			contains(run(line), "Usage: /azp export content [encounters, observed, zones or recipes], or /azp export cancel",
+				line)
 		end
 		falsy(NS.Export.Running())
 	end)
@@ -281,7 +301,7 @@ describe("the speed, the progress and the cancel of the export", function()
 		contains(run("/azp export cancel"), "No export is running.")
 		NS.Export.SLICE_ITEMS = 5000
 		local text = export("encounters")
-		contains(text, "AZP-CONTENT 1")
+		contains(text, "AZP-CONTENT 2")
 	end)
 
 	it("gives the frame back after SLICE_MS of work", function()
@@ -312,7 +332,8 @@ describe("the export through tools/gen_content.py", function()
 
 	it("gives tables the trackers read: a clear and a full clear, a whole zone, a rare recipe", function()
 		content()
-		local result = generateAndUse(export(), { Professions = rareByHand })
+		local text = export()
+		local result = generateAndUse(text .. "\n" .. provingZones(), { Professions = rareByHand })
 		local inst = NS.Encounters.Instance(DUNGEON)
 		deepEq(inst.bosses, BOSSES)
 		eq(inst.last, BOSSES[3])
@@ -363,7 +384,7 @@ describe("the export through tools/gen_content.py", function()
 
 	it("changes nothing when the same export runs again over its own output", function()
 		content()
-		local text = export()
+		local text = export() .. "\n" .. provingZones()
 		local first = T.genContent(text, sources())
 		truthy(first.ok, tostring(first.error))
 		local again = T.genContent(text, sources({
@@ -384,9 +405,175 @@ describe("the export through tools/gen_content.py", function()
 		local cut = T.genContent(text:sub(1, #text - 30), sources())
 		falsy(cut.ok)
 		contains(cut.error, "END")
-		local newer = T.genContent((text:gsub("^AZP%-CONTENT 1", "AZP-CONTENT 2")), sources())
+		local newer = T.genContent((text:gsub("^AZP%-CONTENT 2", "AZP-CONTENT 3")), sources())
 		falsy(newer.ok)
 		contains(newer.error, "newer")
+	end)
+end)
+
+---------------------------------------------------------------------------------------------------------------------
+describe("complete zones only (Q34)", function()
+	before_boot(world)
+
+	local function zonesTable(text)
+		local result = T.genContent(text, sources())
+		truthy(result.ok, tostring(result.error))
+		local zones = result.files.Zones and load("Zones", result.files.Zones).zones or {}
+		return zones, table.concat(result.report, "\n")
+	end
+
+	it("refuses a zone that only one character explored in full, and takes it once a second one has", function()
+		content()
+		local new = zonesOf(1, {})
+		local full = zonesOf(58, { [ZONE] = { A1, A2 }, [OTHER_ZONE] = { A3 } })
+		local partial = zonesOf(60, { [ZONE] = { A1 }, [OTHER_ZONE] = { A3 } })
+		local zones, report = zonesTable(new .. "\n" .. full .. "\n" .. partial)
+		eq(zones[ZONE], nil, "a partial zone is refused")
+		notNil(zones[OTHER_ZONE])
+		contains(report, "zone 9411 (Made-up Vale) left out, not proven complete: 1 character(s) explored all its 2 "
+			.. "known areas, 2 are needed")
+		local again = zonesOf(55, { [ZONE] = { A1, A2 } })
+		zones = zonesTable(new .. "\n" .. full .. "\n" .. partial .. "\n" .. again)
+		eq(#zones[ZONE].areas, 2)
+	end)
+
+	it("needs a new character, and distrusts what a new character already sees explored", function()
+		content()
+		local both = { [ZONE] = { A1, A2 }, [OTHER_ZONE] = { A3 } }
+		local a, b = zonesOf(58, both), zonesOf(60, both)
+		local zones, report = zonesTable(a .. "\n" .. b)
+		eq(next(zones), nil)
+		contains(report, "no export from a new character (level 1): the areas explored by default are not known")
+		Mock.taxi.known[CONTINENT] = { 23, 24, 25 }
+		local new = zonesOf(1, { [OTHER_ZONE] = { A3 } })
+		zones, report = zonesTable(new .. "\n" .. a .. "\n" .. b)
+		notNil(zones[ZONE])
+		eq(zones[OTHER_ZONE], nil)
+		contains(report, "zone 9412 (Made-up Wood) left out, not proven complete: a new character already has all its "
+			.. "areas: they look explored by default")
+		contains(report, "WARNING: a new character lists 3 flight nodes of map 9414 as known")
+	end)
+
+	it("takes no zone from one character, nor from a block without a character line", function()
+		content()
+		local text = zonesOf(1, {}) .. "\n" .. export("zones")
+		local zones = zonesTable(text)
+		eq(next(zones), nil)
+		local bare = export("zones"):gsub("\nC %d+ level=%d+\n", "\n")
+		local body = bare:match("^AZP%-CONTENT 2\n(.*)\nEND %d+ %d+$")
+		local n = select(2, body:gsub("\n", "\n")) + 1
+		bare = ("AZP-CONTENT 1\n%s\nEND %d %s"):format(body, n, tostring(NS.Hash.Fast(body)))
+		local report
+		zones, report = zonesTable(zonesOf(1, {}) .. "\n" .. bare .. "\n" .. bare)
+		eq(next(zones), nil)
+		contains(report, "zones block(s) without a C line (format 1): they prove no zone")
+	end)
+end)
+
+---------------------------------------------------------------------------------------------------------------------
+describe("the bosses observed while playing (M2.13)", function()
+	before_boot(world)
+
+	local NAMES = { "First Warden", "Second Warden", "Last Lord" }
+
+	-- WoW Forever: no journal, LFG dungeons without an instance; the dungeon only through GetInstanceInfo.
+	local function forever()
+		content()
+		Mock.journal.tiers[1] = nil
+		Mock.lfg[55], Mock.lfg[56] = nil, nil
+	end
+
+	local function pull(id, name, success, level)
+		Mock.StepClock(40)
+		Mock.bossLevels[1] = level
+		Mock.StartEncounter(id, name)
+		Mock.StepClock(60)
+		Mock.EndEncounter(success)
+		Mock.bossLevels[1] = nil
+	end
+
+	local function playRun(levels)
+		Mock.EnterInstance({ instanceID = DUNGEON, difficultyID = 1, maxPlayers = 5, type = "party",
+			name = "Made-up Keep" })
+		for i, id in ipairs(BOSSES) do pull(id, NAMES[i], true, levels and levels[i]) end
+		Mock.EnterInstance(nil)
+	end
+
+	it("records a run, and the merged table gives the boss and clear rules", function()
+		forever()
+		Mock.EnterInstance({ instanceID = DUNGEON, difficultyID = 1, maxPlayers = 5, type = "party",
+			name = "Made-up Keep" })
+		pull(BOSSES[1], NAMES[1], false, 54)
+		Mock.ClearOutput()
+		for i, id in ipairs(BOSSES) do pull(id, NAMES[i], true, 53 + i) end
+		contains(output(), "Content export: Last Lord observed (boss 3 of this run).")
+		Mock.EnterInstance(nil)
+		eq(count("DEL_CLEAR"), 0, "without the table: no clear")
+		local text = export("observed")
+		contains(text, "\npart observed\nV 9001 raid=0 size=5 # Made-up Keep\n")
+		contains(text, "\nO 90011 i=9001 kills=1 wipes=1 bl=54 # First Warden\n")
+		contains(text, "\nO 90013 i=9001 kills=1 wipes=0 bl=56 # Last Lord\n")
+		contains(text, "\nS 9001 90011,90012,90013\nN observed 3\n")
+		contains(output(), "Observed bosses: 3 in 1 dungeons and raids.")
+		local result = T.genContent(text, sources())
+		truthy(result.ok, tostring(result.error))
+		contains(table.concat(result.report, "\n"), "instance 9001 (Made-up Keep) from observed runs: level 56, 3 "
+			.. "bosses in its longest run (the last 90013), 0 optional: check it against the game")
+		local enc = load("Encounters", result.files.Encounters)
+		deepEq(enc.instances[DUNGEON], { l = 56, g = 5, raid = false, last = BOSSES[3], bosses = BOSSES, optional = {},
+			src = "obs" })
+		deepEq(enc.encounters[BOSSES[1]], { i = DUNGEON, l = 54, src = "obs" })
+		NS.Encounters.Set({ version = enc.version, instances = enc.instances, encounters = enc.encounters })
+
+		local before = count("DEL_BOSS")
+		Mock.StepClock(3600)
+		playRun()   -- no boss level now: the table gives it
+		eq(count("DEL_BOSS") - before, 3)
+		eq(events("DEL_BOSS")[before + 1].c.l, 54, "the boss's own level")
+		eq(events("DEL_BOSS")[before + 3].c.l, 56)
+		eq(count("DEL_CLEAR"), 1)
+		eq(count("DEL_FULL_CLEAR"), 1)
+		eq(count("DEL_FIRST_FULL_CLEAR"), 1)
+		eq(events("DEL_CLEAR")[1].c.l, 56)
+	end)
+
+	it("keeps the longest run, in its order, and the other bosses as optional", function()
+		forever()
+		Mock.EnterInstance({ instanceID = DUNGEON, difficultyID = 1, maxPlayers = 5, type = "party" })
+		pull(BOSSES[1], NAMES[1], true, 50)
+		pull(90019, "Rare Beast", true, 51)
+		Mock.StepClock(5 * 3600)   -- Q30: a new run
+		pull(BOSSES[2], NAMES[2], true, 52)
+		pull(BOSSES[1], NAMES[1], true, 50)
+		pull(BOSSES[3], NAMES[3], true, 55)
+		pull(BOSSES[3], NAMES[3], true, 55)   -- killed twice: the instance was reset, a new run
+		Mock.EnterInstance(nil)
+		local text = export("observed")
+		contains(text, "\nS 9001 90012,90011,90013\n")
+		local enc = load("Encounters", T.genContent(text, sources()).files.Encounters)
+		deepEq(enc.instances[DUNGEON].bosses, { 90012, 90011, 90013 })
+		deepEq(enc.instances[DUNGEON].optional, { 90019 })
+		eq(enc.instances[DUNGEON].l, 55)
+		eq(AzerothPrestigeDB.dev.observed.encounters[BOSSES[3]].kills, 2, "saved account-wide")
+	end)
+
+	it("leaves out what it cannot read, a world boss, and everything outside development builds", function()
+		forever()
+		Mock.EnterInstance({ instanceID = DUNGEON, type = "party" })
+		Mock.Fire("ENCOUNTER_START", Mock.Secret(90011), "Boss", 1, 5)
+		Mock.Fire("ENCOUNTER_END", Mock.Secret(90011), "Boss", 1, 5, 1)
+		Mock.EnterInstance(nil)
+		pull(90099, "World Boss", true, 63)
+		NS.Config.DEV = false
+		Mock.EnterInstance({ instanceID = DUNGEON, type = "party" })
+		pull(BOSSES[1], NAMES[1], true, 50)
+		Mock.EnterInstance(nil)
+		NS.Config.DEV = true
+		local text = export("observed")
+		falsy(text:find("\nV ", 1, true), "nothing observed")
+		contains(text, "\nN observed 0\nN skipped 1\n")
+		contains(output(), "No boss observed yet: kill the bosses of a dungeon or a raid with this development build, "
+			.. "then type /azp export content observed.")
 	end)
 end)
 
@@ -429,7 +616,8 @@ describe("in Italian", function()
 		local text = run("/azp where")
 		contains(text, "Mappa 9411 (Made-up Vale).")
 		contains(text, "Posizione: x = 0.4512, y = 0.3301.")
-		contains(run("/azp export"), "Uso: /azp export content [encounters, zones o recipes], oppure /azp export cancel")
+		contains(run("/azp export"), "Uso: /azp export content [encounters, observed, zones o recipes], oppure /azp "
+			.. "export cancel")
 		NS.Export.PROGRESS_MS = 0
 		contains(run("/azp export content"), "Lettura dei contenuti dal gioco: le zone richiedono un minuto o più, e "
 			.. "l'avanzamento compare qui. /azp export cancel lo ferma.")
@@ -447,6 +635,16 @@ describe("in Italian", function()
 			.. "zones con il personaggio che ha esplorato di più, e metti ogni blocco nello stesso issue.")
 		contains(said, "Ricette: 3 dalla finestra di professione aperta. Fai lo stesso per ogni professione di ogni "
 			.. "personaggio, e metti ogni blocco nello stesso issue.")
+		contains(said, "Ancora nessun boss osservato: uccidi i boss di un dungeon o di un raid con questa build di "
+			.. "sviluppo, poi scrivi /azp export content observed.")
+		Mock.EnterInstance({ instanceID = DUNGEON, name = "Made-up Keep" })
+		Mock.StartEncounter(BOSSES[1], "First Warden")
+		Mock.EndEncounter(true)
+		contains(output(), "Export dei contenuti: First Warden osservato (boss 1 di questa run).")
+		Mock.EnterInstance(nil)
+		export("observed")
+		contains(output(), "Boss osservati: 1 in 1 dungeon e raid. Uccidi tutti i boss di un dungeon in una sola run, "
+			.. "così l'export conosce il dungeon intero.")
 		NS.Config.DEV = false
 		contains(run("/azp export content"), "Il comando 'export' esiste solo nelle build di sviluppo.")
 		contains(run("/azp where"), "Il comando 'where' esiste solo nelle build di sviluppo.")
@@ -465,7 +663,8 @@ describe("outside development builds", function()
 		falsy(help:find("/azp export", 1, true))
 		falsy(help:find("/azp where", 1, true))
 		NS.Config.DEV = true
-		contains(run("/azp help"), "/azp export - content [encounters, zones or recipes]: what the game gives for the content tables")
+		contains(run("/azp help"), "/azp export - content [encounters, observed, zones or recipes]: what the game gives "
+			.. "for the content tables")
 		contains(run("/azp help"), "; cancel: stops it")
 		contains(run("/azp help"), "/azp where - your map and position, for measuring a secret")
 	end)

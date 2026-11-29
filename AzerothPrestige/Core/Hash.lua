@@ -7,8 +7,13 @@
 -- A pure module: no game API, no state. `bit` is the LuaBitOp library the client ships with Lua, read when hashing
 -- (not at load time), so a client without it fails one call, not the addon.
 --
--- Numbers: `bit` returns signed 32-bit results; sums are taken modulo 2^32 with plain arithmetic, which also turns a
--- signed value back into its unsigned form, so every word kept between steps is in 0 .. 2^32-1.
+-- Numbers: `bit` returns signed 32-bit results (LuaBitOp) or unsigned ones (WoW Forever); sums are taken modulo 2^32
+-- with plain arithmetic, which also turns a signed value back into its unsigned form, so every word kept between steps
+-- is in 0 .. 2^32-1.
+--
+-- WoW Forever's `bit` has band, bor, bxor, bnot, lshift, rshift and arshift but no ror, rol nor tobit (seen in game on
+-- 2026-11-29): wanting bit.ror made every eventId fail and the ledger refused every event (NO_HASH). Without it the
+-- rotation is done with plain arithmetic, exact in Lua's doubles.
 local _, ns = ...
 local Hash = {}
 ns.Hash, ns.modules = Hash, ns.modules or {}
@@ -33,11 +38,31 @@ local K = {
 }
 local H0 = { 0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19 }
 
+-- x rotated right by n bits (0 < n < 32), for a word x in 0 .. 2^32-1.
+local function rorArith(x, n)
+	local low = 2 ^ n
+	local rest = x % low
+	return (x - rest) / low + rest * 2 ^ (32 - n)
+end
+
+-- The functions the hash needs: the client's, with ror made by arithmetic when the client has none.
+local cached, cachedFrom
 local function lib()
 	local b = bit
-	if type(b) ~= "table" or type(b.bxor) ~= "function" or type(b.ror) ~= "function" then return nil end
-	return b
+	if type(b) ~= "table" then return nil end
+	if cachedFrom == b then return cached end
+	local band, bxor, bnot, rshift = b.band, b.bxor, b.bnot, b.rshift
+	if type(band) ~= "function" or type(bxor) ~= "function" or type(bnot) ~= "function"
+		or type(rshift) ~= "function" then
+		return nil
+	end
+	local ror = b.ror
+	if type(ror) ~= "function" then ror = function(x, n) return rorArith(x % MOD, n) end end
+	cached, cachedFrom = { band = band, bxor = bxor, bnot = bnot, rshift = rshift, ror = ror }, b
+	return cached
 end
+
+Hash.RorArith = rorArith
 
 -- The 64-byte blocks of `msg` after the standard padding: 0x80, zeros, the length in bits as 8 bytes big-endian.
 local function pad(msg)

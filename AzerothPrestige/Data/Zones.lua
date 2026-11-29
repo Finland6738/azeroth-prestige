@@ -3,7 +3,8 @@
 --
 -- Curation notes (SPEC-11 Q29, risk R13): nothing here is copied from a third-party database. The development export
 -- reads the map tree, the map sizes and a point inside each explorable area from the client (src = "api"); a fix by
--- hand after watching the game has src = "obs". Until that export exists the table is empty: PAT_ZONE_FULL and
+-- hand after watching the game has src = "obs". A zone enters only when several exports prove it complete (M2.13,
+-- SPEC-11 Q34: tools/gen_content.py zone_proof). Until that export exists the table is empty: PAT_ZONE_FULL and
 -- PAT_CONTINENT give no points, PAT_AREA still counts from the client's discoveries. Zones have no level
 -- (SPEC-03 §7.12.7). Made-up sample data for the tests is in Tests/fixtures/content_sample.lua (never shipped). Raise
 -- `version` whenever the content changes.

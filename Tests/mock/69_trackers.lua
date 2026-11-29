@@ -14,7 +14,7 @@
 -- say (assumptions I1-I22, all 🔍): this mock answers as the specification assumes, nothing more.
 --
 -- Configure (kept across Mock.Reload):
---   Mock.EnterInstance{ instanceID = 9001, difficultyID = 1, maxPlayers = 5, type = "party", lfgID = 55 }
+--   Mock.EnterInstance{ instanceID = 9001, difficultyID = 1, maxPlayers = 5, type = "party", lfgID = 55, name = "X" }
 --                   moves the player into that instance (IsInInstance follows); Mock.EnterInstance(nil) leaves it
 --   Mock.lockouts   = { { instanceID, lockoutID, difficultyID, locked = true, done = { [encounterID] = true } } }
 --   Mock.lfg        = { [lfgID] = { min = 50, max = 56 } }
@@ -70,14 +70,14 @@ function Mock.EnterInstance(details)
 		return
 	end
 	S.details = { instanceID = details.instanceID, difficultyID = details.difficultyID or 1,
-		maxPlayers = details.maxPlayers or 5, type = details.type or "party", lfgID = details.lfgID }
+		maxPlayers = details.maxPlayers or 5, type = details.type or "party", lfgID = details.lfgID, name = details.name }
 	Mock.SetInstance(S.details.type)
 end
 
 function GetInstanceInfo()
 	local d = S.details
 	if d and W.instance then
-		return "Instance " .. d.instanceID, d.type, d.difficultyID, "Normal", d.maxPlayers, 0, false, d.instanceID,
+		return d.name or ("Instance " .. d.instanceID), d.type, d.difficultyID, "Normal", d.maxPlayers, 0, false, d.instanceID,
 			d.maxPlayers, d.lfgID or 0, false
 	end
 	return "Test Zone", "none", 0, "", 0, 0, false, 0, 0, 0, false

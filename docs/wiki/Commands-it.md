@@ -52,8 +52,8 @@ Gli eventi finti contano nei tuoi punti, così le schermate si possono provare, 
 
 | Comando | Cosa fa |
 |---|---|
-| `/azp export content` | Legge dal gioco i dungeon e i raid con i loro boss e livelli, le zone con le loro aree, i percorsi di volo che conosci e le tue professioni, e scrive tutto come testo in una finestra come quella di `/azp debug` |
-| `/azp export content <parte>` | Solo una parte: `encounters`, `zones` o `recipes` (le ricette della finestra di professione che hai aperta) |
+| `/azp export content` | Legge dal gioco i dungeon e i raid con i loro boss e livelli, i boss che hai ucciso con questa copia, le zone con le loro aree, i percorsi di volo che conosci e le tue professioni, e scrive tutto come testo in una finestra come quella di `/azp debug` |
+| `/azp export content <parte>` | Solo una parte: `encounters`, `observed` (i boss che hai ucciso), `zones` o `recipes` (le ricette della finestra di professione che hai aperta) |
 | `/azp export cancel` | Ferma un export in corso |
 | `/azp where` | La tua mappa, la tua posizione su di essa, le aree esplorate lì e una riga pronta per la tabella dei segreti |
 
@@ -61,8 +61,9 @@ Le zone richiedono un minuto o più; il gioco resta fluido e la chat mostra l'av
 
 Ogni parte va fatta con il personaggio giusto:
 
-- `encounters`: con qualsiasi personaggio, perché è uguale per tutti.
-- `zones`: con il personaggio che ha esplorato di più, perché elenca solo le aree che quel personaggio ha esplorato e i percorsi di volo che conosce. La chat avvisa quando un personaggio ha esplorato troppo poco.
+- `encounters`: con qualsiasi personaggio, perché è uguale per tutti. Su WoW Forever il gioco non dà l'elenco dei boss, quindi questa parte è vuota e i boss vengono da `observed`.
+- `observed`: una copia di sviluppo annota ogni boss che finisci in un dungeon o in un raid, con qualsiasi personaggio dell'account, e lo dice in chat a ogni kill. Uccidi **tutti i boss di un dungeon in una sola run**: la run più lunga dà l'elenco dei suoi boss e il boss finale.
+- `zones`: elenca solo le aree esplorate dal personaggio che fa l'export. Una zona conta solo quando **due personaggi** ne hanno esplorato tutte le aree, e accanto all'export di un **personaggio nuovo** (livello 1), che mostra ciò che il gioco segna come esplorato fin dall'inizio. Fai l'export di zones con un personaggio nuovo e con almeno due personaggi che hanno esplorato molto. Ogni export porta un numero casuale del suo personaggio e il suo livello, mai un nome. La chat avvisa quando un personaggio ha esplorato troppo poco.
 - `recipes`: con ogni personaggio che ha professioni, una volta per professione, con la sua finestra aperta.
 
 Metti tutti i blocchi nello stesso issue: vengono uniti. La [checklist M2](https://github.com/Finland6738/azeroth-prestige/blob/main/docs/checklists/M2.md#the-content-export-once) (in inglese) spiega come incollarlo.

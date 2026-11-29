@@ -52,8 +52,8 @@ Made-up events count in your own points, so the screens can be tried, but they a
 
 | Command | What it does |
 |---|---|
-| `/azp export content` | Reads from the game the dungeons and raids with their bosses and levels, the zones with their areas, the flight paths you know and your professions, and writes it all as text into a window like the one of `/azp debug` |
-| `/azp export content <part>` | Only one part: `encounters`, `zones` or `recipes` (the recipes of the profession window you have open) |
+| `/azp export content` | Reads from the game the dungeons and raids with their bosses and levels, the bosses you have killed with this copy, the zones with their areas, the flight paths you know and your professions, and writes it all as text into a window like the one of `/azp debug` |
+| `/azp export content <part>` | Only one part: `encounters`, `observed` (the bosses you have killed), `zones` or `recipes` (the recipes of the profession window you have open) |
 | `/azp export cancel` | Stops an export that is running |
 | `/azp where` | Your map, your position on it, the explored areas there and a ready line for the table of secrets |
 
@@ -61,8 +61,9 @@ The zones take a minute or more; the game stays smooth, and the chat shows the p
 
 Each part comes from the right character:
 
-- `encounters`: from any character, because it is the same for all.
-- `zones`: from the character that has explored the most, because it lists only the areas that character has explored and the flight paths it knows. The chat says when a character has explored too little.
+- `encounters`: from any character, because it is the same for all. On WoW Forever the game gives no list of bosses, so this part is empty and the bosses come from `observed`.
+- `observed`: a development copy notes every boss you finish in a dungeon or raid, with any character of the account, and says so in the chat at each kill. Kill **every boss of a dungeon in one run**: the longest run gives the list of its bosses and its final boss.
+- `zones`: it lists only the areas the exporting character has explored. A zone counts only when **two characters** have explored all its areas, and next to the export of a **new character** (level 1), which shows what the game marks as explored from the start. Export zones from a new character and from at least two characters that have explored a lot. Each export carries a random number for its character and its level, never a name. The chat says when a character has explored too little.
 - `recipes`: from each character with professions, once for each profession, with its window open.
 
 Put all the blocks in the same issue: they are merged. The [M2 checklist](https://github.com/Finland6738/azeroth-prestige/blob/main/docs/checklists/M2.md#the-content-export-once) says how to paste it.

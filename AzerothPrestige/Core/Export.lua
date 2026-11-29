@@ -1,5 +1,6 @@
 -- Export: the content export behind /azp export content and the position behind /azp where, the development commands
--- of SPEC-11 Q22, Q28 and Q29 (SPEC-03 §7.12.8, step M2.10). Lua 5.1. New in Azeroth Prestige.
+-- of SPEC-11 Q22, Q28 and Q29 (SPEC-03 §7.12.8, step M2.10), and the bosses observed while playing (step M2.13,
+-- SPEC-11 Q33). Lua 5.1. New in Azeroth Prestige.
 --
 -- DEVELOPMENT BUILDS ONLY. Everything below sits between the debug markers: the BigWigs packager comments the block
 -- out in every packaged build, so a release zip holds none of this code, and tools/check_package.py fails a package
@@ -9,16 +10,22 @@
 -- The export reads from the client only what it gives through Core/Compat.lua (every source 🔍 until the M0 probe):
 -- the instances and encounters of the Encounter Journal, the LFG dungeons and their levels, the map tree with the map
 -- sizes, a point inside every explored area of every zone (a grid scan), the flight nodes known on each continent, the
--- professions and the recipes of the player's own profession window. A secret or unreadable value is left out and
--- counted. The text it builds (format 1) is what tools/gen_content.py reads:
+-- professions and the recipes of the player's own profession window, and the bosses this development build saw the
+-- player finish (below). A secret or unreadable value is left out and counted. The text it builds (format 2, M2.13:
+-- the C line and the part observed are new) is what tools/gen_content.py reads:
 --
---   AZP-CONTENT 1
+--   AZP-CONTENT 2
 --   # a comment line
 --   client <version> <build> <interface> <locale>
---   part <encounters | zones | recipes>                    one per part the export holds
+--   C <export id> [level=<n>]                              the exporting character: a random number kept in its own
+--                                                          saved data, never its name, and its level (the zone proof)
+--   part <encounters | observed | zones | recipes>         one per part the export holds
 --   I <instanceID> j=<journalID> raid=<0|1> # name         an instance of the journal
 --   E <encounterID> i=<instanceID> n=<order> # name         its encounters, in the journal's order
 --   L <lfgID> i=<instanceID> min=<l> max=<l> [size=<n>] # name
+--   V <instanceID> raid=<0|1> [size=<n>] [min=<l> max=<l>] # name          an instance with observed bosses
+--   O <encounterID> i=<instanceID> kills=<n> wipes=<n> [bl=<l>] # name    an observed boss (bl: its boss level)
+--   S <instanceID> <encounterID>,<encounterID>,...         the kills of its longest observed run, in their order
 --   Z <uiMapID> [c=<continent uiMapID>] [w=<yards> h=<yards>] # name
 --   A <areaID> z=<uiMapID> x=<0..1> y=<0..1> n=<grid hits> # name
 --   T <continent uiMapID> <nodeID>,<nodeID>,...
@@ -46,8 +53,8 @@ local mathFloor, huge = math.floor, math.huge
 local concat, tsort = table.concat, table.sort
 local co = coroutine
 
-Export.FORMAT = 1
-Export.PARTS = { "encounters", "zones", "recipes" }
+Export.FORMAT = 2
+Export.PARTS = { "encounters", "observed", "zones", "recipes" }
 Export.GRID = 40            -- points per side of the scan of a zone: 1 600 points
 Export.PROBE_STEP = 4       -- the probe reads every 4th point of the grid per side: 100 points
 Export.MAX_LFG = 3000       -- the LFG ids tried
@@ -58,8 +65,13 @@ Export.PROGRESS_MS = 10000  -- a progress line every 10 seconds
 Export.FEW_ZONES = 20       -- fewer zones with explored areas than this: the character has explored little
 Export.TAG = "export"
 
+Export.MAX_OBSERVED = 1000   -- observed encounters kept: more is never a list of bosses
+Export.RUN_TIMEOUT = 4 * 3600 -- Delver's Q30 when Trackers/Delver.lua is not loaded
+Export.BOSS_UNITS = 5
+
 local running, slice, finish, report   -- the coroutine, its slice, the callbacks
 local lastReport
+local pending   -- the encounter in progress { e, bl }, for the boss levels read during it (memory only)
 
 local function clock() return ns.Compat.Time.Precise() end
 
@@ -100,6 +112,168 @@ local function sortedKeys(t)
 	for k in pairs(t) do keys[#keys + 1] = k end
 	tsort(keys)
 	return keys
+end
+
+-- A whole number >= 0 the client lets the addon read, else nil (a secret is never compared).
+local function whole(v)
+	if ns.Compat.IsSecret(v) or type(v) ~= "number" or v ~= v or v < 0 or v == huge or v ~= mathFloor(v) then
+		return nil
+	end
+	return v
+end
+
+local function contains(list, value)
+	for _, v in ipairs(list) do
+		if v == value then return true end
+	end
+	return false
+end
+
+---------------------------------------------------------------------------------------------------------------------
+-- Observed bosses (M2.13, SPEC-03 §7.12.8, SPEC-11 Q33)
+---------------------------------------------------------------------------------------------------------------------
+-- On WoW Forever the Encounter Journal is empty and the LFG dungeons give no instance id, so the encounters part finds
+-- no boss. A development build records instead every encounter the player finishes in a dungeon or a raid. The list
+-- is the same for every character, so it is saved account-wide, in AzerothPrestigeDB.dev.observed (development
+-- builds only; Core/Config.lua has no rule for it and keeps it as it is):
+--   instances[instanceID] = { name, raid, size, min, max, best = { encounterID, ... }, run = { d, b, kills } }
+--     size = maxPlayers of GetInstanceInfo, min, max = the levels of its LFG dungeon when the client gives them,
+--     best = the kills of its longest run in their order, run = its open run (difficulty, time of the last kill, kills)
+--   encounters[encounterID] = { i, name, kills, wipes, bl }   bl = the highest boss-unit level read in its kills
+--   skipped = the encounters left out: secret or unreadable values, the same boss in a second instance, beyond the cap
+-- A run follows Delver's rule (Q30): the same instance and difficulty, no boss killed twice, at most RUN_TIMEOUT
+-- between two kills. Every source is 🔍 (I1, I3, I5), read only through Core/Compat.lua. The part "observed" writes it
+-- out and tools/gen_content.py turns it into Data/Encounters.lua (src = "obs").
+
+-- The saved observations; nil when the development flag is off or the account data is not loaded or read-only.
+local function store()
+	local C = ns.Config
+	local account = C and C.DEV and C.db and C.db.account
+	if type(account) ~= "table" or C:IsReadOnly() then return nil end
+	if type(account.dev) ~= "table" then account.dev = {} end
+	local obs = account.dev.observed
+	if type(obs) ~= "table" or type(obs.instances) ~= "table" or type(obs.encounters) ~= "table" then
+		obs = { instances = {}, encounters = {}, skipped = 0 }
+		account.dev.observed = obs
+	end
+	if not whole(obs.skipped) then obs.skipped = 0 end
+	return obs
+end
+
+-- The highest level of the boss units now (UnitLevel of boss1 .. boss5, -1 and secrets left out), nil when none.
+local function bossLevel()
+	local best
+	for i = 1, Export.BOSS_UNITS do
+		local l = ns.Compat.Unit.BossLevel(i)
+		if l and (not best or l > best) then best = l end
+	end
+	return best
+end
+
+local function onStart(encounterID)
+	local id = whole(encounterID)
+	pending = id and { e = id, bl = bossLevel() } or nil
+end
+
+local function onEngage()
+	if not pending then return end
+	local l = bossLevel()
+	if l and (not pending.bl or l > pending.bl) then pending.bl = l end
+end
+
+local function count(t)
+	local n = 0
+	for _ in pairs(t) do n = n + 1 end
+	return n
+end
+
+-- The run of a kill of `id` at t in `inst`: the open one, or a new one (Q30).
+local function runOf(inst, id, difficultyID, t)
+	local run = inst.run
+	local timeout = ns.Delver and ns.Delver.RUN_TIMEOUT or Export.RUN_TIMEOUT
+	if type(run) ~= "table" or type(run.kills) ~= "table" or run.d ~= difficultyID or type(run.b) ~= "number"
+		or t - run.b > timeout or contains(run.kills, id) then
+		run = { d = difficultyID, kills = {} }
+		inst.run = run
+	end
+	return run
+end
+
+-- ENCOUNTER_END (encounterID, name, difficultyID, groupSize, success) in a dungeon or a raid: the boss and its
+-- instance, and for a kill its run. Returns the saved boss and the number of kills of its run (nil for a wipe), or nil
+-- when nothing was recorded.
+function Export.Observe(encounterID, name, _, _, success)
+	local open = pending
+	pending = nil
+	local obs = store()
+	if not obs then return nil end
+	local at = ns.Compat.Instance.Details()
+	if not (at and at.instanceType) then return nil end   -- outside a dungeon or a raid (a world boss)
+	local id, result = whole(encounterID), whole(success)
+	if not id or (result ~= 0 and result ~= 1) then
+		obs.skipped = obs.skipped + 1
+		return nil
+	end
+	local enc = obs.encounters[id]
+	if not enc then
+		if count(obs.encounters) >= Export.MAX_OBSERVED then
+			obs.skipped = obs.skipped + 1
+			return nil
+		end
+		enc = { i = at.instanceID, kills = 0, wipes = 0 }
+		obs.encounters[id] = enc
+	end
+	if enc.i ~= at.instanceID then   -- the same boss in a second instance: the first one is kept
+		obs.skipped = obs.skipped + 1
+		return nil
+	end
+	enc.name = clean(name) or enc.name
+	local inst = obs.instances[at.instanceID]
+	if type(inst) ~= "table" then
+		inst = {}
+		obs.instances[at.instanceID] = inst
+	end
+	inst.name = clean(at.name) or inst.name
+	inst.raid = at.instanceType == "raid"
+	if at.maxPlayers and at.maxPlayers > 0 then inst.size = at.maxPlayers end
+	local lo, hi = ns.Compat.Instance.DungeonLevels(at.lfgID)
+	if lo then inst.min, inst.max = lo, hi end
+	if result == 0 then
+		enc.wipes = (whole(enc.wipes) or 0) + 1
+		return enc
+	end
+	enc.kills = (whole(enc.kills) or 0) + 1
+	local l = bossLevel()
+	if open and open.e == id and open.bl and (not l or open.bl > l) then l = open.bl end
+	if l and (not whole(enc.bl) or l > enc.bl) then enc.bl = l end
+	local t = ns.Compat.Time.Server() or 0
+	local run = runOf(inst, id, at.difficultyID, t)
+	run.kills[#run.kills + 1] = id
+	run.b = t
+	if type(inst.best) ~= "table" or #run.kills > #inst.best then
+		local best = {}
+		for i, v in ipairs(run.kills) do best[i] = v end
+		inst.best = best
+	end
+	return enc, #run.kills
+end
+
+do
+	local frame = LibStub("AceEvent-3.0"):Embed({})
+	local function listen(event, fn)
+		pcall(frame.RegisterEvent, frame, event, function(_, ...)
+			local ok, err = pcall(fn, ...)
+			if not ok and ns.Log then ns.Log.Error("Export", "%s failed: %s", event, tostring(err)) end
+		end)
+	end
+	listen("ENCOUNTER_START", onStart)
+	listen("INSTANCE_ENCOUNTER_ENGAGE_UNIT", onEngage)
+	listen("ENCOUNTER_END", function(...)
+		local enc, n = Export.Observe(...)
+		if enc and n and ns.addon and ns.L then
+			ns.addon:Print(ns.L["CMD_EXPORT_BOSS_OBSERVED"]:format(enc.name or "?", n))
+		end
+	end)
 end
 
 ---------------------------------------------------------------------------------------------------------------------
@@ -145,6 +319,45 @@ local function encounters(out, stats)
 	out[#out + 1] = "N journal " .. nInstances
 	out[#out + 1] = "N encounters " .. nEncounters
 	out[#out + 1] = "N lfg " .. nLfg
+end
+
+-- The bosses observed while playing (above): V, O and S lines, the instances in id order.
+local function observed(out, stats)
+	local obs = store() or { instances = {}, encounters = {}, skipped = 0 }
+	local byInstance = {}
+	for id, enc in pairs(obs.encounters) do
+		if type(enc) == "table" and whole(id) and whole(enc.i) then
+			byInstance[enc.i] = byInstance[enc.i] or {}
+			byInstance[enc.i][#byInstance[enc.i] + 1] = id
+		end
+	end
+	local nInstances, nEncounters = 0, 0
+	for _, iid in ipairs(sortedKeys(obs.instances)) do
+		local inst, list = obs.instances[iid], byInstance[iid]
+		if type(inst) == "table" and whole(iid) and list then
+			nInstances = nInstances + 1
+			local text = ("V %d raid=%d"):format(iid, inst.raid and 1 or 0)
+			if whole(inst.size) and inst.size > 0 then text = text .. " size=" .. inst.size end
+			if whole(inst.min) and whole(inst.max) then text = text .. (" min=%d max=%d"):format(inst.min, inst.max) end
+			add(out, text, inst.name)
+			tsort(list)
+			for _, id in ipairs(list) do
+				local enc = obs.encounters[id]
+				nEncounters = nEncounters + 1
+				add(out, ("O %d i=%d kills=%d wipes=%d"):format(id, iid, whole(enc.kills) or 0, whole(enc.wipes) or 0)
+					.. (whole(enc.bl) and (" bl=" .. enc.bl) or ""), enc.name)
+			end
+			local best = {}
+			for _, id in ipairs(type(inst.best) == "table" and inst.best or {}) do
+				if whole(id) then best[#best + 1] = id end
+			end
+			if #best > 0 then out[#out + 1] = ("S %d %s"):format(iid, concat(best, ",")) end
+		end
+		tick()
+	end
+	stats.skipped = stats.skipped + (whole(obs.skipped) or 0)
+	stats.observed, stats.observedInstances = nEncounters, nInstances
+	out[#out + 1] = "N observed " .. nEncounters
 end
 
 -- The top of the map tree above the player's map, nil when the client gives no map.
@@ -297,7 +510,22 @@ local function recipes(out, stats)
 	out[#out + 1] = "N recipes " .. n
 end
 
-local BUILD = { encounters = encounters, zones = zones, recipes = recipes }
+local BUILD = { encounters = encounters, observed = observed, zones = zones, recipes = recipes }
+
+-- The export id of this character (the C line): a random number saved in its own data the first time, so that the
+-- generator tells two characters apart without a name (the zone proof, SPEC-11 Q34); nil without saved data.
+local function exportID()
+	local C = ns.Config
+	local char = C and C.db and C.db.char
+	if type(char) ~= "table" then return nil end
+	if type(char.dev) ~= "table" then char.dev = {} end
+	local v = whole(char.dev.exportID)
+	if not v or v < 1 then
+		v = math.random(1, 2147483646)
+		char.dev.exportID = v
+	end
+	return v
+end
 
 ---------------------------------------------------------------------------------------------------------------------
 -- The text
@@ -312,6 +540,11 @@ function Export.Build(parts)
 		("client %s %s %s %s"):format(tostring(version or "unknown"), tostring(build or "unknown"),
 			tostring(C.Client.Interface() or "unknown"), tostring(C.Client.Locale() or "unknown")),
 	}
+	local id = exportID()
+	if id then
+		local level = C.Player.Level()
+		body[#body + 1] = "C " .. tostring(id) .. (level and (" level=" .. tostring(level)) or "")
+	end
 	local stats = { skipped = 0 }
 	for _, part in ipairs(parts) do body[#body + 1] = "part " .. part end
 	for _, part in ipairs(parts) do
