@@ -4,7 +4,7 @@
 
 **Exit criterion (in game):** a full dungeon clear in a group gives the Delver points of §7.2 to every member with the addon (A1, A12 without witnesses yet); a quest turn-in, a new flight path, a new sub-zone and a skill-up add their rules; a character already advanced gets its backfill with a single "Welcome" message; nothing is counted while BOOSTED.
 
-**Release:** `v0.2.0` after M2.12.
+**Release:** `v0.2.0` after M2.13.
 
 | Step | Title | Kind | Model | Effort |
 |---|---|---|---|---|
@@ -19,7 +19,8 @@
 | M2.9 | M2 in-game checklist | checklist | Sonnet | low |
 | M2.10 | Content export and generator (`/azp export content`, `/azp where`, `tools/gen_content.py`) | non-trivial data logic | Opus | medium |
 | M2.11 | Ladder of 35 ranks in five families | specification, data migration | Opus | high |
-| M2.12 | Release preparation `v0.2.0` | release preparation | Sonnet | medium |
+| M2.12 | Ladder pacing in years and Global × 8 | non-trivial data logic | Opus | medium |
+| M2.13 | Release preparation `v0.2.0` | release preparation | Sonnet | medium |
 
 ### M2.1 — Specification of the trackers
 - Branch: `step/m2-1-spec`
@@ -191,10 +192,40 @@
 - Docs: SPEC-00, SPEC-02, SPEC-07, SPEC-08, SPEC-11, the wiki pages that list ranks (both languages), READMEs if they list ranks, CHANGELOG.
 - Real client: nothing new (the M2 checklist covers `/azp stats`).
 
-### M2.12 — Release preparation `v0.2.0`
-- Branch: `step/m2-12-release-prep`
+### M2.12 — Ladder pacing in years and Global × 8
+- Branch: `step/m2-12-ladder-pacing`
+- Model: Opus · medium
+- Depends on: M2.11
+- Added on 2026-11-29. That day the owner accepted Q31 (the 35 ranks, the English family names, the layered emblems) and decided three more points:
+  - **The climb lasts years.** The reference player plays about 10 hours a week in one category, at about 550 PP per hour, as in the Delver example of §6.3. That player reaches Dragonite I, the top of the materials, in about **2 years**: roughly 2 × the Q31 value, near 570 000 PP. The apex thresholds and Legend grow in proportion; Legend is no longer 1 000 000 (Q11 changes).
+  - **The start stays quick.** Wood to Bronze keep their Q31 thresholds; the slope grows through the higher families.
+  - **Global = sum × variety bonus with every threshold × 8**, no longer × 4. It reads like an average of the 8 categories but rewards playing several.
+- Spec: SPEC-02 §6.3–§6.5, SPEC-07 §13.3, SPEC-00 §22, SPEC-11 Q11, Q16, Q31.
+- Scope:
+  - **New curve in `Data/Ladder.lua`** (its "punto unico") and in SPEC-02 §6.3.
+    - Keep the Q31 values up to Bronze I.
+    - Make the growth rise smoothly after that, with no step smaller than the one before, so Dragonite I lands near 570 000 PP. Give the formula.
+    - Rescale the 9 apex thresholds in proportion, Challenger = Dragonite I.
+    - Rewrite the pace table of §6.3 in activities and in time at the reference pace.
+  - **Global** (§6.4): every threshold × 8, including the apex. The Silver IV of the variety bonus keeps its rank but takes its new value.
+  - **Records:**
+    - SPEC-00 §22: a new decision line (✅, date).
+    - SPEC-11 Q31: answered by the owner on 2026-11-29, with the step that applies it.
+    - SPEC-11 Q11: the new Legend threshold.
+    - SPEC-11 Q16: the target pace, which the beta calibrates.
+  - **Migration:** nothing is released with the Q31 curve, but `main` may hold peaks saved under it in development. Extend or replace the M2.11 migration so that a peak is never lowered under any earlier ladder, following SPEC-04 §10.6.
+  - **Fix the text that quotes the old numbers:** the wiki pages that list thresholds (both languages), the READMEs, and the later roadmap steps.
+- Done when:
+  - [ ] The thresholds equal the new table of §6.3 (104 + 9), Wood–Bronze unchanged from Q31, Dragonite I within ±5% of 570 000, and every Global threshold is × 8.
+  - [ ] A character saved under the 22-tier ladder or the Q31 ladder is migrated with no peak going down and the same points.
+- Tests: `test_ladder.lua`, `test_scoring.lua` (Global × 8 and the variety bonus), `test_config.lua` (the migration), the whole suite.
+- Docs: SPEC-00, SPEC-02, SPEC-07, SPEC-11, the wiki pages with thresholds, CHANGELOG.
+- Real client: nothing new.
+
+### M2.13 — Release preparation `v0.2.0`
+- Branch: `step/m2-13-release-prep`
 - Model: Sonnet · medium
-- Depends on: M2.11, and the content tables generated from the owner's export (otherwise the release notes must say which rules give no points yet)
+- Depends on: M2.12, and the content tables generated from the owner's export (otherwise the release notes must say which rules give no points yet)
 - Scope: as M1.12, for `0.2.0`.
 - Done when:
   - [ ] Dry run green, zip inspected, changelog section `0.2.0`.
