@@ -632,6 +632,12 @@ function Boost:RepTainted(factionID)
 	return flagWhy(stateOf().reps, factionID) ~= nil
 end
 
+-- Compares the standings now, while BOOSTED: a tracker that judges a standing at an UPDATE_FACTION calls it first, so
+-- the flag of that very gain does not depend on which handler of the event ran first.
+function Boost:SyncReputation()
+	if live.boosted then compareReps(live.trigger, serverNow()) end
+end
+
 -- After the turn-in or the abandon of a quest (the tracker of M2).
 function Boost:ClearQuest(questID)
 	if finite(questID) then stateOf().quests[questID] = nil end

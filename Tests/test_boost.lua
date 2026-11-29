@@ -840,6 +840,19 @@ describe("the quest and reputation flags", function()
 		truthy(ev.pp > 0)
 	end)
 
+	it("compares the standings on demand, for a tracker judging at the same event (M2.4)", function()
+		Mock.reputation.Set{ { factionID = 69, standing = 3000 } }
+		NS.Boost:SyncReputation()
+		falsy(NS.Boost:RepTainted(69), "nothing while not BOOSTED")
+		Mock.group.Set{ members = { { level = 60 } } }
+		Mock.reputation.list[1].standing = 3250   -- gained, the event not yet handled
+		NS.Boost:SyncReputation()
+		truthy(NS.Boost:RepTainted(69))
+		NS.Boost:ClearRep(69)
+		Mock.Fire("UPDATE_FACTION")
+		falsy(NS.Boost:RepTainted(69), "the same gain is not flagged twice")
+	end)
+
 	it("the flags survive /reload and logout", function()
 		quests()
 		Mock.group.Set{ members = { { level = 45 } } }

@@ -4,7 +4,7 @@
 -- fakes built in the tests; the real ones (M2.3-M2.7) have their own files. New in Azeroth Prestige.
 local KEY = "Testchar-TestRealm"
 local GUID = "Player-1-0000A001"
-local REAL = { "delver" }   -- the trackers the addon itself registers, in load order
+local REAL = { "delver", "adventurer" }   -- the trackers the addon itself registers, in load order
 
 local function Tr() return NS.Trackers end
 local function level(n) return function(M) M.player.level = n end end
@@ -117,7 +117,7 @@ describe("the registry", function()
 		eq(Tr().Get("alpha"), a)
 		eq(Tr().Get("beta"), b)
 		isNil(Tr().Get("gamma"))
-		deepEq(Tr().Names(), { REAL[1], "alpha", "beta" })
+		deepEq(Tr().Names(), { REAL[1], REAL[2], "alpha", "beta" })
 		deepEq({ Tr().Register("alpha", { switch = "delver", cat = "DEL" }) }, { nil, "DUP" })
 		eq(a.cat, "DEL")
 		eq(b.switch, "pathfinder")

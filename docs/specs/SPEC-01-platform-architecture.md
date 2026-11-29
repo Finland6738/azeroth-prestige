@@ -547,6 +547,8 @@ Boost:QuestTainted(questID) -> bool          -- un obiettivo è avanzato mentre 
 Boost:RepTainted(factionID) -> bool
 Boost:ClearQuest(questID)                    -- dopo il turn-in o l'abbandono (tracker di M2)
 Boost:ClearRep(factionID)                    -- dopo lo standing successivo registrato (tracker di M2)
+Boost:SyncReputation()                       -- confronta subito gli standing, mentre BOOSTED: lo chiama il tracker che
+                                             -- giudica a UPDATE_FACTION (M2.4)
 Boost:TradeFrom(level) -> why | nil          -- A4
 Boost.State() -> state                       -- lo stato vivo (test, /azp debug): non va modificato da fuori
 Boost:DebugLines()
@@ -753,8 +755,12 @@ Delver.Eligible(enc, now) -> ok, reason      -- puro: enc = { start, i, at, afk,
 Delver:Run() -> copia della run aperta | nil
 Delver.tracker                               -- il tracker "delver" di Trackers.Register
 
-Adventurer.Repeatable(traits) -> bool        -- puro: frequency, IsRepeatableQuest, rp di Data/Quests
-Adventurer.Elite(traits) -> bool             -- puro: isElite, tagID di gruppo/dungeon/raid, e di Data/Quests
+Adventurer.ABANDON_WINDOW = 2                -- secondi tra l'uscita di una quest dal registro e il suo turn-in
+Adventurer.SCAN_DELAY = 1                    -- il registro si legge al più una volta in questo tempo (§17)
+Adventurer.FIRST_STANDING = 5   .LAST_STANDING = 8   .GROUP_TAGS   .REPEATING   -- SPEC-03 §7.12.3
+Adventurer.Repeatable(traits) -> bool        -- puro: rp (la risposta già decisa: Data/Quests o salvata), altrimenti
+                                             -- IsRepeatableQuest e frequency
+Adventurer.Elite(traits) -> bool             -- puro: e (già decisa), altrimenti isElite e tagID di gruppo/dungeon/raid
 Adventurer.Level(questID, traits) -> l | nil -- Data/Quests, poi il client; nil = Q26
 
 Pathfinder.SECRET_RANGE = 500   Pathfinder.SECRET_HZ = 1   Pathfinder.COARSE_EVERY = 10   -- §17
@@ -783,6 +789,8 @@ Compat.Instance.DungeonLevels(lfgID) -> min, max | nil       -- GetLFGDungeonInf
 Compat.Unit.IsAFK(unit)  .IsDeadOrGhost(unit)  .OnTaxi(unit)  -- nil se secret
 Compat.Unit.BossLevel(i) -> level | nil                      -- UnitLevel("boss<i>"), solo un numero > 0 (riserva di L)
 Compat.Quests.Traits(questID) -> { l, elite, tag, repeatable, frequency } | nil
+Compat.Quests.InLog() -> { questID, ... }                    -- le quest del registro, senza le intestazioni (M2.4)
+Compat.Reputation.Reactions() -> { [factionID] = 1..8 }      -- lo standing (`reaction`), non il valore (M2.4)
 Compat.Quests.IsCompleted(questID) -> bool | nil  .AllCompleted() -> list | nil  .RequestLoad(questID) -> bool
 Compat.Map.Best() -> uiMapID | nil   .Position(mapID) -> x, y | nil   .WorldSize(mapID) -> w, h | nil
 Compat.Map.ExploredAreas(mapID, x, y) -> { [areaID] = true } | nil   -- GetExploredAreaIDsAtPosition

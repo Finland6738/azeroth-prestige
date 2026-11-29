@@ -255,7 +255,7 @@ Non serve un gruppo: un boss ucciso da soli conta. Il livello del boss rispetto 
 | Abbandono | `QUEST_REMOVED` senza turn-in nei 2 s prima e con la quest non completata | — |
 | Tratti della quest: livello, elite o di gruppo, ripetibile | letti al `QUEST_ACCEPTED` e alle scansioni del log, salvati per questID finché la quest è nel log (`trackers.adventurer.log`): `C_QuestLog.GetQuestDifficultyLevel`, `C_QuestLog.GetQuestTagInfo` (`isElite`, `tagID` di gruppo, dungeon o raid), `C_QuestLog.IsRepeatableQuest`, la `frequency` del log 🔍 V6, L | i valori di `Data/Quests.lua`, che dove ci sono vincono sul client |
 | Obiettivi avanzati da BOOSTED | `Domain/Boost.lua` (M1.9: `QUEST_LOG_UPDATE`, `UNIT_QUEST_LOG_CHANGED`) | — |
-| Standing | `UPDATE_FACTION` → `Compat.Reputation.Standings()`, confronto con la linea di base (🔍 checklist M1: righe e `reaction` di `C_Reputation`) | un header chiuso nasconde le sue fazioni: lo standing si registra quando la riga torna visibile (è una tantum, non si perde nulla) |
+| Standing | `UPDATE_FACTION` → `Compat.Reputation.Reactions()` (lo standing 1–8, non il valore di reputazione di `Standings()`), confronto con la linea di base (🔍 checklist M1: righe e `reaction` di `C_Reputation`) | un header chiuso nasconde le sue fazioni: lo standing si registra quando la riga torna visibile (è una tantum, non si perde nulla) |
 | Storyline | catene di `Data/Quests.lua`, complete quando tutte le loro quest sono `IsQuestFlaggedCompleted` | — |
 | Legacy | 🔍 V7 (il dump non ha un namespace Legacy) | finché M0.9 non trova una fonte, `ADV_LEGACY` non ha codice (rischio R11) |
 
@@ -274,6 +274,14 @@ Non serve un gruppo: un boss ucciso da soli conta. Il livello del boss rispetto 
 - **Elite o di gruppo** = `isElite`, oppure un `tagID` di gruppo, dungeon o raid (gli id che V6 registra), oppure `e` in `Data/Quests.lua`.
 - Una quest il cui `questID` è secret non dà evento (`SECRET`). Una quest senza livello noto: [Q26](SPEC-11-risks-open-questions.md).
 - Il livello `l` è quello della quest (§7.12.7), mai quello del giocatore: il divisore di §8.7 fa il resto.
+
+**Come il codice legge questa sezione** (M2.4, `Trackers/Adventurer.lua`):
+
+- L'ordine tra `QUEST_REMOVED` e `QUEST_TURNED_IN` non è provato (🔍 I6): la rimozione aspetta 2 s (`Adventurer.ABANDON_WINDOW`) il turn-in, in un senso o nell'altro. Solo dopo l'attesa, o se la quest viene ripresa prima, l'abbandono toglie il flag di boost e i tratti salvati; una quest che risulta completata non è un abbandono. La riserva del turn-in (`QUEST_REMOVED` + `IsQuestFlaggedCompleted`) **non è ancora nel codice**: la aggiunge M0.9 se il probe smentisce `QUEST_TURNED_IN`.
+- Il registro si legge al login, a `PLAYER_ENTERING_WORLD` e, dopo `QUEST_LOG_UPDATE`, al più una volta al secondo; ogni quest si rilegge finché il suo livello non si sa. Il livello salvato vince su quello letto al turn-in; elite e ripetibile, una volta visti, restano; alla ripresa di una quest i tratti ripartono da zero. La prima lettura della sessione che trova quest toglie i tratti di quelle uscite dal registro senza che l'addon le vedesse.
+- Tag di gruppo, dungeon e raid: gli id di `Enum.QuestTag` 1, 62, 81, 85, 88, 89. `frequency` 1 (daily) e 2 (weekly) sono ripetibili; il 3 (`ResetByScheduler`) no, finché V6 non dice che cosa è.
+- Reputazione: la linea di base è **per fazione**, lo standing più alto visto. Una fazione vista per la prima volta (anche perché la sua intestazione era chiusa) prende solo la linea di base; ciò che aveva già lo importa il backfill. Prima di registrare, il tracker chiede a `Boost` di confrontare subito la reputazione (`Boost:SyncReputation`), così il verdetto non dipende dall'ordine dei due gestori di `UPDATE_FACTION`; gli standing passati insieme hanno lo stesso verdetto, e il flag della fazione si toglie dopo di essi (uno standing sotto Friendly non lo toglie).
+- Una storyline senza valore (`v`) non si registra (`NO_DATA`) e non consuma la chiave.
 
 #### 7.12.4 Pathfinder
 
@@ -344,7 +352,7 @@ Non serve un gruppo: un boss ucciso da soli conta. Il livello del boss rispetto 
 | Fonte | Lettura | Regole importate | Ipotesi |
 | --- | --- | --- | --- |
 | Quest completate | `C_QuestLog.GetAllCompletedQuestIDs()` | `ADV_QUEST` o `ADV_QUEST_ELITE` con `q:<questID>` (mai le ripetibili); `ADV_STORY` per le catene complete | 🔍 V6 (lista in meno di 50 ms). Livello fuori dal log: `Data/Quests.lua`, poi `C_QuestLog.RequestLoadQuestByID` + `QUEST_DATA_LOAD_RESULT` + `GetQuestDifficultyLevel` (🔍 L), altrimenti [Q26](SPEC-11-risks-open-questions.md) |
-| Reputazioni | `Compat.Reputation.Standings()` | `ADV_REP_STANDING` per ogni standing da 5 a quello attuale | le righe nascoste da un header chiuso arrivano quando tornano visibili (§7.12.3) |
+| Reputazioni | `Compat.Reputation.Reactions()` | `ADV_REP_STANDING` per ogni standing da 5 a quello attuale | le righe nascoste da un header chiuso arrivano quando tornano visibili (§7.12.3) |
 | Professioni | `GetProfessions` / `GetProfessionInfo` | `ART_SKILL` per ogni punto da 1 al rank, `ART_SKILL_MAX` | 🔍 V10 |
 | Ricette | alla prima apertura della finestra di ogni professione: a finestra chiusa non si leggono (V10) | `ART_RECIPE` o `ART_RECIPE_RARE` | import **ritardato** ([Q27](SPEC-11-risks-open-questions.md)) |
 | Flight path | `C_TaxiMap.GetTaxiNodesForMap(mapID)` per le mappe dei continenti, se dà i nodi noti; altrimenti alla prima apertura di ogni mappa di volo | `PAT_FLIGHT` | 🔍 V9; import ritardato nella riserva (Q27) |

@@ -2,4 +2,5 @@
 	<!-- Load order of SPEC-01 §9.12: the framework first, then one file per tracker (M2.3-M2.7). -->
 	<Script file="Base.lua"/>
 	<Script file="Delver.lua"/>
+	<Script file="Adventurer.lua"/>
 </Ui>

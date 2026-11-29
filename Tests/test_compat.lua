@@ -42,6 +42,7 @@ local function accessors()
 		{ "Unit.IsDeadOrGhost", function() return C.Unit.IsDeadOrGhost("player") end },
 		{ "Unit.OnTaxi", function() return C.Unit.OnTaxi("player") end },
 		{ "Unit.BossLevel", function() return C.Unit.BossLevel(1) end },
+		{ "Quests.InLog", C.Quests.InLog }, { "Reputation.Reactions", C.Reputation.Reactions },
 		{ "Quests.Traits", function() return C.Quests.Traits(812) end },
 		{ "Quests.IsCompleted", function() return C.Quests.IsCompleted(812) end },
 		{ "Quests.AllCompleted", C.Quests.AllCompleted },
@@ -317,6 +318,23 @@ describe("the accessors", function()
 			return data
 		end
 		deepEq(NS.Compat.Reputation.Standings(), { [72] = 0 }, "a secret standing is left out")
+	end)
+
+	it("list the quests of the log and the standings of the factions (M2.4)", function()
+		Mock.quests.Set{ { header = true, questID = 0 }, { questID = 813 }, { questID = 812 } }
+		deepEq(NS.Compat.Quests.InLog(), { 813, 812 }, "the headers are left out, the order is the log's")
+		Mock.reputation.Set{ { factionID = 69, reaction = 5 }, { factionID = 1, header = true, reaction = 8 },
+			{ factionID = 72 }, { factionID = 73, reaction = 9 }, { factionID = 74, reaction = 0 } }
+		deepEq(NS.Compat.Reputation.Reactions(), { [69] = 5, [72] = 4 }, "headers and impossible standings left out")
+		local original = C_Reputation.GetFactionDataByIndex
+		C_Reputation.GetFactionDataByIndex = function(i)
+			local data = original(i)
+			if data and i == 1 then data.reaction = Mock.SECRET end
+			return data
+		end
+		deepEq(NS.Compat.Reputation.Reactions(), { [72] = 4 }, "a secret standing is left out")
+		Mock.HideReturns("C_QuestLog.GetInfo")
+		deepEq(NS.Compat.Quests.InLog(), {})
 	end)
 
 	it("read the instance", function()

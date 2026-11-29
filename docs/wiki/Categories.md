@@ -58,6 +58,45 @@ If you miss a boss of the run (you joined late, or you were away), you can still
 
 The list of instances and bosses that ships with the addon is **still empty**: it will be filled from the game itself. Until then a boss counts only if the game tells the addon its level, and clears cannot be recognised.
 
+## Adventurer: quests and reputation
+
+**Not active yet.**
+
+Points come only when you **turn a quest in** and when you **reach a new standing** with a faction. Accepting or abandoning a quest gives nothing.
+
+`L` is the level of the quest, not yours.
+
+| What you do | Points | How often |
+|---|---|---|
+| Turn in a quest | L × 1.5, at least 10 | Once per quest |
+| Turn in an elite, group, dungeon or raid quest | Twice that (instead of the normal points, not in addition) | Once per quest |
+| Turn in a daily, weekly or repeatable quest | As above | Every time |
+| Complete a storyline | 500 to 2,000 | Once per storyline |
+| Become Friendly with a faction | 100 | Once per faction |
+| Become Honored | 250 | Once per faction |
+| Become Revered | 600 | Once per faction |
+| Become Exalted | 1,500 | Once per faction |
+
+If the game does not tell the addon the level of a quest, the turn-in is worth the minimum: 10 (20 for an elite one).
+
+**Example.** A level 40 quest is worth 60, or 120 if it is elite. For a character of level 55 it is 15 levels below, so the 60 become 4. A character of level 30 who turns in a level 30 quest while grouped with a level 45 gets nothing; the level 45, for whom the quest is 15 levels below, gets 3.
+
+### Boost and quests
+
+A quest gives no points if you are boosted when you turn it in, **or** if one of its objectives advanced while you were boosted, even long before. The quest stays used: turning it in again, where the game allows it, gives nothing (a daily or repeatable quest is judged again each time). If you abandon the quest and take it again, its progress starts over, and so does the check.
+
+In the same way, a standing gives no points if you are boosted when you reach it, or if part of the reputation towards it came while you were boosted.
+
+### Reputation
+
+The addon takes note of your standings the first time it sees each faction, and counts what you reach **after** that. A standing lost and regained does not count twice. The game hides the factions under a closed heading of the reputation list: what you reach with one of them is counted when it shows again, if the addon had already seen it.
+
+### Not yet possible
+
+- The list of **storylines** that ships with the addon is **empty** until it is chosen: no storyline gives points yet.
+- **Legacy** rewards are not counted: the addon does not know yet how to read them from the game.
+- Quests you completed before installing the addon, and the standings you already had, will be imported once by a later version.
+
 ## Other categories
 
-Vanguard, Pathfinder, Adventurer, Diplomat, Artisan, Merchant and Steward are added here as they are written.
+Vanguard, Pathfinder, Diplomat, Artisan, Merchant and Steward are added here as they are written.

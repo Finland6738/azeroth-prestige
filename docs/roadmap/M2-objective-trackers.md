@@ -65,7 +65,8 @@
 - Spec: SPEC-03 §7.4, SPEC-02 §8.6.2 (quests, reputation)
 - Scope: `Trackers/Adventurer.lua` behind `adventurer`: `ADV_QUEST`, `ADV_QUEST_ELITE`, `ADV_STORY`, `ADV_REP_STANDING`, `ADV_LEGACY` (only if M0 found the Legacy API); daily and repeatable quests; quest-progress boost flags.
 - Done when:
-  - [ ] A15 passes; accept/abandon gives nothing; a boosted objective voids the turn-in.
+  - [x] A15 passes; accept/abandon gives nothing; a boosted objective voids the turn-in.
+  - *Done:* `Trackers/Adventurer.lua` behind `adventurer` (still off): turn-ins (once, or every time for daily, weekly and repeatable quests; an elite or group quest in place of the normal rule), the traits saved while a quest is in the log, the boost flags passed to the ledger and cleared at the turn-in, the abandon or the recorded standing, storylines and standings against a per-faction baseline. `Tests/test_adventurer.lua` passes A15 (without `DIP_HELP_LOW`, M5), accept and abandon and the boosted objective, with made-up chains and factions. The shipped storyline list is still empty (Q28) and `ADV_LEGACY` has no code (no source until M0.9, R11). Only the primary source of the turn-in is coded. New `Compat.Quests.InLog`, `Compat.Reputation.Reactions` and `Boost:SyncReputation`. No new strings.
 - Tests: `test_adventurer.lua`.
 - Docs: wiki *Categories* (Adventurer), CHANGELOG.
 - Real client: quests and reputation (checklist).

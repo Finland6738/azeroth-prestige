@@ -58,6 +58,45 @@ Se manchi un boss della run (sei entrato tardi, o eri assente), puoi comunque ot
 
 L'elenco delle istanze e dei boss incluso nell'addon è **ancora vuoto**: sarà riempito a partire dal gioco stesso. Fino ad allora un boss conta solo se il gioco comunica all'addon il suo livello, e i clear non si possono riconoscere.
 
+## Adventurer: quest e reputazione
+
+**Non ancora attiva.**
+
+I punti arrivano solo quando **consegni una quest** e quando **raggiungi un nuovo standing** con una fazione. Accettare o abbandonare una quest non dà nulla.
+
+`L` è il livello della quest, non il tuo.
+
+| Cosa fai | Punti | Quante volte |
+|---|---|---|
+| Consegni una quest | L × 1,5, almeno 10 | Una volta per quest |
+| Consegni una quest elite, di gruppo, di dungeon o di raid | Il doppio (al posto dei punti normali, non in aggiunta) | Una volta per quest |
+| Consegni una quest giornaliera, settimanale o ripetibile | Come sopra | Ogni volta |
+| Completi una storyline | Da 500 a 2.000 | Una volta per storyline |
+| Raggiungi lo standing Friendly con una fazione | 100 | Una volta per fazione |
+| Raggiungi Honored | 250 | Una volta per fazione |
+| Raggiungi Revered | 600 | Una volta per fazione |
+| Raggiungi Exalted | 1.500 | Una volta per fazione |
+
+Se il gioco non comunica all'addon il livello di una quest, la consegna vale il minimo: 10 (20 per una elite).
+
+**Esempio.** Una quest di livello 40 vale 60, o 120 se è elite. Per un personaggio di livello 55 è 15 livelli sotto, quindi i 60 diventano 4. Un personaggio di livello 30 che consegna una quest di livello 30 in gruppo con un livello 45 non ottiene nulla; il livello 45, per cui la quest è 15 livelli sotto, ne ottiene 3.
+
+### Boost e quest
+
+Una quest non dà punti se sei boostato quando la consegni, **oppure** se uno dei suoi obiettivi è avanzato mentre eri boostato, anche molto tempo prima. La quest resta consumata: consegnarla di nuovo, dove il gioco lo permette, non dà nulla (una quest giornaliera o ripetibile si giudica di nuovo ogni volta). Se abbandoni la quest e la riprendi, i suoi progressi ripartono da zero, e così il controllo.
+
+Allo stesso modo, uno standing non dà punti se sei boostato quando lo raggiungi, o se parte della reputazione per arrivarci è stata guadagnata mentre eri boostato.
+
+### Reputazione
+
+L'addon prende nota dei tuoi standing la prima volta che vede ogni fazione, e conta ciò che raggiungi **dopo**. Uno standing perso e riguadagnato non conta due volte. Il gioco nasconde le fazioni sotto un'intestazione chiusa della lista della reputazione: ciò che raggiungi con una di queste si conta quando torna visibile, se l'addon l'aveva già vista.
+
+### Non ancora possibile
+
+- L'elenco delle **storyline** incluso nell'addon è **vuoto** finché non vengono scelte: nessuna storyline dà ancora punti.
+- Le ricompense **Legacy** non si contano: l'addon non sa ancora come leggerle dal gioco.
+- Le quest completate prima di installare l'addon, e gli standing che avevi già, saranno importati una sola volta da una versione successiva.
+
 ## Altre categorie
 
-Vanguard, Pathfinder, Adventurer, Diplomat, Artisan, Merchant e Steward si aggiungono qui man mano che vengono scritte.
+Vanguard, Pathfinder, Diplomat, Artisan, Merchant e Steward si aggiungono qui man mano che vengono scritte.

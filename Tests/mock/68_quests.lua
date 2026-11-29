@@ -13,8 +13,10 @@
 --   Mock.quests.Progress(questID, objective, n)   numFulfilled of that objective becomes n (finished when it reaches
 --                   numRequired); fires UNIT_QUEST_LOG_CHANGED("player") and QUEST_LOG_UPDATE
 --   Mock.quests.Remove(questID)                   turned in or abandoned; fires QUEST_LOG_UPDATE
---   Mock.reputation.Set{ { factionID = 69, standing = 3000 }, ... }   fires UPDATE_FACTION
---   Mock.reputation.Gain(factionID, amount)       fires UPDATE_FACTION
+--   Mock.reputation.Set{ { factionID = 69, standing = 3000, reaction = 4 }, ... }   fires UPDATE_FACTION
+--                   (standing is the reputation value, reaction the standing 1..8, 4 = Neutral when not given)
+--   Mock.reputation.Gain(factionID, amount, reaction)   the value grows and, with `reaction`, the standing becomes it;
+--                   fires UPDATE_FACTION
 local Mock, H = ...
 local W = Mock.world
 
@@ -96,15 +98,16 @@ function reputation.Set(list)
 	reputation.list = {}
 	for i, f in ipairs(list or {}) do
 		reputation.list[i] = { factionID = f.factionID, standing = f.standing or 0, header = f.header == true,
-			name = f.name or ("Faction " .. tostring(f.factionID)) }
+			name = f.name or ("Faction " .. tostring(f.factionID)), reaction = f.reaction or 4 }
 	end
 	Mock.Fire("UPDATE_FACTION")
 end
 
-function reputation.Gain(factionID, amount)
+function reputation.Gain(factionID, amount, reaction)
 	local f = find(reputation.list, "factionID", factionID)
 		or error("Mock.reputation.Gain: no faction " .. tostring(factionID), 2)
 	f.standing = f.standing + amount
+	f.reaction = reaction or f.reaction
 	Mock.Fire("UPDATE_FACTION")
 end
 
@@ -115,5 +118,5 @@ function C_Reputation.GetFactionDataByIndex(index)
 	local f = reputation.list[index]
 	if not f then return nil end
 	return { factionID = f.factionID, name = f.name, currentStanding = f.standing, isHeader = f.header,
-		isHeaderWithRep = false, isCollapsed = false, isWatched = false, reaction = 4 }
+		isHeaderWithRep = false, isCollapsed = false, isWatched = false, reaction = f.reaction }
 end

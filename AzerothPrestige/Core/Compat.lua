@@ -52,6 +52,8 @@ Compat.API = {
 	{ id = "Quests.Progress", path = "C_QuestLog.GetQuestObjectives", note = "🔍 V6" },
 	{ id = "Reputation.Standings", path = "C_Reputation.GetNumFactions", note = "collapsed headers hide rows 🔍" },
 	{ id = "Reputation.Standings", path = "C_Reputation.GetFactionDataByIndex", note = "collapsed headers hide rows 🔍" },
+	{ id = "Reputation.Reactions", path = "C_Reputation.GetNumFactions", note = "🔍 I10" },
+	{ id = "Reputation.Reactions", path = "C_Reputation.GetFactionDataByIndex", note = "reaction 1..8 🔍 I10" },
 	{ id = "Time.Server", path = "GetServerTime" },
 	{ id = "Time.Monotonic", path = "GetTime" },
 	{ id = "Time.RealmDate", path = "C_DateAndTime.GetCurrentCalendarTime", note = "the realm's calendar 🔍" },
@@ -76,6 +78,8 @@ Compat.API = {
 	{ id = "Unit.IsDeadOrGhost", path = "UnitIsDeadOrGhost" },
 	{ id = "Unit.OnTaxi", path = "UnitOnTaxi", note = "🔍 I15" },
 	{ id = "Unit.BossLevel", path = "UnitLevel", note = "boss1..boss5 🔍 I5" },
+	{ id = "Quests.InLog", path = "C_QuestLog.GetNumQuestLogEntries", note = "🔍 V6" },
+	{ id = "Quests.InLog", path = "C_QuestLog.GetInfo", note = "🔍 V6" },
 	{ id = "Quests.Traits", path = "C_QuestLog.GetQuestDifficultyLevel", note = "🔍 I8" },
 	{ id = "Quests.Traits", path = "C_QuestLog.GetQuestTagInfo", note = "🔍 I7" },
 	{ id = "Quests.Traits", path = "C_QuestLog.IsRepeatableQuest", note = "🔍 I7" },
@@ -542,6 +546,20 @@ function Quests.Progress()
 	return out
 end
 
+-- The ids of the quests in the log, in its order: headers and unreadable ids are left out 🔍 V6.
+function Quests.InLog()
+	local out = {}
+	local n = num(first("C_QuestLog.GetNumQuestLogEntries")) or 0
+	for i = 1, min(n, Quests.MAX) do
+		local info = first("C_QuestLog.GetInfo", i)
+		local questID = num(field(info, "questID"))
+		if questID and questID > 0 and questID == floor(questID) and field(info, "isHeader") ~= true then
+			out[#out + 1] = questID
+		end
+	end
+	return out
+end
+
 -- The traits of a quest: { l, elite, tag, repeatable, frequency }, each nil when unreadable (🔍 I7, I8); nil when none
 -- is readable. frequency comes from the quest log, so only for a quest in the log.
 function Quests.Traits(questID)
@@ -591,16 +609,36 @@ local Reputation = {}
 Compat.Reputation = Reputation
 Reputation.MAX = 300
 
--- { [factionID] = currentStanding } of the factions the reputation list shows (a collapsed header hides its rows 🔍);
--- headers without reputation and unreadable rows are left out.
-function Reputation.Standings()
+-- The rows of the reputation list that have a reputation, as { factionID, data }: a collapsed header hides its rows
+-- 🔍; headers without reputation and unreadable ids are left out.
+local function factionRows()
 	local out = {}
 	local n = num(first("C_Reputation.GetNumFactions")) or 0
 	for i = 1, min(n, Reputation.MAX) do
 		local data = first("C_Reputation.GetFactionDataByIndex", i)
-		local id, standing = num(field(data, "factionID")), num(field(data, "currentStanding"))
+		local factionID = num(field(data, "factionID"))
 		local header = field(data, "isHeader") == true and field(data, "isHeaderWithRep") ~= true
-		if id and id > 0 and standing and not header then out[id] = standing end
+		if factionID and factionID > 0 and not header then out[#out + 1] = { factionID, data } end
+	end
+	return out
+end
+
+-- { [factionID] = currentStanding } (the reputation value) of the factions the list shows; unreadable rows are left out.
+function Reputation.Standings()
+	local out = {}
+	for _, row in ipairs(factionRows()) do
+		out[row[1]] = num(field(row[2], "currentStanding"))
+	end
+	return out
+end
+
+-- { [factionID] = reaction } of the same rows: the standing 1 (Hated) .. 8 (Exalted), 5 = Friendly (🔍 I10); a row whose
+-- standing is secret or out of range is left out.
+function Reputation.Reactions()
+	local out = {}
+	for _, row in ipairs(factionRows()) do
+		local v = num(field(row[2], "reaction"))
+		if v and v >= 1 and v <= 8 and v == floor(v) then out[row[1]] = v end
 	end
 	return out
 end
