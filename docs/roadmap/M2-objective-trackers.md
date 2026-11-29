@@ -4,7 +4,7 @@
 
 **Exit criterion (in game):** a full dungeon clear in a group gives the Delver points of §7.2 to every member with the addon (A1, A12 without witnesses yet); a quest turn-in, a new flight path, a new sub-zone and a skill-up add their rules; a character already advanced gets its backfill with a single "Welcome" message; nothing is counted while BOOSTED.
 
-**Release:** `v0.2.0` after M2.13.
+**Release:** `v0.2.0` after M2.14.
 
 | Step | Title | Kind | Model | Effort |
 |---|---|---|---|---|
@@ -20,7 +20,8 @@
 | M2.10 | Content export and generator (`/azp export content`, `/azp where`, `tools/gen_content.py`) | non-trivial data logic | Opus | medium |
 | M2.11 | Ladder of 35 ranks in five families | specification, data migration | Opus | high |
 | M2.12 | Ladder pacing in years and Global × 8 | non-trivial data logic | Opus | medium |
-| M2.13 | Release preparation `v0.2.0` | release preparation | Sonnet | medium |
+| M2.13 | Observed bosses and complete zones | non-trivial data logic | Opus | high |
+| M2.14 | Release preparation `v0.2.0` | release preparation | Sonnet | medium |
 
 ### M2.1 — Specification of the trackers
 - Branch: `step/m2-1-spec`
@@ -224,10 +225,31 @@
 - Docs: SPEC-00, SPEC-02, SPEC-07, SPEC-11, the wiki pages with thresholds, CHANGELOG.
 - Real client: nothing new.
 
-### M2.13 — Release preparation `v0.2.0`
-- Branch: `step/m2-13-release-prep`
+### M2.13 — Observed bosses and complete zones
+- Branch: `step/m2-13-observed-content`
+- Model: Opus · high
+- Depends on: M2.12, the data PR of issue #42 (PR #43)
+- Added on 2026-11-29 at the owner's request, after the first in-game export (issue #42).
+  - **Bosses:** on WoW Forever the Encounter Journal is empty and LFG gives no instance id. The export finds no boss, `Data/Encounters.lua` stays empty, and by Q26 an unknown boss gives no points, so Delver gives nothing.
+  - **Zones:** the export only sees what the exporting character explored. Only 18 of the 50 zones had areas, many of them partial; Elwynn and Moonglade look explored even on new characters; the 74 flight nodes are suspect. So PR #43 held the zones back: partial zones would give permanent, wrong `PAT_ZONE_FULL`, `PAT_CONTINENT` and flight-backfill points.
+- Spec: SPEC-03 §7.2, §7.3, §7.12 (Delver and Pathfinder sources, §7.12.8 content), SPEC-11 Q26, Q29, Q30, R13.
+- Scope:
+  - **Observed bosses.** In development builds, record every encounter the player finishes from `ENCOUNTER_END` (encounter id, name, difficulty, group size, success) with the instance from `GetInstanceInfo` (instance id, name, type, difficulty) and the level information the client gives (🔍). Write them into a new export part (`/azp export content observed`, format version bumped if needed) that `tools/gen_content.py` merges into `Data/Encounters.lua` with `src = "obs"`.
+  - **The level of an observed boss** and what a kill of a boss not yet in the table is worth: owner decisions. Write a new SPEC-11 question with a proposal and apply it from one "punto unico". Options: hand-curated instance levels in the table; the level of the instance from the client; and for unknown bosses, keep Q26 (no event) or record the kill with `l` unknown and give it later, when the table knows it.
+  - **Complete zones.** Make `gen_content.py` merge several zone exports and keep only zones it can prove complete. Ignore zones flagged as explored by default on new characters, such as starting zones and Moonglade, unless an export proves them. Validate flight nodes against the known continents. A zone that is not complete stays out, and the PR or report lists it.
+  - **Instructions:** checklist M2 steps 44–46 and the wiki *Commands* page (both languages) say how to collect observed bosses (play dungeons and raids, then export) and complete zones.
+- Done when:
+  - [ ] A mock dungeon run recorded, exported and merged gives an `Encounters.lua` that Delver reads and that awards `DEL_BOSS` and the clear rules in the offline tests.
+  - [ ] The zone merge keeps only complete zones; the issue #42 export, run through it, gives no partial zone; a test proves a partial zone is refused.
+  - [ ] The new owner questions are in SPEC-11 with a proposal.
+- Tests: `test_export.lua`, `test_delver.lua`, the `gen_content.py` self-test, the whole suite.
+- Docs: SPEC-03, SPEC-11, checklist M2, wiki *Commands* (both languages), CHANGELOG.
+- Real client: the owner plays a few dungeons and exports; the data PR follows before M2.14.
+
+### M2.14 — Release preparation `v0.2.0`
+- Branch: `step/m2-14-release-prep`
 - Model: Sonnet · medium
-- Depends on: M2.12, and the content tables generated from the owner's export (otherwise the release notes must say which rules give no points yet)
+- Depends on: M2.13, and the content tables generated from the owner's export (otherwise the release notes must say which rules give no points yet)
 - Scope: as M1.12, for `0.2.0`.
 - Done when:
   - [ ] Dry run green, zip inspected, changelog section `0.2.0`.
