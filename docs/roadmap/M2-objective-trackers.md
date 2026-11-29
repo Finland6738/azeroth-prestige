@@ -4,7 +4,7 @@
 
 **Exit criterion (in game):** a full dungeon clear in a group gives the Delver points of §7.2 to every member with the addon (A1, A12 without witnesses yet); a quest turn-in, a new flight path, a new sub-zone and a skill-up add their rules; a character already advanced gets its backfill with a single "Welcome" message; nothing is counted while BOOSTED.
 
-**Release:** `v0.2.0` after M2.10.
+**Release:** `v0.2.0` after M2.11.
 
 | Step | Title | Kind | Model | Effort |
 |---|---|---|---|---|
@@ -17,7 +17,8 @@
 | M2.7 | Backfill | non-trivial data logic | Opus | medium |
 | M2.8 | Switches on and `/azp stats` per category | standard | Sonnet | medium |
 | M2.9 | M2 in-game checklist | checklist | Sonnet | low |
-| M2.10 | Release preparation `v0.2.0` | release preparation | Sonnet | medium |
+| M2.10 | Content export and generator (`/azp export content`, `/azp where`, `tools/gen_content.py`) | non-trivial data logic | Opus | medium |
+| M2.11 | Release preparation `v0.2.0` | release preparation | Sonnet | medium |
 
 ### M2.1 — Specification of the trackers
 - Branch: `step/m2-1-spec`
@@ -134,10 +135,24 @@
 - Docs: `docs/checklists/README.md`, CHANGELOG.
 - Real client: the owner runs it.
 
-### M2.10 — Release preparation `v0.2.0`
-- Branch: `step/m2-10-release-prep`
-- Model: Sonnet · medium
+### M2.10 — Content export and generator
+- Branch: `step/m2-10-content-export`
+- Model: Opus · medium
 - Depends on: M2.9
+- Added on 2026-11-29 at the owner's request: M2.2 left the content export to M0.9, which only records the probe results, so no step built it. Without it the content tables stay empty and clears, full clears, whole zones, continents, secrets, storylines and rare recipes never give points.
+- Spec: SPEC-03 §7.12.8, SPEC-11 Q22, Q28, Q29, R13
+- Scope: two development-only commands (only in development builds, like `/azp sim`, Q22; never in a release package): `/azp export content` reads from the client what it can give (instances and encounters from the Encounter Journal, LFG levels, the map tree, explored areas, flight nodes, recipes of the open profession window) through `Compat` with `pcall` (every source 🔍 until M0.9), skips secret values, and writes one text block into the copy box of `/azp debug`, in a versioned format; `/azp where` prints the map id and the position for measuring a secret (Q28). `tools/gen_content.py` reads a pasted export and writes `Data/Encounters.lua`, `Quests.lua`, `Zones.lua`, `Secrets.lua` and the recipe table with `src = "api"`, keeping hand corrections (`src = "obs"`) and refusing a malformed or newer export. No data from third-party databases.
+- Done when:
+  - [ ] An export made by the mock client, passed through `gen_content.py`, gives tables that the trackers read and that award the clear, full zone and rare-recipe rules in the offline tests.
+  - [ ] Both commands are refused outside development builds and answer in English and Italian; `check_package.py` proves they cannot run from the release zip.
+- Tests: `test_export.lua`, a Python self-test of `gen_content.py` in `check_docs.py` (or `Tests/`), mock additions.
+- Docs: wiki *Commands* (both languages, development section), `docs/checklists/M2.md` (replace the `/run` lines with the new commands and add the export run), SPEC-03 §7.12.8, SPEC-11 Q28 and Q29 (punto unico), CHANGELOG.
+- Real client: the owner runs the export once in game and pastes it into an issue; a following data pull request runs `gen_content.py` and commits the tables, before M2.11.
+
+### M2.11 — Release preparation `v0.2.0`
+- Branch: `step/m2-11-release-prep`
+- Model: Sonnet · medium
+- Depends on: M2.10, and the content tables generated from the owner's export (otherwise the release notes must say which rules give no points yet)
 - Scope: as M1.12, for `0.2.0`.
 - Done when:
   - [ ] Dry run green, zip inspected, changelog section `0.2.0`.
