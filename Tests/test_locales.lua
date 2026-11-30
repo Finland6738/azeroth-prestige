@@ -33,12 +33,15 @@ for _, key in ipairs({ "SET_FONT", "SET_SECONDS", "SET_DEBUG", "SET_PREVIEW_APEX
 	"SET_CHANNEL_MASTER", "SET_CHANNEL_SFX", "SET_CHANNEL_DIALOG" }) do
 	SAME[key] = true
 end
+-- Celebrations (M3.9): units and placeholders only.
+for _, key in ipairs({ "CEL_PP", "CEL_MORE", "CEL_HALL_LINE" }) do SAME[key] = true end
 -- THEME_*: the theme names (ui-style §3).
 for _, id in ipairs({ "PRESTIGE", "NEBULA", "AURORA" }) do SAME["THEME_" .. id] = true end
 
 -- The only keys the code composes (SPEC-01 §9.10): { prefix, suffix, { values } }. Every member must exist in English.
 -- The step that adds a family adds it here: CAT_<ID>_DESC with the categories (M1.6, M1.10), WHY_<REASON> with the
--- reasons of the ledger (M1.9), RANK_<ID> and FAMILY_<ID> with the ladder of 35 ranks (M2.11).
+-- reasons of the ledger (M1.9), RANK_<ID> and FAMILY_<ID> with the ladder of 35 ranks (M2.11), CEL_APEX_<ID> and
+-- CMD_CELEBRATE_<WHY> with the celebrations (M3.9).
 local FAMILIES = {
 	{ "CAT_", "_DESC", { "VAN", "DEL", "PAT", "ADV", "DIP", "ART", "MER", "STE" } },
 	{ "RANK_", "", RANKS },
@@ -50,6 +53,9 @@ local FAMILIES = {
 	{ "SET_SOUND_SET_", "", { "DISCREET", "EPIC" } },
 	{ "SET_LOG_", "", { "DEBUG", "INFO", "WARN", "ERROR" } },
 	{ "FAMILY_", "", { "FORGE", "NOBLE", "CRYSTAL", "MYTH", "ASCENSION" } },
+	{ "CEL_APEX_", "", { "CHALLENGER", "MASTER", "GRANDMASTER", "ASCENDANT", "ASPECT", "KEEPER", "TITAN", "CELESTIAL",
+		"LEGEND" } },
+	{ "CMD_CELEBRATE_", "", { "USAGE", "COMBAT", "BUSY", "FAILED" } },
 	{ "RULE_", "", {
 		"VAN_BG_WIN", "VAN_BG_LOSS", "VAN_BG_FIRST", "VAN_KB", "VAN_HK",
 		"VAN_WPVP_HK", "VAN_DUEL_WIN", "VAN_DUEL_LOSS", "VAN_DUEL_NEWOPP", "VAN_MIL_OBJ",

@@ -30,7 +30,8 @@
 - Done when:
   - [x] Every view of M3 is laid out; the theme tokens are listed; every setting of §14.6 that M3 delivers is named.
   - *Done:* [`ui-style.md`](../specs/ui-style.md) (differences from Accord's: names, the Prestige theme from the logo with its contrast table, family and celebration tokens, the 820 × 560 window with tabs on top, every M3 view, badge geometry, the celebration layers, high contrast and reduce effects, the switches `ui` and `celebrations`, Q3-Q7 and Q14 applied), [SPEC-09 §15.4.1](../specs/SPEC-09-celebrations.md) (the timeline) and the prototype [`docs/prototypes/celebrations.html`](../prototypes/celebrations.html), checked offline by `check_docs.py`. New question Q35 (the duration setting with four levels). Run before M2 was complete, at the owner's request: M2.14 waits for the in-game content export.
-  - [ ] The celebration prototype shows the four levels, the five family rites and the demotion, and the owner has approved it.
+  - [x] The celebration prototype shows the four levels, the five family rites and the demotion, and the owner has approved it.
+  - *Done:* approved by the owner on 2026-11-30; [SPEC-09 §15.4](../specs/SPEC-09-celebrations.md) records the prototype as the approved reference of M3.9.
 - Tests: `check_docs.py`.
 - Docs: `ui-style.md`, SPEC-08, SPEC-09, specs index, CHANGELOG.
 - Real client: nothing.
@@ -136,7 +137,8 @@
 - Spec: SPEC-09 §15.4, SPEC-08 §18 (reduce effects)
 - Scope: the effect textures of `ui-style.md` §7.1 and §7.3 (rays, apex wings and crown, sheen, shock wave, rite tools, particle flipbooks), drawn by the project's tools; the four intensity levels of SPEC-09 §15.4 as approved in the M3.1 prototype: `Celebrations/ToastView.lua` (division), `Celebrations/PanelView.lua` (material), `Celebrations/SceneView.lua` (family, with the rite of each family), `Celebrations/CinematicView.lua` (apex and Legend, `FULLSCREEN_DIALOG`, dimmed background) and the apex demotion animation; emblems built from layers animated with `AnimationGroup`; skip after 2 s with an `OnKeyDown` frame that propagates every key but ESC and is active only out of combat (`SetPropagateKeyboardInput`), `Celebrations/Sounds.lua` (two sets, audio channel; placeholder `.ogg` made by the project or none), `/azp celebrate test <tier>`.
 - Done when:
-  - [ ] Skip never swallows a key other than ESC and never runs in combat; reduce effects removes particles and flashes.
+  - [x] Skip never swallows a key other than ESC and never runs in combat; reduce effects removes particles and flashes.
+  - *Done:* `tools/make_effects.py` draws the 18 effect textures of `Media/Effects/` (rays, wing, crown, sheen, shock wave, aura, vignette, rune, the rite tools hammer, stream, shard and flame, six particle flipbooks; 126 KB, reserved artwork); `Celebrations/Timeline.lua` has the phases of the approved prototype; `Fx.lua` (director on the Scheduler, animations, particle pool, emblem), `Rites.lua` (the five rites), `Stage.lua`, `ToastView.lua`, `PanelView.lua`, `SceneView.lua`, `CinematicView.lua` (`FULLSCREEN_DIALOG`), `DemotionView.lua`, `Sounds.lua` (two sets and the channel; no sound file yet) and `Player.lua` (the player of the queue, the skip key frame, `/azp celebrate test <level>` in every build, as the Settings preview needs it). New `Compat.Sound` and `Compat.UI.InLockdown`. `test_celebration_views.lua` (44 tests). Both switches stay off. Nothing checked in the real client.
 - Tests: `test_celebration_views.lua`.
 - Docs: wiki *Celebrations* (both languages), CHANGELOG.
 - Real client: keyboard propagation, full-screen layer, sounds.

@@ -3,4 +3,14 @@
 	<Script file="Timeline.lua"/>
 	<Script file="Conditions.lua"/>
 	<Script file="Queue.lua"/>
+	<Script file="Sounds.lua"/>
+	<Script file="Fx.lua"/>
+	<Script file="Rites.lua"/>
+	<Script file="Stage.lua"/>
+	<Script file="ToastView.lua"/>
+	<Script file="PanelView.lua"/>
+	<Script file="SceneView.lua"/>
+	<Script file="CinematicView.lua"/>
+	<Script file="DemotionView.lua"/>
+	<Script file="Player.lua"/>
 </Ui>

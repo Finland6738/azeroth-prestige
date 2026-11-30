@@ -39,6 +39,10 @@ Gli eventi più vecchi di circa un mese si conservano solo come totali, quindi n
 
 Apre una finestra con un rapporto tecnico già selezionato: premi **Ctrl+C** per copiarlo, poi incollalo nella tua segnalazione. **Esc** chiude la finestra. Il rapporto dice le versioni dell'addon e del gioco, la lingua, lo stato dell'addon e i suoi ultimi errori. **Non contiene nomi di personaggi, nomi di realm né cartelle** del tuo computer. È sempre in inglese. Se la finestra non si apre, il rapporto viene scritto in chat.
 
+## Provare le celebrazioni: `/azp celebrate test <livello>`
+
+Fa parte dell'interfaccia in costruzione per il traguardo M3, ancora spenta: non esiste nella `v0.1.0` né nella versione di sviluppo attuale. Mostra una celebrazione senza aspettare una promozione: il livello è `division`, `material`, `family`, `apex`, `legend` o `demotion`. Vedi [[Celebrazioni|Celebrations-it]].
+
 ## Solo build di sviluppo: `/azp sim`, `/azp export`, `/azp where`
 
 Questi comandi esistono solo per chi sviluppa l'addon, in una copia installata dal codice sorgente. In una versione pubblicata ognuno risponde che il comando è solo per le build di sviluppo, e il suo codice non è nemmeno nei file pubblicati.

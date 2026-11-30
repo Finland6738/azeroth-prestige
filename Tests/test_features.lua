@@ -224,14 +224,15 @@ describe("with the M2 switches off nothing of the trackers runs", function()
 	end)
 end)
 
--- M1 ships nothing behind a switch: with every switch off or on the addon says and does the same.
+-- M1 ships nothing behind a switch: with every switch off or on the addon says and does the same, but for the command
+-- of the celebrations (M3.9).
 local function m1Behaviour()
 	describe("loads and answers /azp help", function()
 		it("without errors, printing the same lines", function()
 			eq(#Mock.errors, 0)
 			eq(#Mock.output, 0)
 			Mock.Slash("/azp help")
-			deepEq(Mock.PlainOutput(), {
+			local lines = {
 				"Azeroth Prestige: Commands (/azp or /prestige):",
 				"Azeroth Prestige: /azp help - show this list",
 				"Azeroth Prestige: /azp stats - your points and ranks; add a category for its last events",
@@ -240,7 +241,13 @@ local function m1Behaviour()
 				"Azeroth Prestige: /azp export - content [encounters, observed, zones or recipes]: what the game gives "
 					.. "for the content tables, to paste into an issue; cancel: stops it",
 				"Azeroth Prestige: /azp where - your map and position, for measuring a secret",
-			})
+			}
+			-- the only command behind a switch: the preview of the celebrations (M3.9)
+			if NS.Features.celebrations then
+				lines[#lines + 1] = "Azeroth Prestige: /azp celebrate - test <level>: preview a celebration (division, "
+					.. "material, family, apex, legend or demotion)"
+			end
+			deepEq(Mock.PlainOutput(), lines)
 			falsy(output():find("coming", 1, true))
 		end)
 	end)

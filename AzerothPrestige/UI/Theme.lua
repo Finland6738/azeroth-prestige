@@ -35,10 +35,16 @@ local COMMON = {
 	["cel-text-2"] = hex("#CFC6AE"), ["cel-gold"] = hex("#E8C46A"), ["cel-flash"] = hex("#FFFFFF"),
 	["cel-legend-1"] = hex("#FF7AD9"), ["cel-legend-2"] = hex("#7AD7FF"), ["cel-legend-3"] = hex("#9BFFB0"),
 	["cel-legend-4"] = hex("#FFE27A"), ["cel-demote"] = hex("#7D8A90"),
+	-- the lights of the family rites (M3.9, ui-style §7.3), from the approved prototype
+	["cel-spark"] = hex("#FFD27A"), ["cel-ember"] = hex("#FF6A1A"), ["cel-heat"] = hex("#FF8A2A"),
+	["cel-steam"] = hex("#E8EEF0"), ["cel-rune"] = hex("#7FE3B4"), ["cel-shard"] = hex("#BFE3FF"),
+	["cel-refract-1"] = hex("#FF6B9A"), ["cel-refract-2"] = hex("#7CFFB2"), ["cel-refract-3"] = hex("#7AB8FF"),
+	["cel-star"] = hex("#FFF6D8"), ["cel-dust"] = hex("#C9C2B0"),
 }
 Theme.COMMON_TOKENS = { "family-forge", "family-noble", "family-crystal", "family-myth", "family-ascension",
 	"family-outline", "cel-scrim", "cel-surface", "cel-text", "cel-text-2", "cel-gold", "cel-flash", "cel-legend-1",
-	"cel-legend-2", "cel-legend-3", "cel-legend-4", "cel-demote" }
+	"cel-legend-2", "cel-legend-3", "cel-legend-4", "cel-demote", "cel-spark", "cel-ember", "cel-heat", "cel-steam",
+	"cel-rune", "cel-shard", "cel-refract-1", "cel-refract-2", "cel-refract-3", "cel-star", "cel-dust" }
 
 -- Token names, in the order of the spec's tables. Every theme defines every one of them (tests check the parity).
 Theme.TOKENS = { "bg", "surface-1", "surface-2", "surface-3", "raised", "border-subtle", "border", "border-strong",
@@ -353,6 +359,8 @@ end
 -- Font objects: id -> { key of Assets.fonts, size }. Names are AzerothPrestigeFont<Id> (docs/specs/ui-style.md §1).
 Theme.fontSpecs = {
 	Display = { "display", 22 }, DisplaySmall = { "display", 15 },
+	-- the ribbon of the celebrations: 18 (material), 22 is Display (family), 28 (apex) (ui-style §7.2, M3.9)
+	Display18 = { "display", 18 }, Display28 = { "display", 28 },
 	TitleLarge = { "textSemiBold", 18 }, H1 = { "textSemiBold", 16 }, H2 = { "textSemiBold", 14 },
 	BodyLarge = { "text", 14 }, Body = { "text", 13 }, BodyMedium = { "textMedium", 13 }, Small = { "text", 11 },
 	Eyebrow = { "textMedium", 11 }, Th = { "textSemiBold", 10 }, Tab = { "textMedium", 14 }, Button = { "textMedium", 13 },

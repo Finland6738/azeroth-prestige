@@ -1,7 +1,7 @@
 -- Celebrations/Queue and Celebrations/Conditions (M3.8, SPEC-09 §15.2-§15.4, SPEC-11 Q4, Q6, Q7): every transition
 -- of IDLE, QUEUED, WAITING, PLAYING and SUSPENDED, the acceptance cases A3, A4 and A5 (SPEC-10 §20), combining, the
 -- intensity levels, the saved queue across /reload and logout, the summary after 24 hours, and every blocking
--- condition. The player is a stub the tests drive: nothing is drawn before M3.9.
+-- condition. The player is a stub the tests drive in place of the real one (M3.9, Tests/test_celebration_views.lua).
 
 local function on() before_boot(function(M) M.features = { celebrations = true } end) end
 
@@ -258,6 +258,7 @@ describe("the states", function()
 
 	it("keeps the queue without a player and polls only with one", function()
 		Mock.LoadingScreen(false)
+		Q().SetPlayer(nil)   -- the real player of M3.9 registers itself at login
 		promote("DEL", 1, 2)
 		wait(10)
 		eq(Q().State(), "QUEUED")

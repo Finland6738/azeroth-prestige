@@ -180,6 +180,10 @@ controlla che siano uguali ovunque.
 | `cel-flash` | `#FFFFFF` | lampo (fusione `ADD`) |
 | `cel-legend-1` … `cel-legend-4` | `#FF7AD9`, `#7AD7FF`, `#9BFFB0`, `#FFE27A` | aura iridescente di Legend (ciclo di tinta) |
 | `cel-demote` | `#7D8A90` | tinta spenta della discesa |
+| `cel-spark`, `cel-ember`, `cel-heat` | `#FFD27A`, `#FF6A1A`, `#FF8A2A` | scintille, braci e calore dei riti della forgia e del mito (M3.9, dal prototipo) |
+| `cel-steam`, `cel-rune` | `#E8EEF0`, `#7FE3B4` | vapore e rune del rito nobile |
+| `cel-shard`, `cel-refract-1` … `cel-refract-3` | `#BFE3FF`, `#FF6B9A`, `#7CFFB2`, `#7AB8FF` | schegge e riflessi del rito del cristallo |
+| `cel-star`, `cel-dust` | `#FFF6D8`, `#C9C2B0` | stelle dell'ascensione, polvere della forgia |
 
 I colori delle famiglie **non sono mai l'unico segno**: l'anello e il pallino stanno con il nome della famiglia
 (nell'eyebrow e nel tooltip), i pip con il numero romano. Contrasto dei pallini sul loro contorno (elementi non
@@ -416,25 +420,26 @@ Qui: gli strati, le misure e i colori che M3.3 disegna e M3.9 anima.
 Dal basso verso l'alto. Ogni strato è una texture bianca o disegnata, tinta da un token di §3.3; le luci usano la fusione
 `ADD`. Un livello usa solo gli strati della sua colonna.
 
-In M3.3 sono disegnati gli strati dell'emblema (4–7); le texture degli strati 3 e 8–12 le disegna M3.9. I file sono
+In M3.3 sono disegnati gli strati dell'emblema (4–7); le texture degli strati 1 (vignetta), 3 e 8–12 le disegna M3.9 con
+`tools/make_effects.py` in `Media/Effects/` (nello stesso formato degli strati, `Badges/Provider.LAYER_EXT`). I file sono
 `Emblem/frame_<rank>`, `symbol_<categoria>`, `ring_<famiglia>` (`forge`, `noble`, `crystal`, `myth`, `ascension`) e
 `numeral_<valore>` (`numeral_4` è IV), tutti `.png`.
 
 | # | Strato | Texture | L1 | L2 | L3 | L4 |
 |---|---|---|:-:|:-:|:-:|:-:|
-| 1 | Velo | colore `cel-scrim` | — | — | 0,6 | 0,75 + vignetta |
-| 2 | Bagliore di fondo | `glow_l` tinto del colore della famiglia | — | ✓ | ✓ | ✓ |
-| 3 | Raggi | `Emblem/rays` (256, 16 raggi), rotazione lenta | — | — | — | ✓ |
+| 1 | Velo | colore `cel-scrim` | — | — | 0,6 | 0,75 + vignetta (`Effects/vignette`) |
+| 2 | Bagliore di fondo | `blob_radial` (rotondo) tinto del colore della famiglia | — | ✓ | ✓ | ✓ |
+| 3 | Raggi | `Effects/rays` (256, 16 raggi), rotazione lenta | — | — | — | ✓ |
 | 4 | Anello della famiglia | `Emblem/ring_<famiglia>` (5) | ✓ (nel badge) | ✓ | ✓ | ✓ |
 | 5 | Cornice del materiale | `Emblem/frame_<rank>` (35) | — | ✓ | ✓ | ✓ |
 | 6 | Simbolo della categoria | `Emblem/symbol_<cat>` (9, con il Global) | — | ✓ | ✓ | ✓ |
 | 7 | Numero romano | `Emblem/numeral_<1-4>` (4; nessuno per gli apex) | — | ✓ | ✓ | — |
-| 8 | Ali o corona degli apex | `Emblem/wing_l`, `wing_r`, `crown` tinti `cel-gold` | — | — | — | ✓ |
-| 9 | Strumento del rito | `Rite/hammer`, `Rite/stream`, `Rite/shard`, `Rite/flame` (§7.3) | — | un battito | ✓ | ✓ |
-| 10 | Riflesso | `Emblem/sheen`, banda diagonale che attraversa l'emblema | ✓ | ✓ | ✓ | ✓ |
-| 11 | Particelle | `Particles/spark`, `ember`, `shard`, `star`, `dust`, `steam` (64, flipbook 4 × 4) da un pool | — | ≤ 24 | ≤ 48 | ≤ 96 |
-| 12 | Onda d'urto | `Emblem/shock` (anello sottile), scale 0,3 → 2 | — | — | ✓ | ✓ |
-| 13 | Lampo | `glow_l` tinto `cel-flash`, `ADD` | — | ✓ | ✓ | ✓ |
+| 8 | Ali o corona degli apex | `Effects/wing` (la sinistra è la stessa specchiata con `SetTexCoord`), `crown` tinti `cel-gold` | — | — | — | ✓ |
+| 9 | Strumento del rito | `Effects/hammer`, `stream`, `shard`, `flame` (§7.3) | — | un battito | ✓ | ✓ |
+| 10 | Riflesso | `Effects/sheen`, banda diagonale che attraversa l'emblema (in un frame che la ritaglia) | ✓ | ✓ | ✓ | ✓ |
+| 11 | Particelle | `Effects/p_spark`, `p_ember`, `p_shard`, `p_star`, `p_dust`, `p_steam` (64, flipbook 4 × 4) da un pool | — | ≤ 24 | ≤ 48 | ≤ 96 |
+| 12 | Onda d'urto | `Effects/shock` (anello sottile), scale 0,3 → 2 | — | — | ✓ | ✓ |
+| 13 | Lampo | `blob_radial` tinto `cel-flash`, `ADD` | — | ✓ | ✓ | ✓ |
 | 14 | Nastro | 9-slice `rr_fill_8` `cel-surface` con anello del colore della famiglia (apex: `cel-gold`), nome del rank in `Display` | — | ✓ | ✓ | ✓ |
 | 15 | Testi | eyebrow (categoria o "NUOVA FAMIGLIA"), riga dei PP, frase dell'apex, Hall of Prestige | ✓ | ✓ | ✓ | ✓ |
 | 16 | "Skip [ESC]" | `Small` `cel-text-2`, in basso al centro, dopo 2 s | — | ✓ | ✓ | ✓ |
@@ -459,10 +464,10 @@ reggerebbero come testo). Il frame segue la scala dell'interfaccia (`Px`), mai p
 
 | Famiglia | Strumento (strato 9) | Particelle | Movimento |
 |---|---|---|---|
-| Forge Origins | martello (`Rite/hammer`) | `spark` arancio-oro con gravità, `dust` | tre colpi: rotazione −35° → 0° in 0,18 s, ad ogni colpo scintille, polvere, scossa di 3 px e lampo al 30 % |
-| Noble and Arcane Metals | colata (`Rite/stream`, barra verticale oro → bianco) | `steam` che sale | la colata scende, l'emblema si **riempie dal basso** (texture ritagliata con `SetTexCoord` che cresce), le rune intorno all'anello si accendono in sequenza |
-| Crystal Hearts | schegge (`Rite/shard`, 6 copie) | `shard` di luce | le schegge crescono dal centro (scale 0 → 1, rotazioni diverse), riflessi in tre colori (`ADD`), riflesso sulle facce |
-| Mythic Alloys | fiamma (`Rite/flame`, flipbook) | `ember` che salgono | vampata dal basso, braci, onda d'urto, scossa di 4 px |
+| Forge Origins | martello (`Effects/hammer`, alzato: il perno è al centro del bordo in basso) | `spark` arancio-oro con gravità, `dust` | tre colpi: rotazione −35° → 0° in 0,18 s, ad ogni colpo scintille, polvere, scossa di 3 px e lampo al 30 % |
+| Noble and Arcane Metals | colata (`Effects/stream`, barra verticale oro → bianco) e rune (`Effects/rune`) | `steam` che sale | la colata scende, l'emblema si **riempie dal basso** (texture ritagliata con `SetTexCoord` che cresce), le rune intorno all'anello si accendono in sequenza |
+| Crystal Hearts | schegge (`Effects/shard`, 6 copie) | `shard` di luce | le schegge crescono dal centro (scale 0 → 1, rotazioni diverse), riflessi in tre colori (`ADD`), riflesso sulle facce |
+| Mythic Alloys | fiamma (`Effects/flame`, flipbook 4 × 4, 5 copie) | `ember` che salgono | vampata dal basso, braci, onda d'urto, scossa di 4 px |
 | Eternal Ascension | raggi e stelle (strati 3 e 8) | `star` che brillano | raggi che ruotano, ali o corona che si aprono (rotazione 0 → ±25°, alfa); Legend con l'aura `cel-legend-*` che cambia tinta |
 
 ### 7.4 Celebrazione combinata e riassunto (Q4, M3.8–M3.9)
@@ -533,6 +538,13 @@ predefinite. Entrambi si accendono in M3.12.
 | **M3.9** riproduzione, skip, suoni, texture degli effetti | §7, §8, §12 e [SPEC-09 §15.4](SPEC-09-celebrations.md) | §2 (`Motion`) |
 | **M3.10** anteprime | tutto | §8 |
 
+**Fatto in M3.9** (switch ancora spenti). Le texture degli effetti (`tools/make_effects.py`, 18 file in `Media/Effects/`,
+126 KB), i token dei riti (§3.3) e due misure del font `Display` per i nastri (18 e 28 punti); `Celebrations/Timeline.lua`
+con le fasi del prototipo approvato, `Fx.lua`, `Rites.lua`, `Stage.lua`, le viste `ToastView`, `PanelView`, `SceneView`,
+`CinematicView`, `DemotionView`, `Sounds.lua` e `Player.lua` ([SPEC-09 §15.4.2](SPEC-09-celebrations.md)): i livelli di §7.2,
+lo skip di §7.5, "Riduci effetti" di §8.2 e l'alto contrasto di §8.1 (piastre e anello del nastro più spesso, `rr_ring2_4`).
+Nulla è stato provato nel client.
+
 **Fatto in M3.8** (switch ancora spento). `Celebrations/Queue.lua` e `Celebrations/Conditions.lua`
 ([SPEC-09 §15.2.1 e §15.3](SPEC-09-celebrations.md), [SPEC-01 §9.18](SPEC-01-platform-architecture.md)): le chiavi
 `cel.wait.<cond>` si applicano subito. Nessun frame e nessun testo: il riproduttore di M3.9 si registra con
@@ -586,7 +598,8 @@ giochi:
 
 I tempi della pagina sono quelli di quella tabella: se cambia una, cambia anche l'altra. `tools/check_docs.py` controlla
 che le pagine di `docs/prototypes/` non carichino nulla dalla rete. Il **proprietario lo approva prima di M3.9**; le
-modifiche che chiede tornano in SPEC-09 e in questa pagina.
+modifiche che chiede tornano in SPEC-09 e in questa pagina. ✅ **Approvato dal proprietario il 2026-11-30**: è il riferimento
+di M3.9.
 
 ## 13. Cosa non è verificato nel client
 
@@ -599,4 +612,6 @@ Questa specifica è solo documentazione: **nulla è stato provato nel client ver
 - il costo di 96 particelle e di `ADD` su più strati a 256 px in una cinematica; il riempimento dal basso con
   `SetTexCoord`;
 - il frame di skip con `SetPropagateKeyboardInput` e la cinematica in `FULLSCREEN_DIALOG` sopra l'interfaccia del gioco;
+- le animazioni di M3.9: le rotazioni con un'origine (il martello, le ali), il ritaglio del riflesso con `SetClipsChildren`,
+  i flipbook, la pausa dei gruppi di una scena sospesa e nascosta, `PlaySoundFile` sul canale scelto;
 - la riga di sei schede in italiano a 820 punti.

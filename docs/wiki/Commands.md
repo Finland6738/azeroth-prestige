@@ -39,6 +39,10 @@ Events older than about a month are kept only as totals, so they are not listed.
 
 It opens a window with a technical report, already selected: press **Ctrl+C** to copy it, then paste it into your bug report. **Esc** closes the window. The report says the addon and game versions, the language, the state of the addon and its latest errors. It holds **no character names, no realm names and no folders** of your computer. It is always in English. If the window cannot open, the report is printed in the chat.
 
+## Previewing the celebrations: `/azp celebrate test <level>`
+
+Part of the interface being built for milestone M3 and still switched off: it does not exist in `v0.1.0` nor in the current development version. It shows a celebration without waiting for a promotion: the level is `division`, `material`, `family`, `apex`, `legend` or `demotion`. See [[Celebrations]].
+
 ## Development builds only: `/azp sim`, `/azp export`, `/azp where`
 
 These commands exist only for whoever develops the addon, in a copy installed from the source code. In a released version each one answers that the command is only for development builds, and its code is not even in the released files.

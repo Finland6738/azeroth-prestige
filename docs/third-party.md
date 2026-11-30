@@ -4,8 +4,8 @@ Azeroth Prestige has a mixed licence: the code is GPL-3.0-or-later, the artwork 
 documentation is CC BY 4.0 ([LICENSING.md](../LICENSING.md)). This page records where every library, font, picture and
 sound that ships with the addon, or that the repository holds, comes from and under which licence. It is the single place
 to update when one is added; a media check (`tools/check_addon.py`) fails when a file of
-`AzerothPrestige/Media/` is missing from it (the generated folders `Media/Badges/` and `Media/Emblem/` are listed as
-folders, with their tool).
+`AzerothPrestige/Media/` is missing from it (the generated folders `Media/Badges/`, `Media/Emblem/` and `Media/Effects/`
+are listed as folders, with their tool).
 
 ## Libraries (embedded by the packager, never committed)
 
@@ -99,6 +99,21 @@ meant to stay (SPEC-08 §14.7); the celebration layers are a first version, to b
 | `Media/Badges/cat_<category>[_16][_hc].tga` (36) | the emblems of the 8 categories and of the Global, 64×64 and 16×16 | drawn by `tools/make_badges.py` | all rights reserved, [LICENSE-CONTENT.md](../LICENSE-CONTENT.md) |
 | `Media/Emblem/frame_<rank>.png` (35), `symbol_<category>.png` (9), `ring_<family>.png` (5), `numeral_<1-4>.png` (4) | the celebration emblem layers, 256×256 transparent PNG | drawn by `tools/make_badges.py` | all rights reserved, [LICENSE-CONTENT.md](../LICENSE-CONTENT.md) |
 
+## Celebration effects (M3.9)
+
+Drawn by the project's own tool, `tools/make_effects.py`, from simple vector shapes and gradients written in that file,
+like the badges above: **no picture, texture or sound from outside**, nothing taken from another game, no AI image tool.
+The tool is code (GPL-3.0-or-later); the textures are artwork of Azeroth Prestige, reserved like the emblem layers
+(D-51, [LICENSING.md](../LICENSING.md)). `--check` proves the tool makes the same files; `tools/check_addon.py` checks
+that `Media/Effects/` holds exactly its files, in their sizes.
+
+| Files | Content | Origin | Licence |
+|---|---|---|---|
+| `Media/Effects/rays.png`, `wing.png`, `crown.png`, `sheen.png`, `shock.png`, `aura.png`, `vignette.png`, `rune.png` (8) | the lights of the celebrations: rays, apex wing and crown, sheen, shock wave, Legend's aura, the vignette of the cinematic, a rune (white, tinted by the game) | drawn by `tools/make_effects.py` | all rights reserved, [LICENSE-CONTENT.md](../LICENSE-CONTENT.md) |
+| `Media/Effects/hammer.png`, `stream.png`, `shard.png`, `flame.png` (4) | the tools of the family rites (the flame is a 4 × 4 flipbook) | drawn by `tools/make_effects.py` | all rights reserved, [LICENSE-CONTENT.md](../LICENSE-CONTENT.md) |
+| `Media/Effects/p_<kind>.png` (6) | the particles spark, ember, shard, star, dust and steam, 4 × 4 flipbooks of 16 × 16 | drawn by `tools/make_effects.py` | all rights reserved, [LICENSE-CONTENT.md](../LICENSE-CONTENT.md) |
+
 ## Sounds
 
-None yet. No Blizzard artwork, icon, texture, font or sound is included.
+None yet: `Celebrations/Sounds.lua` (M3.9) knows the names of the jingles and plays only the files listed in it, and
+none is listed. The final sounds, made with an AI tool whose terms are checked (D-49), come in a later step. No Blizzard artwork, icon, texture, font or sound is included.

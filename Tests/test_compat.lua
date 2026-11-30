@@ -690,7 +690,8 @@ describe("the API list", function()
 			format = true, string = true, table = true, math = true,
 			-- locals the files make from the math library (the client has globals of the same names)
 			min = true, max = true, floor = true, ceil = true }
-		-- UI/ draws with the client's widget API (SPEC-01 §9.7.16); game data still goes through Compat.
+		-- UI/ and the celebration views of Celebrations/ (M3.9) draw with the client's widget API (SPEC-01 §9.7.16);
+		-- game data, timers, sounds and the combat lockdown still go through Compat.
 		local widgetApi = { CreateFrame = true, CreateFont = true, UIParent = true, UISpecialFrames = true,
 			GameTooltip = true, GetPhysicalScreenSize = true, Enum = true, RAID_CLASS_COLORS = true }
 		local offenders = {}
@@ -705,7 +706,8 @@ describe("the API list", function()
 					local before = code:sub(pos - 1, pos - 1)
 					local field = before == "." or before == ":"   -- a field or a method, not a global
 					if not field and apiDump[word] and not allowed[word]
-						and not (widgetApi[word] and name:find("^AzerothPrestige/UI/")) then
+						and not (widgetApi[word] and (name:find("^AzerothPrestige/UI/")
+							or name:find("^AzerothPrestige/Celebrations/"))) then
 						offenders[#offenders + 1] = name .. ": " .. word
 					end
 				end

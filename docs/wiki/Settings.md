@@ -34,7 +34,7 @@ These choices are for the celebrations, which are being built: the card appears 
 | Duration | 3 to 15 seconds, in steps of half a second. It makes the material, family and apex celebrations and the demotion shorter or longer **in proportion**: at 15 seconds they last twice as long as at 7.5. The division notice always lasts 2 seconds | 7.5 s |
 | Skip with ESC | after 2 seconds ESC closes a celebration | on |
 | Wait for the end of | a celebration waits while one of these lasts: boss encounter, NPC windows, game windows, open world map, flights, ships and zeppelins, cinematics, death or ghost form | all on |
-| Preview | choose a level and press **Try** (available when the celebrations can be played) | |
+| Preview | choose a level and press **Try**: the same as `/azp celebrate test <level>` (see [[Celebrations]]) | |
 
 **Combat** and **loading screens** are always waited for and cannot be switched off: ESC cannot work in combat, and a loading screen hides the interface.
 

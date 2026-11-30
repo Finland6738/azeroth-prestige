@@ -75,6 +75,9 @@ Compat.API = {
 	{ id = "UI.RegisterSettingsPanel", path = "Settings.RegisterCanvasLayoutCategory", absent = true, note = "a FrameXML table 🔍 M3.7" },
 	{ id = "UI.RegisterSettingsPanel", path = "Settings.RegisterAddOnCategory", absent = true, note = "a FrameXML table 🔍 M3.7" },
 	{ id = "Restrictions.combat", path = "InCombatLockdown" },
+	{ id = "UI.InLockdown", path = "InCombatLockdown", note = "the skip key frame of the celebrations (M3.9)" },
+	{ id = "Sound.Play", path = "PlaySoundFile", note = "the jingles of the celebrations (M3.9) 🔍" },
+	{ id = "Sound.Stop", path = "StopSound", note = "a skipped or suspended celebration (M3.9) 🔍" },
 	{ id = "Restrictions.encounter", path = "C_InstanceEncounter.IsEncounterInProgress" },
 	{ id = "Restrictions.chatLockdown", path = "C_ChatInfo.InChatMessagingLockdown", note = "🔍 V5" },
 	-- M2.2: the accessors of the trackers (SPEC-01 §9.12.3, the assumptions I1-I22 of SPEC-03 §7.12.10, all 🔍)
@@ -1147,6 +1150,25 @@ function Timer.Cancel(handle)
 	return (pcall(function() handle:Cancel() end))
 end
 
+---------------------------------------------------------------------------------------------------------------------
+-- Sounds (the celebrations, M3.9 🔍)
+---------------------------------------------------------------------------------------------------------------------
+Compat.Sound = {}
+
+-- Plays a sound file of the addon on a channel ("Master", "SFX", "Dialog"): true and the handle when the client
+-- plays it, false otherwise (never raises).
+function Compat.Sound.Play(path, channel)
+	local values = call("PlaySoundFile", path, channel)
+	if not values or values[1] ~= true then return false end
+	return true, values[2]
+end
+
+-- Stops a sound of Compat.Sound.Play, fading it out in `fadeMs` milliseconds; false when the client cannot.
+function Compat.Sound.Stop(handle, fadeMs)
+	if handle == nil then return false end
+	return call("StopSound", handle, fadeMs) ~= nil
+end
+
 local Chat = {}
 Compat.Chat = Chat
 
@@ -1237,6 +1259,12 @@ function Compat.UI.RegisterSettingsPanel(frame, name)
 	local add = Resolve("Settings.RegisterAddOnCategory")
 	if type(register) ~= "function" or type(add) ~= "function" then return false end
 	return (pcall(function() add(register(frame, name)) end))
+end
+
+-- true while the client is in combat lockdown (InCombatLockdown), when an addon may not change the keyboard
+-- propagation of a frame; false otherwise (an unreadable answer counts as false).
+function Compat.UI.InLockdown()
+	return bool(first("InCombatLockdown")) == true
 end
 
 -- The frame new windows attach to, or nil.

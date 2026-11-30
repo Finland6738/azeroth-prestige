@@ -19,6 +19,8 @@ Rules:
   * Generated media (M3.3): the files of Media/Badges and Media/Emblem are those tools/make_badges.py makes, which
     names them instead of UI/Assets.lua; docs/third-party.md names both folders and the tool. tools/check_badges.py
     checks the files, their sizes and the pictures (the family dots at 16 px, the pips, the differences in greyscale).
+    M3.9: Media/Effects holds exactly the files of tools/make_effects.py, in their sizes, and the third-party page names
+    the folder with that tool.
   * Colours (ADR 0016): no Lua file but UI/Theme.lua writes a colour (a line the engine needs is marked theme-ok).
   * Widgets: no file of UI/ writes its own text; every text comes from a locale key.
 
@@ -37,6 +39,7 @@ import check_badges   # noqa: E402  (the standard library only: CI has no Pillow
 import fetch_libs     # noqa: E402
 import install_addon  # noqa: E402
 import make_icons     # noqa: E402  (the one list of the icons; the standard library only until it draws)
+import make_effects   # noqa: E402  (the list of the effect textures; the standard library only until it draws)
 
 NAME = "AzerothPrestige"
 ADDON = os.path.join(ROOT, NAME)
@@ -211,9 +214,12 @@ ASSETS = "UI/Assets.lua"
 THEME = "UI/Theme.lua"
 NOTICE = "NOTICE.md"
 LICENCE_SUFFIXES = ("-OFL.txt", "-LICENSE.txt")
-# The folders whose files tools/make_badges.py makes and Badges/Provider.lua names (checked by tools/check_badges.py).
-GENERATED = tuple(folder + "/" for folder in (check_badges.spec.BADGES, check_badges.spec.EMBLEM))
+# The folders whose files a tool makes, and the tool: tools/make_badges.py for those Badges/Provider.lua names (checked
+# by tools/check_badges.py), tools/make_effects.py for the effect textures of the celebrations (M3.9).
 GENERATOR = "tools/make_badges.py"
+GENERATORS = {check_badges.spec.BADGES: GENERATOR, check_badges.spec.EMBLEM: GENERATOR,
+              make_effects.FOLDER: "tools/make_effects.py"}
+GENERATED = tuple(folder + "/" for folder in GENERATORS)
 MEDIA_PATH = re.compile(r'Media(?:\\\\|/)+([A-Za-z0-9_.\\/-]+?\.(?:tga|ttf|png|ogg|mp3))"')
 ASSET_SIZE = re.compile(r'path\s*=\s*"[^"]*?Media\\\\([A-Za-z0-9_]+\.tga)"\s*,\s*w\s*=\s*(\d+)\s*,\s*h\s*=\s*(\d+)')
 
@@ -235,8 +241,9 @@ def check_media(addon, third_party, toc_meta, problems):
     generated = [rel for rel in everything if rel.startswith(GENERATED)]
     files = [rel for rel in everything if not rel.startswith(GENERATED)]
     for folder in sorted({rel.split("/")[0] for rel in generated}):
-        if f"Media/{folder}/" not in third_party or GENERATOR not in third_party:
-            problems.append(f"Media/{folder}/ is not listed in docs/third-party.md with {GENERATOR} (its source and "
+        tool = GENERATORS[folder]
+        if f"Media/{folder}/" not in third_party or tool not in third_party:
+            problems.append(f"Media/{folder}/ is not listed in docs/third-party.md with {tool} (its source and "
                             "licence)")
     table = os.path.join(addon, *ASSETS.split("/"))
     if not files and not os.path.isfile(table):
@@ -455,6 +462,8 @@ def media_self_test(problems):
         "an unlisted generated folder": (run({"Media/Badges/x.tga": _tga(1, 1)}), "Media/Badges/ is not listed"),
         "a generated folder without its tool": (run({"Media/Emblem/x.png": b"x"}, listed + " Media/Emblem/"),
                                                 "Media/Emblem/ is not listed"),
+        "an effect folder without its tool": (run({"Media/Effects/x.png": b"x"}, listed + " Media/Effects/"),
+                                               "tools/make_effects.py"),
         "a missing texture": (run({"Media/a.tga": None}), "but the file is missing"),
         "a wrong size": (run({"Media/a.tga": _tga(64, 64)}), "its header says"),
         "no notice": (run({"Media/NOTICE.md": None}), "NOTICE.md is missing"),
@@ -468,13 +477,41 @@ def media_self_test(problems):
         "a hex colour in Core": (run({"Core/X.lua": b'local c = "#FF0000"\n'}), "hex colour"),
         "a sentence in a view": (run({"UI/View.lua": b'fs:SetText("Hello")\n'}), "its own text"),
     }
+    with tempfile.TemporaryDirectory() as tmp:
+        os.makedirs(os.path.join(tmp, make_effects.FOLDER))
+        with open(os.path.join(tmp, make_effects.FOLDER, "extra.png"), "wb") as f:
+            f.write(b"x")
+        found = []
+        check_effects(tmp, found)
+        cases["a missing effect"] = (found, "is missing (run tools/make_effects.py)")
+        cases["a stray effect"] = (found, "is not a file tools/make_effects.py makes")
     for label, (found, expect) in cases.items():
         if not any(expect in p for p in found):
             problems.append(f"tools/check_addon.py: {label} was not caught (got {found})")
 
 
+def check_effects(media, problems):
+    """Media/Effects holds exactly the files of tools/make_effects.py, each in its size (M3.9)."""
+    expected = make_effects.expected()
+    folder = os.path.join(media, make_effects.FOLDER)
+    present = {f"{make_effects.FOLDER}/{name}" for name in os.listdir(folder)} if os.path.isdir(folder) else set()
+    for rel in sorted(set(expected) - present):
+        problems.append(f"Media/{rel} is missing (run tools/make_effects.py)")
+    for rel in sorted(present - set(expected)):
+        problems.append(f"Media/{rel} is not a file tools/make_effects.py makes")
+    for rel in sorted(present & set(expected)):
+        try:
+            picture = check_badges.read_picture(os.path.join(media, *rel.split("/")))
+        except Exception as e:   # noqa: BLE001 (a broken file is a problem to report, whatever the reader raised)
+            problems.append(f"Media/{rel}: {e}")
+            continue
+        if tuple(picture[:2]) != tuple(expected[rel]):
+            problems.append(f"Media/{rel} is {picture[0]}x{picture[1]}, not {expected[rel][0]}x{expected[rel][1]}")
+
+
 def check(problems):
     check_addon(ADDON, problems)
+    check_effects(os.path.join(ADDON, "Media"), problems)
     check_badges.self_test(problems)
     check_badges.check(problems)
     self_test(problems)

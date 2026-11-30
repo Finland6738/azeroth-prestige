@@ -22,7 +22,7 @@
 | D-49 | Passaggio da un emblema all'altro come **riforgiatura**, con un rito per famiglia | ✅ 2026-11-29 |
 | D-49 | Celebrazioni **solo per sé**: gli altri giocatori vedono solo il badge aggiornato | ✅ 2026-11-29 |
 | D-49 | Apex perso al reset settimanale → **animazione di discesa** | ✅ 2026-11-29 |
-| D-49 | **Prototipo nel browser** (scena animata con tempi, luci e particelle) approvato dal proprietario prima dell'implementazione in Lua (M3.1) | ✅ 2026-11-29 |
+| D-49 | **Prototipo nel browser** (scena animata con tempi, luci e particelle) approvato dal proprietario prima dell'implementazione in Lua (M3.1) | ✅ 2026-11-29; prototipo approvato il 2026-11-30 |
 
 ### 15.2 Macchina a stati
 
@@ -109,7 +109,7 @@
 
 **Tecnica.** Gli addon non possono riprodurre video: ogni scena è fatta di **strati** (cornice, materiale, simbolo di categoria, anello della famiglia, numero, bagliori, particelle) animati con `AnimationGroup` (alpha, scale, rotazione, traslazione, flipbook leggeri) e blend additivo per le luci. Un'animazione disegnata fotogramma per fotogramma non è ammessa: per 35 rank peserebbe centinaia di MB. "Riduci effetti" (§18) toglie particelle, lampi e scuotimenti.
 
-**Prototipo prima del Lua.** Lo step M3.1 ha consegnato il prototipo nel browser, [`docs/prototypes/celebrations.html`](../prototypes/celebrations.html): una pagina sola senza indirizzi esterni (si apre con un doppio clic), con i quattro livelli, i cinque riti, Legend e la discesa, forme segnaposto nei colori delle famiglie, "Riduci effetti", "Alto contrasto", la Durata e la linea del tempo di §15.4.1 ([ui-style.md §12](ui-style.md)). 🟡 **In attesa dell'approvazione del proprietario**, che serve prima di M3.9; le modifiche che chiede tornano qui e nella pagina.
+**Prototipo prima del Lua.** Lo step M3.1 ha consegnato il prototipo nel browser, [`docs/prototypes/celebrations.html`](../prototypes/celebrations.html): una pagina sola senza indirizzi esterni (si apre con un doppio clic), con i quattro livelli, i cinque riti, Legend e la discesa, forme segnaposto nei colori delle famiglie, "Riduci effetti", "Alto contrasto", la Durata e la linea del tempo di §15.4.1 ([ui-style.md §12](ui-style.md)). ✅ **Approvato dal proprietario il 2026-11-30**: è il riferimento di M3.9 per tempi, fasi (carica, rito, lampo, rivelazione, nastro, uscita), riti e discesa; `Tests/test_celebration_views.lua` confronta la sua costante `TL` con `Celebrations/Timeline.lua`.
 
 #### 15.4.1 Linea del tempo (M3.1)
 
@@ -136,6 +136,15 @@ Secondi dall'inizio della scena con la Durata predefinita (7,5 s). Le fasi si so
 
 **Particelle al massimo:** L2 24, L3 48, L4 e Legend 96, la discesa 30; nessuna con "Riduci effetti". **Combinata** (Q4): il livello più alto tra le promozioni, con le altre come badge sotto il nastro ([ui-style.md §7.4](ui-style.md)).
 
+
+#### 15.4.2 Come lo disegna M3.9
+
+`Celebrations/Player.lua` è il riproduttore della coda (`Queue.SetPlayer`, registrato al `PLAYER_LOGIN` con lo switch acceso): sceglie la forma con `Timeline.Form` (divisione e riassunto → L1, materiale → L2, famiglia → L3, apex → L4 o Legend, discesa) e la vista: `ToastView` (L1, strata `HIGH`, il mouse lo attraversa), `PanelView` (L2), `SceneView` (L3), `CinematicView` (L4 e Legend, strata `FULLSCREEN_DIALOG`, schermo a 0,75 con vignetta, prende il mouse) e `DemotionView`. Strati e sequenza comuni sono in `Celebrations/Stage.lua`, i cinque riti in `Celebrations/Rites.lua`, gli strumenti (regista della scena, animazioni, particelle, emblema) in `Celebrations/Fx.lua`. Ogni parte che si muove è una texture animata da `AnimationGroup` (alfa, scala, rotazione, traslazione, flipbook); il riempimento del rito nobile e il ciclo di tinta di Legend avanzano con il regista. Il regista guarda l'orologio con un ticker dello `Scheduler` solo mentre una scena è in corso (nessun `OnUpdate`, SPEC-01 §17); `Suspend` mette in pausa i gruppi e nasconde la scena, `Resume` la riprende dal punto.
+
+- **Skip:** un frame proprio prende la tastiera solo mentre è in scena un livello 2–4 o la discesa con `cel.skip` acceso, fuori dal combattimento. `OnKeyDown` lascia passare ogni tasto (`SetPropagateKeyboardInput(true)`) tranne ESC dopo 2 s reali: allora lo trattiene e la scena sfuma in 0,3 s, e la coda riceve `skip`. Al `PLAYER_REGEN_DISABLED` il frame si nasconde (nascondere un proprio frame è permesso) e nessuno chiama `SetPropagateKeyboardInput` finché il combattimento non finisce.
+- **Anteprima:** `/azp celebrate test <livello>` (`division`, `material`, `family`, `apex`, `legend`, `demotion`) esiste in ogni build con lo switch acceso, perché la usa l'anteprima delle Impostazioni; mostra una promozione di Delver come nel prototipo, fuori dalla coda; rifiuta in combattimento e mentre è in scena una celebrazione vera, e si ferma se inizia un combattimento.
+- **Suoni:** `Celebrations/Sounds.lua`, due set (`discreet` predefinito, `epic`) e il canale (Q5), file `Media/Sounds/<set>/<cue>.ogg` con `<cue>` = `division`, `material_<famiglia>`, `family_<famiglia>`, `apex_<rank>` (con "Fanfara degli apex" spenta: `family_ascension`), `demotion`; suona il pip nuovo (L1), il lampo (L2, L3), l'inizio del rito (apex) o l'inizio della discesa, tramite `Compat.Sound`. Nessun file è ancora nel pacchetto (`Sounds.FILES` vuota): finché non arrivano i suoni definitivi non suona nulla, e una celebrazione non aspetta mai un suono.
+- **Texture degli effetti:** `tools/make_effects.py` disegna `Media/Effects/` (arte riservata, D-51; [ui-style.md §7.1, §7.3](ui-style.md)).
 
 Le note seguenti vengono dal documento v0.4, prima di D-49; dove dicono altro valgono §15.4.1 e [ui-style.md §7](ui-style.md) (misure, strati, tempi).
 

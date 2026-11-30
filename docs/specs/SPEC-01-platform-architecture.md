@@ -373,7 +373,7 @@ Restrictions:DebugLines()
 - Il lockdown che il client non dice in modo leggibile (secret o errore) conta come lockdown, il lato sicuro; un'API mancante conta come nessun lockdown (decideranno i risultati dell'invio, M4) 🔍 V5.
 - Un evento che il client non ha viene saltato con un `Log.Warn` (il client vero solleva un errore alla registrazione).
 - Ogni cambio emette `RESTRICTIONS_CHANGED(key, value)`, una volta per cambio; `instanceType` non è una chiave del bus (lo segue `restrictedMap`).
-- `Compat` usa la stessa logica di `SafeGet` per le API che espone: il codice fuori da `Compat` non chiama mai il client direttamente (§9.6). Unica eccezione, da M3.2: i file di `UI/` disegnano con l'API dei widget (`CreateFrame`, `CreateFont`, `UIParent`, `UISpecialFrames`, `GameTooltip`, `GetPhysicalScreenSize`, `Enum`, `RAID_CLASS_COLORS`); i dati di gioco e i timer passano sempre da `Compat` e `Scheduler` (`Tests/test_compat.lua`).
+- `Compat` usa la stessa logica di `SafeGet` per le API che espone: il codice fuori da `Compat` non chiama mai il client direttamente (§9.6). Unica eccezione, da M3.2: i file di `UI/` (e da M3.9 le viste di `Celebrations/`) disegnano con l'API dei widget (`CreateFrame`, `CreateFont`, `UIParent`, `UISpecialFrames`, `GameTooltip`, `GetPhysicalScreenSize`, `Enum`, `RAID_CLASS_COLORS`); i dati di gioco e i timer passano sempre da `Compat` e `Scheduler` (`Tests/test_compat.lua`).
 
 #### 9.7.8 `Core/Config.lua` (M1.5)
 
@@ -967,7 +967,24 @@ Conditions.IDS   .Holds(id)   .Enabled(id)   .Active()   .Blocking()   .Listen(f
 Una `celebration` è una copia: `{ id, level, intensity, items, main }`, con `items` nell'ordine di scena (ognuno con il suo
 `level`) e `main` il primo; il riassunto (`level = "summary"`) ha anche `count` (le promozioni riassunte) e `best` (il
 rank più alto raggiunto, assente se ci sono solo discese). La forma salvata è in [SPEC-04 §10.1](SPEC-04-data-model.md).
-La sezione "Celebrations" di `/azp debug` mostra stato, blocchi e coda. In `Compat` si aggiungono `Unit.Speed`,
+La sezione "Celebrations" di `/azp debug` mostra stato, blocchi e coda.
+
+**Il riproduttore (M3.9).** `Celebrations/Player.lua` (`ns.CelebrationPlayer`) si registra con `Queue.SetPlayer` al `PLAYER_LOGIN`
+e registra il comando `celebrate`, solo con lo switch acceso ([SPEC-09 §15.4.2](SPEC-09-celebrations.md)):
+
+```lua
+Player.Play(celebration, done, preview) -> true   -- solleva se non si può mostrare (la coda la scarta)
+Player.Preview(livello) -> ok, why                -- "COMBAT" | "BUSY" | "USAGE" | "FAILED" | "OFF"
+Player.Current() -> { form, level, preview, skippable, suspended, t, duration } | nil
+Player.CanSkip()   Player.Skip()   Player.KeyFrame()
+Timeline.FORMS   .PARTICLES   .SKIP_AFTER   .Form(celebration)   .Get(forma, fattore)
+Sounds.Cue(forma, famiglia, apex)   .Play(cue) -> ok, why   .Stop()   .FILES
+Fx.Director()  Fx.Particles(parent, cap)  Fx.NewEmblem(parent, size)   -- d:At(t, fn) d:Every(fn) d:Pause() d:Resume(pos)
+```
+
+Il regista di una scena usa un ticker dello `Scheduler` (tag `Celebrations.scene`) solo mentre la scena è in corso. In
+`Compat` si aggiungono `Sound.Play(path, canale)`, `Sound.Stop(handle, fadeMs)` e `UI.InLockdown()`. La sezione "Celebration
+player" di `/azp debug` dice che cosa è sullo schermo. In `Compat` si aggiungono `Unit.Speed`,
 `Cinematic.Playing`, `UI.Panel` e `UI.FrameShown`.
 
 ## 17. Prestazioni e budget

@@ -34,7 +34,7 @@ Queste scelte riguardano le celebrazioni, che sono in costruzione: la scheda com
 | Durata | da 3 a 15 secondi, a passi di mezzo secondo. Accorcia o allunga **in proporzione** le celebrazioni di materiale, famiglia e apex e la discesa: a 15 secondi durano il doppio che a 7,5. L'avviso di divisione dura sempre 2 secondi | 7,5 s |
 | Salta con ESC | dopo 2 secondi ESC chiude una celebrazione | acceso |
 | Aspetta la fine di | una celebrazione aspetta finché dura una di queste cose: scontro con un boss, finestre dei PNG, finestre del gioco, mappa del mondo aperta, voli, navi e zeppelin, filmati, morte o forma di spirito | tutte accese |
-| Anteprima | scegli un livello e premi **Prova** (disponibile quando le celebrazioni si possono riprodurre) | |
+| Anteprima | scegli un livello e premi **Prova**: come `/azp celebrate test <livello>` (vedi [[Celebrazioni|Celebrations-it]]) | |
 
 **Combattimento** e **schermate di caricamento** si aspettano sempre e non si possono spegnere: ESC non può funzionare in combattimento, e una schermata di caricamento nasconde l'interfaccia.
 

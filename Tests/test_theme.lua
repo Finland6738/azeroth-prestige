@@ -235,7 +235,7 @@ describe("fonts", function()
 
 	it("fall back to the game's font when a file does not load, or on request", function()
 		Mock.missingFonts[NS.Assets.fonts.display.path] = true
-		eq(Th().SetupFonts("addon"), 2, "the two display sizes")
+		eq(Th().SetupFonts("addon"), 4, "the four display sizes (two of them for the celebration ribbons, M3.9)")
 		eq(Th().fontStatus.Display, "game")
 		eq(Th().fontStatus.Body, "addon")
 		truthy(NS.Config:Set("account.settings.font", "game"))
