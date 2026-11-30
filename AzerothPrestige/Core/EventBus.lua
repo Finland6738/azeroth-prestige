@@ -23,6 +23,9 @@
 --   THEME_CHANGED(themeId)                UI/Theme.lua; after Theme.Apply has repainted (M3.2).
 --   BACKFILL_DONE(n, points)              Trackers/Backfill.lua; the end of the import of the first start: the events
 --                                         imported and their points by category (M2.7).
+--   CELEBRATION_QUEUED(id, level)         Celebrations/Queue.lua; a celebration waits, or something joined it (M3.8).
+--   CELEBRATION_STARTED(id, level)        Celebrations/Queue.lua; the player was told to show it.
+--   CELEBRATION_ENDED(id, how)            Celebrations/Queue.lua; how: done, skip, expired (into the summary), error.
 local ADDON, ns = ...
 local Bus = {}
 ns.Bus, ns.modules = Bus, ns.modules or {}
@@ -36,6 +39,7 @@ Bus.EVENTS = {
 	LEDGER_APPENDED = true, LEDGER_REJECTED = true, POINTS_CHANGED = true, PROMOTION = true, LEDGER_RECOMPUTED = true,
 	LEDGER_COMPACTED = true, BACKFILL_DONE = true, THEME_CHANGED = true,
 	SETTINGS_CHANGED = true,
+	CELEBRATION_QUEUED = true, CELEBRATION_STARTED = true, CELEBRATION_ENDED = true,
 }
 
 local listeners = {}   -- event -> array of functions

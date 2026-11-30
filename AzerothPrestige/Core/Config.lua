@@ -100,6 +100,9 @@ Config.rules = {
 	["char.trackers"] = { type = "table", keepBad = true },
 	["char.bad"] = { type = "table" },
 	["char.settings"] = { type = "table" },
+	-- M3.8: the celebrations that wait (Celebrations/Queue.lua, which checks the entries); absent while none does and
+	-- with the switch "celebrations" off, so it has no default (ADR 0017).
+	["char.celebrationQueue"] = { type = "table", optional = true, keepBad = true },
 }
 -- The settings of the interface (ui-style §2), all optional: an absent value is the default of the module that reads
 -- it, so no migration is needed and nothing is written until the player chooses. M3.2: the look and the sort memory.

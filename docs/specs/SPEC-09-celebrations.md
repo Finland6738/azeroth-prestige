@@ -37,8 +37,19 @@
                                       └──(cleared) → PLAYING (ripresa dal punto sospeso)
 ```
 
-- **Combinazione:** le promozioni arrivate entro 3 s l'una dall'altra, o accumulate mentre la coda è bloccata, si fondono in **una sola celebrazione**, con ordine: Global prima, poi le categorie in ordine di importanza del rank. Se una delle promozioni è l'ingresso o la salita in un apex, la celebrazione è cinematica. Gli spodestamenti non generano celebrazioni, solo un toast ([§13.3](SPEC-07-leaderboards-hall.md)).
+- **Combinazione:** le promozioni arrivate entro 3 s l'una dall'altra, o accumulate mentre la coda è bloccata, si fondono in **una sola celebrazione**, con ordine: Global prima, poi le categorie in ordine di importanza del rank. Se una delle promozioni è l'ingresso o la salita in un apex, la celebrazione è cinematica. Un apex perso ha la sua **animazione di discesa** (D-49, §15.4), che non si fonde con le promozioni.
 - **Persistenza:** la coda sta in `CharDB.celebrationQueue` e sopravvive a `/reload` e logout. Le celebrazioni rimaste in coda per più di 24 h vengono riassunte in un toast.
+
+#### 15.2.1 Regole della coda (M3.8, `Celebrations/Queue.lua`)
+
+- **Stati.** `IDLE` niente in coda; `QUEUED` c'è qualcosa e niente blocca; `WAITING` c'è qualcosa e un blocco è attivo; `PLAYING` una celebrazione è in scena; `SUSPENDED` è apparso un blocco durante la scena, che riprende dal punto sospeso. Il blocco di [§15.3](#153-blocking-conditions-configurabili-tutte-attive-di-default), qualunque sia, rimanda e sospende.
+- **Attese.** La celebrazione parte 3 s dopo l'ultima promozione che vi è entrata (Q4: ogni nuova promozione fa ripartire i 3 s), e comunque non prima di **1 s** dalla fine dell'ultimo blocco (così anche la ripresa, e il passaggio da una finestra di gossip a quella della quest) e dalla fine della celebrazione precedente. Le condizioni si rileggono agli eventi del gioco e ogni 0,25 s, solo finché c'è qualcosa in coda.
+- **Cosa si fonde.** Tutte le promozioni in attesa diventano una sola; quelle arrivate mentre una è in scena o sospesa formano la successiva. Due promozioni della stessa categoria diventano una (dal rank più basso al più alto; per gli apex il più alto). Le discese si fondono solo tra loro. Le promozioni del backfill (`src = "BF"`) non si celebrano.
+- **Livello.** Per ogni promozione: **famiglia** se gli step di partenza e di arrivo sono in famiglie diverse, **materiale** se cambiano solo i materiali, altrimenti **divisione**; **apex** per l'ingresso o la salita in un apex (Legend compreso); **discesa** per un apex perso. Una celebrazione combinata ha il livello più alto tra le sue.
+- **Ordine** nella celebrazione: Global, poi il rank più alto (gli apex sopra ogni step), a parità l'ordine delle categorie. In coda: prima il riassunto, poi le altre nell'ordine di arrivo.
+- **Più di 24 h.** Ogni promozione porta l'ora in cui è entrata (una nuova della stessa categoria la rinnova): quelle più vecchie di 24 h passano in un solo toast di riassunto, con il loro numero e il rank più alto raggiunto. Vale anche per le discese e per una celebrazione sospesa da un giorno.
+- **Salvataggio.** La celebrazione in scena resta in `celebrationQueue` finché non finisce (o viene saltata): dopo un `/reload` o un logout riparte dall'inizio, insieme a ciò che era in attesa dello stesso tipo. Una voce non valida finisce in `bad`. Un errore del riproduttore scarta quella celebrazione, così non ferma la coda.
+- **Apex.** I rank apex arrivano con M6, che passa alla coda l'ingresso o la salita (`AddApex`) e la perdita (`AddDemotion`).
 
 ### 15.3 Blocking conditions (configurabili, tutte attive di default)
 
@@ -53,6 +64,19 @@
 | Cinematiche o filmati | `CINEMATIC_START/STOP`, `PLAY_MOVIE` |
 | Schermata di caricamento | `LOADING_SCREEN_ENABLED/DISABLED` |
 | Morto / fantasma | `UnitIsDeadOrGhost("player")` |
+
+**Come le rileva M3.8** (`Celebrations/Conditions.lua`, ogni chiamata in `pcall` tramite `Compat`; una risposta assente, in errore o secret non blocca mai). Tutto è 🔍 finché non è provato nel client (checklist di M3.11). Combattimento e caricamento non si possono spegnere ([ui-style §2](ui-style.md)).
+
+| Condizione (`cel.wait.<id>`) | Rilevamento |
+| --- | --- |
+| `combat`, `encounter` | `Restrictions` |
+| `loading` | `LOADING_SCREEN_ENABLED/DISABLED`, `PLAYER_LEAVING_WORLD`/`ENTERING_WORLD`; al login il caricamento vale fino a `LOADING_SCREEN_DISABLED`, o al più tardi 10 s dopo l'ingresso nel mondo |
+| `npc` | `PLAYER_INTERACTION_MANAGER_FRAME_SHOW/HIDE` (V15), le coppie di eventi di gossip, quest, venditore, posta, scambio e mappa di volo, e le finestre relative visibili; un caricamento chiude le interazioni |
+| `panels` | `GetUIPanel` nei posti left, center, right, doublewide e fullscreen (esclusi la mappa e le finestre degli NPC, che hanno la loro condizione) e le finestre grandi visibili (personaggio, libro degli incantesimi, talenti, diario, professioni, social, collezioni, impostazioni, menu di gioco) |
+| `map` | `WorldMapFrame:IsShown()` (Q7) |
+| `transport` | `UnitOnTaxi`; per navi e zeppelin non si conosce un'API: il personaggio è **trasportato** se la sua posizione sulla mappa cambia mentre `GetUnitSpeed` è 0 (vale per altri 3 s dall'ultimo campione) (Q6) |
+| `cinematic` | `CINEMATIC_START/STOP`, `PLAY_MOVIE`/`STOP_MOVIE`, `InCinematic`, `IsInCinematicScene`, `CinematicFrame` e `MovieFrame`; una fine persa si riconosce dal frame nascosto |
+| `dead` | `UnitIsDeadOrGhost("player")` |
 
 ### 15.4 Presentazione
 

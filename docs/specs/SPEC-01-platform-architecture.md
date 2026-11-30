@@ -642,6 +642,9 @@ Regole: nome in `UPPER_SNAKE`, nella forma `<AREA>_<FATTO>` al passato; argoment
 | `THEME_CHANGED` | `themeId` | `Theme.Apply`, dopo aver ridipinto (M3.2) | le viste di M3 |
 | `SETTINGS_CHANGED` | `key` (`"cel.duration"`, `"minimap"`) | `Settings.Set`, dopo aver salvato (M3.7); chi legge un'impostazione può anche ascoltare `CONFIG_CHANGED` | celebrazioni (M3) |
 | `BACKFILL_DONE` | `n`, `points` (`{ [cat] = pp }`) | `Backfill`, alla fine dell'import del primo avvio (M2.7) | benvenuto unico (M3) |
+| `CELEBRATION_QUEUED` | `id`, `level` (`division`, `material`, `family`, `apex`, `demotion`, `summary`) | `Celebrations/Queue`, quando una celebrazione entra in coda o ne riceve un'altra promozione (M3.8) | UI delle celebrazioni (M3.9) |
+| `CELEBRATION_STARTED` | `id`, `level` | `Celebrations/Queue`, quando chiede al riproduttore di mostrarla (M3.8) | UI delle celebrazioni, suoni (M3.9) |
+| `CELEBRATION_ENDED` | `id`, `how` (`done`, `skip`, `expired` = passata nel riassunto, `error`) | `Celebrations/Queue` (M3.8) | UI delle celebrazioni (M3.9) |
 
 Le callback dell'API pubblica di §19.2 (`PROMOTION`, `PROFILE_UPDATED`, `LEGEND_CHANGED`) sono un'altra cosa: arrivano in M7 e si appoggiano a questi eventi.
 
@@ -941,6 +944,31 @@ Theme.HighContrast()   Theme.HC    -- gli scambi di ui-style §8.1
 chiavi opzionali nuove, senza migrazione, e nessun valore salvato cambia. L'anteprima chiama
 `/azp celebrate test <livello>` (`division`, `material`, `family`, `apex`, `legend`, `demotion`) ed è disattivata
 finché il comando non esiste (M3.9). Testi: le chiavi `SET_`.
+
+### 9.18 La coda delle celebrazioni (M3.8)
+
+`Celebrations/Conditions.lua` (`ns.CelebrationConditions`) e `Celebrations/Queue.lua` (`ns.CelebrationQueue`), solo con lo
+switch `celebrations`: la coda ascolta `PROMOTION` da `CONFIG_LOADED` (così non perde quelle del ricalcolo al login) e al
+`PLAYER_LOGIN` avvia le condizioni. Regole e rilevamento in [SPEC-09 §15.2.1 e §15.3](SPEC-09-celebrations.md). Nessun
+frame: il disegno è di M3.9.
+
+```lua
+Queue.AddPromotion(cat, fromStep, toStep, t, src) -> ok, why   -- gli argomenti di PROMOTION; "BF" non si celebra
+Queue.AddApex(cat, apex)   Queue.AddDemotion(cat, lost, rank)  -- M6: rank = id di un apex o step del ladder
+Queue.State() -> "IDLE"|"QUEUED"|"WAITING"|"PLAYING"|"SUSPENDED"   Queue.BlockedBy() -> id | nil
+Queue.Current() -> celebrazione | nil   Queue.Pending() -> { celebrazione, ... }   Queue.Evaluate()
+Queue.ItemLevel(item) -> livello   Queue.LEVELS[livello] -> 1..4
+Queue.SetPlayer(player)    -- il riproduttore (M3.9), nei test un finto riproduttore
+player:Start(celebration, done)  player:Suspend()  player:Resume(secondiGiàMostrati)  player:Stop()
+done("done" | "skip")      -- chiude la celebrazione, una volta sola
+Conditions.IDS   .Holds(id)   .Enabled(id)   .Active()   .Blocking()   .Listen(fn)
+```
+
+Una `celebration` è una copia: `{ id, level, intensity, items, main }`, con `items` nell'ordine di scena (ognuno con il suo
+`level`) e `main` il primo; il riassunto (`level = "summary"`) ha anche `count` (le promozioni riassunte) e `best` (il
+rank più alto raggiunto, assente se ci sono solo discese). La forma salvata è in [SPEC-04 §10.1](SPEC-04-data-model.md).
+La sezione "Celebrations" di `/azp debug` mostra stato, blocchi e coda. In `Compat` si aggiungono `Unit.Speed`,
+`Cinematic.Playing`, `UI.Panel` e `UI.FrameShown`.
 
 ## 17. Prestazioni e budget
 

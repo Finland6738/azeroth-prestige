@@ -38,7 +38,7 @@ L'header di ogni classifica mostra "Profili conosciuti: 4 812 · Ultimo sync: 2 
 
 4. Notifiche al proprietario:
    - ingresso o salita in un apex → **celebrazione cinematica** ([§15](SPEC-09-celebrations.md));
-   - spodestamento → **toast discreto**, senza celebrazione: "Sei sceso da Keeper ad Aspect in Vanguard. Il titolo Keeper resta nel tuo albo."
+   - spodestamento → **animazione di discesa** (D-49 del 2026-11-29, [§15.4](SPEC-09-celebrations.md); sostituisce il toast discreto di prima), con il senso di: "Sei sceso da Keeper ad Aspect in Vanguard. Il titolo Keeper resta nel tuo albo."
 
 > Limite dichiarato: senza un'autorità centrale, client diversi possono avere snapshot leggermente diversi. Il consenso via `LBD` riduce le divergenze, ma non le elimina.
 

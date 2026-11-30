@@ -57,6 +57,10 @@ local function accessors()
 		{ "Professions.OwnWindow", C.Professions.OwnWindow }, { "Professions.OpenLine", C.Professions.OpenLine },
 		{ "Text.Matches", function() return C.Text.Matches("ERR_ZONE_EXPLORED", "Discovered: Somewhere") end },
 		{ "Time.Precise", C.Time.Precise }, { "PvP.LifetimeHK", C.PvP.LifetimeHK },
+		-- M3.8
+		{ "Unit.Speed", function() return C.Unit.Speed("player") end }, { "Cinematic.Playing", C.Cinematic.Playing },
+		{ "UI.Panel", function() return C.UI.Panel("left") end },
+		{ "UI.FrameShown", function() return C.UI.FrameShown("WorldMapFrame") end },
 	}
 end
 

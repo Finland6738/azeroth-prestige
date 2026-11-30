@@ -5,7 +5,7 @@
 -- Player, the time and the timers come from there; guild, club, LFG, professions, guild bank, calendar, BattleTag and
 -- channels are left out; the chat restrictions moved to Core/Restrictions.lua; Client, Group.MemberLevels, Unit,
 -- NamePlates, Auras, Instance, Quests and Reputation are new, and so are Map, Taxi, Professions, Text and PvP (M2.2)
--- and Journal (M2.10).
+-- and Journal (M2.10), and Cinematic, Unit.Speed and the frames of the blocking conditions (M3.8).
 --
 -- Every API used is listed in Compat.API, and Tests/test_compat.lua checks each path against the WoW Forever API dump
 -- (../WoW-Addons/docs/api.json, read only, ADR 0002); the paths the dump lacks are marked `absent`. The M0 probe results
@@ -136,6 +136,14 @@ Compat.API = {
 	{ id = "Quests.Title", path = "C_QuestLog.GetTitleForQuestID", note = "nil until the client has the quest 🔍" },
 	{ id = "Reputation.Name", path = "C_Reputation.GetFactionDataByID", note = "🔍" },
 	{ id = "Instance.Name", path = "GetRealZoneText", note = "with an instance id 🔍" },
+	-- M3.8: the blocking conditions of the celebrations (Celebrations/Conditions.lua, which names the other frames)
+	{ id = "Unit.Speed", path = "GetUnitSpeed", note = "0 while a ship or zeppelin carries the character 🔍" },
+	{ id = "Cinematic.Playing", path = "InCinematic", note = "🔍" },
+	{ id = "Cinematic.Playing", path = "IsInCinematicScene", note = "🔍" },
+	{ id = "UI.Panel", path = "GetUIPanel", note = "the slots left, center, right, doublewide, fullscreen 🔍" },
+	{ id = "UI.FrameShown", path = "WorldMapFrame", absent = true, note = "a FrameXML frame 🔍" },
+	{ id = "UI.FrameShown", path = "CinematicFrame", absent = true, note = "a FrameXML frame 🔍" },
+	{ id = "UI.FrameShown", path = "MovieFrame", absent = true, note = "a FrameXML frame 🔍" },
 }
 
 ---------------------------------------------------------------------------------------------------------------------
@@ -465,6 +473,13 @@ end
 function Unit.IsAFK(unit) return bool(first("UnitIsAFK", unit)) end
 function Unit.IsDeadOrGhost(unit) return bool(first("UnitIsDeadOrGhost", unit)) end
 function Unit.OnTaxi(unit) return bool(first("UnitOnTaxi", unit)) end
+
+-- The speed of a unit now, in yards per second (0 standing still); nil when the answer is secret or missing 🔍.
+function Unit.Speed(unit)
+	local v = num(first("GetUnitSpeed", unit))
+	if v and v >= 0 then return v end
+	return nil
+end
 
 -- The level of "boss<i>" (i = 1..5) during an encounter, only a number above 0 (-1, 0 and secret give nil): a fallback
 -- of the level table (SPEC-03 §7.12.7, 🔍 I5).
@@ -1046,6 +1061,20 @@ Compat.PvP = {}
 function Compat.PvP.LifetimeHK() return int(first("GetPVPLifetimeStats")) end
 
 ---------------------------------------------------------------------------------------------------------------------
+-- Cinematics (the blocking conditions of M3.8, 🔍)
+---------------------------------------------------------------------------------------------------------------------
+Compat.Cinematic = {}
+
+-- true while a cinematic plays (InCinematic or IsInCinematicScene), false when the client says none does, nil when
+-- it says nothing readable.
+function Compat.Cinematic.Playing()
+	local film, scene = bool(first("InCinematic")), bool(first("IsInCinematicScene"))
+	if film or scene then return true end
+	if film == false or scene == false then return false end
+	return nil
+end
+
+---------------------------------------------------------------------------------------------------------------------
 -- Time, timers, chat
 ---------------------------------------------------------------------------------------------------------------------
 local Time = {}
@@ -1155,6 +1184,30 @@ function Compat.UI.CreateFrame(kind, parent, template)
 	local frame = first("CreateFrame", kind, nil, parent, template)
 	if type(frame) == "table" then return frame end
 	return nil
+end
+
+-- A method of a frame the client gave, run under pcall: its first result, nil when missing, failing or secret.
+local function method(frame, name)
+	local fn = field(frame, name)
+	if type(fn) ~= "function" then return nil end
+	local ok, v = pcall(fn, frame)
+	if not ok or IsSecret(v) then return nil end
+	return v
+end
+
+-- Whether the frame of that global name ("WorldMapFrame") is shown; nil when there is no such frame or it does not
+-- say.
+function Compat.UI.FrameShown(name)
+	if type(name) ~= "string" then return nil end
+	return bool(method(Resolve(name), "IsShown"))
+end
+
+-- The name of the shown frame in a UI panel slot (GetUIPanel("left")), "?" when it has none; nil when the slot is
+-- empty or unreadable.
+function Compat.UI.Panel(slot)
+	local frame = first("GetUIPanel", slot)
+	if IsSecret(frame) or type(frame) ~= "table" or not method(frame, "IsShown") then return nil end
+	return str(method(frame, "GetName")) or "?"
 end
 
 -- Where the pointer is, in screen pixels, or nil.

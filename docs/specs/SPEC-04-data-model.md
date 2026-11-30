@@ -56,7 +56,9 @@ AzerothPrestigeCharDB = {
 
 Da M3.2 `settings` accetta le chiavi dell'aspetto (`account.settings.theme`, `font`, `animations`, `effects`) e `char.settings.tableSort`, tutte opzionali e senza migrazione ([ui-style §2](ui-style.md)). M3.7 aggiunge allo stesso modo `highContrast`, `reduceEffects`, `logLevel` e le tabelle `cel` (con `wait`) e `sound`, che nascono solo alla prima scelta: una che non è una tabella torna assente.
 
-Nomi riservati (aggiunti dalla loro milestone con un default): `apexReigns` (M6, la forma di §6.5), `celebrationQueue` (M3, §15), `profileVersion` (M4, intero monotono), `hc` (M5, §13.5), `settings.featuredCategory` e `settings.hideMyBadge` (M3/M4).
+Nomi riservati (aggiunti dalla loro milestone con un default): `apexReigns` (M6, la forma di §6.5), `profileVersion` (M4, intero monotono), `hc` (M5, §13.5), `settings.featuredCategory` e `settings.hideMyBadge` (M3/M4).
+
+`celebrationQueue` (M3.8, [§15.2.1](SPEC-09-celebrations.md)): la coda delle celebrazioni, opzionale e **senza default**, assente quando è vuota e con lo switch `celebrations` spento; nessuna migrazione. Una lista di `{ id, kind = "promo" | "demotion" | "summary", items }`; ogni elemento è `{ cat, from, to, at, n }` (promozione, `cat` anche `"GP"`), `{ cat, apex, at, n }` (apex) o `{ cat, lost, apex | to, at, n }` (discesa), con `at` l'ora in cui è entrato in coda e `n` quante promozioni raccoglie. Se non è una tabella va in `bad` (`"char.celebrationQueue"`); una voce non valida va in `bad` (`"celebrationQueue"`, `"BAD_CELEBRATION"`).
 
 `trackers` (M2, forma fissata da M2.1, [SPEC-03 §7.12](SPEC-03-activity-catalog.md)): lo stato dei tracker che deve sopravvivere a `/reload` e logout. Arriva con il default `{}` senza migrazione (§10.6 punto 7); ogni tracker crea la sua parte quando gli serve, e una parte di tipo sbagliato torna vuota con un problema in `Config.issues` (la linea di base si rifà, le chiavi una tantum restano in `oneTime`).
 

@@ -533,6 +533,11 @@ predefinite. Entrambi si accendono in M3.12.
 | **M3.9** riproduzione, skip, suoni, texture degli effetti | §7, §8, §12 e [SPEC-09 §15.4](SPEC-09-celebrations.md) | §2 (`Motion`) |
 | **M3.10** anteprime | tutto | §8 |
 
+**Fatto in M3.8** (switch ancora spento). `Celebrations/Queue.lua` e `Celebrations/Conditions.lua`
+([SPEC-09 §15.2.1 e §15.3](SPEC-09-celebrations.md), [SPEC-01 §9.18](SPEC-01-platform-architecture.md)): le chiavi
+`cel.wait.<cond>` si applicano subito. Nessun frame e nessun testo: il riproduttore di M3.9 si registra con
+`Queue.SetPlayer`. Nulla è stato provato nel client.
+
 **Fatto in M3.4** (switch ancora spento). `UI/MainFrame.lua` (§4), `UI/BoostIndicator.lua` (§5.9),
 `UI/About.lua` (§5.7) e `UI/Minimap.lua` (§5.8, modulo `ns.MinimapButton`). La voce dell'AddOn Compartment si registra
 al login con `AddonCompartmentFrame:RegisterAddon` (`Compat.UI.AddToCompartment`) e non con i campi del TOC, che
@@ -564,7 +569,7 @@ si aggiungono all'elenco di `Tests/test_locales.lua`. I nomi dei rank restano `R
 
 **Eventi del bus proposti** (lo step che li emette li aggiunge a [SPEC-01 §9.8](SPEC-01-platform-architecture.md) e a
 `Bus.EVENTS`): `THEME_CHANGED(id)` (M3.2), `SETTINGS_CHANGED(chiave)` (M3.7), `CELEBRATION_QUEUED(id, livello)`,
-`CELEBRATION_STARTED(id, livello)`, `CELEBRATION_ENDED(id, come)` con `come` = `done`, `skip` o `expired` (M3.8–M3.9).
+`CELEBRATION_STARTED(id, livello)`, `CELEBRATION_ENDED(id, come)` con `come` = `done`, `skip`, `expired` o `error` (M3.8; [SPEC-01 §9.8](SPEC-01-platform-architecture.md)).
 
 ## 12. Il prototipo delle celebrazioni (D-49)
 

@@ -123,7 +123,8 @@
 - Spec: SPEC-09 §15.2-§15.3 (Q4, Q6, Q7)
 - Scope: `Celebrations/Queue.lua` (the state machine IDLE, QUEUED, WAITING, PLAYING, SUSPENDED; combining within 3 s; persistence in `celebrationQueue`; older than 24 h → one toast), `Celebrations/Conditions.lua` (combat, encounter, NPC interaction, blocking panels, map → suspend, automatic transports, cinematics, loading screens, dead or ghost).
 - Done when:
-  - [ ] Every transition of the state machine is tested; A3, A4, A5 pass offline.
+  - [x] Every transition of the state machine is tested; A3, A4, A5 pass offline.
+  - *Done:* `Celebrations/Queue.lua` (the five states, combining within 3 s with the Global first, the levels division, material, family, apex and demotion, the saved `celebrationQueue`, the summary after 24 h, `AddApex` and `AddDemotion` for M6, `SetPlayer` for M3.9) and `Celebrations/Conditions.lua` (the nine conditions of SPEC-09 §15.3); `test_celebration_queue.lua` drives a stub player. Ships and zeppelins are recognised by a heuristic (moving at speed 0), since no API is known. The `celebrations` switch stays off. No condition is checked in the real client.
 - Tests: `test_celebration_queue.lua`.
 - Docs: SPEC-09 if anything changed, CHANGELOG.
 - Real client: each blocking condition (checklist).
