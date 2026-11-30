@@ -25,8 +25,8 @@ The code should stay open like the owner's other addons, but the visual identity
 
 `tools/make_badges.py` now draws the rank badges, seals, category emblems and celebration emblem layers. Point 3 left the
 shapes drawn by the project's own tools outside the reservation, with badge placeholders in mind; since D-47 the small
-badges drawn by that tool are meant to be the final ones. Proposed, until the owner decides
-([SPEC-11 Q36](../specs/SPEC-11-risks-open-questions.md)): **the pictures of `Media/Badges/` and `Media/Emblem/` are
-reserved artwork**; the exception stays for the plain interface shapes of `tools/make_media.py`; the tools are code. It
-is the choice that can still be changed: a licence given under the GPL cannot be taken back.
+badges drawn by that tool are meant to be the final ones. Decided by the owner on 2026-11-30
+([SPEC-11 Q36](../specs/SPEC-11-risks-open-questions.md), D-51): **the pictures of `Media/Badges/` and `Media/Emblem/`
+are reserved artwork**; the exception of point 3 stays for the plain interface shapes of `tools/make_media.py`; the
+tools are code.
 

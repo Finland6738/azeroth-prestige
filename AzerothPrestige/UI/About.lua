@@ -1,6 +1,6 @@
 -- About: the Info page of Settings (ui-style §5.7, SPEC-11 Q14): who made the addon, the family of addons it belongs
 -- to, the repository and its issues as read-only copy boxes (the game cannot open a web page), and the licences
--- (ADR 0012; the badges and emblems are reserved artwork, the proposed answer to SPEC-11 Q36). NEBULA is not named
+-- (ADR 0012; the badges and emblems are reserved artwork, SPEC-11 Q36). NEBULA is not named
 -- (Q14). Lua 5.1. Adapted from Azeroth Accord (UI/About.lua), same owner, GPL-3.0 (ADR 0013).
 local _, ns = ...
 

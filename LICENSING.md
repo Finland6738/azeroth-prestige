@@ -44,7 +44,7 @@ media folder of the addon carries a [`NOTICE.md`](AzerothPrestige/Media/NOTICE.m
 The plain interface shapes drawn by the project's own tools (the white shapes of `tools/make_media.py`) are generated
 by GPL code and covered by the code licence. The badges, seals, emblems and celebration layers that
 `tools/make_badges.py` draws are artwork, all rights reserved: the small badges are meant to be the final ones
-([SPEC-08 §14.7](docs/specs/SPEC-08-ui-badges.md); proposed answer to
+([SPEC-08 §14.7](docs/specs/SPEC-08-ui-badges.md); the owner's answer to
 [SPEC-11 Q36](docs/specs/SPEC-11-risks-open-questions.md)). The tool itself is code.
 The icons (`Media/symbols.tga`) are glyphs of Google's Material Symbols, under the Apache License 2.0.
 
