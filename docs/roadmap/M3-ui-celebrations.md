@@ -162,7 +162,8 @@
 - Depends on: M3.10
 - Scope: `docs/checklists/M3.md`: window, themes, profile, history, settings, every blocking condition, skip, sounds, boost indicator.
 - Done when:
-  - [ ] The checklist covers the exit criterion and the "real client" items of M3.
+  - [x] The checklist covers the exit criterion and the "real client" items of M3.
+  - *Done:* [`docs/checklists/M3.md`](../checklists/M3.md): 44 numbered steps plus the sub-steps of the blocking conditions and the boost (how to turn the two switches on before M3.12 by editing the installed `Core/Features.lua`, the window, themes, profile, history, settings, levels and rites with `/azp celebrate test` and `/azp sim`, each blocking condition, A3-A5, skip, duration, reduce effects, silent sounds, boost warning, 16 px badges, Italian). The `/azp sim` sequences were checked offline. Not run in the game.
 - Tests: `check_docs.py`.
 - Docs: `docs/checklists/README.md`, CHANGELOG.
 - Real client: the owner runs it.
