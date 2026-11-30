@@ -256,6 +256,19 @@ giocatori in M3: il Profilo è quello del personaggio locale.
   attiva apre i dettagli (§5.2).
 - Al passaggio del mouse, tooltip ricco con cosa misura la categoria (`CAT_<ID>_DESC`, principio della wiki).
 
+**Fatto in M3.5** (§5.1–§5.4, `UI/ProfileView.lua`, switch ancora spento). Rispetto ai disegni:
+
+- Nel corpo di 392 punti quattro righe da 96 con spazio 12 non entrano: le card sono alte **92** con spazio **8**, e
+  scendono fino a 72 con la finestra minima, dove le due icone del badge composto passano da 48 a 32.
+- Le categorie non contate dicono "Non ancora contata (M5)"; quella riga non è attenuata, per restare leggibile.
+- Nei dettagli la timeline ha una riga per **ogni divisione** raggiunta, dall'alto: le due successive con la soglia,
+  l'attuale, le precedenti. La data è la prima volta che gli eventi salvati superano la soglia; se il passo cade nel
+  riepilogo di eventi vecchi si legge "entro il <data>", se gli eventi non lo spiegano "—". La card a destra ha
+  classifica, soglia apex successiva, posizione nella fascia e il richiamo all'albo (vuoto fino a M6).
+- Statistiche: la distribuzione sta in alto, sotto la tabella dei contatori e a destra le settimane migliori, che
+  contano i soli eventi recenti, senza quelli importati. Un riepilogo di eventi vecchi conta tutti i suoi eventi se ha
+  dei punti.
+
 ### 5.2 Profilo · dettagli di una categoria (M3.5)
 
 Si apre al posto dell'Overview, con **← Overview** (pulsante di testo) e il nome della categoria come titolo.

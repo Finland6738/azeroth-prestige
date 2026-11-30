@@ -33,6 +33,9 @@ Compat.API = {
 	{ id = "Player.MaxLevel", path = "GetMaxPlayerLevel" },
 	{ id = "Player.ClassID", path = "UnitClass" },
 	{ id = "Player.Faction", path = "UnitFactionGroup" },
+	{ id = "Player.Class", path = "UnitClass", note = "the profile (M3.5)" },
+	{ id = "Player.Race", path = "UnitRace", note = "the profile (M3.5)" },
+	{ id = "Player.Guild", path = "GetGuildInfo", note = "the profile (M3.5)" },
 	{ id = "Player.IsTrial", path = "IsTrialAccount" },
 	{ id = "Player.IsTrial", path = "IsVeteranTrialAccount" },
 	{ id = "Client.Locale", path = "GetLocale" },
@@ -307,6 +310,23 @@ end
 function Player.ClassID()
 	local values = call("UnitClass", "player")
 	return values and num(values[3]) or nil
+end
+
+-- The class name in the client's language and the class file ("WARRIOR"), nil when unknown.
+function Player.Class()
+	local values = call("UnitClass", "player")
+	if not values then return nil end
+	return str(values[1]), str(values[2])
+end
+
+-- The race name in the client's language, nil when unknown.
+function Player.Race()
+	return str(first("UnitRace", "player"))
+end
+
+-- The name of the character's guild, nil without one (or when unknown).
+function Player.Guild()
+	return str(first("GetGuildInfo", "player"))
 end
 
 -- "A" or "H", nil when unknown (or neutral).
@@ -1035,6 +1055,11 @@ function Time.RealmDate()
 	if year and month and day then return { year = year, month = month, day = day } end
 	local d = date("!*t", Time.Server())
 	return { year = d.year, month = d.month, day = d.day }
+end
+
+-- "2026-11-30": the date of the time t in the computer's time zone, or in UTC when `utc` is true.
+function Time.Date(t, utc)
+	return date(utc and "!%Y-%m-%d" or "%Y-%m-%d", t)
 end
 
 local Timer = {}

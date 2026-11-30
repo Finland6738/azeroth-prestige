@@ -38,4 +38,5 @@ The addon speaks **English** (the default) and **Italian**, and more languages c
 - [[Commands]]
 - [[Categories]]
 - [[Interface Tour|Interface-Tour]]
+- [[Profile|Profile]]
 - [[About and credits|About]]

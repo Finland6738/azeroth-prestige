@@ -411,7 +411,8 @@ function MainFrame.Start()
 	return true
 end
 
--- The views of M3. Profile (M3.5), History (M3.6) and the general settings (M3.7) replace these placeholders.
+-- The views of M3. UI/ProfileView.lua adds the pages of Profile (M3.5); History (M3.6) and the general settings
+-- (M3.7) replace the other placeholders.
 MainFrame.AddView("profile", { label = L["UI_TAB_PROFILE"], icon = "user", order = 10 })
 MainFrame.AddView("history", { label = L["UI_TAB_HISTORY"], icon = "history", order = 20 })
 MainFrame.AddView("settings", { label = L["UI_TAB_SETTINGS"], icon = "gear", order = 60 })

@@ -885,6 +885,24 @@ MinimapButton.Click(button)   .Button()   .Broker()
 `Compat` ha in più `Unit.Name`, `UI.Cursor` e `UI.AddToCompartment`. Nuove regole di `Config`:
 `account.settings.minimap`, `char.settings.window`, `char.settings.lastView`.
 
+### 9.15 Il Profilo (M3.5)
+
+`UI/ProfileView.lua` (`ns.ProfileView`) aggiunge alla vista `profile` le pagine `overview`, `titles` e `stats`
+([ui-style §5.1–§5.4](ui-style.md)); i dettagli di una categoria si aprono dentro `overview`. Legge solo il
+personaggio locale e si ridisegna quando la pagina si mostra e, con un `Scheduler.Debounce` di 0,2 s, quando
+cambiano i punti.
+
+```lua
+ProfileView.Character() -> { name, level, race, className, classFile, guild }
+ProfileView.Standing(pp, global?) -> { pp, step, label, toNext?, nextLabel?, fraction }
+ProfileView.Categories()   .Details(cat)   .Timeline(cat)   .ReachDates(cat)   .Statistics()
+ProfileView.RuleName(ruleId)   .Refresh()
+Ledger:Aggregates() -> { { ruleId, cat, n, pp, t1, t2 }, ... }
+```
+
+`Compat` ha in più `Player.Class`, `Player.Race`, `Player.Guild` e `Time.Date`. Testi: le chiavi `UI_PROFILE_`,
+`UI_STATS_` e la famiglia `RULE_<ID>`, una per regola del ruleset.
+
 ## 17. Prestazioni e budget
 
 | Metrica | Budget |

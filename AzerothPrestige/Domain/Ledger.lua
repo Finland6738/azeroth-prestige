@@ -619,6 +619,26 @@ function Ledger:IsConsumed(ruleId, subject)
 	return db ~= nil and db.oneTime[tostring(ruleId) .. ":" .. tostring(subject or "")] ~= nil
 end
 
+-- The summaries of the compacted events, in key order: { ruleId, cat, n, pp, t1, t2 } (a copy). A summary with
+-- values that are not numbers, or of an unknown category, is left out.
+function Ledger:Aggregates()
+	local db = charDB()
+	local keys, out = {}, {}
+	local compact = db and db.compact or {}
+	for key in pairs(compact) do
+		if type(key) == "string" then keys[#keys + 1] = key end
+	end
+	tsort(keys)
+	for _, key in ipairs(keys) do
+		local agg, ruleId = compact[key], key:match("^([^:]+)")
+		local cat = categoryOf(ruleId)
+		if cat and type(agg) == "table" and finite(agg.n) and finite(agg.pp) and finite(agg.t2) then
+			out[#out + 1] = { ruleId = ruleId, cat = cat, n = agg.n, pp = agg.pp, t1 = agg.t1, t2 = agg.t2 }
+		end
+	end
+	return out
+end
+
 -- The events from the newest; filter = { cat, ruleId, why } (each optional, exact match; why = false for counted).
 function Ledger:Iterate(filter)
 	local db = charDB()

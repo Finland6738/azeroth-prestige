@@ -18,6 +18,13 @@ local SAME = { ADDON_TITLE = true, STATS_EVENT = true, STATS_EVENT_VOID = true, 
 for _, id in ipairs(RANKS) do SAME["RANK_" .. id] = true end
 -- UI_SUMMARY, UI_TIP_GLOBAL: "Global", "Global Prestige" and "GP" are names (M3.4).
 SAME.UI_SUMMARY, SAME.UI_TIP_GLOBAL = true, true
+-- UI_PROFILE_GP, UI_PROFILE_PP, UI_STATS_SHARE, UI_STATS_COL_PP: units, placeholders and punctuation;
+-- UI_PROFILE_COL_RANK: "Rank" is the Italian word too (M3.5).
+for _, key in ipairs({ "UI_PROFILE_GP", "UI_PROFILE_PP", "UI_STATS_SHARE", "UI_STATS_COL_PP", "UI_PROFILE_COL_RANK" }) do
+	SAME[key] = true
+end
+-- RULE_*: the names the game itself uses in both languages (M3.5).
+SAME.RULE_DEL_FULL_CLEAR = true
 -- THEME_*: the theme names (ui-style §3).
 for _, id in ipairs({ "PRESTIGE", "NEBULA", "AURORA" }) do SAME["THEME_" .. id] = true end
 
@@ -29,6 +36,18 @@ local FAMILIES = {
 	{ "RANK_", "", RANKS },
 	{ "THEME_", "", { "PRESTIGE", "NEBULA", "AURORA" } },
 	{ "FAMILY_", "", { "FORGE", "NOBLE", "CRYSTAL", "MYTH", "ASCENSION" } },
+	{ "RULE_", "", {
+		"VAN_BG_WIN", "VAN_BG_LOSS", "VAN_BG_FIRST", "VAN_KB", "VAN_HK",
+		"VAN_WPVP_HK", "VAN_DUEL_WIN", "VAN_DUEL_LOSS", "VAN_DUEL_NEWOPP", "VAN_MIL_OBJ",
+		"DEL_BOSS", "DEL_BOSS_RAID", "DEL_FIRST_KILL", "DEL_CLEAR", "DEL_FULL_CLEAR",
+		"DEL_FIRST_FULL_CLEAR", "DEL_PROGRESS", "DEL_WIPE_LEARN", "PAT_AREA", "PAT_ZONE_FULL",
+		"PAT_FLIGHT", "PAT_SECRET", "PAT_LEGACY", "PAT_CONTINENT", "ADV_QUEST",
+		"ADV_QUEST_ELITE", "ADV_STORY", "ADV_REP_STANDING", "ADV_LEGACY", "DIP_HELP_LOW",
+		"DIP_MENTOR", "DIP_COMMEND", "DIP_EVENT_ATTEND", "DIP_RP_EVENT", "DIP_GUILD_WELCOME",
+		"ART_SKILL", "ART_SKILL_MAX", "ART_RECIPE", "ART_RECIPE_RARE", "ART_FIRST_CRAFT",
+		"ART_CRAFT", "ART_CRAFT_FOR_OTHER", "MER_AH_SALE", "MER_AH_BUYER", "MER_TRADE",
+		"MER_ITEM_VARIETY", "MER_STREAK", "MER_CONTRACT", "STE_EVENT_HOST", "STE_EVENT_SERIES",
+		"STE_RECRUIT", "STE_GUILD_ROLE", "STE_COMMEND", "STE_GROUP_LEAD" } },
 	{ "WHY_", "", { "BOOST_G", "BOOST_A1", "BOOST_A2", "BOOST_A3", "BOOST_A4", "ALT", "CAP", "LIMIT", "OFF",
 		"UNKNOWN_RULE" } },
 }

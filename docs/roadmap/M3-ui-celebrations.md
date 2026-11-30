@@ -84,7 +84,8 @@
 - Spec: SPEC-08 §14.2 (Q3)
 - Scope: `UI/ProfileView.lua`: Overview (Global badge, 8 categories with progress bars, `vr` placeholder until M4), Category Details (rank timeline, PP to the next division and to the apex threshold), the title roll (empty until M6), Statistics (counters per rule).
 - Done when:
-  - [ ] Every level shows the local character's data in both languages and all themes.
+  - [x] Every level shows the local character's data in both languages and all themes.
+  - *Done:* `UI/ProfileView.lua`: the pages Overview (a category opens its details in its place), Titles (empty until M6) and Statistics (counters per rule, best weeks, distribution); `RULE_<ID>` names for every rule; `test_profile_view.lua`. The `ui` switch stays off. Nothing checked in the real client.
 - Tests: `test_profile_view.lua`.
 - Docs: wiki *Profile* (both languages), CHANGELOG.
 - Real client: the profile.
