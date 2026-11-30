@@ -484,7 +484,8 @@ local function timelineTable(parent)
 		end },
 		{ id = "rank", title = L["UI_PROFILE_COL_RANK"], flex = 1, sortable = false, token = token,
 			text = function(row) return row.label end },
-		{ id = "when", title = L["UI_PROFILE_COL_REACHED"], width = 150, align = "RIGHT", sortable = false, mono = true,
+		-- the longest text is "entro il 2026-10-30": 19 characters of Mono 13 (7.8 points each) and the cell's 8
+		{ id = "when", title = L["UI_PROFILE_COL_REACHED"], width = 168, align = "RIGHT", sortable = false, mono = true,
 			token = token, text = dateOf },
 	}, {
 		pool = 12,

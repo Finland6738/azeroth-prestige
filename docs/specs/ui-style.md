@@ -281,7 +281,9 @@ Si apre al posto dell'Overview, con **← Overview** (pulsante di testo) e il no
   PP mancanti alla divisione successiva e al rank successivo, barra.
 - **Timeline dei tier** (lista verticale a sinistra, 360 larga, righe da 32): ogni rank raggiunto con la sua icona a 24,
   il pallino della famiglia, la divisione e la **data** (dal ledger ricalcolato: la prima volta che i PP hanno passato la
-  soglia); il rank attuale evidenziato in `secondary-container`; i prossimi due in `text-3` con la soglia.
+  soglia); il rank attuale evidenziato in `secondary-container`; i prossimi due in `text-3` con la soglia. Larghezze:
+  icona 52, rank il resto (140), data 168. La data tiene intero `entro il 2026-10-30` (`Mono` 13, 7,8 punti a carattere:
+  19 caratteri = 148,2, e la cella ne lascia 160).
 - **Classifica e apex** (card a destra): posizione in classifica, PP mancanti alla soglia apex e posizione nella fascia,
   con "—" e "Arriva con M6" finché `leaderboards` e `apex` sono spenti.
 

@@ -271,8 +271,9 @@ def profile():
                 f'background:var(--family-{ladder.rank(step)[2].lower()})"></span>')
         rows.append(([icon, span(ladder.label(step), token=token), span(when, "Mono", token)],
                      {"fill": "secondary-container"} if state == "current" else {}))
-    body += table(0, top, 360, height - top, [("", 52, "left", False), (M.T("UI_PROFILE_COL_RANK"), None, "left", False),
-                                              (M.T("UI_PROFILE_COL_REACHED"), 150, "right", False)], rows)
+    columns = [("", 52, "left", False), (M.T("UI_PROFILE_COL_RANK"), None, "left", False),
+               (M.T("UI_PROFILE_COL_REACHED"), M.timeline_when_width(), "right", False)]
+    body += table(0, top, 360, height - top, columns, rows)
     aw = width - 360 - 12
     inner, y = "", 10
     for s, font, token, advance in (

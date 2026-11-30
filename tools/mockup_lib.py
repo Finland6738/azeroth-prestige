@@ -215,6 +215,12 @@ def history_columns():
     return out
 
 
+def timeline_when_width():
+    """The width of the date column of the timeline in UI/ProfileView.lua."""
+    return int(need(r'title = L\["UI_PROFILE_COL_REACHED"\], width = (\d+)', source("UI/ProfileView.lua"),
+                    "the date column of the timeline").group(1))
+
+
 def category_switches():
     """{category: on} from ProfileView.TRACKERS and Core/Features.lua."""
     trackers = dict(re.findall(r'(\w{3}) = "(\w+)"', block("UI/ProfileView.lua", "ProfileView.TRACKERS = {", "}")))

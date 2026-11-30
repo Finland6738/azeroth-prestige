@@ -326,6 +326,33 @@ describe("the Overview", function()
 	end)
 end)
 
+-- The timeline's date column holds "by <date>" whole. The mock has no font metrics, so the text has the width of the
+-- client's: Mono is JetBrains Mono, whose every character advances 600 units of 1 000 (ui-style §5.2).
+local MONO_ADVANCE = 0.6
+
+local function byDateFits()
+	local old = os.time({ year = 2025, month = 12, day = 28, hour = 12 })
+	local db = NS.Config:Char()
+	db.compact["ADV_QUEST:q:old"] = { n = 3, pp = 150, pv = 0, t1 = 1, t2 = old }
+	db.points.ADV = 150
+	local holder = open()
+	local view = holder.profile
+	view:Open("ADV")
+	local t = view.details.timeline
+	-- the default window and the smallest one
+	for _, size in ipairs({ { 788, 392 }, { 688, 312 } }) do
+		holder:SetSize(size[1], size[2])
+		Mock.RunScript(holder, "OnSizeChanged")
+		Mock.RunScript(t, "OnSizeChanged")
+		eq(t.shrink, 1, "no column is shrunk")
+		local cell = t:VisibleRows()[3].cells.when
+		local text = cell:GetText()
+		eq(text, NS.L["UI_PROFILE_BY"]:format(NS.Compat.Time.Date(old)))
+		local width = #text * MONO_ADVANCE * NS.Theme.fontSpecs.Mono[2]
+		truthy(width <= cell:GetWidth(), text .. ": " .. width .. " > " .. cell:GetWidth())
+	end
+end
+
 describe("the details of a category", function()
 	on()
 
@@ -383,6 +410,8 @@ describe("the details of a category", function()
 		view:Open("ADV")
 		eq(view.details.timeline:VisibleRows()[3].cells.when:GetText(), "by " .. date("%Y-%m-%d", now() - 60 * DAY))
 	end)
+
+	it("show a date taken from a summary whole", byDateFits)
 
 	it("say when there is nothing higher", function()
 		NS.Config:Char().points.ADV = L().LEGEND_THRESHOLD
@@ -497,6 +526,8 @@ describe("in Italian", function()
 		M.player.locale = "itIT"
 		M.features = { ui = true }
 	end)
+
+	it("shows a date taken from a summary whole", byDateFits)
 
 	it("every level is translated", function()
 		quest(1, 40)
