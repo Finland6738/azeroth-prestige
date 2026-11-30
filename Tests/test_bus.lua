@@ -1,8 +1,10 @@
 -- Core/EventBus.lua, Core/Scheduler.lua and Core/Log.lua (M1.4, SPEC-01 §9.7.3, §9.7.4, §9.7.6, §9.8).
 
--- These tests count the timers of one module, so no tracker and no import of the first start runs beside it.
+-- These tests count the timers and the listeners of one module, so no tracker, no import of the first start and no
+-- interface runs beside it.
 before_boot(function(M)
-	M.features = { delver = false, adventurer = false, pathfinder = false, artisan = false, backfill = false }
+	M.features = { delver = false, adventurer = false, pathfinder = false, artisan = false, backfill = false,
+		ui = false, celebrations = false }
 end)
 
 describe("the bus", function()

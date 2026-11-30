@@ -9,7 +9,8 @@ How a version of Azeroth Prestige is built and published. The workflow is [relea
 | Tag | When | The in-game check |
 |---|---|---|
 | — | M0, the probe: never released | [M0 checklist](checklists/README.md) |
-| `v0.1.0` … `v0.6.0` | after the release-preparation step of M1 … M6 | the milestone's own checklist, written in its last steps |
+| `v0.1.0`, `v0.3.0` … `v0.6.0` | after the release-preparation step of M1, M3 … M6 | the milestone's own checklist, written in its last steps (`v0.3.0`: those of M2 and M3) |
+| `v0.2.0` | never released: M2 is folded into `v0.3.0` (the owner's decision of 2026-11-30, [D-52](specs/SPEC-00-vision-scope.md), [ADR 0015](adr/0015-one-version-per-milestone.md)) | the [M2 checklist](checklists/M2.md), run for `v0.3.0` |
 | `v0.<N>.<F>` | the F-th fix release of milestone N | the checks the fix touches |
 | `v1.0.0` | after M7, when the full release checklist has passed | `docs/checklists/release.md` (step M7.9) |
 

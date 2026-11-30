@@ -56,13 +56,13 @@
 | --- | --- | --- | --- |
 | **M0 — API spike** | Addon di prova `AzPr_Probe`, verifiche V1–V21, `docs/spike/M0-results.md`, revisione delle spec | Spec rivista | nessuna (probe mai distribuito) |
 | **M1 — Fondamenta** | Scheletro, test offline, Core, Restrictions, Config, Ladder, Scoring, Ruleset, Ledger, Boost, diagnostica | Punti calcolati localmente | `v0.1.0` |
-| **M2 — Tracker "oggettivi"** | Delver, Adventurer, Pathfinder, Artisan + Backfill | Alpha privata | `v0.2.0` |
+| **M2 — Tracker "oggettivi"** | Delver, Adventurer, Pathfinder, Artisan + Backfill | Alpha privata | esce con M3 in `v0.3.0` (D-52) |
 | **M3 — UI e celebrazioni** | Tema e widget dell'ecosistema, badge segnaposto, finestra, profilo 3 livelli, cronologia, impostazioni, Celebration Queue | Alpha 2 | `v0.3.0` |
 | **M4 — Rete e badge** | Codec, Comm, beacon, PRQ/PRF, attestazioni, ProfileStore, simulatore, badge (tooltip, nameplate, frame, chat, menu) | **Beta pubblica** | `v0.4.0` |
 | **M5 — Tracker "sociali"** | Vanguard, Merchant, Diplomat, Steward, Commendations, Prestige Events, memoriale Hardcore | Beta 2 | `v0.5.0` |
 | **M6 — Classifiche e apex** | Leaderboard, RLY, LBD, snapshot, posti apex, albo dei titoli, Hall of Prestige, ricompense | Release candidate | `v0.6.0` |
 | **M7 — Estensioni e 1.0** | API pubblica, Prestige Contracts, adapter per altri addon, liste gilda e amici, arte definitiva, kit di traduzione, controllo completo di rilascio | **Release 1.0** | `v1.0.0` |
 
-Dettaglio degli step: [ROADMAP.md](../../ROADMAP.md) e [docs/roadmap/](../roadmap/README.md). Una versione per milestone ([ADR 0015](../adr/0015-one-version-per-milestone.md)); il proprietario ha fissato `v1.0.0` dopo M7 (2026-11-26).
+Dettaglio degli step: [ROADMAP.md](../../ROADMAP.md) e [docs/roadmap/](../roadmap/README.md). Una versione per milestone ([ADR 0015](../adr/0015-one-version-per-milestone.md)); il proprietario ha fissato `v1.0.0` dopo M7 (2026-11-26) e, il 2026-11-30, che M2 e M3 escono insieme in `v0.3.0`, senza `v0.2.0` ([D-52](SPEC-00-vision-scope.md)).
 
 > Nota: il PO ha confermato tutte le 8 categorie dal day-1. La **release 1.0** (dopo M7) le include tutte. L'ordine delle milestone serve solo a sviluppare per prime le categorie più semplici da verificare, così da calibrare il ritmo su dati reali.

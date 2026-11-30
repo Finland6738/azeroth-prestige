@@ -6,7 +6,7 @@
 
 *Design preview drawn from the addon's texts and media, not a game screenshot; the data is invented.*
 
-> **Status: not released and switched off.** The settings are part of the window being built (milestone M3): you will not see them in `v0.1.0` or in the current development version. Nothing has been tried in the real game.
+> **Status: new in `v0.3.0`.** The settings have not been checked in the real game yet.
 
 ## Where they are
 
@@ -29,7 +29,7 @@ If a text does not change at once after you change the font, it will when you re
 
 ## Celebrations
 
-These choices are for the celebrations, which are being built: the card appears together with them.
+These choices are for the [[Celebrations]].
 
 | Setting | What it does | At first |
 |---|---|---|
@@ -42,7 +42,7 @@ These choices are for the celebrations, which are being built: the card appears 
 
 ## Sounds
 
-Like the celebrations, this card appears together with them.
+No sound file ships yet, so the celebrations are silent whatever you choose here.
 
 | Setting | Choices | At first |
 |---|---|---|
@@ -54,7 +54,7 @@ Like the celebrations, this card appears together with them.
 ## Accessibility
 
 - **High contrast** (off at first): stronger secondary texts and borders, thicker progress bars, the high contrast version of the badges, and *VOIDED* written on the events that gave no points in [[History|History]].
-- **Reduce effects** (off at first): celebrations without particles, flashes, shakes and shock waves. Their timing stays the same. It takes effect when the celebrations arrive.
+- **Reduce effects** (off at first): celebrations without particles, flashes, shakes and shock waves. Their timing stays the same.
 
 ## Debug
 

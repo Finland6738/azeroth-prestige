@@ -2,17 +2,19 @@
 
 *English: [[Commands|Commands]]*
 
-> **Stato: `v0.1.0`, una prima versione di prova: solo comandi, ancora nessuna finestra.** Questa pagina descrive la versione di sviluppo attuale, dove `/azp stats` accetta anche una categoria e quattro categorie danno punti; nessuna delle due cose è ancora pubblicata, e nulla è stato provato nel gioco vero.
+> **Stato: `v0.3.0`, una versione di prova.** Questi comandi non sono stati verificati nel gioco vero per questa versione.
 
-I comandi si scrivono in chat. `/azp` e `/prestige` sono lo stesso comando: usa quello che preferisci. (Nell'interfaccia in costruzione per il traguardo M3, ancora spenta, `/prestige` **da solo** aprirà e chiuderà la finestra; con delle parole resta uguale ad `/azp`. Vedi [[Giro dell'interfaccia|Interface-Tour-it]].)
+I comandi si scrivono in chat. `/azp` e `/prestige` sono lo stesso comando, con una differenza: `/prestige` **da solo** apre e chiude la [[finestra|Interface-Tour-it]], mentre `/azp` da solo elenca i comandi. Con delle parole fanno la stessa cosa.
 
 | Comando | Cosa fa |
 |---|---|
 | `/azp` | L'elenco dei comandi |
 | `/azp help` | L'elenco dei comandi |
+| `/prestige` | Apre o chiude la finestra |
 | `/azp stats` | I tuoi punti e i tuoi rank |
 | `/azp stats <categoria>` | Una categoria con i suoi ultimi eventi, per esempio `/azp stats delver` |
 | `/azp debug` | Un rapporto da copiare in una segnalazione |
+| `/azp celebrate test <livello>` | L'anteprima di una celebrazione |
 
 Un comando che non esiste risponde con un breve messaggio che rimanda a `/azp help`. Le maiuscole non contano (`/azp HELP` funziona).
 
@@ -24,7 +26,7 @@ I nomi di categorie e rank sono in inglese in tutte le lingue. La scala ha 26 ra
 
 `v0.1.0` aveva una scala più vecchia, di 22 tier. I dati salvati da quella versione passano alla nuova scala al primo login: i punti restano gli stessi, il rank più alto salvato per ogni categoria non scende mai e `/azp stats` mostra il rank che i tuoi punti raggiungono sulla nuova scala.
 
-Nella versione di sviluppo, Delver, Pathfinder, Adventurer e Artisan danno punti (vedi [[Categorie|Categories-it]]) e il tuo passato [[si importa una volta|Getting-Started-it]]. Nella `v0.1.0` pubblicata nulla di ciò che fai nel gioco dà ancora punti.
+Delver, Pathfinder, Adventurer e Artisan danno punti (vedi [[Categorie|Categories-it]]) e il tuo passato [[si importa una volta|Getting-Started-it]]. Le altre quattro categorie non danno ancora punti.
 
 ## Una categoria: `/azp stats <categoria>`
 
@@ -41,7 +43,7 @@ Apre una finestra con un rapporto tecnico già selezionato: premi **Ctrl+C** per
 
 ## Provare le celebrazioni: `/azp celebrate test <livello>`
 
-Fa parte dell'interfaccia in costruzione per il traguardo M3, ancora spenta: non esiste nella `v0.1.0` né nella versione di sviluppo attuale. Mostra una celebrazione senza aspettare una promozione: il livello è `division`, `material`, `family`, `apex`, `legend` o `demotion`. Vedi [[Celebrazioni|Celebrations-it]].
+Mostra una celebrazione senza aspettare una promozione: il livello è `division`, `material`, `family`, `apex`, `legend` o `demotion`. Vedi [[Celebrazioni|Celebrations-it]].
 
 ## Solo build di sviluppo: `/azp sim`, `/azp export`, `/azp where`
 

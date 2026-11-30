@@ -121,7 +121,9 @@ describe("contrast (ui-style §3.2, §3.3)", function()
 	end)
 end)
 
-describe("with the switch off (as shipped)", function()
+describe("with the switches off", function()
+	before_boot(function(M) M.features = { ui = false, celebrations = false } end)
+
 	it("makes no font object, listens to nothing and reports nothing", function()
 		falsy(NS.Features.On("ui"))
 		eq(next(Th().fontObjects), nil)

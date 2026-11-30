@@ -186,7 +186,7 @@ Scritto nello step M1.1, prima del codice: ogni step da M1.2 a M1.10 implementa 
 
 **Convenzioni comuni**
 
-- Ogni file inizia con `local ADDON, ns = ...`. Il modulo è una tabella `ns.<Nome>`, registrata anche in `ns.modules.<Nome>` (per i test e per `/azp debug`). In M1 l'addon **non crea globali**: le sole globali sono le due SavedVariables. Da M3.2, con lo switch `ui` o `celebrations` acceso, si aggiungono gli oggetti con nome dell'interfaccia (`AzerothPrestige…`, [ui-style §1](ui-style.md)). La globale `AzerothPrestige` arriva con l'API pubblica in M7, dietro lo switch `api` (§9.9).
+- Ogni file inizia con `local ADDON, ns = ...`. Il modulo è una tabella `ns.<Nome>`, registrata anche in `ns.modules.<Nome>` (per i test e per `/azp debug`). In M1 l'addon **non crea globali**: le sole globali sono le due SavedVariables. Da M3.2, con lo switch `ui` o `celebrations` acceso, si aggiungono gli oggetti con nome dell'interfaccia (`AzerothPrestige…`, [ui-style §1](ui-style.md)) e il pulsante della minimappa, che LibDBIcon chiama `LibDBIcon10_AzerothPrestige`. La globale `AzerothPrestige` arriva con l'API pubblica in M7, dietro lo switch `api` (§9.9).
 - Le funzioni senza stato si chiamano con il punto (`Scoring.Rank(pp)`), quelle che usano lo stato del modulo con i due punti (`Ledger:Append(ev)`), come in Azeroth Accord.
 - **Moduli puri**: `Core/Hash`, `Data/*`, `Domain/Ruleset`, `Domain/Scoring` e i nuclei di `Domain/Boost` e `Domain/Ledger` non toccano le API di WoW né `_G`, e ricevono il tempo come argomento (`now`, `t`). Le parti che ascoltano il gioco sono gli adattatori `:Start()`, che leggono il client solo tramite `Compat` e `Restrictions`.
 - Una funzione pubblica **non solleva mai errori** per un input sbagliato: restituisce `nil` (o `false`) e un motivo, un codice breve in `UPPER_SNAKE` (`"DUP"`, `"READONLY"`).
@@ -650,7 +650,7 @@ Le callback dell'API pubblica di §19.2 (`PROMOTION`, `PROFILE_UPDATED`, `LEGEND
 
 ### 9.9 Feature switch
 
-`AzerothPrestige/Core/Features.lua` ([ADR 0017](../adr/0017-feature-switches.md)) nasce in M1.2 con **tutti gli switch spenti**. M1 non ne ha: comandi, ledger, scoring e anti-boost fanno parte di `v0.1.0` e non hanno nulla di visibile da nascondere. Lo step M2.8 ha acceso `delver`, `adventurer`, `pathfinder`, `artisan` e `backfill`. Ogni milestone accende i suoi switch nel suo ultimo step; lo step di preparazione al rilascio controlla che quelli delle milestone successive siano spenti, e `Tests/test_features.lua` prova i due stati.
+`AzerothPrestige/Core/Features.lua` ([ADR 0017](../adr/0017-feature-switches.md)) nasce in M1.2 con **tutti gli switch spenti**. M1 non ne ha: comandi, ledger, scoring e anti-boost fanno parte di `v0.1.0` e non hanno nulla di visibile da nascondere. Lo step M2.8 ha acceso `delver`, `adventurer`, `pathfinder`, `artisan` e `backfill`; lo step M3.12 ha acceso `ui` e `celebrations` (`v0.3.0`, che contiene M2 e M3). Ogni milestone accende i suoi switch nel suo ultimo step; lo step di preparazione al rilascio controlla che quelli delle milestone successive siano spenti, e `Tests/test_features.lua` prova i due stati.
 
 | Switch | Milestone | Cosa copre (spento: niente eventi registrati, niente scritto, inviato o mostrato) |
 | --- | --- | --- |

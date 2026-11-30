@@ -6,7 +6,7 @@
 
 *Anteprima di design disegnata dai testi e dai media dell'addon, non uno screenshot del gioco; i dati sono inventati.*
 
-> **Stato: non pubblicato e spento.** La scheda Profilo fa parte della finestra in costruzione (traguardo M3): non la vedrai nella `v0.1.0` né nella versione di sviluppo attuale. Nulla è stato provato nel gioco vero.
+> **Stato: nuovo nella `v0.3.0`.** La scheda Profilo non è ancora stata verificata nel gioco vero.
 
 La scheda **Profilo** della finestra (vedi [[Giro dell'interfaccia|Interface-Tour-it]]) mostra **il tuo personaggio**. I profili degli altri giocatori arrivano più avanti. Ha tre pagine: **Panoramica**, **Titoli** e **Statistiche**.
 

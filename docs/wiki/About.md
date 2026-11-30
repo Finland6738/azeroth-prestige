@@ -6,7 +6,7 @@
 
 **Azeroth Prestige** is created and designed by **Finland**. It belongs to a small family of addons for WoW Forever by the same author, which share one look: Azeroth Accord, Azeroth Unspoken and Finland Dragon Credit Points. Each one is independent: none needs the others.
 
-The addon's own **About** page (in the window: Settings → About; see [[Interface Tour|Interface-Tour]], not released yet) shows the version, these credits, the address of the project and of its bug reports in boxes you can copy, and the licences below.
+The addon's own **About** page (in the window: Settings → About; see [[Interface Tour|Interface-Tour]]) shows the version, these credits, the address of the project and of its bug reports in boxes you can copy, and the licences below.
 
 ## Licences
 

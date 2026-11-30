@@ -6,7 +6,7 @@
 
 *Anteprima di design disegnata dai testi e dai media dell'addon, non uno screenshot del gioco; i dati sono inventati.*
 
-> **Stato: non pubblicata e spenta.** Le impostazioni fanno parte della finestra in costruzione (traguardo M3): non le vedrai nella `v0.1.0` né nella versione di sviluppo attuale. Nulla è stato provato nel gioco vero.
+> **Stato: nuove nella `v0.3.0`.** Le impostazioni non sono ancora state verificate nel gioco vero.
 
 ## Dove sono
 
@@ -29,7 +29,7 @@ Se dopo aver cambiato il font un testo non cambia subito, cambierà al riavvio d
 
 ## Celebrazioni
 
-Queste scelte riguardano le celebrazioni, che sono in costruzione: la scheda compare insieme a loro.
+Queste scelte riguardano le [[celebrazioni|Celebrations-it]].
 
 | Impostazione | Che cosa fa | All'inizio |
 |---|---|---|
@@ -42,7 +42,7 @@ Queste scelte riguardano le celebrazioni, che sono in costruzione: la scheda com
 
 ## Suoni
 
-Come le celebrazioni, questa scheda compare insieme a loro.
+Non è ancora incluso nessun file audio, quindi le celebrazioni sono silenziose qualunque cosa tu scelga qui.
 
 | Impostazione | Scelte | All'inizio |
 |---|---|---|
@@ -54,7 +54,7 @@ Come le celebrazioni, questa scheda compare insieme a loro.
 ## Accessibilità
 
 - **Alto contrasto** (spento all'inizio): testi secondari e bordi più marcati, barre di avanzamento più spesse, i badge nella versione ad alto contrasto e *ANNULLATO* scritto sugli eventi senza punti nella [[Cronologia|History-it]].
-- **Riduci effetti** (spento all'inizio): celebrazioni senza particelle, lampi, scosse e onde d'urto. I tempi restano gli stessi. Ha effetto quando arrivano le celebrazioni.
+- **Riduci effetti** (spento all'inizio): celebrazioni senza particelle, lampi, scosse e onde d'urto. I tempi restano gli stessi.
 
 ## Debug
 

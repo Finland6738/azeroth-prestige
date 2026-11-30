@@ -27,7 +27,7 @@ describe("a fresh install", function()
 		eq(C().issueCount, 0)
 		deepEq(C().issues, {})
 		falsy(C():IsReadOnly())
-		deepEq(AzerothPrestigeDB.settings, {})
+		deepEq(AzerothPrestigeDB.settings, { minimap = {} }, "only LibDBIcon's own table of the minimap button")
 		local char = AzerothPrestigeCharDB
 		eq(char.rv, 1)
 		deepEq(char.points, { VAN = 0, DEL = 0, PAT = 0, ADV = 0, DIP = 0, ART = 0, MER = 0, STE = 0 })

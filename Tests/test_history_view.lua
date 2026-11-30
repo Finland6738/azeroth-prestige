@@ -76,6 +76,8 @@ local function fill(n)
 end
 
 describe("History with the switch off", function()
+	before_boot(function(M) M.features = { ui = false } end)
+
 	it("builds nothing", function()
 		eq(W():Open("history"), nil)
 		eq(V().view, nil)

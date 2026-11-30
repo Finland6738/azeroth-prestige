@@ -2,7 +2,7 @@
 
 *English: [[Installation|Installation]]*
 
-> **Stato: `v0.1.0`, una prima versione di prova.** L'addon non ha finestre. La versione pubblicata non conta nulla di ciò che fai nel gioco: risponde solo ai suoi [[comandi|Commands-it]]. Una copia installata dal codice sorgente (la versione di sviluppo) conta anche quattro [[categorie|Categories-it]]. Non è ancora stato caricato nel gioco vero.
+> **Stato: `v0.3.0`, una versione di prova.** Lo zip ha la finestra, le celebrazioni e quattro [[categorie|Categories-it]]; diverse regole non danno ancora punti. Questa versione non è stata verificata nel gioco vero.
 
 Azeroth Prestige è solo per **World of Warcraft: Forever** (Interface 16001).
 
@@ -13,7 +13,7 @@ Dalla prima versione di prova (`v0.1.0`) lo zip è nella [pagina Releases](https
 1. Chiudi il gioco, oppure preparati a un `/reload`.
 2. Estrai lo zip in `<WoW folder>/_forever_/Interface/AddOns`. Devi ottenere una sola cartella, `AzerothPrestige`, con `AzerothPrestige.toc` direttamente dentro.
 3. Avvia il gioco e controlla che **Azeroth Prestige** sia abilitato nella lista degli AddOn.
-4. Scrivi `/azp help` in chat: compare l'elenco dei [[comandi|Commands-it]].
+4. Scrivi `/azp help` in chat: compare l'elenco dei [[comandi|Commands-it]]. Scrivi `/prestige` per aprire la [[finestra|Interface-Tour-it]].
 
 Le librerie che servono sono dentro lo zip. Non è richiesto nessun altro addon.
 

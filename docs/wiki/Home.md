@@ -10,7 +10,7 @@
 
 **Prestige ranks, badges and leaderboards for World of Warcraft: Forever.** Azeroth Prestige rewards what you complete in the game with **Prestige Points** in eight categories, and shows your rank as a badge to the other players who run the addon.
 
-> **Status: `v0.1.0`, a first test version: commands only, no window yet.** The released version gives no points. The current development version (`main`, not released) counts four categories, Delver, Pathfinder, Adventurer and Artisan, and imports your past once; what it reads from the game is still an assumption, and nothing has been tried in the real game. This manual grows with every milestone: each page arrives with the feature it describes. The plan is in the [roadmap](https://github.com/Finland6738/azeroth-prestige/blob/main/ROADMAP.md).
+> **Status: `v0.3.0`, a test version: the window, the celebrations and four categories.** It counts Delver, Pathfinder, Adventurer and Artisan, imports your past once, and has the window (Profile, History, Settings), the minimap button and the celebrations. The game data it ships is mostly empty, so several rules give no points yet (see [[Categories]]). The in-game checks of this version have not been run: what the addon reads from the game is still an assumption, and the window and the celebrations have not been checked in the real game. There is no `v0.2.0`. This manual grows with every milestone: each page arrives with the feature it describes. The plan is in the [roadmap](https://github.com/Finland6738/azeroth-prestige/blob/main/ROADMAP.md).
 
 ## What it will do
 
@@ -43,4 +43,7 @@ The addon speaks **English** (the default) and **Italian**, and more languages c
 - [[Categories]]
 - [[Interface Tour|Interface-Tour]]
 - [[Profile|Profile]]
+- [[History|History]]
+- [[Settings]]
+- [[Celebrations]]
 - [[About and credits|About]]

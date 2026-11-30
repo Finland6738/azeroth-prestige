@@ -6,7 +6,7 @@
 
 *Design preview drawn from the addon's texts and media, not a game screenshot; the data is invented.*
 
-> **Status: not released and switched off.** The History tab is part of the window being built (milestone M3): you will not see it in `v0.1.0` or in the current development version. Nothing has been tried in the real game.
+> **Status: new in `v0.3.0`.** The History tab has not been checked in the real game yet.
 
 The **History** tab of the window (see [[Interface Tour|Interface-Tour]]) lists what **your own character** has recorded, the newest first.
 

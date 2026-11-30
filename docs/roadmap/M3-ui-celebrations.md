@@ -4,7 +4,7 @@
 
 **Exit criterion (in game):** `/prestige` opens the window with the Profile, History and Settings tabs in the Prestige theme (and in Nebula and Aurora); a promotion during combat or with an NPC window open is celebrated only afterwards (A3, A4); three promotions at once give one combined celebration with the Global first (A5); skip works after 2 s; the boost indicator shows on the minimap button while BOOSTED.
 
-**Release:** `v0.3.0` after M3.12.
+**Release:** `v0.3.0` after M3.12, with M2 ([D-52](../specs/SPEC-00-vision-scope.md)).
 
 | Step | Title | Kind | Model | Effort |
 |---|---|---|---|---|
@@ -174,7 +174,8 @@
 - Depends on: M3.11
 - Scope: as M1.12, for `0.3.0`; switches `ui` and `celebrations` on.
 - Done when:
-  - [ ] Dry run green, zip inspected (fonts and media with `NOTICE.md`), changelog section `0.3.0`.
+  - [x] Dry run green, zip inspected (fonts and media with `NOTICE.md`), changelog section `0.3.0`.
+  - *Done:* `ui` and `celebrations` are on (M2 stays on, M4 and later off, proved by `Tests/test_features.lua`); the release carries M2 too and there is no `v0.2.0` ([D-52](../specs/SPEC-00-vision-scope.md), amendment of [ADR 0015](../adr/0015-one-version-per-milestone.md)). [Dry run](https://github.com/Finland6738/azeroth-prestige/actions/runs/46456985687) green on the step branch (commit `70d871d`, no `draft_tag`, nothing published): 763 files in one `AzerothPrestige/` folder, 3,774,697 bytes zipped and 9,552,550 unpacked: the addon, the three pinned libraries, `Media/` with `NOTICE.md`, the fonts with their licence texts, `LICENSE`, `LICENSING.md`, `LICENSE-CONTENT.md` and the `CHANGELOG.md` the packager writes from the git history; no test, tool, doc, probe or prototype. `sim`, `export` and `where` cannot run from it (`tools/check_package.py`). Status updated in both READMEs and the wiki. The tag `v0.3.0` is the coordinator's, after the owner's go-ahead; the zip has not been loaded in the game.
 - Tests: the whole suite.
 - Docs: CHANGELOG, READMEs, wiki *Home*.
 - Real client: the zip loads.

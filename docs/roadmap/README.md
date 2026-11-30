@@ -6,8 +6,8 @@ One file per milestone; each file lists the **development steps** of that milest
 |---|---|---|---|---|
 | **M0** | [M0-spike.md](M0-spike.md) | Answer the risky API questions (V1-V21) in the real client with a probe addon | 9 | none (the probe is never distributed) |
 | **M1** | [M1-foundations.md](M1-foundations.md) | Addon skeleton, offline tests, Core, Restrictions, Config, Ladder, Scoring, Ruleset, Ledger, Boost: points computed locally | 12 | `v0.1.0` |
-| **M2** | [M2-objective-trackers.md](M2-objective-trackers.md) | Delver, Adventurer, Pathfinder, Artisan and the backfill | 10 | `v0.2.0` |
-| **M3** | [M3-ui-celebrations.md](M3-ui-celebrations.md) | The ecosystem look, placeholder badges, main window, profile, history, settings, celebrations | 12 | `v0.3.0` |
+| **M2** | [M2-objective-trackers.md](M2-objective-trackers.md) | Delver, Adventurer, Pathfinder, Artisan and the backfill | 10 | `v0.3.0` (with M3, no `v0.2.0`) |
+| **M3** | [M3-ui-celebrations.md](M3-ui-celebrations.md) | The ecosystem look, placeholder badges, main window, profile, history, settings, celebrations | 12 | `v0.3.0` (with M2) |
 | **M4** | [M4-network-badges.md](M4-network-badges.md) | Codec, transport, beacons, profiles, attestations, simulator; badges on tooltip, nameplates, frames, chat, menu | 13 | `v0.4.0` (public beta) |
 | **M5** | [M5-social-trackers.md](M5-social-trackers.md) | Vanguard, Merchant, Commendations, Diplomat, Prestige Events, Steward, Hardcore memorial | 11 | `v0.5.0` |
 | **M6** | [M6-leaderboards-apex.md](M6-leaderboards-apex.md) | Leaderboards, relays, weekly apex seats, consensus, reigns, Hall of Prestige, rewards | 12 | `v0.6.0` |

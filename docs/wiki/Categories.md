@@ -2,7 +2,7 @@
 
 *Italiano: [[Categorie|Categories-it]]*
 
-> **Status: in development, not released yet.** Delver, Pathfinder, Adventurer and Artisan are active in the current development version (`main`), together with the [[import of your past|Getting-Started]]. The released `v0.1.0` counts none of them. What the addon reads from the game is **still an assumption**: it has not been tried in the real game, and it will be checked there before the next release. The other four categories are not counted yet.
+> **Status: in `v0.3.0`.** Delver, Pathfinder, Adventurer and Artisan are active, together with the [[import of your past|Getting-Started]]. Some rules give no points yet, because the lists of game data that ship with the addon are mostly empty (see *Not yet possible* under each category). What the addon reads from the game is **still an assumption**: it has not been checked in the real game. The other four categories are not counted yet.
 
 Points are **Prestige Points** (PP). Every category has its own total and its own rank. A fraction of a point is dropped.
 
@@ -85,7 +85,7 @@ A secret counts when you stand within a few yards of it: on foot, alive and outs
 ### Not yet possible
 
 - The list of **secrets** that ships with the addon is **empty** until the places are chosen and measured in the game: no secret gives points yet.
-- The list of **zones and their areas** is **still empty**: it will be filled from the game itself. Until then single areas count, but no whole zone or continent can be recognised.
+- The list of **zones and their areas** is **still empty**: it will be filled from the game itself. Until then single areas count, but no whole zone or continent can be recognised. The areas you explored before installing the addon are not imported either.
 - **Legacy** rewards are not counted: the addon does not know yet how to read them from the game.
 
 ## Adventurer: quests and reputation

@@ -176,7 +176,7 @@ Le decisioni 5.1–5.6, 5.11–5.20, 5.23–5.31, 5.34–5.40 e 5.44–5.50 non 
 | D-32 | Asset: placeholder generati, poi AI + rifinitura secondo l'art bible | ✅ | Revisione v0.2 |
 | D-33 | Classifiche miste tra fazioni con filtro; Vanguard filtra la propria fazione di default | ✅ | Revisione v0.2 |
 | D-42 | Licenze: codice GPL-3.0-or-later, documentazione CC BY 4.0, arte e suoni riservati ([ADR 0012](../adr/0012-licensing-gpl-code-cc-docs-reserved-art.md)) | ✅ | Proprietario, 2026-11-26 |
-| D-43 | Versioni: M1–M6 → `v0.1.0`…`v0.6.0`, `v1.0.0` dopo M7 ([ADR 0015](../adr/0015-one-version-per-milestone.md)) | ✅ | Proprietario, 2026-11-26 |
+| D-43 | Versioni: M1–M6 → `v0.1.0`…`v0.6.0`, `v1.0.0` dopo M7 ([ADR 0015](../adr/0015-one-version-per-milestone.md)); M2 e M3 insieme in `v0.3.0`: D-52 | ✅ | Proprietario, 2026-11-26 |
 | D-44 | Integrazioni con altri addon: solo un'API pubblica in sola lettura ([ADR 0019](../adr/0019-integrations-public-api-only.md)) | ✅ | Proprietario, 2026-11-26 |
 | D-45 | Interfaccia multilingua: enUS base e fallback, itIT dal primo codice, una lingua = un file ([ADR 0010](../adr/0010-interface-and-documentation-languages.md)) | ✅ | Proprietario, 2026-11-26 |
 | D-46 | Stile dell'ecosistema (FDCP, Accord), tema dal logo ([ADR 0016](../adr/0016-interface-follows-the-ecosystem-style.md)) | ✅ | Prompt del proprietario |
@@ -185,6 +185,7 @@ Le decisioni 5.1–5.6, 5.11–5.20, 5.23–5.31, 5.34–5.40 e 5.44–5.50 non 
 | D-49 | **Celebrazioni a quattro livelli, ispirate alla struttura delle promozioni ranked di League of Legends** (mai la loro grafica né i loro suoni): divisione → toast di 2 s; nuovo materiale → pannello di 4–5 s; nuova famiglia → scena di 7–8 s con sfondo oscurato; apex e Legend → cinematica di 10–15 s, unica per apex. Il passaggio è una **riforgiatura** con un rito per famiglia; emblemi a strati animati in Lua; suoni originali generati con AI e rifiniti; **prototipo nel browser** approvato prima del Lua; celebrazioni **solo per sé**; apex perso → **animazione di discesa** ([§15](SPEC-09-celebrations.md)) | ✅ | Proprietario, 2026-11-29 |
 | D-50 | Q32, Q33 e Q34 approvate come implementate: chiave `Nome-Cognome-Forever`; livello dei boss osservati e kill di boss non ancora censiti come in Q33, con ogni livello ≤ 0 scartato; zone complete solo con le tre prove di Q34, export dell'issue #42 ignorato per le zone ([SPEC-11](SPEC-11-risks-open-questions.md)) | ✅ | Proprietario, 2026-11-30 |
 | D-51 | Q36 approvata: i badge, i sigilli, gli emblemi e gli strati delle celebrazioni disegnati da `tools/make_badges.py` (`Media/Badges/`, `Media/Emblem/`) sono **arte riservata**; lo strumento e le forme semplici di `tools/make_media.py` restano codice GPL ([ADR 0012](../adr/0012-licensing-gpl-code-cc-docs-reserved-art.md), [SPEC-11](SPEC-11-risks-open-questions.md)) | ✅ | Proprietario, 2026-11-30 |
+| D-52 | **`v0.2.0` non esce**: M2 e M3 escono insieme come **`v0.3.0`**, con note di rilascio che dicono che cosa non dà ancora punti; la preparazione di `v0.2.0` (M2.14), in attesa dell'export dei contenuti dal gioco, è assorbita da M3.12 ([ADR 0015](../adr/0015-one-version-per-milestone.md)) | ✅ | Proprietario, 2026-11-30 |
 
 ## 24. Fonti
 

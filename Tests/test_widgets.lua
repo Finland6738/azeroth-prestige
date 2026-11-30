@@ -9,6 +9,8 @@ local function colorOf(token) return { NS.Theme.Color(token) } end
 local function run(frame, script, ...) Mock.RunScript(frame, script, ...) end
 
 describe("the kit with the switch off", function()
+	before_boot(function(M) M.features = { ui = false } end)
+
 	it("is loaded and makes no frame of its own", function()
 		truthy(W().Button)
 		eq(_G.AzerothPrestigeTooltip, nil)

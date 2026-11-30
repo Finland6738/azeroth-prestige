@@ -6,7 +6,7 @@
 
 *Design preview drawn from the addon's texts and media, not a game screenshot; the data is invented.*
 
-> **Status: not released and switched off.** The window is being built (milestone M3) and its switch stays off until the milestone is complete, so in `v0.1.0` and in the current development version you will not see any of this. Nothing has been tried in the real game.
+> **Status: new in `v0.3.0`.** The window has not been checked in the real game yet.
 
 ## Opening the window
 

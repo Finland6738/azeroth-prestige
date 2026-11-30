@@ -2,7 +2,7 @@
 -- saved keys, every setting applied without /reload, the high contrast, the page in the window and in the game's
 -- Settings window. New in Azeroth Prestige.
 
-local function on() before_boot(function(M) M.features = { ui = true } end) end
+local function on() before_boot(function(M) M.features = { ui = true, celebrations = false } end) end
 local function all() before_boot(function(M) M.features = { ui = true, celebrations = true } end) end
 local function S() return NS.SettingsView end
 local function C() return NS.Config end
@@ -44,6 +44,8 @@ local DEFAULTS = {
 }
 
 describe("Settings with the switch off", function()
+	before_boot(function(M) M.features = { ui = false } end)
+
 	it("makes no frame, registers nothing and saves nothing", function()
 		eq(#Mock.settingsCategories, 0)
 		eq(AzerothPrestigeSettingsPanel, nil)

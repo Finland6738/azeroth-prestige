@@ -53,7 +53,9 @@ local function groupsOf(region)
 	return out
 end
 
-describe("with the switch off (as shipped)", function()
+describe("with the switch off", function()
+	before_boot(function(M) M.features = { celebrations = false } end)
+
 	it("has no command, no frame and no player", function()
 		eq(NS.Features.celebrations, false)
 		for _, command in ipairs(NS.addon.commands) do ne(command.name, "celebrate") end

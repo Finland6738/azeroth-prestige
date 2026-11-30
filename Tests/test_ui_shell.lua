@@ -23,6 +23,8 @@ local function texts(frame)
 end
 
 describe("with the switch off", function()
+	before_boot(function(M) M.features = { ui = false } end)
+
 	it("makes no window, no button, no broker and no compartment entry", function()
 		eq(window(), nil)
 		eq(NS.MinimapButton.Button(), nil)

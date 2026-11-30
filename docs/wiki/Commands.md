@@ -2,17 +2,19 @@
 
 *Italiano: [[Comandi|Commands-it]]*
 
-> **Status: `v0.1.0`, a first test version: commands only, no window yet.** This page describes the current development version, where `/azp stats` also takes a category and four categories give points; neither is released yet, and nothing has been tried in the real game.
+> **Status: `v0.3.0`, a test version.** These commands have not been checked in the real game for this version.
 
-Type the commands in the chat. `/azp` and `/prestige` are the same command: use the one you prefer. (In the interface being built for milestone M3, still switched off, `/prestige` **alone** will open and close the window instead; with words it stays the same as `/azp`. See [[Interface Tour|Interface-Tour]].)
+Type the commands in the chat. `/azp` and `/prestige` are the same command, with one difference: `/prestige` **alone** opens and closes the [[window|Interface-Tour]], while `/azp` alone lists the commands. With words after them they do the same.
 
 | Command | What it does |
 |---|---|
 | `/azp` | The list of commands |
 | `/azp help` | The list of commands |
+| `/prestige` | Opens or closes the window |
 | `/azp stats` | Your points and ranks |
 | `/azp stats <category>` | One category with its latest events, for example `/azp stats delver` |
 | `/azp debug` | A report to copy into a bug report |
+| `/azp celebrate test <level>` | A preview of a celebration |
 
 A command that does not exist answers with a short message that points to `/azp help`. Capital letters make no difference (`/azp HELP` works).
 
@@ -24,7 +26,7 @@ The names of categories and ranks are in English in every language. The ladder h
 
 `v0.1.0` had an older ladder of 22 tiers. Data saved by it moves to the new ladder at the first login: your points stay the same, the highest rank saved for each category never goes down, and `/azp stats` shows the rank your points reach on the new ladder.
 
-In the development version, Delver, Pathfinder, Adventurer and Artisan give points (see [[Categories]]) and your past is [[imported once|Getting-Started]]. In the released `v0.1.0` nothing you do in the game gives points yet.
+Delver, Pathfinder, Adventurer and Artisan give points (see [[Categories]]) and your past is [[imported once|Getting-Started]]. The other four categories give no points yet.
 
 ## One category: `/azp stats <category>`
 
@@ -41,7 +43,7 @@ It opens a window with a technical report, already selected: press **Ctrl+C** to
 
 ## Previewing the celebrations: `/azp celebrate test <level>`
 
-Part of the interface being built for milestone M3 and still switched off: it does not exist in `v0.1.0` nor in the current development version. It shows a celebration without waiting for a promotion: the level is `division`, `material`, `family`, `apex`, `legend` or `demotion`. See [[Celebrations]].
+It shows a celebration without waiting for a promotion: the level is `division`, `material`, `family`, `apex`, `legend` or `demotion`. See [[Celebrations]].
 
 ## Development builds only: `/azp sim`, `/azp export`, `/azp where`
 

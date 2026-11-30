@@ -6,7 +6,7 @@
 
 *Anteprima di design disegnata dai testi e dai media dell'addon, non uno screenshot del gioco; i dati sono inventati.*
 
-> **Stato: non pubblicata e spenta.** La finestra è in costruzione (traguardo M3) e il suo interruttore resta spento finché il traguardo non è completo: nella `v0.1.0` e nella versione di sviluppo attuale non vedrai niente di tutto questo. Nulla è stato provato nel gioco vero.
+> **Stato: nuova nella `v0.3.0`.** La finestra non è ancora stata verificata nel gioco vero.
 
 ## Aprire la finestra
 

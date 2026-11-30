@@ -44,6 +44,8 @@ local function shownRows(t)
 end
 
 describe("with the switch off", function()
+	before_boot(function(M) M.features = { ui = false } end)
+
 	it("builds nothing of the profile", function()
 		eq(W():Open("profile", "overview"), nil)
 		eq(next(V().pages), nil)

@@ -20,7 +20,9 @@ local function sizeOf(data)
 end
 
 describe("with the switches off", function()
-	it("answers OFF to everything (ui and celebrations ship off, ADR 0017)", function()
+	before_boot(function(M) M.features = { ui = false, celebrations = false } end)
+
+	it("answers OFF to everything (ADR 0017)", function()
 		eq(NS.Features.ui, false)
 		falsy(B().Enabled())
 		for _, call in ipairs({ function() return B().Rank(1) end, function() return B().Seal("LEGEND") end,

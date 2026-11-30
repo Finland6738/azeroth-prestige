@@ -55,13 +55,29 @@ describe("loading", function()
 		truthy(addon:IsEnabled(), "enabled after PLAYER_LOGIN")
 	end)
 
-	it("creates no global of its own but the two SavedVariables (SPEC-01 §9.7)", function()
+	local function ownGlobals()
 		local own = {}
 		for _, name in ipairs(Mock.NewGlobals()) do
 			if not name:find("^SLASH_ACECONSOLE_") then own[#own + 1] = name end
 		end
-		deepEq(own, { "AzerothPrestigeCharDB", "AzerothPrestigeDB" }, "a fresh install creates both")
+		return own
+	end
+
+	it("with the interface off creates no global of its own but the two SavedVariables (SPEC-01 §9.7)", function()
+		T.boot(function(M) M.features = { ui = false, celebrations = false } end)
+		deepEq(ownGlobals(), { "AzerothPrestigeCharDB", "AzerothPrestigeDB" }, "a fresh install creates both")
 		isNil(AzerothPrestige)
+	end)
+
+	it("as shipped adds only the named objects of the interface, all with its prefix", function()
+		local own = ownGlobals()
+		for _, name in ipairs(own) do
+			-- LibDBIcon names the minimap button itself
+			if name ~= "LibDBIcon10_AzerothPrestige" then matches(name, "^AzerothPrestige.") end
+		end
+		contains(own, "AzerothPrestigeCharDB")
+		contains(own, "AzerothPrestigeDB")
+		isNil(AzerothPrestige, "the public API arrives in M7")
 	end)
 
 	it("recognises Forever and stays quiet", function()
@@ -132,7 +148,9 @@ describe("life cycle", function()
 
 	it("emits CORE_READY after the start functions, once a bus exists", function()
 		local log = {}
-		NS.Bus = { Emit = function(_, event) log[#log + 1] = event end }
+		-- the interface says its own events when it starts again (THEME_CHANGED): only CORE_READY counts here
+		NS.Bus = { Emit = function(_, event) if event == "CORE_READY" then log[#log + 1] = event end end,
+			On = function() end }
 		NS.OnEnable(function() log[#log + 1] = "start" end)
 		NS.addon:OnEnable()
 		deepEq(log, { "start", "CORE_READY" })

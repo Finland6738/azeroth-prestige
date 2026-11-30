@@ -8,9 +8,9 @@
 
 *Anteprima di design disegnata dai testi e dai media dell'addon, non uno screenshot del gioco; i dati sono inventati.*
 
-> **Stato: non pubblicate e spente.** Le celebrazioni sono in costruzione (traguardo M3): non le vedrai nella `v0.1.0` né nella versione di sviluppo attuale. Nulla è stato ancora provato nel gioco vero, nemmeno i suoni, la tastiera o la scena a tutto schermo.
+> **Stato: nuove nella `v0.3.0`.** Nulla è ancora stato verificato nel gioco vero, nemmeno la tastiera o la scena a tutto schermo, e non è incluso nessun file audio, quindi le celebrazioni sono silenziose. I rank apex non si possono ancora ottenere: le loro scene, e la perdita di uno, si vedono solo nell'anteprima.
 
-Quando raggiungi un nuovo rank, Azeroth Prestige lo festeggia **solo sul tuo schermo**: gli altri giocatori vedono soltanto il tuo badge nuovo. La promozione è già salvata prima che la celebrazione cominci, quindi saltarla o perderla non toglie nulla.
+Quando raggiungi un nuovo rank, Azeroth Prestige lo festeggia **solo sul tuo schermo** (mostrare il tuo badge agli altri giocatori arriva in una versione successiva). La promozione è già salvata prima che la celebrazione cominci, quindi saltarla o perderla non toglie nulla.
 
 ## Quattro misure di celebrazione
 

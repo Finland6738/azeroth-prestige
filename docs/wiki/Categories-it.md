@@ -2,7 +2,7 @@
 
 *English: [[Categories|Categories]]*
 
-> **Stato: in sviluppo, non ancora pubblicate.** Delver, Pathfinder, Adventurer e Artisan sono attive nella versione di sviluppo attuale (`main`), insieme all'[[import del tuo passato|Getting-Started-it]]. La `v0.1.0` pubblicata non ne conta nessuna. Ciò che l'addon legge dal gioco è **ancora un'ipotesi**: non è stato provato nel gioco vero, e verrà verificato lì prima della prossima versione. Le altre quattro categorie non si contano ancora.
+> **Stato: nella `v0.3.0`.** Delver, Pathfinder, Adventurer e Artisan sono attive, insieme all'[[import del tuo passato|Getting-Started-it]]. Alcune regole non danno ancora punti, perché gli elenchi di dati di gioco inclusi nell'addon sono in gran parte vuoti (vedi *Non ancora possibile* sotto ogni categoria). Ciò che l'addon legge dal gioco è **ancora un'ipotesi**: non è stato verificato nel gioco vero. Le altre quattro categorie non si contano ancora.
 
 I punti sono i **Prestige Points** (PP). Ogni categoria ha il suo totale e il suo rank. Le frazioni di punto si scartano.
 
@@ -85,7 +85,7 @@ Un segreto conta quando sei a poche iarde da esso: a piedi, vivo e fuori da dung
 ### Non ancora possibile
 
 - L'elenco dei **segreti** incluso nell'addon è **vuoto** finché i luoghi non vengono scelti e misurati in gioco: nessun segreto dà ancora punti.
-- L'elenco delle **zone e delle loro aree** è **ancora vuoto**: sarà compilato a partire dal gioco stesso. Fino ad allora contano le singole aree, ma nessuna zona intera e nessun continente si possono riconoscere.
+- L'elenco delle **zone e delle loro aree** è **ancora vuoto**: sarà compilato a partire dal gioco stesso. Fino ad allora contano le singole aree, ma nessuna zona intera e nessun continente si possono riconoscere. Non si importano nemmeno le aree che avevi esplorato prima di installare l'addon.
 - Le ricompense **Legacy** non si contano: l'addon non sa ancora come leggerle dal gioco.
 
 ## Adventurer: quest e reputazione

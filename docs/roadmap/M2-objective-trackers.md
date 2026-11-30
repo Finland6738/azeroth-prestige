@@ -4,7 +4,7 @@
 
 **Exit criterion (in game):** a full dungeon clear in a group gives the Delver points of §7.2 to every member with the addon (A1, A12 without witnesses yet); a quest turn-in, a new flight path, a new sub-zone and a skill-up add their rules; a character already advanced gets its backfill with a single "Welcome" message; nothing is counted while BOOSTED.
 
-**Release:** `v0.2.0` after M2.14.
+**Release:** `v0.3.0`, together with M3, after step [M3.12](M3-ui-celebrations.md#m312--release-preparation-v030); there is no `v0.2.0` (the owner's decision of 2026-11-30, [D-52](../specs/SPEC-00-vision-scope.md)).
 
 | Step | Title | Kind | Model | Effort |
 |---|---|---|---|---|
@@ -254,6 +254,7 @@
 - Scope: as M1.12, for `0.2.0`.
 - Done when:
   - [ ] Dry run green, zip inspected, changelog section `0.2.0`.
+  - *Folded into M3.12 by the owner's decision of 2026-11-30 (D-52); there is no `v0.2.0`.* The box stays unticked: this step is not run.
 - Tests: the whole suite.
 - Docs: CHANGELOG, READMEs, wiki *Home*.
 - Real client: the zip loads.

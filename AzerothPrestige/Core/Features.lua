@@ -8,7 +8,7 @@ local Features = {
 	-- M2: category trackers and the import at first install
 	delver = true, adventurer = true, pathfinder = true, artisan = true, backfill = true,
 	-- M3: interface and celebrations
-	ui = false, celebrations = false,
+	ui = true, celebrations = true,
 	-- M4: network and badges
 	network = false, badges = false,
 	-- M5: social trackers and the Hardcore memorial

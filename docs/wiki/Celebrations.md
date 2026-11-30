@@ -8,9 +8,9 @@
 
 *Design preview drawn from the addon's texts and media, not a game screenshot; the data is invented.*
 
-> **Status: not released and switched off.** The celebrations are being built (milestone M3): you will not see them in `v0.1.0` or in the current development version. Nothing has been tried in the real game yet, not even the sounds, the keyboard or the full-screen scene.
+> **Status: new in `v0.3.0`.** Nothing has been checked in the real game yet, not even the keyboard or the full-screen scene, and no sound file ships, so the celebrations are silent. Apex ranks cannot be earned yet: their scenes, and the loss of one, show only in the preview.
 
-When you reach a new rank, Azeroth Prestige celebrates it **on your screen only**: other players see just your new badge. The promotion is already saved before the celebration starts, so skipping it or missing it loses nothing.
+When you reach a new rank, Azeroth Prestige celebrates it **on your screen only** (showing your badge to other players comes in a later version). The promotion is already saved before the celebration starts, so skipping it or missing it loses nothing.
 
 ## Four sizes of celebration
 

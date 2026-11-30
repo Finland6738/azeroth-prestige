@@ -15,7 +15,7 @@ local MILESTONES = {
 
 -- The milestones that are complete: the last step of a milestone adds it here when it turns its switches on
 -- (docs/RELEASING.md checks that every other switch is off).
-local COMPLETE = { M2 = true }
+local COMPLETE = { M2 = true, M3 = true }
 
 local function allSwitches()
 	local names = {}
@@ -120,7 +120,7 @@ describe("a test turns switches on", function()
 		eq(NS.Features.network, true)
 		falsy(NS.Features.On("delver"))
 		truthy(NS.Features.On("adventurer"))
-		falsy(NS.Features.On("ui"))
+		falsy(NS.Features.On("vanguard"))
 	end)
 
 	it("and they stay through a /reload", function()
@@ -133,9 +133,11 @@ end)
 
 describe("the switches are constants of the build", function()
 	it("a change in a running game is lost at the next /reload", function()
-		NS.Features.ui = true
+		NS.Features.ui = false
+		NS.Features.vanguard = true
 		Mock.Reload()
-		eq(NS.Features.ui, false)
+		eq(NS.Features.ui, true)
+		eq(NS.Features.vanguard, false)
 	end)
 
 	it("a misspelled switch in a test is an error, not a silent pass", function()
@@ -164,16 +166,10 @@ local function listened(name)
 end
 
 describe("the M2 switches as shipped", function()
-	it("are on, and the switches of M3 and later are off", function()
+	it("are on", function()
 		for _, name in ipairs(MILESTONES.M2) do
 			eq(NS.Features[name], true, name)
 			truthy(NS.Features.On(name), name)
-		end
-		for _, milestone in ipairs({ "M3", "M4", "M5", "M6", "M7" }) do
-			for _, name in ipairs(MILESTONES[milestone]) do
-				eq(NS.Features[name], false, name)
-				falsy(NS.Features.On(name), name)
-			end
 		end
 	end)
 
@@ -221,6 +217,74 @@ describe("with the M2 switches off nothing of the trackers runs", function()
 		deepEq(AzerothPrestigeCharDB.trackers, {})
 		deepEq(AzerothPrestigeCharDB.ledger, {})
 		falsy(output():find("Welcome", 1, true), "no welcome of the import")
+	end)
+end)
+
+-- M3.12: the window and the celebrations ship on; everything of M4 and later ships off.
+local function registeredCommand(name)
+	for _, command in ipairs(NS.addon.commands) do
+		if command.name == name then return command end
+	end
+end
+
+describe("the M3 switches as shipped", function()
+	it("are on, with those of M2, and every switch of M4 and later is off", function()
+		local on = {}
+		for _, name in ipairs(NS.Features.Names()) do
+			if NS.Features.On(name) then on[#on + 1] = name end
+		end
+		deepEq(on, { "adventurer", "artisan", "backfill", "celebrations", "delver", "pathfinder", "ui" })
+		for _, milestone in ipairs({ "M4", "M5", "M6", "M7" }) do
+			for _, name in ipairs(MILESTONES[milestone]) do
+				eq(NS.Features[name], false, name)
+				falsy(NS.Features.On(name), name)
+			end
+		end
+	end)
+
+	it("open the window with /prestige and make the minimap button", function()
+		notNil(NS.MinimapButton.Button())
+		eq(AzerothPrestigeFrame, nil, "the window is not made before it is asked for")
+		Mock.Slash("/prestige")
+		truthy(AzerothPrestigeFrame:IsShown())
+		eq(#Mock.errors, 0)
+	end)
+
+	it("start the celebration queue, with its preview command, which is not a development one", function()
+		eq(NS.Bus:ListenerCount("PROMOTION") > 0, true)
+		local command = registeredCommand("celebrate")
+		notNil(command)
+		eq(command.dev, false)
+		NS.Config.DEV = false
+		Mock.LoadingScreen(false)
+		Mock.Advance(2)
+		Mock.Slash("/azp celebrate test division")
+		notNil(NS.CelebrationPlayer.Current())
+		eq(#Mock.errors, 0)
+	end)
+
+	it("keep sim, export and where for development builds only", function()
+		NS.Config.DEV = false
+		for _, name in ipairs({ "sim", "export", "where" }) do
+			eq(registeredCommand(name).dev, true, name)
+			Mock.ClearOutput()
+			Mock.Slash("/azp " .. name)
+			deepEq(Mock.PlainOutput(),
+				{ "Azeroth Prestige: The command '" .. name .. "' exists only in development builds." }, name)
+		end
+	end)
+end)
+
+describe("with the M3 switches off nothing of the interface exists", function()
+	before_boot(function(M) M.features = { ui = false, celebrations = false } end)
+
+	it("has no window, no minimap button, no listener of promotions and no preview command", function()
+		eq(NS.MinimapButton.Button(), nil)
+		Mock.Slash("/prestige")
+		eq(AzerothPrestigeFrame, nil)
+		eq(NS.Bus:ListenerCount("PROMOTION"), 0)
+		eq(registeredCommand("celebrate"), nil)
+		eq(#Mock.errors, 0)
 	end)
 end)
 

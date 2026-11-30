@@ -6,7 +6,7 @@
 
 *Anteprima di design disegnata dai testi e dai media dell'addon, non uno screenshot del gioco; i dati sono inventati.*
 
-> **Stato: non pubblicata e spenta.** La scheda Cronologia fa parte della finestra in costruzione (traguardo M3): non la vedrai nella `v0.1.0` né nella versione di sviluppo attuale. Nulla è stato provato nel gioco vero.
+> **Stato: nuova nella `v0.3.0`.** La scheda Cronologia non è ancora stata verificata nel gioco vero.
 
 La scheda **Cronologia** della finestra (vedi [[Giro dell'interfaccia|Interface-Tour-it]]) elenca ciò che **il tuo personaggio** ha registrato, dal più recente.
 

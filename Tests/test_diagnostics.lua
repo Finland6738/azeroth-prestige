@@ -82,7 +82,8 @@ describe("the report", function()
 		local text = report()
 		for _, needle in ipairs({ "Azeroth Prestige diagnostics", "addon: dev (development build)",
 			"client: 1.60.1 (build 70170)", "interface: 16001 (WoW Forever)", "locale: enUS",
-			"realm type: unknown (not Hardcore)", "switches on: adventurer, artisan, backfill, delver, pathfinder" }) do
+			"realm type: unknown (not Hardcore)",
+			"switches on: adventurer, artisan, backfill, celebrations, delver, pathfinder, ui" }) do
 			contains(text, needle)
 		end
 	end)

@@ -65,6 +65,8 @@ local function cats(celebration)
 end
 
 describe("with the switch off", function()
+	before_boot(function(M) M.features = { celebrations = false } end)
+
 	it("listens to no promotion, saves nothing and registers no event", function()
 		eq(NS.Bus:ListenerCount("PROMOTION"), 0)
 		promote("DEL", 1, 2)

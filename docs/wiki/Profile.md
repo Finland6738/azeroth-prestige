@@ -6,7 +6,7 @@
 
 *Design preview drawn from the addon's texts and media, not a game screenshot; the data is invented.*
 
-> **Status: not released and switched off.** The Profile tab is part of the window being built (milestone M3): you will not see it in `v0.1.0` or in the current development version. Nothing has been tried in the real game.
+> **Status: new in `v0.3.0`.** The Profile tab has not been checked in the real game yet.
 
 The **Profile** tab of the window (see [[Interface Tour|Interface-Tour]]) shows **your own character**. Other players' profiles arrive later. It has three pages: **Overview**, **Titles** and **Statistics**.
 
