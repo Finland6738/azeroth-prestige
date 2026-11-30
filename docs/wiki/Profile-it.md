@@ -2,7 +2,9 @@
 
 *English: [[Profile|Profile]]*
 
-![Logo di Azeroth Prestige](../../assets/logo-source.png)
+![La finestra dell'addon sulla scheda Profilo: il badge Global a sinistra e una card per ognuna delle otto categorie](../specs/mockups/img/ap-window-it.webp)
+
+*Anteprima di design disegnata dai testi e dai media dell'addon, non uno screenshot del gioco; i dati sono inventati.*
 
 > **Stato: non pubblicato e spento.** La scheda Profilo fa parte della finestra in costruzione (traguardo M3): non la vedrai nella `v0.1.0` né nella versione di sviluppo attuale. Nulla è stato provato nel gioco vero.
 
@@ -19,6 +21,10 @@ A sinistra:
 A destra, una scheda per ognuna delle 8 [[categorie|Categories-it]]: il suo badge, il tuo rank e divisione con il pallino della famiglia del rank, i tuoi punti (**PP**), la barra e i punti che mancano alla divisione successiva. Passa il mouse su una scheda per leggere che cosa misura la categoria. Le categorie che non si contano ancora (Vanguard, Diplomat, Merchant e Steward) sono attenuate e non si aprono.
 
 ## I dettagli di una categoria
+
+![I dettagli di una categoria: rank, punti, la timeline delle divisioni e la card degli apex](../specs/mockups/img/ap-profile-it.webp)
+
+*Anteprima di design disegnata dai testi e dai media dell'addon, non uno screenshot del gioco; i dati sono inventati.*
 
 **Clicca una categoria** per aprirne i dettagli al posto della panoramica; **Panoramica**, in alto a sinistra, ti riporta indietro. Vedi:
 

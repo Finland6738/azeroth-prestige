@@ -1,6 +1,6 @@
 # Instructions for development sessions
 
-The owner speaks Italian: talk to them in Italian. Code, comments, commits, pull requests, issues, README and ADRs are in English; the wiki is bilingual (every `docs/wiki/<Page>.md` has an Italian twin `<Page>-it.md`, same images, and `tools/check_docs.py` checks it); the specification in `docs/specs/` is in Italian; the interface is multilingual, English by default with Italian, one locale file per language ([ADR 0010](docs/adr/0010-interface-and-documentation-languages.md)).
+The owner speaks Italian: talk to them in Italian. Code, comments, commits, pull requests, issues, README and ADRs are in English; the wiki is bilingual (every `docs/wiki/<Page>.md` has an Italian twin `<Page>-it.md`, same pictures (each in the page's language), and `tools/check_docs.py` checks it); the specification in `docs/specs/` is in Italian; the interface is multilingual, English by default with Italian, one locale file per language ([ADR 0010](docs/adr/0010-interface-and-documentation-languages.md)).
 
 ## Where things are
 

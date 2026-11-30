@@ -2,7 +2,9 @@
 
 *Italiano: [[Profilo|Profile-it]]*
 
-![Azeroth Prestige logo](../../assets/logo-source.png)
+![The window of the addon on the Profile tab: the Global badge on the left and a card for each of the eight categories](../specs/mockups/img/ap-window-en.webp)
+
+*Design preview drawn from the addon's texts and media, not a game screenshot; the data is invented.*
 
 > **Status: not released and switched off.** The Profile tab is part of the window being built (milestone M3): you will not see it in `v0.1.0` or in the current development version. Nothing has been tried in the real game.
 
@@ -19,6 +21,10 @@ On the left:
 On the right, a card for each of the 8 [[categories|Categories]]: its badge, your rank and division with the dot of the rank's family, your points (**PP**), the bar and the points still missing for the next division. Point at a card to read what the category measures. The categories that are not counted yet (Vanguard, Diplomat, Merchant and Steward) are dimmed and cannot be opened.
 
 ## The details of a category
+
+![The details of a category: rank, points, the timeline of the divisions and the apex card](../specs/mockups/img/ap-profile-en.webp)
+
+*Design preview drawn from the addon's texts and media, not a game screenshot; the data is invented.*
 
 **Click a category** to open its details in place of the overview; **Overview**, at the top left, takes you back. You see:
 

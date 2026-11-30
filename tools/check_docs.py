@@ -2,7 +2,8 @@
 
   1. Every relative link in a tracked Markdown file points to an existing file (anchors are not checked).
   2. Every page of docs/wiki/ is listed in docs/wiki/_Sidebar.md, and wiki links ([[Text|Page]] or (Page)) resolve.
-     Every wiki page also has an Italian twin <Page>-it.md (ADR 0010) that shows the same images and links only to
+     Every wiki page also has an Italian twin <Page>-it.md (ADR 0010) that shows the same pictures (a picture that
+     exists per language, <name>-en.webp and <name>-it.webp, is shown in the page's language) and links only to
      Italian pages (apart from its language link to the English page); _Sidebar and _Footer hold both languages.
   3. The ADR index (docs/adr/README.md) lists every ADR file, and every listed ADR exists.
   4. Privacy: no tracked text file contains an email address (except GitHub noreply addresses), a personal path
@@ -21,6 +22,8 @@
  10. The browser prototypes (docs/prototypes/*.html, from M3.1) are self-contained: they open offline with a double
      click, so they load nothing (no http(s) address, no src or href other than "#" or data:, no <link>, @import or
      url() to a file).
+ 11. The design previews (tools/make_mockups.py, from M3.10, ADR 0014): every one is there, up to date with the
+     addon's texts, colours, sizes and media, and shown by a wiki page of its language; no obsolete file.
 
 Usage: python -I -X utf8 tools/check_docs.py      (exit code 0 = all good, 1 = problems, listed one per line)
 """
@@ -103,10 +106,21 @@ IMAGE = re.compile(r"!\[[^\]]*\]\(([^)\s]+)\)")
 WIKI_REF = re.compile(r"\[\[(?:[^\]|]*\|)?([^\]]+)\]\]|\]\(([A-Za-z0-9-]+)(?:#[^)]*)?\)")
 
 
+LANGUAGE_PICTURE = re.compile(r"-(en|it)(\.webp)$")
+
+
+def pictures(text):
+    """(the pictures a page shows, whatever their language; the language suffixes it uses)."""
+    links = IMAGE.findall(text)
+    return ({LANGUAGE_PICTURE.sub(r"\2", link) for link in links},
+            {m.group(1) for m in map(LANGUAGE_PICTURE.search, links) if m})
+
+
 def twin_problems(texts):
     """texts: {page name: Markdown text} of the wiki. Returns the problems with the Italian twins: a page without its
-    -it twin (or a twin without its English page), a different set of images, or an Italian page that links to an
-    English one other than through its language line (the first line after the title that starts with 'English:')."""
+    -it twin (or a twin without its English page), a different set of pictures, a picture in the other language, or
+    an Italian page that links to an English one other than through its language line (the first line after the title
+    that starts with 'English:')."""
     problems = []
     for page in sorted(texts):
         if page in ("_Sidebar", "_Footer"):
@@ -126,8 +140,11 @@ def twin_problems(texts):
         if twin is None:
             problems.append(f"docs/wiki/{page}.md has no Italian twin {page}-it.md")
             continue
-        if set(IMAGE.findall(texts[page])) != set(IMAGE.findall(twin)):
+        (shown, languages), (twin_shown, twin_languages) = pictures(texts[page]), pictures(twin)
+        if shown != twin_shown:
             problems.append(f"docs/wiki/{page}.md and {page}-it.md do not show the same images")
+        if "it" in languages or "en" in twin_languages:
+            problems.append(f"docs/wiki/{page}.md and {page}-it.md: a picture is not in the page's language")
     for page in ("_Sidebar", "_Footer"):
         if page in texts and "-it" not in texts[page] and page == "_Sidebar":
             problems.append("docs/wiki/_Sidebar.md does not list the Italian pages")
@@ -150,6 +167,10 @@ def check_twins(problems):
         ({"Home": "", "Home-it": "[[Home|Home]]"}, 1),
         ({"Home": "", "Home-it": "*English: [[Home|Home]]*\n[[Altro|Other-it]]", "Other": "", "Other-it": ""}, 0),
         ({"Home-it": ""}, 1),
+        ({"Home": "![a](../a-en.webp)", "Home-it": "![a](../a-it.webp)"}, 0),
+        ({"Home": "![a](../a-en.webp)", "Home-it": "![a](../b-it.webp)"}, 1),
+        ({"Home": "![a](../a-en.webp)", "Home-it": "![a](../a-en.webp)"}, 1),
+        ({"Home": "![a](../a-it.webp)", "Home-it": "![a](../a-it.webp)"}, 1),
     ]
     for texts_, expected in cases:
         got = len([p for p in twin_problems(texts_) if "_Sidebar" not in p])

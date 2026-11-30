@@ -4,6 +4,10 @@
 
 ![Azeroth Prestige logo](../../assets/logo-source.png)
 
+![The window of the addon on the Profile tab: the Global badge on the left and a card for each of the eight categories](../specs/mockups/img/ap-window-en.webp)
+
+*Design preview drawn from the addon's texts and media, not a game screenshot; the data is invented.*
+
 **Prestige ranks, badges and leaderboards for World of Warcraft: Forever.** Azeroth Prestige rewards what you complete in the game with **Prestige Points** in eight categories, and shows your rank as a badge to the other players who run the addon.
 
 > **Status: `v0.1.0`, a first test version: commands only, no window yet.** The released version gives no points. The current development version (`main`, not released) counts four categories, Delver, Pathfinder, Adventurer and Artisan, and imports your past once; what it reads from the game is still an assumption, and nothing has been tried in the real game. This manual grows with every milestone: each page arrives with the feature it describes. The plan is in the [roadmap](https://github.com/Finland6738/azeroth-prestige/blob/main/ROADMAP.md).

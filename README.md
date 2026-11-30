@@ -8,6 +8,16 @@
 
 [Italiano](README.it.md) · [Roadmap](ROADMAP.md) · [Specification (Italian)](docs/specs/README.md) · [Decisions](docs/adr/README.md) · [User manual](docs/wiki/Home.md) ([Italiano](docs/wiki/Home-it.md))
 
+## A look at the interface
+
+The window and the celebrations are being built (milestone M3): they are **switched off and not released**. These are **design previews, not screenshots**, drawn by `tools/make_mockups.py` from the addon's own texts, colours and media, with invented data ([ADR 0014](docs/adr/0014-design-previews-original-art-invented-data.md)).
+
+|  |  |
+|---|---|
+| ![The window, Profile overview](docs/specs/mockups/img/ap-window-en.webp) | ![The details of a category](docs/specs/mockups/img/ap-profile-en.webp) |
+| ![The History tab](docs/specs/mockups/img/ap-history-en.webp) | ![The settings](docs/specs/mockups/img/ap-settings-en.webp) |
+| ![The panel of a new material](docs/specs/mockups/img/ap-celebration-panel-en.webp) | ![The apex cinematic](docs/specs/mockups/img/ap-celebration-cinematic-en.webp) |
+
 ## The eight categories
 
 | Category | What it rewards |

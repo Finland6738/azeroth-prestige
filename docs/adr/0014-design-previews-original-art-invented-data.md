@@ -11,6 +11,13 @@
 4. **Invented data**: characters, guilds, realms and points are made up; no real player appears.
 5. WebP, quality 80, under `docs/specs/mockups/`; `tools/check_docs.py` fails when a preview is missing or out of date.
 
+## Applied in M3.10
+
+- `tools/make_mockups.py` and `tools/mockup_lib.py`; the pictures are `docs/specs/mockups/img/ap-<scene>-<lang>.webp` (the wiki publishes every image in one flat folder, so the language is in the name). A wiki page shows the picture of its language; the twin check compares the pictures without that suffix.
+- "Out of date" is decided without a browser: `docs/specs/mockups/manifest.json` keeps, for each picture, a fingerprint of the page it was drawn from and of every media file the page uses, and the hash of the picture.
+- The tool reads from the addon the texts, the theme tokens, the fonts and icons, the ladder, the window size, the History column widths, the celebration forms and the tracker switches. The placement of the pieces is written again in the scenes: **a change of a view's layout needs its scene to follow**, which the check cannot see.
+- The previews show the interface as with the M3 switches on, in the Prestige theme.
+
 ## Consequences
 
 - Positive: a manual with pictures before the first run in the game; no licensing question about game art.

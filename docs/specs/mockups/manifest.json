@@ -1,0 +1,50 @@
+{
+  "ap-celebration-cinematic-en.webp": {
+    "source": "5c6d7b8f6e99a450f112b40ea6d2b845a299256c3cb1681b2f6670d650b68f73",
+    "image": "c736ed823f5905fc3ab46e81f13807ab69f03de34ad679ba52274522c4018267"
+  },
+  "ap-celebration-cinematic-it.webp": {
+    "source": "69a8629f1c507ea908572065f18584ab7425253c1601bc71691577e77b80273e",
+    "image": "b73666655856d1d503536bbed656f6f4ea4e30decb97a0430aab7bb44ebd403d"
+  },
+  "ap-celebration-panel-en.webp": {
+    "source": "c04c430a33ec31ea353188667f40fab067d59424491645cda4ca9b89e6df462a",
+    "image": "a71c4d77c907d9bf49bc637ece0555e60db9f72334ab0c3fc90d6b9538b301e1"
+  },
+  "ap-celebration-panel-it.webp": {
+    "source": "55a37a4f19e008d5d16d706f6de44de3184fd5d49a3b117bf47781a447177850",
+    "image": "2cafcdabf5ff38ff8f7966e49fca4f781c18871f5b1d1fa46eccbad20f190e6e"
+  },
+  "ap-history-en.webp": {
+    "source": "35efef92835ca27653610be14cdbf02fad0ddc2b95727c0bde7763a21b145ff0",
+    "image": "c93216b8f698f0761478f759a43015f8aee2bd666b06986bfb6703d2c225f95d"
+  },
+  "ap-history-it.webp": {
+    "source": "e4f5249b4c1bbd2375cfe03b06d2c37d0b62c42aadcec4a81ac560a91fde1317",
+    "image": "715b6927c2388f0605d7cae803cd0f5887f2777df5887b22260dbe90d3b8b4b0"
+  },
+  "ap-profile-en.webp": {
+    "source": "2cf42a122eae5b7c9823839dea31ffb37765174009fdee9267d1e2dc3559cca1",
+    "image": "9318bed7dbdd6a859adf0b2009a76863a2fa54271e6464f23a8a63ba81d99e46"
+  },
+  "ap-profile-it.webp": {
+    "source": "8f1fff2d851980ae50fd46bc9b73e73af692c47813f4e246b421f3f23f8073a9",
+    "image": "5f1cfd50f106c49c9eec1b0edb58b64d6cfe4a9ff606a9a9d8d76ecdf524b2cc"
+  },
+  "ap-settings-en.webp": {
+    "source": "47494ecd46ef825358645c329d1ab869123e4784a94cebdcbbe0bd0907f7ae1e",
+    "image": "07aabaeef61f86e10627def5ebddda606cee9229e28445dc0d4ff8ac0f30fa6a"
+  },
+  "ap-settings-it.webp": {
+    "source": "1d63cb8ce0f161ffc28e5622c6deb520583b960713522d1e1b581c18fb84341b",
+    "image": "1d3784de69335974d53d2c00f893bb73bcf818373d39f4d10239b7a5b72b4478"
+  },
+  "ap-window-en.webp": {
+    "source": "486b8afc4e5f1ad3966b98a1485adfb503844a4ae4841107e3506aebb2a6fe01",
+    "image": "32b7a790cc3f443f200d2829add78c31f7aeb0f6beec78f5dc62ddf0330e1b14"
+  },
+  "ap-window-it.webp": {
+    "source": "d2116e84514ea75e46ca6ca47a71175845309387d60827eaa650e6dde65a1c2e",
+    "image": "07c9fa82a8e22b1622aae0f1a7159bee53f6ab20beb83789f88df5412dc8f507"
+  }
+}

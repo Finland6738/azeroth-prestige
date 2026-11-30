@@ -2,7 +2,9 @@
 
 *English: [[Interface Tour|Interface-Tour]]*
 
-![Logo di Azeroth Prestige](../../assets/logo-source.png)
+![La finestra dell'addon sulla scheda Profilo: il badge Global a sinistra e una card per ognuna delle otto categorie](../specs/mockups/img/ap-window-it.webp)
+
+*Anteprima di design disegnata dai testi e dai media dell'addon, non uno screenshot del gioco; i dati sono inventati.*
 
 > **Stato: non pubblicata e spenta.** La finestra è in costruzione (traguardo M3) e il suo interruttore resta spento finché il traguardo non è completo: nella `v0.1.0` e nella versione di sviluppo attuale non vedrai niente di tutto questo. Nulla è stato provato nel gioco vero.
 

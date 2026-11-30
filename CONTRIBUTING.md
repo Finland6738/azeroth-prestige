@@ -67,7 +67,7 @@ python -m pip install lupa==2.8            # once
 python -X utf8 Tests/run_tests.py          # all offline tests
 ```
 
-`check_docs.py` checks relative links, the wiki sidebar, links and Italian twins, the ADR index, personal data (emails, personal paths, and the names listed in your git-ignored `tools/local.ini`, see `tools/local.example.ini`), your git identity, LF line endings and the changelog; the addon (`tools/check_addon.py`: TOC fields, listed files, the same locale keys in every language) and what the release package would contain (`tools/check_package.py`). CI runs both commands on every pull request. **No change without a test.**
+`check_docs.py` checks relative links, the wiki sidebar, links and Italian twins, the design previews (after changing a text, a colour or a view that a preview shows, run `python -X utf8 tools/make_mockups.py`: it needs Chrome or Edge and Pillow), the ADR index, personal data (emails, personal paths, and the names listed in your git-ignored `tools/local.ini`, see `tools/local.example.ini`), your git identity, LF line endings and the changelog; the addon (`tools/check_addon.py`: TOC fields, listed files, the same locale keys in every language) and what the release package would contain (`tools/check_package.py`). CI runs both commands on every pull request. **No change without a test.**
 
 ### The offline tests
 

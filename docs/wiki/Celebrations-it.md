@@ -2,7 +2,11 @@
 
 *English: [[Celebrations|Celebrations]]*
 
-![Azeroth Prestige logo](../../assets/logo-source.png)
+![Il pannello di un nuovo materiale: il nuovo emblema, il nastro Gold IV e i punti](../specs/mockups/img/ap-celebration-panel-it.webp)
+
+![La cinematica apex: raggi, ali e corona intorno all'emblema, il nastro Challenger e la Hall of Prestige](../specs/mockups/img/ap-celebration-cinematic-it.webp)
+
+*Anteprima di design disegnata dai testi e dai media dell'addon, non uno screenshot del gioco; i dati sono inventati.*
 
 > **Stato: non pubblicate e spente.** Le celebrazioni sono in costruzione (traguardo M3): non le vedrai nella `v0.1.0` né nella versione di sviluppo attuale. Nulla è stato ancora provato nel gioco vero, nemmeno i suoni, la tastiera o la scena a tutto schermo.
 

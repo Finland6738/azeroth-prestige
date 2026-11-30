@@ -538,6 +538,13 @@ predefinite. Entrambi si accendono in M3.12.
 | **M3.9** riproduzione, skip, suoni, texture degli effetti | §7, §8, §12 e [SPEC-09 §15.4](SPEC-09-celebrations.md) | §2 (`Motion`) |
 | **M3.10** anteprime | tutto | §8 |
 
+**Fatto in M3.10.** Le anteprime di design (§5, §7; [ADR 0014](../adr/0014-design-previews-original-art-invented-data.md))
+sono `docs/specs/mockups/img/ap-<scena>-<lingua>.webp`: `window`, `profile`, `history`, `settings`, `celebration-panel` e
+`celebration-cinematic`, in inglese e italiano, tema Prestige, dati inventati. Le disegna `tools/make_mockups.py` con
+Chrome o Edge senza finestra; `tools/check_docs.py` ne controlla l'aggiornamento senza browser. Sono disegni, non il
+client: la posizione dei pezzi è riscritta nelle scene, quindi chi cambia il layout di una vista aggiorna anche la sua
+scena. Nelle celebrazioni mostrano un fotogramma della scena.
+
 **Fatto in M3.9** (switch ancora spenti). Le texture degli effetti (`tools/make_effects.py`, 18 file in `Media/Effects/`,
 126 KB), i token dei riti (§3.3) e due misure del font `Display` per i nastri (18 e 28 punti); `Celebrations/Timeline.lua`
 con le fasi del prototipo approvato, `Fx.lua`, `Rites.lua`, `Stage.lua`, le viste `ToastView`, `PanelView`, `SceneView`,

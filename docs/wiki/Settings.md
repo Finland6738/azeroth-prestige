@@ -2,7 +2,9 @@
 
 *Italiano: [[Impostazioni|Settings-it]]*
 
-![Azeroth Prestige logo](../../assets/logo-source.png)
+![Settings, page General: the Appearance card and the start of the Celebrations card](../specs/mockups/img/ap-settings-en.webp)
+
+*Design preview drawn from the addon's texts and media, not a game screenshot; the data is invented.*
 
 > **Status: not released and switched off.** The settings are part of the window being built (milestone M3): you will not see them in `v0.1.0` or in the current development version. Nothing has been tried in the real game.
 

@@ -8,6 +8,16 @@
 
 [English](README.md) · [Roadmap](ROADMAP.md) · [Specifica](docs/specs/README.md) · [Decisioni](docs/adr/README.md) · [Manuale](docs/wiki/Home-it.md) ([English](docs/wiki/Home.md))
 
+## Uno sguardo all'interfaccia
+
+La finestra e le celebrazioni sono in costruzione (traguardo M3): sono **spente e non pubblicate**. Queste sono **anteprime di design, non screenshot**, disegnate da `tools/make_mockups.py` dai testi, dai colori e dai media dell'addon, con dati inventati ([ADR 0014](docs/adr/0014-design-previews-original-art-invented-data.md)).
+
+|  |  |
+|---|---|
+| ![La finestra, panoramica del Profilo](docs/specs/mockups/img/ap-window-it.webp) | ![I dettagli di una categoria](docs/specs/mockups/img/ap-profile-it.webp) |
+| ![La scheda Cronologia](docs/specs/mockups/img/ap-history-it.webp) | ![Le impostazioni](docs/specs/mockups/img/ap-settings-it.webp) |
+| ![Il pannello di un nuovo materiale](docs/specs/mockups/img/ap-celebration-panel-it.webp) | ![La cinematica apex](docs/specs/mockups/img/ap-celebration-cinematic-it.webp) |
+
 ## Le otto categorie
 
 | Categoria | Cosa premia |

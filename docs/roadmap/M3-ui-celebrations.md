@@ -150,7 +150,8 @@
 - Spec: ADR 0014
 - Scope: `tools/mockup_lib.py`, `tools/make_mockups.py` adapted from Accord and Unspoken: previews of the window, profile, history, settings, a panel and a cinematic celebration, in English and Italian, invented data; `check_docs.py` runs its check; README and wiki show them.
 - Done when:
-  - [ ] Every preview is up to date (`check_docs.py`) and every wiki page with a picture has its Italian twin with the same picture name.
+  - [x] Every preview is up to date (`check_docs.py`) and every wiki page with a picture has its Italian twin with the same picture name.
+  - *Done:* `tools/make_mockups.py` and `tools/mockup_lib.py` draw six scenes (window, profile, history, settings, panel and cinematic celebration) in English and Italian with invented data into `docs/specs/mockups/img/` (12 WebP, about 0.4 MB), with a manifest that `check_docs.py` compares without a browser; both READMEs and the wiki pages Home, Interface Tour, Profile, History, Settings and Celebrations show them. The picture of a language is `<name>-en` / `<name>-it`, and the twin check compares the name. The History preview shows that the *When* column (128 points) cuts a date with its time in the addon's mono font: to check in the client and fix apart.
 - Tests: `check_docs.py`.
 - Docs: READMEs, wiki, CHANGELOG.
 - Real client: nothing.
