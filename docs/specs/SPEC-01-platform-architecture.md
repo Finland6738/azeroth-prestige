@@ -117,10 +117,11 @@ azeroth-prestige/
 │  ├─ Trackers/ Base.lua Vanguard.lua Delver.lua Pathfinder.lua Adventurer.lua
 │  │            Diplomat.lua Artisan.lua Merchant.lua Steward.lua Backfill.lua
 │  ├─ Network/  Codec.lua Comm.lua Router.lua Discovery.lua Sync.lua
-│  ├─ Celebrations/ Queue.lua Conditions.lua PanelView.lua CinematicView.lua Sounds.lua
+│  ├─ Celebrations/ Queue.lua Conditions.lua Timeline.lua ToastView.lua PanelView.lua SceneView.lua
+│  │            CinematicView.lua Sounds.lua                       # ui-style.md §7
 │  ├─ Badges/   Provider.lua Nameplates.lua Tooltip.lua Chat.lua UnitMenu.lua GroupFrames.lua
-│  ├─ UI/       MainFrame.lua ProfileView.lua LeaderboardView.lua HallOfPrestige.lua
-│  │            HistoryView.lua Settings.lua Minimap.lua
+│  ├─ UI/       Theme.lua Assets.lua Motion.lua Widgets/ MainFrame.lua ProfileView.lua HistoryView.lua
+│  │            Settings.lua About.lua Minimap.lua LeaderboardView.lua HallOfPrestige.lua  # ui-style.md
 │  ├─ API/      Public.lua
 │  └─ Media/    Badges/*.tga  Categories/*.tga  Frames/*.tga  Sounds/*.ogg  Fonts/
 ├─ Tests/                            # lupa + client finto (ADR 0011)

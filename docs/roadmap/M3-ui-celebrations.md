@@ -28,7 +28,8 @@
 - Spec: SPEC-08 §14, SPEC-09 §15, ADR 0014, 0016; Accord's `docs/specs/ui-style.md` (read only)
 - Scope: `docs/specs/ui-style.md` (Italian): only the differences from Accord's: names and prefixes, the Prestige theme's colour tokens from the logo, the window layout (~820×560) and its tabs, badge sizes, the celebration panel and cinematic layers, accessibility (high contrast, reduce effects); views and switches of M3 (`ui`, `celebrations`); Q3-Q7 and Q14 applied as proposed. Also the **celebration prototype in the browser** (D-49, SPEC-09 §15.4): one scene for each of the four intensity levels, one for each family rite and the apex demotion, with timings, lights and particles, as a page the owner can open (placeholder vector shapes, no final art). The owner approves it before M3.9.
 - Done when:
-  - [ ] Every view of M3 is laid out; the theme tokens are listed; every setting of §14.6 that M3 delivers is named.
+  - [x] Every view of M3 is laid out; the theme tokens are listed; every setting of §14.6 that M3 delivers is named.
+  - *Done:* [`ui-style.md`](../specs/ui-style.md) (differences from Accord's: names, the Prestige theme from the logo with its contrast table, family and celebration tokens, the 820 × 560 window with tabs on top, every M3 view, badge geometry, the celebration layers, high contrast and reduce effects, the switches `ui` and `celebrations`, Q3-Q7 and Q14 applied), [SPEC-09 §15.4.1](../specs/SPEC-09-celebrations.md) (the timeline) and the prototype [`docs/prototypes/celebrations.html`](../prototypes/celebrations.html), checked offline by `check_docs.py`. New question Q35 (the duration setting with four levels). Run before M2 was complete, at the owner's request: M2.14 waits for the in-game content export.
   - [ ] The celebration prototype shows the four levels, the five family rites and the demotion, and the owner has approved it.
 - Tests: `check_docs.py`.
 - Docs: `ui-style.md`, SPEC-08, SPEC-09, specs index, CHANGELOG.

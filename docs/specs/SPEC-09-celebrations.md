@@ -85,8 +85,35 @@
 
 **Tecnica.** Gli addon non possono riprodurre video: ogni scena è fatta di **strati** (cornice, materiale, simbolo di categoria, anello della famiglia, numero, bagliori, particelle) animati con `AnimationGroup` (alpha, scale, rotazione, traslazione, flipbook leggeri) e blend additivo per le luci. Un'animazione disegnata fotogramma per fotogramma non è ammessa: per 35 rank peserebbe centinaia di MB. "Riduci effetti" (§18) toglie particelle, lampi e scuotimenti.
 
-**Prototipo prima del Lua.** Lo step M3.1 consegna un prototipo nel browser con una scena per livello e una discesa; il proprietario lo approva prima di M3.9.
+**Prototipo prima del Lua.** Lo step M3.1 ha consegnato il prototipo nel browser, [`docs/prototypes/celebrations.html`](../prototypes/celebrations.html): una pagina sola senza indirizzi esterni (si apre con un doppio clic), con i quattro livelli, i cinque riti, Legend e la discesa, forme segnaposto nei colori delle famiglie, "Riduci effetti", "Alto contrasto", la Durata e la linea del tempo di §15.4.1 ([ui-style.md §12](ui-style.md)). 🟡 **In attesa dell'approvazione del proprietario**, che serve prima di M3.9; le modifiche che chiede tornano qui e nella pagina.
 
+#### 15.4.1 Linea del tempo (M3.1)
+
+Secondi dall'inizio della scena con la Durata predefinita (7,5 s). Le fasi si sovrappongono dove indicato: il lampo copre l'inizio della rivelazione, il nastro la fine. Il prototipo usa questa tabella (costante `TL`); M3.9 la porta in `Celebrations/Timeline.lua`. Strati, misure e colori sono in [ui-style.md §7](ui-style.md).
+
+| Fase | L1 · Divisione (2 s) | L2 · Materiale (4,5 s) | L3 · Famiglia (7,5 s) | L4 · Apex (12 s) | Legend (15 s) | Cosa succede |
+| --- | --- | --- | --- | --- | --- | --- |
+| Entrata | 0–0,25 | 0–0,3 | 0–0,6 | 0–1,0 | 0–1,0 | dissolvenza; L1 scende di 24 punti; L3 e L4 oscurano lo schermo (0,6 e 0,75) |
+| Pip nuovo | 0,25–0,55 | — | — | — | — | il pip della divisione nuova compare (scale 0 → 1,3 → 1) |
+| Riflesso | 0,4–0,9 | dopo la rivelazione | dopo la rivelazione | dopo la rivelazione | dopo la rivelazione | banda di luce che attraversa il badge o l'emblema |
+| Carica | — | 0,3–1,0 | 0,6–1,6 | 1,0–2,5 | 1,0–2,5 | l'emblema vecchio pulsa due volte e si illumina; L4 sale di 18 punti e i raggi si accendono |
+| Rito | — | 1,0–2,4 (un battito) | 1,6–4,4 | 2,5–6,5 | 2,5–9,5 | il rito della famiglia nuova (tabella sopra); L2 ne mostra un battito (un colpo di martello, una colata breve…) |
+| Lampo | — | 2,4–2,65 | 4,4–4,7 | 6,5–6,9 | 9,5–9,9 | lampo bianco `ADD`; da L3 anche l'onda d'urto e la raffica di particelle |
+| Rivelazione | — | 2,5–3,0 | 4,6–5,3 | 6,9–8,0 | 9,9–11,0 | l'emblema nuovo: scale 0,6 → 1,06 → 1,0; L3 l'anello della famiglia si stringe; L4 ali e corona si aprono; Legend l'aura iridescente |
+| Nastro | — | 2,9–3,3 | 5,2–5,8 | 8,0–8,8 | 11,0–11,8 | il nastro si apre e mostra il rank e la divisione |
+| Testo / frase | — | 3,3–3,6 | 5,6–6,2 | 8,8–9,6 | 11,8–12,6 | categoria e PP; L3 il sopratitolo "Nuova famiglia"; L4 la frase dell'apex |
+| Hall of Prestige | — | — | — | 9,6–10,4 | 12,6–13,4 | "Il tuo nome entra nella Hall of Prestige" e la posizione nella fascia |
+| Fermo | 0,9–1,6 | 3,6–4,0 | 6,2–6,9 | 10,4–11,2 | 13,4–14,2 | — |
+| Uscita | 1,6–2,0 | 4,0–4,5 | 6,9–7,5 | 11,2–12,0 | 14,2–15,0 | dissolvenza |
+
+**Discesa di un apex (6 s, forma del livello 3):** entrata 0–0,5 (schermo a 0,6) · si spegne 0,5–2,0 (il bagliore cala, i colori si spengono, le ali si chiudono) · si incrina 2,0–3,2 (la corona si crepa e cade in frammenti lenti) · si riforma 3,2–4,2 (l'emblema del rank inferiore, scale 1 → 0,94 → 1 senza rimbalzo) · testo 4,2–5,4 (nastro "<apex> perso · ora <rank>" e i PP per riprenderlo) · uscita 5,4–6,0.
+
+**Skip** a 2 s reali dall'inizio, per L2, L3, L4 e la discesa; ESC chiude con una dissolvenza di 0,3 s. **Durata** (🟡 [Q35](SPEC-11-risks-open-questions.md)): l'impostazione di §14.6 (3–15 s, predefinita 7,5) moltiplica tutti questi tempi per `durata / 7,5`, tranne L1 (2 s fissi) e lo skip (2 s). **Riduci effetti** non cambia i tempi: toglie particelle, lampi (al loro posto una dissolvenza incrociata di 0,2 s), scosse, onde, la rotazione dei raggi, i riflessi e il rimbalzo ([ui-style.md §8.2](ui-style.md)).
+
+**Particelle al massimo:** L2 24, L3 48, L4 e Legend 96, la discesa 30; nessuna con "Riduci effetti". **Combinata** (Q4): il livello più alto tra le promozioni, con le altre come badge sotto il nastro ([ui-style.md §7.4](ui-style.md)).
+
+
+Le note seguenti vengono dal documento v0.4, prima di D-49; dove dicono altro valgono §15.4.1 e [ui-style.md §7](ui-style.md) (misure, strati, tempi).
 
 **Pannello (rank ordinari):** frame centrale ~420×260, fuori dalla zona dei frame di combattimento.
 

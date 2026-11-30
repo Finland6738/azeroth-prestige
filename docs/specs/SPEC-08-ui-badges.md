@@ -17,6 +17,8 @@ Finestra trascinabile (~820×560), stile coerente con la UI Midnight/Forever. Ta
 
 Accesso anche da pulsante minimappa (LibDBIcon), broker LDB e menu contestuale del giocatore.
 
+**Aspetto e layout (M3.1).** Lo stile, i temi (Prestige predefinito, Nebula, Aurora), la finestra con le schede in alto, le viste di M3 (Profilo, Cronologia, Impostazioni con Info), le misure dei badge e gli strati delle celebrazioni sono in [`ui-style.md`](ui-style.md), che scrive solo le differenze dallo stile di Azeroth Accord. In M3 compaiono le schede Profilo, Cronologia e Impostazioni; Classifiche e Hall of Prestige arrivano con i loro switch in M6, Eventi con il suo.
+
 ### 14.2 Profilo a 3 livelli (🟡, proposto in 5.10)
 
 1. **Overview**: nome, livello, classe, razza, gilda; badge Global grande con rank e PP; griglia 8 categorie (badge, rank, PP, barra verso la divisione successiva); `vr`; apex attuali e sigilli storici.
@@ -149,6 +151,8 @@ Ogni asset generato va controllato prima dell'uso: originalità (nessuna somigli
 | Privacy | Condividi il profilo dettagliato (livello 3) on/off, accetta Commendations on/off, accetta inviti a eventi, **mostra pubblicamente i miei alt** (opt-in per personaggio, default off) |
 | Debug | Log level, `/azp stats`, export diagnostico |
 
+M3 consegna Celebrazioni, Suoni, Debug e in più le sezioni **Aspetto** (tema, font, animazioni, effetti, pulsante della minimappa) e **Accessibilità** (alto contrasto, riduci effetti); chiavi, predefiniti e controlli sono in [ui-style.md §2 e §5.6](ui-style.md). Le condizioni di rinvio del combattimento e della schermata di caricamento restano sempre accese (il frame dello skip non può lavorare in combattimento). Badge, Rete e Privacy arrivano con M4. La Durata, con i quattro livelli di D-49, diventa un fattore sui tempi di [§15.4.1](SPEC-09-celebrations.md) (🟡 Q35).
+
 ## 16. Ricompense
 
 Sono solo cosmetiche e solo all'interno dell'addon. L'addon non può assegnare nulla nel gioco, e la wiki lo esclude comunque.
@@ -171,6 +175,6 @@ Sono solo cosmetiche e solo all'interno dell'addon. L'addon non può assegnare n
 - Nomi di rank e categorie restano in inglese in tutte le lingue (sono nomi propri), con descrizione localizzata.
 - Accessibilità:
   - le divisioni sono comunicate da pip **e** numeri romani, non solo dal colore;
-  - modalità "alto contrasto" per i badge;
-  - opzione "riduci effetti" per disattivare particelle e flash nelle cinematiche.
+  - modalità "alto contrasto" per i badge (e per i testi della finestra e delle celebrazioni, [ui-style.md §8.1](ui-style.md));
+  - opzione "riduci effetti" per disattivare particelle e flash nelle cinematiche ([ui-style.md §8.2](ui-style.md)).
 - Il tooltip del badge spiega sempre cosa misura (principio della wiki).

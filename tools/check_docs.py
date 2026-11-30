@@ -18,6 +18,9 @@
   8. The throwaway probe addon (tools/check_probe.py, from M0.2): its TOC and check registry.
   9. The content generator (tools/gen_content.py, from M2.10): its self-test on made-up exports, and the content blocks
      of the shipped Data files.
+ 10. The browser prototypes (docs/prototypes/*.html, from M3.1) are self-contained: they open offline with a double
+     click, so they load nothing (no http(s) address, no src or href other than "#" or data:, no <link>, @import or
+     url() to a file).
 
 Usage: python -I -X utf8 tools/check_docs.py      (exit code 0 = all good, 1 = problems, listed one per line)
 """
@@ -219,6 +222,38 @@ def check_text_files(files, problems):
             problems.append(f"{path}: a real name listed in tools/local.ini [privacy]")   # the name is not printed
 
 
+PROTOTYPES = "docs/prototypes/"
+LOADS = (
+    (re.compile(r"https?://", re.I), "an http(s) address"),
+    (re.compile(r"\b(?:src|href)\s*=\s*[\"']?(?!#|data:)[^\s\"'>]", re.I), "a src or href to a file"),
+    (re.compile(r"<link\b", re.I), "a <link> element"),
+    (re.compile(r"@import\b", re.I), "an @import"),
+    (re.compile(r"url\(\s*[\"']?(?!data:|#)[^)\s\"']", re.I), "a url() to a file"),
+)
+
+
+def external_loads(text):
+    """What a prototype page would load from outside itself: short descriptions, empty when self-contained."""
+    return [what for pattern, what in LOADS if pattern.search(text)]
+
+
+def check_prototypes(files, problems):
+    for path in files:
+        if path.startswith(PROTOTYPES) and path.endswith(".html"):
+            for what in external_loads(read(path).decode("utf-8", errors="replace")):
+                problems.append(f"{path}: loads {what}; a prototype must open offline (ui-style.md §12)")
+    # the check's own cases
+    cases = [
+        ('<canvas id="stage"></canvas><a href="#top">top</a><img src="data:image/png;base64,AA">', []),
+        ('<script src="https://cdn.example.com/x.js"></script>', ["an http(s) address", "a src or href to a file"]),
+        ("<link rel=stylesheet href=style.css>", ["a src or href to a file", "a <link> element"]),
+        ("<style>@import 'a.css'; body{background:url(bg.png)}</style>", ["an @import", "a url() to a file"]),
+    ]
+    for text, expected in cases:
+        if external_loads(text) != expected:
+            problems.append(f"tools/check_docs.py: the prototype check gave {external_loads(text)} for {text!r}")
+
+
 def check_rules(problems):
     sys.path.insert(0, os.path.join(ROOT, "tools"))
     import check_pr_docs as rule
@@ -252,6 +287,7 @@ def main():
     check_adr_index(problems)
     check_text_files(files, problems)
     check_identity(files, problems)
+    check_prototypes(files, problems)
     check_rules(problems)
     check_optional("check_addon", problems)
     check_optional("check_package", problems)

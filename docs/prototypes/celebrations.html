@@ -1,0 +1,768 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prestige: prototipo delle celebrazioni</title>
+<!--
+  Azeroth Prestige: browser prototype of the celebrations (step M3.1, D-49; docs/specs/SPEC-09-celebrations.md §15.4,
+  docs/specs/ui-style.md §7 and §12). One self-contained page: inline CSS and JavaScript, drawing on <canvas>, no
+  external URL, no font or image from outside, so it opens offline with a double click.
+  Placeholder vector shapes in the family colours only: no final art, nothing taken from another game.
+  The timings below (TL) are the table of SPEC-09 §15.4.1: change both together.
+  Part of the documentation: CC BY 4.0 (ADR 0012).
+-->
+<style>
+:root{
+  --bg:#081619;--s1:#0F2226;--s2:#152D31;--s3:#1C383B;--raised:#244446;
+  --b-sub:rgba(239,233,218,.08);--b:rgba(239,233,218,.14);--b-strong:rgba(239,233,218,.26);
+  --t1:#EFE9DA;--t2:#CFC6AE;--t3:#A39A82;--accent:#D4A94F;--accent-text:#DDB461;--on-accent:#241900;
+  --sec:#46371F;--on-sec:#F4E6C4;--neon:#7FE3B4;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--t1);font:14px/1.45 "Segoe UI",system-ui,-apple-system,sans-serif}
+header{padding:14px 20px;border-bottom:1px solid var(--b);background:var(--s1)}
+header h1{margin:0;font-size:18px;letter-spacing:.06em;text-transform:uppercase}
+header h1 span{color:var(--accent-text)}
+header p{margin:4px 0 0;color:var(--t2);font-size:12.5px}
+main{display:grid;grid-template-columns:280px 1fr;gap:16px;padding:16px 20px;align-items:start}
+@media (max-width:900px){main{grid-template-columns:1fr}}
+aside,.card{background:var(--s1);border:1px solid var(--b-sub);border-radius:12px;padding:14px}
+aside h2,.card h2{margin:0 0 8px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--t3);font-weight:600}
+aside section+section{margin-top:16px}
+.btns{display:flex;flex-direction:column;gap:6px}
+button{font:inherit;color:var(--t2);background:transparent;border:1px solid var(--b);border-radius:999px;padding:6px 14px;cursor:pointer;text-align:left}
+button:hover{background:rgba(239,233,218,.08)}
+button.on{background:var(--sec);color:var(--on-sec);border-color:transparent}
+button.primary{background:var(--accent);color:var(--on-accent);border-color:transparent;font-weight:600;text-align:center}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.fam{display:inline-block;width:10px;height:10px;border-radius:50%;border:2px solid #101418;margin-right:6px;vertical-align:-1px}
+label{color:var(--t2);display:flex;gap:6px;align-items:center;cursor:pointer}
+.stagewrap{display:flex;flex-direction:column;gap:12px;min-width:0}
+canvas#stage{width:100%;aspect-ratio:1365/768;display:block;border-radius:12px;border:1px solid var(--b);background:#000}
+canvas#tl{width:100%;height:120px;display:block;cursor:pointer}
+.ctrl{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+.ctrl .time{font-family:Consolas,"Courier New",monospace;color:var(--accent-text);min-width:140px}
+input[type=range]{accent-color:var(--accent)}
+table{border-collapse:collapse;width:100%;font-size:12.5px}
+th,td{text-align:left;padding:4px 8px;border-bottom:1px solid var(--b-sub)}
+th{color:var(--t3);font-weight:600;font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+td.num{font-family:Consolas,"Courier New",monospace;color:var(--accent-text)}
+#info{color:var(--t2)}
+#info b{color:var(--t1)}
+.note{color:var(--t3);font-size:12px}
+kbd{border:1px solid var(--b-strong);border-radius:4px;padding:0 4px;font-size:11px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Azeroth Prestige · <span id="h-title">prototipo delle celebrazioni</span></h1>
+  <p id="h-sub">Step M3.1 (D-49). Forme segnaposto nei colori delle famiglie: nessuna arte definitiva, nulla preso da altri giochi. Tempi da SPEC-09 §15.4.1.</p>
+</header>
+<main>
+  <aside>
+    <section>
+      <h2 id="h-levels">Livelli</h2>
+      <div class="btns" id="levels"></div>
+    </section>
+    <section>
+      <h2 id="h-family">Famiglia (livelli 1–3)</h2>
+      <div class="btns" id="families"></div>
+    </section>
+    <section>
+      <h2 id="h-rites">I cinque riti</h2>
+      <div class="btns" id="rites"></div>
+    </section>
+    <section>
+      <h2 id="h-lang">Lingua</h2>
+      <div class="row" id="langs"></div>
+    </section>
+  </aside>
+  <div class="stagewrap">
+    <canvas id="stage" width="1365" height="768" aria-label="scene"></canvas>
+    <div class="card">
+      <div class="ctrl">
+        <button class="primary" id="play">▶ Riproduci</button>
+        <button id="pause">❚❚ Pausa</button>
+        <span class="time" id="time">0.00 / 0.00 s</span>
+        <label><input type="checkbox" id="loop"> <span id="l-loop">Ripeti</span></label>
+        <label><input type="checkbox" id="reduce"> <span id="l-reduce">Riduci effetti</span></label>
+        <label><input type="checkbox" id="hc"> <span id="l-hc">Alto contrasto</span></label>
+        <label><input type="checkbox" id="sound"> <span id="l-sound">Suoni segnaposto</span></label>
+        <label><span id="l-dur">Durata</span> <input type="range" id="dur" min="3" max="15" step="0.5" value="7.5"> <span class="time" id="durv" style="min-width:0">7.5 s</span></label>
+      </div>
+      <canvas id="tl" aria-label="timeline"></canvas>
+      <p class="note" id="tl-note">Clic sulla linea del tempo per saltare a un punto. <kbd>Esc</kbd> dopo 2 s salta la scena, come in gioco.</p>
+    </div>
+    <div class="card"><h2 id="h-scene">Scena</h2><div id="info"></div></div>
+    <div class="card"><h2 id="h-phases">Fasi (secondi reali, con la durata scelta)</h2><table id="phases"></table></div>
+  </div>
+</main>
+<script>
+"use strict";
+// ---------------------------------------------------------------------------------------------------- data
+const W = 1365, H = 768;                       // the game's UI space at scale 1 (768 high), points of ui-style.md
+const FAM = {
+  forge:     { c:"#F4F4F4", en:"Forge Origins",           it:"Le Origini della Forgia", shape:"hex"    },
+  noble:     { c:"#3DBE4E", en:"Noble and Arcane Metals", it:"Metalli Nobili e Arcani", shape:"shield" },
+  crystal:   { c:"#2F7BE0", en:"Crystal Hearts",          it:"Cuori Cristallini",       shape:"gem"    },
+  myth:      { c:"#9B4FE0", en:"Mythic Alloys",           it:"Leghe del Mito",          shape:"star"   },
+  ascension: { c:"#F58A1F", en:"Eternal Ascension",       it:"Ascensione Eterna",       shape:"sun"    },
+};
+const MAT = { Copper:"#B87333", Tin:"#A9ACB6", Bronze:"#CD7F32", Steel:"#7B8FA1", Silver:"#C0C0C0", Gold:"#D4AF37",
+  Thorium:"#7A3FB0", Topaz:"#FFC87C", Amethyst:"#9966CC", Obsidian:"#2A1E3A", Arcanite:"#E0457B",
+  Orichalcum:"#D4823A", Dragonite:"#1FA37A" };
+const APEX_ORDER = ["Challenger","Master","Grandmaster","Ascendant","Aspect","Keeper","Titan","Celestial","Legend"];
+const C = { scrim:"rgb(2,6,10)", surface:"#0B1518", text:"#F6F1E4", text2:"#CFC6AE", gold:"#E8C46A", flash:"#FFFFFF",
+  legend:["#FF7AD9","#7AD7FF","#9BFFB0","#FFE27A"], demote:"#7D8A90", outline:"#101418" };
+const ROMAN = ["", "I", "II", "III", "IV"];
+function R(name, fam, div, pp){ return { name, fam, div, pp, mat: MAT[name] || C.gold, apex: div === 0 }; }
+function A(name, pp){ return { name, fam:"ascension", div:0, pp, mat:C.gold, apex:true, tier:APEX_ORDER.indexOf(name) }; }
+// Example promotions (thresholds of SPEC-02 §6.3; in a material IV is the entry, I the top)
+const EX = {
+  forge:   { L1:[R("Copper","forge",3,1750),   R("Copper","forge",2,1930)],
+             L2:[R("Copper","forge",1,2130),   R("Tin","forge",4,2330)],
+             L3:[R("Tin","forge",1,2990),      R("Bronze","forge",4,3240)], demo:true },
+  noble:   { L1:[R("Gold","noble",3,9810),     R("Gold","noble",2,10400)],
+             L2:[R("Silver","noble",1,8710),   R("Gold","noble",4,9250)],
+             L3:[R("Steel","forge",1,6840),    R("Silver","noble",4,7270)] },
+  crystal: { L1:[R("Amethyst","crystal",3,48880), R("Amethyst","crystal",2,51840)],
+             L2:[R("Topaz","crystal",1,43470),    R("Amethyst","crystal",4,46090)],
+             L3:[R("Thorium","noble",1,34470),    R("Topaz","crystal",4,36520)] },
+  myth:    { L1:[R("Orichalcum","myth",3,285020), R("Orichalcum","myth",2,305060)],
+             L2:[R("Arcanite","myth",1,249090),   R("Orichalcum","myth",4,266400)],
+             L3:[R("Obsidian","crystal",1,191070), R("Arcanite","myth",4,204050)] },
+};
+const APEX_EX = { L4:[R("Dragonite","myth",1,571940), A("Challenger",571940)],
+                  LEG:[A("Celestial",1860000), A("Legend",2210000)],
+                  DEM:[A("Aspect",1130000), A("Ascendant",950000)] };
+
+// The timeline of SPEC-09 §15.4.1, in seconds at the default duration (7.5 s). [phase, start, end]
+const TL = {
+  L1:  { dur:2.0,  fixed:true, phases:[["in",0,.25],["pip",.25,.55],["sheen",.4,.9],["hold",.9,1.6],["out",1.6,2.0]] },
+  L2:  { dur:4.5,  phases:[["in",0,.3],["charge",.3,1.0],["rite",1.0,2.4],["flash",2.4,2.65],["reveal",2.5,3.0],
+                           ["ribbon",2.9,3.3],["text",3.3,3.6],["hold",3.6,4.0],["out",4.0,4.5]] },
+  L3:  { dur:7.5,  phases:[["in",0,.6],["charge",.6,1.6],["rite",1.6,4.4],["flash",4.4,4.7],["reveal",4.6,5.3],
+                           ["ribbon",5.2,5.8],["text",5.6,6.2],["hold",6.2,6.9],["out",6.9,7.5]] },
+  L4:  { dur:12.0, phases:[["in",0,1.0],["charge",1.0,2.5],["rite",2.5,6.5],["flash",6.5,6.9],["reveal",6.9,8.0],
+                           ["ribbon",8.0,8.8],["phrase",8.8,9.6],["hall",9.6,10.4],["hold",10.4,11.2],["out",11.2,12.0]] },
+  LEG: { dur:15.0, phases:[["in",0,1.0],["charge",1.0,2.5],["rite",2.5,9.5],["flash",9.5,9.9],["reveal",9.9,11.0],
+                           ["ribbon",11.0,11.8],["phrase",11.8,12.6],["hall",12.6,13.4],["hold",13.4,14.2],["out",14.2,15.0]] },
+  DEM: { dur:6.0,  phases:[["in",0,.5],["fade",.5,2.0],["crack",2.0,3.2],["reform",3.2,4.2],["text",4.2,5.4],["out",5.4,6.0]] },
+};
+const SKIP_AFTER = 2.0;                        // real seconds, never scaled (SPEC-09 §15.4)
+
+// ---------------------------------------------------------------------------------------------------- texts
+const S = {
+  it: {
+    title:"prototipo delle celebrazioni",
+    sub:"Step M3.1 (D-49). Forme segnaposto nei colori delle famiglie: nessuna arte definitiva, nulla preso da altri giochi. Tempi da SPEC-09 §15.4.1.",
+    levels:"Livelli", family:"Famiglia (livelli 1–3)", rites:"I cinque riti", lang:"Lingua", scene:"Scena",
+    phasesH:"Fasi (secondi reali, con la durata scelta)", play:"▶ Riproduci", replay:"↺ Riproduci", pause:"❚❚ Pausa",
+    loop:"Ripeti", reduce:"Riduci effetti", hc:"Alto contrasto", sound:"Suoni segnaposto", dur:"Durata",
+    tlNote:"Clic sulla linea del tempo per saltare a un punto. Esc dopo 2 s salta la scena, come in gioco.",
+    lv:{ L1:"1 · Divisione", L2:"2 · Nuovo materiale", L3:"3 · Nuova famiglia", L4:"4 · Apex", LEG:"Legend", DEM:"Discesa di un apex" },
+    rt:{ forge:"Martello e scintille", noble:"Metallo fuso", crystal:"Cristallo che cresce", myth:"Fuoco di drago", ascension:"Luce cosmica" },
+    ph:{ in:"Entrata", pip:"Pip nuovo", sheen:"Riflesso", hold:"Fermo", out:"Uscita", charge:"Carica", rite:"Rito",
+         flash:"Lampo", reveal:"Rivelazione", ribbon:"Nastro", text:"Testo", phrase:"Frase", hall:"Hall of Prestige",
+         fade:"Si spegne", crack:"Si incrina", reform:"Si riforma", skip:"Skip" },
+    th:["Fase","Inizio","Fine"],
+    cat:"DELVER", newFamily:"NUOVA FAMIGLIA", newDivision:"Nuova divisione",
+    reached:(r)=>"Delver ha raggiunto " + r, hall:"Il tuo nome entra nella Hall of Prestige",
+    seat:(r)=>r + " · 12° di 100", lost:(a,b)=>a + " perso · ora " + b, regain:"Ti mancano 23 400 PP per riprenderlo",
+    skip:"Skip [ESC]", phrase:{ Challenger:"«La prima vetta: ora tutti ti vedono.»", Legend:"«Il tuo nome resterà nella pietra.»" },
+    placeholder:"frase segnaposto (CEL_APEX_<ID>, M3.9)",
+    info:{
+      L1:"Toast in alto al centro, 320 × 64, sopra il gioco senza fermarlo. Badge, pip nuovo e nome; 2 s fissi (la Durata non lo cambia), nessuno skip.",
+      L2:"Pannello 420 × 260, 120 punti sopra il centro, fuori dai frame di combattimento. Un battito del rito della famiglia, lampo, rivelazione con rimbalzo, nastro e testo.",
+      L3:"Scena 560 × 440 su sfondo oscurato (0,6). Il rito completo della famiglia nuova, lampo con onda d'urto, anello della famiglia, sopratitolo «Nuova famiglia».",
+      L4:"Cinematica a tutto schermo (FULLSCREEN_DIALOG, sfondo 0,75). Luce cosmica, raggi e stelle, ali e corona che si aprono, nome dell'apex, frase, Hall of Prestige e posizione nella fascia.",
+      LEG:"Come l'apex, con il rito più lungo (+3 s) e l'aura iridescente di Legend.",
+      DEM:"Il reset settimanale toglie un apex: l'emblema si spegne, la corona si incrina e cade, si riforma nel rank inferiore senza rimbalzo, suono in tono minore. Stessa forma del livello 3.",
+      demo:"In gioco Forge Origins non ha un livello 3 (è la prima famiglia): la scena mostra il rito completo come riferimento.",
+      from:"Da", to:"a", rite:"Rito", length:"Durata", none:"nessuno (solo badge e pip)", reduceOn:"Riduci effetti è acceso: niente particelle, lampi, scosse, onde, raggi in rotazione, riflessi né rimbalzo.",
+    },
+  },
+  en: {
+    title:"celebration prototype",
+    sub:"Step M3.1 (D-49). Placeholder shapes in the family colours: no final art, nothing taken from other games. Timings from SPEC-09 §15.4.1.",
+    levels:"Levels", family:"Family (levels 1–3)", rites:"The five rites", lang:"Language", scene:"Scene",
+    phasesH:"Phases (real seconds, with the chosen duration)", play:"▶ Play", replay:"↺ Replay", pause:"❚❚ Pause",
+    loop:"Loop", reduce:"Reduce effects", hc:"High contrast", sound:"Placeholder sounds", dur:"Duration",
+    tlNote:"Click the timeline to jump to a point. Esc after 2 s skips the scene, as in the game.",
+    lv:{ L1:"1 · Division", L2:"2 · New material", L3:"3 · New family", L4:"4 · Apex", LEG:"Legend", DEM:"Apex demotion" },
+    rt:{ forge:"Hammer and sparks", noble:"Molten metal", crystal:"Growing crystal", myth:"Dragonfire", ascension:"Cosmic light" },
+    ph:{ in:"In", pip:"New pip", sheen:"Sheen", hold:"Hold", out:"Out", charge:"Charge", rite:"Rite",
+         flash:"Flash", reveal:"Reveal", ribbon:"Ribbon", text:"Text", phrase:"Phrase", hall:"Hall of Prestige",
+         fade:"Fades", crack:"Cracks", reform:"Re-forms", skip:"Skip" },
+    th:["Phase","Start","End"],
+    cat:"DELVER", newFamily:"NEW FAMILY", newDivision:"New division",
+    reached:(r)=>"Delver reached " + r, hall:"Your name enters the Hall of Prestige",
+    seat:(r)=>r + " · 12th of 100", lost:(a,b)=>a + " lost · now " + b, regain:"23 400 PP to win it back",
+    skip:"Skip [ESC]", phrase:{ Challenger:"“The first summit: now everyone sees you.”", Legend:"“Your name will stay in the stone.”" },
+    placeholder:"placeholder phrase (CEL_APEX_<ID>, M3.9)",
+    info:{
+      L1:"Toast at the top centre, 320 × 64, over the game without stopping it. Badge, new pip and name; a fixed 2 s (Duration does not change it), no skip.",
+      L2:"Panel 420 × 260, 120 points above the centre, clear of the combat frames. One beat of the family rite, flash, reveal with a bounce, ribbon and text.",
+      L3:"Scene 560 × 440 on a dimmed screen (0.6). The full rite of the new family, flash with a shock wave, the family ring, the eyebrow “New family”.",
+      L4:"Full-screen cinematic (FULLSCREEN_DIALOG, screen at 0.75). Cosmic light, rays and stars, wings and crown unfolding, the apex name, its phrase, the Hall of Prestige and the seat in the band.",
+      LEG:"As an apex, with a longer rite (+3 s) and Legend's iridescent aura.",
+      DEM:"The weekly reset takes an apex away: the emblem goes dark, the crown cracks and falls, it re-forms as the rank below without a bounce, in a minor-key sound. Same frame as level 3.",
+      demo:"In the game Forge Origins has no level 3 (it is the first family): the scene shows the full rite for reference.",
+      from:"From", to:"to", rite:"Rite", length:"Length", none:"none (badge and pip only)", reduceOn:"Reduce effects is on: no particles, flashes, shakes, shock waves, rotating rays, sheens or bounce.",
+    },
+  },
+};
+
+// ---------------------------------------------------------------------------------------------------- state
+const st = { kind:"L3", fam:"noble", t:0, playing:false, last:0, skipAt:null, reduce:false, hc:false, loop:false,
+  sound:false, duration:7.5, lang:"it" };
+let scene = null;
+const cv = document.getElementById("stage"), ctx = cv.getContext("2d");
+const tl = document.getElementById("tl"), tctx = tl.getContext("2d");
+const T = () => S[st.lang];
+const factor = () => st.duration / 7.5;
+const timeScale = () => (TL[st.kind].fixed ? 1 : factor());
+const realDur = () => TL[st.kind].dur * timeScale();
+
+// ---------------------------------------------------------------------------------------------------- helpers
+const clamp = (v, a=0, b=1) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, p) => a + (b - a) * p;
+const eOut = (p) => 1 - Math.pow(1 - clamp(p), 3);
+const eInOut = (p) => { p = clamp(p); return p < .5 ? 4*p*p*p : 1 - Math.pow(-2*p + 2, 3) / 2; };
+function rng(seed){ let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+function hexA(hex, a){ const n = parseInt(hex.slice(1), 16); return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`; }
+function shade(hex, k){ const n = parseInt(hex.slice(1), 16); const f = (c) => Math.round(clamp(k < 0 ? c*(1+k) : c + (255-c)*k, 0, 255));
+  return `rgb(${f(n>>16&255)},${f(n>>8&255)},${f(n&255)})`; }
+function phase(name){ const p = TL[st.kind].phases.find(x => x[0] === name); return p || null; }
+// progress 0..1 of a phase at base time tb
+function pr(tb, name){ const p = phase(name); if (!p) return 0; return clamp((tb - p[1]) / Math.max(1e-6, p[2] - p[1])); }
+function within(tb, name){ const p = phase(name); return p && tb >= p[1] && tb <= p[2]; }
+function rrect(c, x, y, w, h, r){ r = Math.min(r, w/2, h/2); c.beginPath(); c.moveTo(x+r, y); c.arcTo(x+w, y, x+w, y+h, r);
+  c.arcTo(x+w, y+h, x, y+h, r); c.arcTo(x, y+h, x, y, r); c.arcTo(x, y, x+w, y, r); c.closePath(); }
+function font(size, weight="600", family='"Segoe UI",system-ui,sans-serif'){ return `${weight} ${size}px ${family}`; }
+function spaced(c, text, x, y, spacing){            // letter-spaced text, centred on x
+  let w = 0; for (const ch of text) w += c.measureText(ch).width + spacing; w -= spacing;
+  let cx = x - w/2; const al = c.textAlign; c.textAlign = "left";
+  for (const ch of text){ c.fillText(ch, cx, y); cx += c.measureText(ch).width + spacing; } c.textAlign = al; }
+
+// ---------------------------------------------------------------------------------------------------- the world (placeholder game screen)
+const world = document.createElement("canvas"); world.width = W; world.height = H;
+(function drawWorld(){
+  const c = world.getContext("2d");
+  let g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#1d3b57"); g.addColorStop(.55, "#3c6a74"); g.addColorStop(1, "#2a3a2a");
+  c.fillStyle = g; c.fillRect(0, 0, W, H);
+  const r = rng(7);
+  c.fillStyle = "#24433f"; c.beginPath(); c.moveTo(0, 470);
+  for (let x = 0; x <= W; x += 60) c.lineTo(x, 430 + Math.sin(x/170)*40 + r()*20); c.lineTo(W, H); c.lineTo(0, H); c.fill();
+  c.fillStyle = "#1a302b"; c.beginPath(); c.moveTo(0, 560);
+  for (let x = 0; x <= W; x += 50) c.lineTo(x, 540 + Math.sin(x/120+1)*30 + r()*14); c.lineTo(W, H); c.lineTo(0, H); c.fill();
+  // fake interface: unit frames, minimap, chat, action bars (plain shapes, not the game's art)
+  c.fillStyle = "rgba(0,0,0,.45)"; c.strokeStyle = "rgba(255,255,255,.18)";
+  rrect(c, 20, 20, 232, 72, 8); c.fill(); c.stroke(); rrect(c, 270, 20, 200, 60, 8); c.fill(); c.stroke();
+  c.beginPath(); c.arc(W-92, 92, 70, 0, Math.PI*2); c.fill(); c.stroke();
+  rrect(c, 20, H-250, 430, 180, 6); c.fill();
+  for (let i = 0; i < 12; i++){ rrect(c, W/2 - 300 + i*50, H-58, 44, 44, 6); c.fill(); c.stroke(); }
+  for (let i = 0; i < 12; i++){ rrect(c, W/2 - 300 + i*50, H-108, 44, 44, 6); c.fill(); c.stroke(); }
+  c.fillStyle = "rgba(255,255,255,.35)"; c.font = font(11, "500"); c.textAlign = "left";
+  c.fillText("[player frame]", 34, 50); c.fillText("[target frame]", 284, 50); c.fillText("[chat]", 34, H-228);
+  c.textAlign = "center"; c.fillText("[minimap]", W-92, 96); c.fillText("[action bars]", W/2, H-118);
+})();
+
+// ---------------------------------------------------------------------------------------------------- emblem drawing
+function framePath(c, shape, r, tier){
+  c.beginPath();
+  if (shape === "hex"){ for (let i = 0; i < 6; i++){ const a = Math.PI/6 + i*Math.PI/3; c.lineTo(Math.cos(a)*r, Math.sin(a)*r); } }
+  else if (shape === "shield"){ const p = [[-.78,-.62],[-.4,-.86],[.4,-.86],[.78,-.62],[.74,.18],[0,.92],[-.74,.18]]; p.forEach(([x,y]) => c.lineTo(x*r, y*r)); }
+  else if (shape === "gem"){ const p = [[-.82,-.22],[-.42,-.74],[.42,-.74],[.82,-.22],[0,.9]]; p.forEach(([x,y]) => c.lineTo(x*r, y*r)); }
+  else if (shape === "star"){ for (let i = 0; i < 16; i++){ const a = -Math.PI/2 + i*Math.PI/8, rr = i % 2 ? r*.74 : r; c.lineTo(Math.cos(a)*rr, Math.sin(a)*rr); } }
+  else { const n = 8 + (tier || 0); for (let i = 0; i < n*2; i++){ const a = -Math.PI/2 + i*Math.PI/n, rr = i % 2 ? r*.8 : r; c.lineTo(Math.cos(a)*rr, Math.sin(a)*rr); } }
+  c.closePath();
+}
+function frameDetail(c, shape, r){
+  c.strokeStyle = "rgba(0,0,0,.28)"; c.lineWidth = Math.max(1, r*.03); c.beginPath();
+  if (shape === "hex"){ for (let k = -2; k <= 2; k++){ c.moveTo(-r*.6, k*r*.18); c.quadraticCurveTo(0, k*r*.18 + r*.06, r*.6, k*r*.18); } }
+  else if (shape === "shield"){ c.moveTo(-r*.6, -r*.5); c.lineTo(r*.6, -r*.5); c.moveTo(0, -r*.86); c.lineTo(0, r*.9); }
+  else if (shape === "gem"){ c.moveTo(-r*.82, -r*.22); c.lineTo(r*.82, -r*.22); c.moveTo(-r*.42, -r*.74); c.lineTo(-r*.2, -r*.22); c.lineTo(0, r*.9);
+    c.moveTo(r*.42, -r*.74); c.lineTo(r*.2, -r*.22); c.lineTo(0, r*.9); c.moveTo(-r*.2, -r*.22); c.lineTo(0, -r*.74); c.lineTo(r*.2, -r*.22); }
+  else if (shape === "star"){ for (let i = 0; i < 8; i++){ const a = -Math.PI/2 + i*Math.PI/4; c.moveTo(0, 0); c.lineTo(Math.cos(a)*r*.95, Math.sin(a)*r*.95); } }
+  else { c.arc(0, 0, r*.62, 0, Math.PI*2); }
+  c.stroke();
+}
+function symbolPath(c, r){                       // the Delver symbol: an arch with a keystone (placeholder)
+  c.beginPath(); c.moveTo(-r*.26, r*.3); c.lineTo(-r*.26, -r*.02); c.arc(0, -r*.02, r*.26, Math.PI, 0); c.lineTo(r*.26, r*.3); c.closePath();
+}
+// Draws an emblem (ring, material frame, category symbol, numeral) centred at 0,0 of the current transform.
+// o: { glow, desat, numeral, crown, wings (0..1), alpha }
+function drawEmblem(c, rank, R, o={}){
+  const fam = FAM[rank.fam]; const shape = rank.apex ? "sun" : fam.shape;
+  c.save(); c.globalAlpha *= (o.alpha == null ? 1 : o.alpha);
+  if (o.desat) c.filter = `grayscale(${o.desat})`;
+  if (o.glow && !st.reduce){ c.save(); c.globalCompositeOperation = "lighter"; const g = c.createRadialGradient(0,0,R*.2,0,0,R*1.6);
+    g.addColorStop(0, hexA(rank.apex ? C.gold : fam.c, .55*o.glow)); g.addColorStop(1, hexA(rank.apex ? C.gold : fam.c, 0));
+    c.fillStyle = g; c.fillRect(-R*1.7, -R*1.7, R*3.4, R*3.4); c.restore(); }
+  else if (o.glow){ c.save(); c.globalAlpha *= .35*o.glow; c.fillStyle = rank.apex ? C.gold : fam.c; c.beginPath(); c.arc(0,0,R*1.12,0,Math.PI*2); c.fill(); c.restore(); }
+  if (o.wings) drawWings(c, R, o.wings);
+  // family ring
+  c.lineWidth = R*.09; c.strokeStyle = fam.c; c.beginPath(); c.arc(0, 0, R*.96, 0, Math.PI*2); c.stroke();
+  c.strokeStyle = C.outline; c.lineWidth = R*.02;
+  c.beginPath(); c.arc(0, 0, R*1.01, 0, Math.PI*2); c.stroke(); c.beginPath(); c.arc(0, 0, R*.91, 0, Math.PI*2); c.stroke();
+  for (let i = 0; i < 12; i++){ const a = i*Math.PI/6; c.beginPath(); c.moveTo(Math.cos(a)*R*.92, Math.sin(a)*R*.92); c.lineTo(Math.cos(a)*R*1.0, Math.sin(a)*R*1.0); c.stroke(); }
+  // material frame
+  const fr = R*.8; const g = c.createLinearGradient(0, -fr, 0, fr);
+  g.addColorStop(0, shade(rank.mat, .35)); g.addColorStop(.55, rank.mat); g.addColorStop(1, shade(rank.mat, -.35));
+  framePath(c, shape, fr, rank.tier); c.fillStyle = g; c.fill(); c.lineWidth = R*.035; c.strokeStyle = shade(rank.mat, -.55); c.stroke();
+  frameDetail(c, shape, fr);
+  // category symbol
+  symbolPath(c, R); c.fillStyle = "rgba(246,241,228,.92)"; c.fill(); c.strokeStyle = C.outline; c.lineWidth = R*.025; c.stroke();
+  c.fillStyle = C.outline; c.beginPath(); c.moveTo(-R*.12, R*.3); c.lineTo(-R*.12, R*.04); c.arc(0, R*.04, R*.12, Math.PI, 0); c.lineTo(R*.12, R*.3); c.fill();
+  c.fillStyle = shade(rank.mat, -.2); c.beginPath(); c.moveTo(-R*.06, -R*.3); c.lineTo(R*.06, -R*.3); c.lineTo(R*.04, -R*.2); c.lineTo(-R*.04, -R*.2); c.fill();
+  // numeral (not on apex)
+  if (!rank.apex && o.numeral !== false){ const w = R*.5, h = R*.24; rrect(c, -w/2, R*.5, w, h, h*.3);
+    c.fillStyle = C.surface; c.fill(); c.strokeStyle = fam.c; c.lineWidth = R*.02; c.stroke();
+    c.fillStyle = C.text; c.font = font(Math.round(R*.17), "700", "Georgia,serif"); c.textAlign = "center"; c.textBaseline = "middle";
+    c.fillText(ROMAN[rank.div], 0, R*.5 + h/2 + 1); }
+  if (o.crown) drawCrown(c, R, o.crown, rank.tier || 0);
+  c.restore();
+}
+function drawCrown(c, R, k, tier){
+  c.save(); c.globalAlpha *= clamp(k); c.translate(0, -R*1.02 - (1-clamp(k))*R*.2);
+  const n = 3 + Math.min(4, Math.floor((tier||0)/2)); const w = R*.9, h = R*.32;
+  c.beginPath(); c.moveTo(-w/2, 0); for (let i = 0; i <= n*2; i++){ const x = -w/2 + i*w/(n*2); c.lineTo(x, i % 2 ? -h*.45 : -h); } c.lineTo(w/2, 0); c.closePath();
+  c.fillStyle = C.gold; c.fill(); c.strokeStyle = shade(C.gold, -.5); c.lineWidth = R*.03; c.stroke(); c.restore();
+}
+function drawWings(c, R, k){
+  for (const side of [-1, 1]){ c.save(); c.scale(side, 1); c.rotate(-(1 - clamp(k))*0.9);
+    c.globalAlpha *= clamp(k*1.4);
+    for (let f = 0; f < 5; f++){ c.beginPath(); const y = -R*.35 + f*R*.17, len = R*(1.25 - f*.14);
+      c.moveTo(R*.75, y); c.quadraticCurveTo(R*.75 + len*.55, y - R*.22, R*.75 + len, y - R*.05 + f*R*.04); c.quadraticCurveTo(R*.75 + len*.5, y + R*.08, R*.75, y + R*.12); c.closePath();
+      c.fillStyle = f % 2 ? shade(C.gold, -.1) : C.gold; c.fill(); c.strokeStyle = shade(C.gold, -.55); c.lineWidth = R*.015; c.stroke(); }
+    c.restore(); }
+}
+// the small badge of the toast: material icon, family dot, pips (ui-style.md §6), size s
+function drawBadge(c, rank, s, o={}){
+  c.save();
+  if (st.hc){ c.fillStyle = "rgba(0,0,0,.85)"; c.beginPath(); c.arc(0, 0, s*.5, 0, Math.PI*2); c.fill(); }
+  const fr = s*.36; const g = c.createLinearGradient(0, -fr, 0, fr); g.addColorStop(0, shade(rank.mat, .35)); g.addColorStop(1, shade(rank.mat, -.3));
+  c.translate(0, -s*.06); framePath(c, rank.apex ? "sun" : FAM[rank.fam].shape, fr, rank.tier); c.fillStyle = g; c.fill();
+  c.lineWidth = st.hc ? 2 : 1; c.strokeStyle = st.hc ? "#FFFFFF" : shade(rank.mat, -.55); c.stroke(); c.translate(0, s*.06);
+  // family dot, top right
+  const dr = (st.hc ? 18 : 14) / 64 * s / 2; c.beginPath(); c.arc(s*(53/64 - .5), s*(11/64 - .5), dr, 0, Math.PI*2);
+  c.fillStyle = FAM[rank.fam].c; c.fill(); c.lineWidth = (st.hc ? 3 : 2) / 64 * s; c.strokeStyle = C.outline; c.stroke();
+  // pips (IV = 1 ... I = 4)
+  if (!rank.apex){ const n = 5 - rank.div, pd = 6/64*s, gap = 4/64*s, tw = n*pd + (n-1)*gap;
+    for (let i = 0; i < n; i++){ let k = 1; if (o.pipPop != null && i === n-1) k = o.pipPop;
+      if (k <= 0) continue; c.beginPath(); c.arc(-tw/2 + pd/2 + i*(pd+gap), s*(58/64 - .5), pd/2*k, 0, Math.PI*2);
+      c.fillStyle = "#F4F4F4"; c.fill(); c.lineWidth = (st.hc ? 2 : 1)/64*s; c.strokeStyle = C.outline; c.stroke(); } }
+  if (o.sheen != null && !st.reduce && o.sheen > 0 && o.sheen < 1){ c.save(); c.globalCompositeOperation = "lighter"; c.beginPath(); c.arc(0,0,s*.48,0,Math.PI*2); c.clip();
+    const x = lerp(-s, s, o.sheen); const sg = c.createLinearGradient(x - s*.2, 0, x + s*.2, 0);
+    sg.addColorStop(0, "rgba(255,255,255,0)"); sg.addColorStop(.5, "rgba(255,255,255,.55)"); sg.addColorStop(1, "rgba(255,255,255,0)");
+    c.fillStyle = sg; c.rotate(-.5); c.fillRect(-s, -s, s*2, s*2); c.restore(); }
+  c.restore();
+}
+
+// ---------------------------------------------------------------------------------------------------- particles (deterministic: a pure function of time, so the timeline can seek)
+// p: { t0, life, x, y, vx, vy, g, size, color, kind, drag }
+function drawParticles(c, list, tb){
+  if (st.reduce) return;
+  c.save(); c.globalCompositeOperation = "lighter";
+  for (const p of list){ const dt = tb - p.t0; if (dt < 0 || dt > p.life) continue;
+    const k = dt / p.life; const x = p.x + p.vx*dt, y = p.y + p.vy*dt + .5*p.g*dt*dt;
+    const a = (p.kind === "star" ? (0.5 + 0.5*Math.sin(dt*12 + p.x)) : 1) * (1 - k) * (k < .1 ? k*10 : 1);
+    c.globalAlpha = a; c.fillStyle = p.color;
+    if (p.kind === "spark"){ c.strokeStyle = p.color; c.lineWidth = p.size*.6; c.beginPath(); c.moveTo(x, y);
+      c.lineTo(x - p.vx*.03, y - (p.vy + p.g*dt)*.03); c.stroke(); }
+    else if (p.kind === "dust" || p.kind === "steam"){ c.globalCompositeOperation = "source-over"; c.globalAlpha = a*.35;
+      c.beginPath(); c.arc(x, y, p.size*(1 + k*2.2), 0, Math.PI*2); c.fill(); c.globalCompositeOperation = "lighter"; }
+    else if (p.kind === "shard"){ c.save(); c.translate(x, y); c.rotate(p.x + dt*3); c.beginPath(); c.moveTo(0, -p.size*1.6); c.lineTo(p.size*.5, 0);
+      c.lineTo(0, p.size*1.6); c.lineTo(-p.size*.5, 0); c.closePath(); c.fill(); c.restore(); }
+    else if (p.kind === "star"){ c.save(); c.translate(x, y); c.beginPath(); for (let i = 0; i < 8; i++){ const rr = i % 2 ? p.size*.3 : p.size*1.4, an = i*Math.PI/4;
+      c.lineTo(Math.cos(an)*rr, Math.sin(an)*rr); } c.closePath(); c.fill(); c.restore(); }
+    else { c.beginPath(); c.arc(x, y, p.size, 0, Math.PI*2); c.fill(); }
+  }
+  c.restore();
+}
+function burst(list, r, o){
+  for (let i = 0; i < o.n; i++){ const a = o.a0 + (o.a1 - o.a0)*r(), sp = o.s0 + (o.s1 - o.s0)*r();
+    list.push({ t0:o.t + (o.spread||0)*r(), life:o.l0 + (o.l1 - o.l0)*r(), x:o.x + (o.dx||0)*(r()-.5), y:o.y + (o.dy||0)*(r()-.5),
+      vx:Math.cos(a)*sp, vy:Math.sin(a)*sp, g:o.g||0, size:o.z0 + (o.z1 - o.z0)*r(), color:o.colors[Math.floor(r()*o.colors.length)], kind:o.kind }); }
+}
+
+// ---------------------------------------------------------------------------------------------------- building a scene
+function build(){
+  const k = st.kind; let from, to, rite;
+  if (k === "L4" || k === "LEG" || k === "DEM"){ [from, to] = APEX_EX[k]; rite = k === "DEM" ? null : "ascension"; }
+  else { [from, to] = EX[st.fam][k]; rite = k === "L1" ? null : st.fam; }
+  const sc = { kind:k, from, to, rite, parts:[], impacts:[], level:k };
+  const geo = { L1:{ cx:W/2, cy:128, R:20 }, L2:{ cx:W/2, cy:H/2 - 120, R:64 }, L3:{ cx:W/2, cy:H/2 - 20, R:96 },
+                L4:{ cx:W/2, cy:H/2 - 40, R:128 }, LEG:{ cx:W/2, cy:H/2 - 60, R:144 }, DEM:{ cx:W/2, cy:H/2 - 20, R:96 } }[k];
+  Object.assign(sc, geo);
+  const r = rng(1234 + k.length*17 + (st.fam.length*31));
+  const ph = (n) => phase(n) || [n, 0, 0];
+  const max = { L1:0, L2:24, L3:48, L4:96, LEG:96, DEM:30 }[k];
+  if (rite){
+    const [, rs, re] = ph("rite"), rl = re - rs, R0 = sc.R;
+    if (rite === "forge"){
+      const beats = k === "L2" ? [rs + rl*.55] : [rs + rl*.22, rs + rl*.5, rs + rl*.78];
+      sc.beats = beats;
+      for (const b of beats){ sc.impacts.push({ t:b, a:3 });
+        burst(sc.parts, r, { n:Math.round(max/beats.length*.75), t:b, x:sc.cx + R0*.38, y:sc.cy - R0*.45, a0:-Math.PI*.95, a1:-Math.PI*.05, s0:140, s1:440,
+          g:900, l0:.45, l1:.9, z0:1.5, z1:3, colors:["#FFD27A","#FF9A3D","#FFF1C2"], kind:"spark" });
+        burst(sc.parts, r, { n:4, t:b, x:sc.cx + R0*.38, y:sc.cy - R0*.4, a0:-Math.PI, a1:0, s0:10, s1:40, l0:.7, l1:1.1, z0:6, z1:10, colors:["#C9C2B0"], kind:"dust" }); }
+    } else if (rite === "noble"){
+      burst(sc.parts, r, { n:Math.round(max*.7), t:rs + rl*.2, spread:rl*.75, x:sc.cx, y:sc.cy + R0*.2, dx:R0*1.2, a0:-Math.PI*.6, a1:-Math.PI*.4, s0:20, s1:60,
+        l0:.9, l1:1.5, z0:5, z1:9, colors:["#E8EEF0","#CFD8DC"], kind:"steam" });
+    } else if (rite === "crystal"){
+      burst(sc.parts, r, { n:Math.round(max*.8), t:rs + rl*.15, spread:rl*.8, x:sc.cx, y:sc.cy, dx:R0*.6, dy:R0*.6, a0:0, a1:Math.PI*2, s0:40, s1:160,
+        l0:.5, l1:1.0, z0:2, z1:4, colors:["#BFE3FF","#FFFFFF","#7AB8FF"], kind:"shard" });
+    } else if (rite === "myth"){
+      burst(sc.parts, r, { n:Math.round(max*.8), t:rs, spread:rl*.95, x:sc.cx, y:sc.cy + R0*.8, dx:R0*1.6, a0:-Math.PI*.62, a1:-Math.PI*.38, s0:60, s1:170,
+        g:-40, l0:.8, l1:1.6, z0:1.5, z1:3, colors:["#FFB347","#FF6A1A","#C98BFF"], kind:"ember" });
+      sc.impacts.push({ t:re - .05, a:4 });
+    } else {
+      burst(sc.parts, r, { n:Math.round(max*.55), t:rs, spread:rl, x:sc.cx, y:sc.cy, dx:W*.7, dy:H*.8, a0:0, a1:Math.PI*2, s0:0, s1:12,
+        l0:1.2, l1:2.4, z0:2, z1:4.5, colors:["#FFF6D8","#FFE27A","#FFFFFF"], kind:"star" });
+    }
+    // the burst of the flash (levels 2-4)
+    const [, fs] = ph("flash");
+    burst(sc.parts, r, { n:Math.round(max*.4), t:fs, x:sc.cx, y:sc.cy, a0:0, a1:Math.PI*2, s0:120, s1:380, g:rite === "forge" ? 500 : 0,
+      l0:.5, l1:1.1, z0:1.5, z1:3.5, colors: rite === "ascension" ? ["#FFE27A","#FFFFFF","#F58A1F"] : ["#FFFFFF", FAM[rite].c], kind: rite === "crystal" ? "shard" : "spark" });
+  }
+  if (k === "DEM"){ const [, cs, ce] = ph("crack");
+    sc.frags = []; for (let i = 0; i < 9; i++) sc.frags.push({ x:(i - 4)*sc.R*.1, vx:(r() - .5)*60, vy:-20 - r()*40, rot:(r() - .5)*3, t0:cs + (ce - cs)*.3 + r()*.3 }); }
+  scene = sc;
+}
+
+// ---------------------------------------------------------------------------------------------------- rendering
+function shake(tb){
+  if (st.reduce || !scene) return [0, 0]; let x = 0, y = 0;
+  for (const im of scene.impacts){ const dt = tb - im.t; if (dt < 0 || dt > .15) continue; const k = 1 - dt/.15;
+    x += im.a*k*Math.sin(dt*95); y += im.a*k*Math.cos(dt*80); }
+  return [x, y];
+}
+function sceneAlpha(tb, t){
+  let a = 1; const pin = phase("in"); if (pin) a *= eOut(pr(tb, "in")); const pout = phase("out"); if (pout) a *= 1 - eInOut(pr(tb, "out"));
+  if (st.skipAt != null) a *= 1 - clamp((t - st.skipAt) / .3); return a;
+}
+function textPlate(c, x, y, w, h){                // high contrast: texts on a solid plate
+  if (!st.hc) return; c.save(); rrect(c, x - w/2, y - h/2, w, h, 6); c.fillStyle = C.surface; c.fill(); c.strokeStyle = C.text2; c.lineWidth = 1.5; c.stroke(); c.restore();
+}
+function ribbon(c, cx, cy, w, h, p, text, ringColor, size){
+  if (p <= 0) return; const ww = Math.max(h, w*eOut(p));
+  c.save(); rrect(c, cx - ww/2, cy - h/2, ww, h, 8); c.fillStyle = C.surface; c.fill();
+  c.strokeStyle = ringColor; c.lineWidth = st.hc ? 3 : 2; c.stroke();
+  if (p > .45){ c.globalAlpha *= clamp((p - .45)/.4); c.fillStyle = C.text; c.font = font(size, "800"); c.textAlign = "center"; c.textBaseline = "middle";
+    rrect(c, cx - ww/2, cy - h/2, ww, h, 8); c.clip(); spaced(c, text.toUpperCase(), cx, cy + 1, size*.18); }
+  c.restore();
+}
+function rankName(rk){ return rk.apex ? rk.name : rk.name + " " + ROMAN[rk.div]; }
+function fmt(n){ return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " "); }
+
+function render(t){
+  const dpr = cv.width / W; ctx.setTransform(dpr, 0, 0, cv.height / H, 0, 0);
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; ctx.filter = "none";
+  ctx.drawImage(world, 0, 0, W, H);
+  if (!scene) return;
+  const tb = t / timeScale(); const k = scene.kind; const A0 = sceneAlpha(tb, t);
+  if (A0 <= 0) return;
+  ctx.save(); ctx.globalAlpha = A0;
+  if (k === "L1") renderToast(tb); else renderScene(tb, t);
+  ctx.restore();
+}
+
+function renderToast(tb){
+  const sc = scene, w = 320, h = 64, y = 96 - 24*(1 - eOut(pr(tb, "in"))), x = W/2 - w/2;
+  const c = ctx; c.save();
+  rrect(c, x, y, w, h, 16); c.fillStyle = hexA(C.surface, .92); c.fill(); c.strokeStyle = FAM[sc.to.fam].c; c.lineWidth = st.hc ? 3 : 1.5; c.stroke();
+  c.translate(x + 36, y + h/2);
+  const pp = pr(tb, "pip"); const pop = pp <= 0 ? 0 : (pp < .6 ? lerp(0, 1.3, pp/.6) : lerp(1.3, 1, (pp - .6)/.4));
+  drawBadge(c, sc.to, 40, { pipPop: st.reduce ? (pp > 0 ? 1 : 0) : pop, sheen: pr(tb, "sheen") });
+  c.restore();
+  c.save(); c.textAlign = "left"; c.textBaseline = "alphabetic";
+  c.fillStyle = C.text2; c.font = font(11, "700"); c.fillText(T().cat + " · " + T().newDivision.toUpperCase(), x + 70, y + 26);
+  c.fillStyle = C.text; c.font = font(19, "800"); c.fillText(rankName(sc.to), x + 70, y + 49);
+  c.fillStyle = C.text2; c.font = font(12, "600", 'Consolas,"Courier New",monospace'); c.textAlign = "right"; c.fillText(fmt(sc.to.pp) + " PP", x + w - 16, y + 49);
+  c.restore();
+}
+
+function renderScene(tb, t){
+  const sc = scene, k = sc.kind, c = ctx, R = sc.R, fam = FAM[sc.to.fam];
+  const [sx, sy] = shake(tb);
+  // 1 scrim
+  const scrimA = { L2:0, L3:.6, L4:.75, LEG:.75, DEM:.6 }[k];
+  if (scrimA){ c.save(); c.globalAlpha *= scrimA; c.fillStyle = C.scrim; c.fillRect(0, 0, W, H); c.restore();
+    if (k === "L4" || k === "LEG"){ const v = c.createRadialGradient(W/2, H/2, H*.3, W/2, H/2, H*.95); v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(1, "rgba(0,0,0,.6)"); c.fillStyle = v; c.fillRect(0, 0, W, H); } }
+  if (k === "L2"){ c.save(); const v = c.createRadialGradient(sc.cx, sc.cy + 30, 30, sc.cx, sc.cy + 30, 260); v.addColorStop(0, hexA(C.surface, .7)); v.addColorStop(1, hexA(C.surface, 0));
+    c.fillStyle = v; c.fillRect(sc.cx - 260, sc.cy - 230, 520, 520); c.restore(); }
+  c.save(); c.translate(sx, sy);
+  if (k === "DEM") renderDemotion(tb); else renderPromotion(tb);
+  c.restore();
+  // skip hint (levels 2-4), after 2 real seconds
+  if (t >= SKIP_AFTER){ c.save(); c.globalAlpha *= .7*clamp((t - SKIP_AFTER)/.3); c.fillStyle = C.text2; c.font = font(12, "600"); c.textAlign = "center";
+    const y = { L2:sc.cy + 170, L3:sc.cy + 230, L4:H - 24, LEG:H - 24, DEM:sc.cy + 230 }[k]; c.fillText(T().skip, W/2, y); c.restore(); }
+}
+
+function riteDraw(tb){                            // the tool of the rite (layer 9) and its lights
+  const sc = scene, c = ctx, R = sc.R, rite = sc.rite, p = pr(tb, "rite"); if (!within(tb, "rite") && rite !== "ascension") return;
+  const [, rs, re] = phase("rite"), rl = re - rs;
+  c.save(); c.translate(sc.cx, sc.cy);
+  if (rite === "forge"){
+    // hammer: raise, then a swing of 0.18 s to the strike; rests between beats
+    let ang = 1.1;                                  // positive = raised above the pivot
+    for (const b of sc.beats){ const d = tb - b; if (d >= -.45 && d < -.18) ang = lerp(0.4, 1.5, eOut((d + .45)/.27)); else if (d >= -.18 && d < 0) ang = lerp(1.5, 0, (d + .18)/.18); else if (d >= 0 && d < .25) ang = lerp(0, .25, d/.25); }
+    const P = [R*1.55, R*.15]; c.save(); c.translate(P[0], P[1]); const base = Math.atan2(-R*.45 - P[1], R*.38 - P[0]); c.rotate(base + ang);
+    const L = Math.hypot(R*.38 - P[0], -R*.45 - P[1]);
+    c.fillStyle = "#6B4A2B"; rrect(c, 0, -R*.045, L, R*.09, R*.04); c.fill();
+    c.fillStyle = "#8E959C"; rrect(c, L - R*.12, -R*.2, R*.26, R*.4, R*.05); c.fill(); c.strokeStyle = "#3A3F44"; c.lineWidth = 2; c.stroke(); c.restore();
+    for (const b of sc.beats){ const d = tb - b; if (d >= 0 && d < .22 && !st.reduce){ c.save(); c.globalCompositeOperation = "lighter"; c.globalAlpha = .3*(1 - d/.22);
+      const g = c.createRadialGradient(R*.38, -R*.45, 0, R*.38, -R*.45, R*1.2); g.addColorStop(0, "#FFF1C2"); g.addColorStop(1, "rgba(255,200,120,0)"); c.fillStyle = g; c.fillRect(-R*2, -R*2, R*4, R*4); c.restore(); } }
+  } else if (rite === "noble"){
+    const pour = clamp(p/.18), top = -H*.55, bottom = lerp(top, -R*.9, eOut(pour)), wv = R*.14*(p > .92 ? 1 - (p - .92)/.08 : 1);
+    const g = c.createLinearGradient(0, top, 0, bottom); g.addColorStop(0, "#FFF6D8"); g.addColorStop(1, "#FFB830");
+    c.fillStyle = g; rrect(c, -wv/2, top, wv, bottom - top + R*.1, wv/2); c.fill();
+    // runes around the ring light up in sequence
+    for (let i = 0; i < 12; i++){ const on = clamp((p - .2 - i*.05)/.08); if (on <= 0) continue; const a = -Math.PI/2 + i*Math.PI/6;
+      c.save(); c.translate(Math.cos(a)*R*1.18, Math.sin(a)*R*1.18); c.rotate(a + Math.PI/2); c.globalAlpha *= on;
+      if (!st.reduce){ c.globalCompositeOperation = "lighter"; c.shadowColor = "#7FE3B4"; c.shadowBlur = 10; }
+      c.strokeStyle = "#7FE3B4"; c.lineWidth = 2; c.beginPath(); c.moveTo(-5, 6); c.lineTo(0, -7); c.lineTo(5, 6); c.moveTo(-3, 1); c.lineTo(3, 1); c.stroke(); c.restore(); }
+  } else if (rite === "crystal"){
+    for (let i = 0; i < 6; i++){ const g0 = .08 + i*.08, gp = eOut(clamp((p - g0)/.35)) * (p > .88 ? 1 - (p - .88)/.12*.6 : 1); if (gp <= 0) continue;
+      const a = Math.PI/12 + i*Math.PI/3, len = R*1.35*gp; c.save(); c.rotate(a);
+      const g = c.createLinearGradient(0, 0, len, 0); g.addColorStop(0, hexA("#2F7BE0", .9)); g.addColorStop(1, hexA("#BFE3FF", .95));
+      c.beginPath(); c.moveTo(R*.2, 0); c.lineTo(R*.2 + len*.35, -R*.12*gp); c.lineTo(R*.2 + len, 0); c.lineTo(R*.2 + len*.35, R*.12*gp); c.closePath();
+      c.fillStyle = g; c.globalAlpha *= .85; c.fill(); c.strokeStyle = "rgba(255,255,255,.8)"; c.lineWidth = 1.2; c.stroke(); c.restore(); }
+    if (!st.reduce){ c.save(); c.globalCompositeOperation = "lighter"; const cols = ["#FF6B9A","#7CFFB2","#7AB8FF"];
+      for (let i = 0; i < 3; i++){ c.save(); c.rotate(tb*.35 + i*2.1); c.globalAlpha = .22*clamp(p*2); c.fillStyle = cols[i];
+        c.beginPath(); c.moveTo(0, 0); c.lineTo(R*3.2, -R*.12); c.lineTo(R*3.2, R*.12); c.closePath(); c.fill(); c.restore(); } c.restore(); }
+  } else if (rite === "myth"){
+    const inten = clamp(p/.15) * (p > .85 ? 1 + (p - .85)*4 : 1);
+    for (let i = 0; i < 9; i++){ const x = (i - 4)/4*R*1.05, f = 1.3 + i*.37, hgt = R*(.55 + .45*Math.abs(Math.sin(i*1.7)))*inten*(st.reduce ? 1 : (.8 + .25*Math.sin(tb*f*9 + i)));
+      const g = c.createLinearGradient(0, R*.95, 0, R*.95 - hgt); g.addColorStop(0, "#FFE08A"); g.addColorStop(.45, "#FF6A1A"); g.addColorStop(1, "rgba(155,79,224,0)");
+      c.save(); if (!st.reduce) c.globalCompositeOperation = "lighter"; c.fillStyle = g; c.beginPath(); c.moveTo(x - R*.22, R*.95);
+      c.quadraticCurveTo(x - R*.2, R*.95 - hgt*.55, x + (st.reduce ? 0 : Math.sin(tb*6 + i)*R*.06), R*.95 - hgt); c.quadraticCurveTo(x + R*.2, R*.95 - hgt*.55, x + R*.22, R*.95); c.closePath(); c.fill(); c.restore(); }
+  } else if (rite === "ascension"){
+    const pin = within(tb, "rite") ? 1 : 0; const pc = pr(tb, "charge"), after = tb > phase("rite")[2];
+    const ra = clamp(pc*.5 + p*.8) * (after ? .55 : 1); if (ra > 0){ c.save(); c.globalCompositeOperation = "lighter";
+      c.rotate(st.reduce ? 0 : tb*.25); const n = 16; for (let i = 0; i < n; i++){ c.save(); c.rotate(i*Math.PI*2/n);
+        c.globalAlpha = (st.reduce ? .3 : .35)*ra; c.fillStyle = i % 2 ? C.gold : "#F58A1F"; c.beginPath(); c.moveTo(0, 0); c.lineTo(W, -R*.18); c.lineTo(W, R*.18); c.closePath(); c.fill(); c.restore(); }
+      c.restore(); }
+    void pin;
+  }
+  c.restore();
+}
+
+function renderPromotion(tb){
+  const sc = scene, c = ctx, R = sc.R, k = sc.kind, apex = k === "L4" || k === "LEG";
+  const famTo = FAM[sc.to.fam];
+  // layer 2: glow, layer 3: rays (ascension, drawn by riteDraw)
+  if (sc.rite === "ascension") riteDraw(tb);
+  const pc = pr(tb, "charge"), prt = pr(tb, "rite"), pf = pr(tb, "flash"), pv = pr(tb, "reveal");
+  const [, fs] = phase("flash"); const revealed = tb >= fs + (phase("flash")[2] - fs)*.5;
+  // old emblem: charge (two pulses), then worked by the rite
+  if (!revealed){
+    let s = 1, glow = .3 + .7*pc, y = 0;
+    if (within(tb, "charge") && !st.reduce) s = 1 + .05*Math.sin(pc*Math.PI*4);
+    if (apex){ y = -18*eOut(pc); }
+    const oldA = sc.rite === "noble" ? 1 - .65*clamp((prt - .15)/.75) : (apex ? 1 - .7*prt : 1);
+    c.save(); c.translate(sc.cx, sc.cy + y); c.scale(s, s);
+    drawEmblem(c, sc.from, R, { glow, alpha:oldA });
+    if (sc.rite === "noble" && prt > .15){            // the new emblem fills the mould from the bottom
+      const fill = eInOut(clamp((prt - .15)/.75)); c.save(); c.beginPath(); c.rect(-R*1.1, R*1.05 - fill*R*2.1, R*2.2, fill*R*2.1); c.clip();
+      drawEmblem(c, sc.to, R, {}); if (!st.reduce){ c.globalCompositeOperation = "lighter"; c.globalAlpha = .55*(1 - prt*.6);
+        c.fillStyle = "#FFB830"; c.beginPath(); c.arc(0, 0, R*.98, 0, Math.PI*2); c.fill(); } c.restore(); }
+    if (sc.rite === "crystal" && prt > 0){ c.save(); c.globalAlpha *= clamp(prt*1.5)*.7; c.strokeStyle = "rgba(191,227,255,.9)"; c.lineWidth = 1.5;
+      for (let i = 0; i < 6; i++){ const a = i*Math.PI/3; c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(a)*R*.8, Math.sin(a)*R*.8); c.stroke(); } c.restore(); }
+    if (sc.rite === "forge"){ const heat = clamp(prt); if (heat > 0 && !st.reduce){ c.save(); c.globalCompositeOperation = "lighter"; c.globalAlpha = .35*heat;
+      c.fillStyle = "#FF8A2A"; c.beginPath(); c.arc(0, 0, R*.8, 0, Math.PI*2); c.fill(); c.restore(); } }
+    c.restore();
+  }
+  if (sc.rite !== "ascension") riteDraw(tb);
+  drawParticles(c, sc.parts, tb);
+  // flash and shock wave
+  if (within(tb, "flash") || (tb > fs && tb < fs + .6)){
+    if (!st.reduce){ const fa = Math.sin(clamp(pf)*Math.PI); c.save(); c.globalCompositeOperation = "lighter"; c.globalAlpha = fa*(apex ? .95 : .8);
+      const g = c.createRadialGradient(sc.cx, sc.cy, 0, sc.cx, sc.cy, R*(apex ? 5 : 2.6)); g.addColorStop(0, C.flash); g.addColorStop(1, "rgba(255,255,255,0)");
+      c.fillStyle = g; c.fillRect(0, 0, W, H); c.restore();
+      if (k !== "L2"){ const sp = clamp((tb - fs)/.6); c.save(); c.globalAlpha = 1 - sp; c.strokeStyle = apex ? C.gold : famTo.c; c.lineWidth = 3*(1 - sp) + 1;
+        c.beginPath(); c.arc(sc.cx, sc.cy, R*lerp(.3, 2.0, eOut(sp)), 0, Math.PI*2); c.stroke(); c.restore(); } }
+  }
+  // the new emblem: reveal 0.6 -> 1.06 -> 1.0 (reduce effects: 0.9 -> 1.0)
+  if (revealed){
+    let s; if (st.reduce) s = lerp(.9, 1, eOut(pv)); else s = pv < .7 ? lerp(.6, 1.06, eOut(pv/.7)) : lerp(1.06, 1, eInOut((pv - .7)/.3));
+    const crossA = st.reduce ? clamp((tb - fs)/.2) : 1;
+    const glow = st.reduce ? .6 : .6 + .25*Math.sin(tb*3);
+    c.save(); c.translate(sc.cx, sc.cy); c.scale(s, s);
+    if (k === "LEG" && pv > 0) legendAura(c, R, tb, pv);
+    drawEmblem(c, sc.to, R, { glow, alpha:crossA, wings: apex ? eOut(pv) : 0, crown: apex ? eOut(clamp((pv - .3)/.7)) : 0 });
+    if (k === "L3"){ const rp = eOut(pv); c.save(); c.globalAlpha *= rp; c.strokeStyle = famTo.c; c.lineWidth = 3; c.beginPath(); c.arc(0, 0, R*lerp(1.6, 1.12, rp), 0, Math.PI*2); c.stroke(); c.restore(); }
+    if (!st.reduce && pv > 0){ const sh = clamp((tb - phase("reveal")[2])/.6); if (sh > 0 && sh < 1){ c.save(); c.globalCompositeOperation = "lighter"; c.beginPath(); c.arc(0, 0, R, 0, Math.PI*2); c.clip();
+      const x = lerp(-R*1.4, R*1.4, sh); const g = c.createLinearGradient(x - R*.3, 0, x + R*.3, 0); g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(.5, "rgba(255,255,255,.45)"); g.addColorStop(1, "rgba(255,255,255,0)");
+      c.rotate(-.5); c.fillStyle = g; c.fillRect(-R*2, -R*2, R*4, R*4); c.restore(); } }
+    c.restore();
+  }
+  // ribbon and texts
+  const rb = { L2:[300,44,18,R*1.55], L3:[360,52,22,R*1.55], L4:[440,64,28,R*1.75], LEG:[440,64,28,R*1.75] }[k];
+  const ribColor = apex ? C.gold : famTo.c;
+  ribbon(c, sc.cx, sc.cy + rb[3], rb[0], rb[1], pr(tb, "ribbon"), rankName(sc.to), ribColor, rb[2]);
+  const ptx = apex ? pr(tb, "phrase") : pr(tb, "text");
+  if (ptx > 0){ c.save(); c.globalAlpha *= eOut(ptx); c.textAlign = "center";
+    const eyebrow = k === "L3" ? T().newFamily + " · " + famTo[st.lang].toUpperCase() : T().cat;
+    const ey = sc.cy - R*1.3 - (apex ? 70 : 0);
+    if (!apex){ textPlate(c, sc.cx, ey - 5, Math.min(560, eyebrow.length*9 + 40), 24);
+      c.fillStyle = C.text2; c.font = font(12, "700"); spaced(c, eyebrow, sc.cx, ey, 2);
+      if (k === "L3"){ let ew = 0; for (const ch of eyebrow) ew += c.measureText(ch).width + 2;
+        c.beginPath(); c.arc(sc.cx - ew/2 - 12, ey - 4, 5, 0, Math.PI*2); c.fillStyle = famTo.c; c.fill(); c.strokeStyle = C.outline; c.lineWidth = 2; c.stroke(); } }
+    const line = apex ? (T().phrase[sc.to.name] || "") : T().reached(rankName(sc.to)) + " · " + fmt(sc.to.pp) + " PP";
+    const ly = sc.cy + rb[3] + rb[1]/2 + 26; textPlate(c, sc.cx, ly - 5, Math.min(620, line.length*8 + 40), 26);
+    c.fillStyle = C.text; c.font = apex ? font(17, "500", "Georgia,serif") : font(15, "600"); c.fillText(line, sc.cx, ly);
+    if (apex){ c.fillStyle = C.text2; c.font = font(11, "500"); c.fillText(T().placeholder, sc.cx, ly + 18); }
+    c.restore(); }
+  if (apex){ const ph2 = pr(tb, "hall"); if (ph2 > 0){ c.save(); c.globalAlpha *= eOut(ph2); c.textAlign = "center";
+    const y = sc.cy + rb[3] + rb[1]/2 + 76; textPlate(c, sc.cx, y + 6, 480, 50);
+    c.fillStyle = C.gold; c.font = font(15, "700"); c.fillText(T().hall, sc.cx, y);
+    c.fillStyle = C.text2; c.font = font(13, "600", 'Consolas,"Courier New",monospace'); c.fillText(T().seat(sc.to.name) + " · " + fmt(sc.to.pp) + " PP", sc.cx, y + 22); c.restore(); } }
+}
+
+function legendAura(c, R, tb, pv){
+  c.save(); c.globalAlpha *= eOut(pv)*.8;
+  if (!st.reduce && typeof c.createConicGradient === "function"){
+    const g = c.createConicGradient(tb*1.2, 0, 0); const L = C.legend; g.addColorStop(0, L[0]); g.addColorStop(.25, L[1]); g.addColorStop(.5, L[2]); g.addColorStop(.75, L[3]); g.addColorStop(1, L[0]);
+    c.globalCompositeOperation = "lighter"; c.lineWidth = R*.22; c.strokeStyle = g; c.beginPath(); c.arc(0, 0, R*1.28, 0, Math.PI*2); c.stroke();
+    c.globalAlpha *= .35; c.lineWidth = R*.6; c.beginPath(); c.arc(0, 0, R*1.5, 0, Math.PI*2); c.stroke();
+  } else { c.lineWidth = R*.16; c.strokeStyle = C.legend[0]; c.beginPath(); c.arc(0, 0, R*1.28, 0, Math.PI*2); c.stroke(); }
+  c.restore();
+}
+
+function renderDemotion(tb){
+  const sc = scene, c = ctx, R = sc.R;
+  const pfade = pr(tb, "fade"), pcrack = pr(tb, "crack"), pref = pr(tb, "reform"), ptxt = pr(tb, "text");
+  const [, cs] = phase("crack"); const [, rs0, re0] = phase("reform");
+  c.save(); c.translate(sc.cx, sc.cy);
+  if (tb < rs0 + (re0 - rs0)*.5){
+    const a = tb < rs0 ? 1 : 1 - clamp((tb - rs0)/((re0 - rs0)*.5));
+    const crownOn = tb < cs + (phase("crack")[2] - cs)*.3;
+    drawEmblem(c, sc.from, R, { glow: 1 - pfade, desat: pfade*.85, alpha:a, crown: crownOn ? 1 : 0, wings: 1 - eOut(pfade) });
+    if (pcrack > 0 && crownOn){ c.save(); c.strokeStyle = "#1A1A1A"; c.lineWidth = 2; c.beginPath(); c.moveTo(-R*.1, -R*1.3); c.lineTo(R*.05, -R*1.12); c.lineTo(-R*.05, -R*1.0); c.stroke(); c.restore(); }
+  }
+  // crown fragments falling slowly
+  if (!crownVisible(tb) && sc.frags){ for (const f of sc.frags){ const dt = tb - f.t0; if (dt < 0) continue; const a = 1 - clamp(dt/1.6); if (a <= 0) continue;
+    const x = f.x + f.vx*dt, y = -R*1.15 + f.vy*dt + .5*(st.reduce ? 120 : 260)*dt*dt; c.save(); c.globalAlpha *= a; c.translate(x, y); c.rotate(st.reduce ? 0 : f.rot*dt);
+    c.fillStyle = C.demote; c.beginPath(); c.moveTo(-R*.06, 0); c.lineTo(0, -R*.12); c.lineTo(R*.06, 0); c.closePath(); c.fill(); c.restore(); } }
+  if (tb >= rs0 + (re0 - rs0)*.3){
+    const ap = clamp((tb - rs0 - (re0 - rs0)*.3)/((re0 - rs0)*.7)); const s = st.reduce ? 1 : (ap < .5 ? lerp(1, .94, ap*2) : lerp(.94, 1, (ap - .5)*2));
+    c.save(); c.scale(s, s); drawEmblem(c, sc.to, R, { alpha:eOut(ap), desat:.35, glow:.25, crown: eOut(ap)*.8 }); c.restore();
+  }
+  c.restore();
+  ribbon(c, sc.cx, sc.cy + R*1.55, 420, 52, ptxt, T().lost(sc.from.name, sc.to.name), C.demote, 15);
+  if (ptxt > .3){ c.save(); c.globalAlpha *= clamp((ptxt - .3)/.5); c.textAlign = "center"; const y = sc.cy + R*1.55 + 52;
+    textPlate(c, sc.cx, y - 5, 380, 26); c.fillStyle = C.text2; c.font = font(14, "600"); c.fillText(T().regain, sc.cx, y); c.restore(); }
+  void pcrack; void pref;
+}
+function crownVisible(tb){ const p = phase("crack"); return tb < p[1] + (p[2] - p[1])*.3; }
+
+// ---------------------------------------------------------------------------------------------------- timeline panel
+const PH_COLORS = { in:"#4F6B70", out:"#4F6B70", hold:"#3A4F52", charge:"#B07A3E", rite:"#D4A94F", flash:"#FFFFFF", reveal:"#7FE3B4",
+  ribbon:"#9BC7B0", text:"#CFC6AE", phrase:"#CFC6AE", hall:"#E8C46A", pip:"#7FE3B4", sheen:"#CFC6AE", fade:"#7D8A90", crack:"#A39A82", reform:"#7FE3B4" };
+function lanes(){ const L = []; const out = [];
+  for (const p of TL[st.kind].phases){ let i = 0; while (L[i] != null && L[i] > p[1] + 1e-6) i++; L[i] = p[2]; out.push([p, i]); } return [out, L.length]; }
+function drawTimeline(){
+  const dpr = window.devicePixelRatio || 1, w = tl.clientWidth, h = tl.clientHeight; if (tl.width !== Math.round(w*dpr)){ tl.width = Math.round(w*dpr); tl.height = Math.round(h*dpr); }
+  tctx.setTransform(dpr, 0, 0, dpr, 0, 0); tctx.clearRect(0, 0, w, h);
+  const [items, n] = lanes(), dur = realDur(), sx = (s) => 8 + (w - 16)*s/dur, lh = Math.min(22, (h - 30)/n);
+  tctx.font = '11px "Segoe UI",system-ui,sans-serif'; tctx.textBaseline = "middle";
+  for (const [p, lane] of items){ const x0 = sx(p[1]*timeScale()), x1 = sx(p[2]*timeScale()), y = 6 + lane*lh;
+    tctx.fillStyle = hexA(PH_COLORS[p[0]] || "#888888", .85); rrect(tctx, x0, y, Math.max(2, x1 - x0 - 1), lh - 4, 4); tctx.fill();
+    tctx.fillStyle = (p[0] === "flash" || p[0] === "rite" || p[0] === "reveal" || p[0] === "pip" || p[0] === "hall") ? "#141414" : "#F4F1E6";
+    tctx.save(); tctx.beginPath(); tctx.rect(x0, y, x1 - x0, lh); tctx.clip(); tctx.fillText(T().ph[p[0]] || p[0], x0 + 4, y + (lh - 4)/2); tctx.restore(); }
+  const by = h - 18; tctx.strokeStyle = "rgba(239,233,218,.25)"; tctx.beginPath(); tctx.moveTo(8, by); tctx.lineTo(w - 8, by); tctx.stroke();
+  tctx.fillStyle = "#A39A82"; tctx.textAlign = "center";
+  for (let s = 0; s <= dur + 1e-6; s += dur > 8 ? 1 : .5){ tctx.fillRect(sx(s), by - 3, 1, 6); tctx.fillText(s.toFixed(dur > 8 ? 0 : 1), sx(s), by + 9); }
+  tctx.textAlign = "left";
+  if (!TL[st.kind].fixed){ tctx.strokeStyle = "#FF9A3D"; tctx.setLineDash([3, 3]); tctx.beginPath(); tctx.moveTo(sx(SKIP_AFTER), 2); tctx.lineTo(sx(SKIP_AFTER), by); tctx.stroke(); tctx.setLineDash([]);
+    tctx.fillStyle = "#FF9A3D"; tctx.fillText(T().ph.skip, sx(SKIP_AFTER) + 3, by - 8); }
+  tctx.strokeStyle = "#7FE3B4"; tctx.lineWidth = 2; tctx.beginPath(); tctx.moveTo(sx(st.t), 0); tctx.lineTo(sx(st.t), by + 4); tctx.stroke(); tctx.lineWidth = 1;
+}
+tl.addEventListener("click", (e) => { const rect = tl.getBoundingClientRect(); const s = clamp((e.clientX - rect.left - 8)/(rect.width - 16))*realDur();
+  st.playing = false; st.skipAt = null; st.t = s; frame(); });
+
+// ---------------------------------------------------------------------------------------------------- placeholder sounds (WebAudio, made here, no file)
+let AC = null;
+function tone(f, at, d, type="sine", gain=.12){ const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.value = f;
+  g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(gain, at + .02); g.gain.exponentialRampToValueAtTime(.0005, at + d); o.connect(g).connect(AC.destination); o.start(at); o.stop(at + d + .05); }
+function hit(at){ const len = .18, b = AC.createBuffer(1, AC.sampleRate*len, AC.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random()*2 - 1)*Math.pow(1 - i/d.length, 3);
+  const s = AC.createBufferSource(), g = AC.createGain(); g.gain.value = .25; s.buffer = b; s.connect(g).connect(AC.destination); s.start(at); tone(1660, at, .4, "triangle", .05); }
+function playSounds(fromT){
+  if (!st.sound) return; AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === "suspended") AC.resume();
+  const now = AC.currentTime + .03, ts = timeScale(), at = (tb) => now + tb*ts - fromT; const k = st.kind; const ok = (tb) => tb*ts >= fromT;
+  if (k === "L1"){ if (ok(.25)){ tone(988, at(.25), .25, "triangle"); tone(1319, at(.38), .35, "triangle"); } return; }
+  if (k === "DEM"){ [440, 349, 294, 220].forEach((f, i) => { const tb = .6 + i*.45; if (ok(tb)) tone(f, at(tb), .6, "sine", .1); }); return; }
+  if (scene.rite === "forge") for (const b of scene.beats) if (ok(b)) hit(at(b));
+  const [, rs, re] = phase("rite"); if (ok(rs)) tone(k === "L2" ? 196 : 130, at(rs), (re - rs)*ts, "sawtooth", .03);
+  const fs = phase("flash")[1]; const chord = (k === "L4" || k === "LEG") ? [392, 494, 587, 784] : (k === "L3" ? [330, 415, 494, 659] : [523, 659, 784]);
+  chord.forEach((f, i) => { if (ok(fs)) tone(f, at(fs) + i*.05, k === "L2" ? .9 : 1.8, "triangle", .07); });
+}
+
+// ---------------------------------------------------------------------------------------------------- loop, controls
+function resize(){ const w = cv.clientWidth, dpr = Math.min(2, window.devicePixelRatio || 1); cv.width = Math.round(w*dpr); cv.height = Math.round(w*768/1365*dpr); frame(); }
+function frame(){ render(st.t); drawTimeline(); document.getElementById("time").textContent = st.t.toFixed(2) + " / " + realDur().toFixed(2) + " s"; }
+function tick(ts){
+  if (st.playing){ const dt = Math.min(.1, (ts - st.last)/1000); st.last = ts; st.t += dt;
+    const end = st.skipAt != null ? st.skipAt + .3 : realDur();
+    if (st.t >= end){ if (st.loop){ start(); } else { st.t = st.skipAt != null ? end : realDur(); st.playing = false; } } }
+  frame(); requestAnimationFrame(tick);
+}
+// a still frame for the page before Play: the end of the reveal
+function posterTime(){ const h = phase("hold"), x = phase("text"); return (h ? h[1] + .05 : x[2] - .05)*timeScale(); }
+function start(){ build(); st.t = 0; st.skipAt = null; st.playing = true; st.last = performance.now(); playSounds(0); updatePlay(); }
+function updatePlay(){ document.getElementById("play").textContent = st.t > 0 ? T().replay : T().play; }
+function select(kind, fam){ st.kind = kind; if (fam) st.fam = fam; build(); paintPicker(); info(); start(); }
+document.getElementById("play").onclick = () => start();
+document.getElementById("pause").onclick = () => { if (st.playing) st.playing = false; else if (st.t < realDur()){ st.playing = true; st.last = performance.now(); playSounds(st.t); } };
+document.getElementById("loop").onchange = (e) => { st.loop = e.target.checked; };
+document.getElementById("reduce").onchange = (e) => { st.reduce = e.target.checked; info(); };
+document.getElementById("hc").onchange = (e) => { st.hc = e.target.checked; };
+document.getElementById("sound").onchange = (e) => { st.sound = e.target.checked; };
+document.getElementById("dur").oninput = (e) => { const old = realDur(); st.duration = parseFloat(e.target.value); st.t = st.t*realDur()/old;
+  document.getElementById("durv").textContent = st.duration.toFixed(1) + " s"; info(); };
+window.addEventListener("keydown", (e) => { if (e.key === "Escape" && st.playing && !TL[st.kind].fixed && st.t >= SKIP_AFTER && st.skipAt == null) st.skipAt = st.t; });
+
+function paintPicker(){
+  const lv = document.getElementById("levels"); lv.innerHTML = "";
+  for (const k of ["L1","L2","L3","L4","LEG","DEM"]){ const b = document.createElement("button"); b.textContent = T().lv[k] + " · " + (TL[k].dur*(TL[k].fixed ? 1 : factor())).toFixed(1) + " s";
+    b.className = st.kind === k ? "on" : ""; b.onclick = () => select(k); lv.appendChild(b); }
+  const fm = document.getElementById("families"); fm.innerHTML = "";
+  for (const f of ["forge","noble","crystal","myth"]){ const b = document.createElement("button"); b.innerHTML = `<span class="fam" style="background:${FAM[f].c}"></span>` + FAM[f][st.lang];
+    b.className = st.fam === f && !["L4","LEG","DEM"].includes(st.kind) ? "on" : ""; b.onclick = () => select(["L4","LEG","DEM"].includes(st.kind) ? "L3" : st.kind, f); fm.appendChild(b); }
+  const rt = document.getElementById("rites"); rt.innerHTML = "";
+  for (const f of ["forge","noble","crystal","myth","ascension"]){ const b = document.createElement("button"); b.innerHTML = `<span class="fam" style="background:${FAM[f].c}"></span>` + T().rt[f];
+    const on = f === "ascension" ? st.kind === "L4" : (st.kind === "L3" && st.fam === f); b.className = on ? "on" : "";
+    b.onclick = () => f === "ascension" ? select("L4") : select("L3", f); rt.appendChild(b); }
+  const lg = document.getElementById("langs"); lg.innerHTML = "";
+  for (const l of ["it","en"]){ const b = document.createElement("button"); b.textContent = l.toUpperCase(); b.className = st.lang === l ? "on" : "";
+    b.onclick = () => { st.lang = l; texts(); paintPicker(); info(); frame(); }; lg.appendChild(b); }
+}
+function info(){
+  const t = T(), I = t.info, sc = scene; if (!sc) return;
+  const famRite = sc.rite ? `<span class="fam" style="background:${FAM[sc.rite].c}"></span>${t.rt[sc.rite]} (${FAM[sc.rite][st.lang]})` : I.none;
+  let h = `<p><b>${t.lv[st.kind]}</b> · ${I.length} <b>${realDur().toFixed(2)} s</b>${TL[st.kind].fixed ? "" : " (× " + factor().toFixed(2) + ")"}</p>`;
+  h += `<p>${I.from} <b>${rankName(sc.from)}</b> (${FAM[sc.from.fam][st.lang]}) ${I.to} <b>${rankName(sc.to)}</b> (${FAM[sc.to.fam][st.lang]}) · ${I.rite}: ${famRite}</p>`;
+  h += `<p>${I[st.kind]}</p>`;
+  if (st.kind === "L3" && EX[st.fam].demo) h += `<p class="note">${I.demo}</p>`;
+  if (st.reduce) h += `<p class="note">${I.reduceOn}</p>`;
+  document.getElementById("info").innerHTML = h;
+  const tb = document.getElementById("phases"); tb.innerHTML = `<tr><th>${t.th[0]}</th><th>${t.th[1]}</th><th>${t.th[2]}</th></tr>` +
+    TL[st.kind].phases.map((p) => `<tr><td>${t.ph[p[0]] || p[0]}</td><td class="num">${(p[1]*timeScale()).toFixed(2)}</td><td class="num">${(p[2]*timeScale()).toFixed(2)}</td></tr>`).join("");
+  paintPicker();
+}
+function texts(){
+  const t = T(); document.documentElement.lang = st.lang;
+  const set = (id, v) => { document.getElementById(id).textContent = v; };
+  set("h-title", t.title); set("h-sub", t.sub); set("h-levels", t.levels); set("h-family", t.family); set("h-rites", t.rites); set("h-lang", t.lang);
+  set("h-scene", t.scene); set("h-phases", t.phasesH); set("pause", t.pause); set("l-loop", t.loop); set("l-reduce", t.reduce); set("l-hc", t.hc);
+  set("l-sound", t.sound); set("l-dur", t.dur); set("tl-note", t.tlNote); updatePlay();
+}
+window.addEventListener("resize", resize);
+texts(); build(); st.t = posterTime(); paintPicker(); info(); resize(); requestAnimationFrame((ts) => { st.last = ts; tick(ts); });
+</script>
+</body>
+</html>

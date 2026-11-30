@@ -34,9 +34,10 @@ La numerazione delle sezioni (§) è quella del documento unico v0.4: un rimando
 | 08 | [Interfaccia e badge](SPEC-08-ui-badges.md) | §14, §16, §18 | finestra, profilo, badge e superfici, grafica e art bible, avviso di boost, impostazioni, ricompense, localizzazione e accessibilità |
 | 09 | [Celebrazioni](SPEC-09-celebrations.md) | §15 | decisioni, macchina a stati, condizioni di blocco, presentazione |
 | 10 | [Qualità, test e roadmap](SPEC-10-quality-release.md) | §20, §21 | test offline e in gioco, casi di accettazione A1–A19, milestone e versioni |
-| 11 | [Rischi e domande aperte](SPEC-11-risks-open-questions.md) | ex §23 | rischi R1–R14, domande Q1–Q23 con risposta proposta e punto unico |
+| 11 | [Rischi e domande aperte](SPEC-11-risks-open-questions.md) | ex §23 | rischi R1–R14, domande Q1–Q35 con risposta proposta e punto unico |
+| — | [Stile dell'interfaccia](ui-style.md) | — | differenze da Accord: nomi, temi e token, finestra e schede, viste di M3, badge, strati delle celebrazioni, accessibilità, switch `ui` e `celebrations` |
 
-Altri documenti: [decisioni architetturali (ADR)](../adr/README.md) · [roadmap e step](../roadmap/README.md) · [manuale utente (wiki)](../wiki/Home.md) · [checklist in gioco](../checklists/README.md). Lo stile dell'interfaccia (`ui-style.md`) arriva con lo step M3.1.
+Altri documenti: [decisioni architetturali (ADR)](../adr/README.md) · [roadmap e step](../roadmap/README.md) · [manuale utente (wiki)](../wiki/Home.md) · [checklist in gioco](../checklists/README.md). Stile dell'interfaccia: [`ui-style.md`](ui-style.md) (M3.1), le differenze dallo stile di Azeroth Accord: temi, finestra, viste di M3, badge, strati delle celebrazioni, accessibilità. Prototipo delle celebrazioni nel browser: [`../prototypes/celebrations.html`](../prototypes/celebrations.html).
 
 ## Come si cambia una specifica
 
