@@ -1125,6 +1125,21 @@ def self_test_observed(fail, empty):
                                        ([1], {}, {"max": 70}, MAX_LEVEL), ([1], {}, {}, None)):
         if observed_level(run, levels, visit) != expect:
             fail(f"observed_level({run}, {levels}, {visit}) is not {expect}")
+    # A boss level of 0 or -1 (a "skull" boss, an invalid unit) is never a level (owner's note on Q33, 2026-11-30):
+    # the boss keeps no l, the instance falls back to its LFG level, and without one it stays out.
+    for bl in ("0", "-1"):
+        block = ["C 7002 level=60", "part observed", "V 9105 raid=0 size=5 min=25 max=30 # Made-up Keep",
+                 f"O 91051 i=9105 kills=1 wipes=0 bl={bl}", "S 9105 91051", "N observed 1"]
+        try:
+            out, _, _ = generate(sample_export(block), empty)
+            table = normalize("Encounters", read_block(out["Encounters"], "Encounters"))
+            if "l" in table["encounters"].get(91051, {}) or table["instances"].get(9105, {}).get("l") != 30:
+                fail(f"a boss level of {bl} was taken as a level: {table}")
+            out, _, _ = generate(sample_export([r.replace(" min=25 max=30", "") for r in block]), empty)
+            if "Encounters" in out:
+                fail(f"an instance whose only boss level is {bl} was not left out")
+        except (ExportError, LuaError) as e:
+            fail(f"a block with a boss level of {bl} was refused: {e}")
 
 
 def check(problems):
