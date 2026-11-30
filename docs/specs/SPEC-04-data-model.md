@@ -87,12 +87,15 @@ Nomi riservati (aggiunti dalla loro milestone con un default): `apexReigns` (M6,
     bf = {                                                     -- backfill (SPEC-03 §7.12.6, M2.7)
       started = 1764200000, finished = 1764200030,             -- primo avvio dell'import, fine dell'ultimo
       done = { quests = 1764200012 },                          -- fonti finite
+      keys = { quests = "Q1:0:0" },                            -- chiave del contenuto di Data/ letto (quests, areas, taxi)
       events = 812, points = { ADV = 9000 },                   -- eventi importati e loro punti, tutti gli import
       welcomed = 1764200030, hk = 0,                           -- benvenuto mostrato; HK lifetime per M5
       late = { recipes = 12 },                                 -- eventi degli import ritardati, per fonte
     },
   },
 ```
+
+`bf.keys` (correzione prima di `v0.3.0`) è un campo nuovo, opzionale e senza migrazione (§10.6 punto 7): `done` non cambia forma. Una fonte con chiave di contenuto ([SPEC-03 §7.12.6](SPEC-03-activity-catalog.md)) è finita solo se `keys[fonte]` è uguale alla chiave attuale; una chiave assente (dati di build precedenti) fa girare la fonte di nuovo una volta, senza doppioni perché le chiavi una tantum restano in `oneTime`. Se `keys` non è una tabella torna vuota.
 
 La linea di base delle aree esplorate (Pathfinder) è solo di sessione. Le tabelle restano piccole: i tratti delle sole quest nel log, al più qualche centinaio di fazioni, nodi e ricette.
 

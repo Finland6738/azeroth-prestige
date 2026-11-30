@@ -57,6 +57,18 @@ function Zones.Continents()
 	return out
 end
 
+-- The key of the content: the version and the number of zones and areas, "1:0:0". The backfill keeps it with the
+-- areas and taxi sources and runs them again when it changes (SPEC-03 §7.12.6), so a zone added by a later version
+-- is still imported for a character that installed an earlier one.
+function Zones.ContentKey()
+	local zones, areas = 0, 0
+	for _, zone in pairs(Zones.zones) do
+		zones = zones + 1
+		if type(zone) == "table" and type(zone.areas) == "table" then areas = areas + #zone.areas end
+	end
+	return ("%s:%d:%d"):format(tostring(Zones.version), zones, areas)
+end
+
 -- Replaces the content (the content block below, written by tools/gen_content.py, or a fixture in the tests).
 function Zones.Set(data)
 	data = type(data) == "table" and data or {}

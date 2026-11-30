@@ -85,7 +85,7 @@ Un segreto conta quando sei a poche iarde da esso: a piedi, vivo e fuori da dung
 ### Non ancora possibile
 
 - L'elenco dei **segreti** incluso nell'addon è **vuoto** finché i luoghi non vengono scelti e misurati in gioco: nessun segreto dà ancora punti.
-- L'elenco delle **zone e delle loro aree** è **ancora vuoto**: sarà compilato a partire dal gioco stesso. Fino ad allora contano le singole aree, ma nessuna zona intera e nessun continente si possono riconoscere. Non si importano nemmeno le aree che avevi esplorato prima di installare l'addon.
+- L'elenco delle **zone e delle loro aree** è **ancora vuoto**: sarà compilato a partire dal gioco stesso. Fino ad allora contano le singole aree, ma nessuna zona intera e nessun continente si possono riconoscere. Non si importano ancora nemmeno le aree che avevi esplorato prima di installare l'addon: lo saranno, una volta, quando arriverà una versione con l'elenco.
 - Le ricompense **Legacy** non si contano: l'addon non sa ancora come leggerle dal gioco.
 
 ## Adventurer: quest e reputazione
@@ -121,7 +121,7 @@ L'addon prende nota dei tuoi standing la prima volta che vede ogni fazione, e co
 
 ### Non ancora possibile
 
-- L'elenco delle **storyline** incluso nell'addon è **vuoto** finché non vengono scelte: nessuna storyline dà ancora punti.
+- L'elenco delle **storyline** incluso nell'addon è **vuoto** finché non vengono scelte: nessuna storyline dà ancora punti. Quando una versione le aggiungerà, quelle che avevi già finito si importeranno allora.
 - Le ricompense **Legacy** non si contano: l'addon non sa ancora come leggerle dal gioco.
 
 ## Artisan: professioni

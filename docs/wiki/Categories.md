@@ -85,7 +85,7 @@ A secret counts when you stand within a few yards of it: on foot, alive and outs
 ### Not yet possible
 
 - The list of **secrets** that ships with the addon is **empty** until the places are chosen and measured in the game: no secret gives points yet.
-- The list of **zones and their areas** is **still empty**: it will be filled from the game itself. Until then single areas count, but no whole zone or continent can be recognised. The areas you explored before installing the addon are not imported either.
+- The list of **zones and their areas** is **still empty**: it will be filled from the game itself. Until then single areas count, but no whole zone or continent can be recognised. The areas you explored before installing the addon are not imported yet either: they will be, once, when a version with the list comes.
 - **Legacy** rewards are not counted: the addon does not know yet how to read them from the game.
 
 ## Adventurer: quests and reputation
@@ -121,7 +121,7 @@ The addon takes note of your standings the first time it sees each faction, and 
 
 ### Not yet possible
 
-- The list of **storylines** that ships with the addon is **empty** until it is chosen: no storyline gives points yet.
+- The list of **storylines** that ships with the addon is **empty** until it is chosen: no storyline gives points yet. When a version adds them, the storylines you finished before are imported then.
 - **Legacy** rewards are not counted: the addon does not know yet how to read them from the game.
 
 ## Artisan: professions

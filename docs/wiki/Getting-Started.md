@@ -2,7 +2,7 @@
 
 *Italiano: [[Primi passi|Getting-Started-it]]*
 
-> **Status: in `v0.3.0`.** The import is active, with the Delver, Pathfinder, Adventurer and Artisan categories. What it reads from the game is **still an assumption**: it has not been checked in the real game. The lists of zones and storylines are still empty, so **explored areas, whole zones, continents and storylines are not imported** in this version, and as the addon stands the import will not run again for them later (see [[Categories]]).
+> **Status: in `v0.3.0`.** The import is active, with the Delver, Pathfinder, Adventurer and Artisan categories. What it reads from the game is **still an assumption**: it has not been checked in the real game. The lists of zones and storylines are still empty, so **explored areas, whole zones, continents and storylines are not imported** in this version. The import runs again for them when a later version fills the lists, and adds only what is new, with a short chat line (see [[Categories]]).
 
 ## You installed the addon late? Your past still counts
 

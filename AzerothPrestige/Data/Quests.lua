@@ -45,6 +45,16 @@ function Quests.ChainsOf(questID)
 	return out
 end
 
+-- The key of the content: the version and the number of quests and chains, "1:0:0". The backfill keeps it with the
+-- quests source and runs the source again when it changes (SPEC-03 §7.12.6), so a storyline added by a later version
+-- is still imported for a character that installed an earlier one.
+function Quests.ContentKey()
+	local quests, chains = 0, 0
+	for _ in pairs(Quests.quests) do quests = quests + 1 end
+	for _ in pairs(Quests.chains) do chains = chains + 1 end
+	return ("%s:%d:%d"):format(tostring(Quests.version), quests, chains)
+end
+
 -- Replaces the content (the content block below, written by tools/gen_content.py, or a fixture in the tests).
 function Quests.Set(data)
 	data = type(data) == "table" and data or {}

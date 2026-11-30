@@ -19,6 +19,13 @@
 -- the middle starts the unfinished sources again, and the one-time keys already consumed are skipped, so nothing is
 -- imported twice. A source whose category switch is off is left to do, and runs at the first start with it on.
 --
+-- Content (SPEC-03 §7.12.6): the quests source reads the storylines of Data/Quests.lua, the areas and taxi sources the
+-- zones and continents of Data/Zones.lua, and these tables fill up from one version to the next (Q28, Q34). With
+-- each of these sources done the backfill keeps the key of its content (Data's ContentKey); a start that finds another
+-- key runs the source again, and only what the new content adds is imported (the one-time keys already consumed are
+-- skipped), with the short line BF_LATE. A source done without a key (saved before this was added) runs again once.
+-- The other sources read only the server and the trackers' baselines: done is done.
+--
 -- Late imports (Q27): the recipes can be read only with the profession window open, and the flight paths of a map
 -- that C_TaxiMap.GetTaxiNodesForMap does not answer only at its flight master. Artisan and Pathfinder save what they
 -- read as their baselines; after the first window or flight map the backfill imports what is new there, with a short
@@ -28,6 +35,7 @@
 -- Saved state, CharDB.trackers.bf (SPEC-04 §10.1):
 --   started = t                 the first run
 --   done = { [source] = t }     the sources finished
+--   keys = { [source] = key }   the content key each source of CONTENT read when it finished
 --   finished = t                the end of the last run
 --   events = n                  the events imported, all runs
 --   points = { [cat] = pp }     their points
@@ -116,9 +124,31 @@ local function bfState()
 		db.trackers.bf = bf
 	end
 	part(bf, "done")
+	part(bf, "keys")
 	part(bf, "late")
 	part(bf, "points")
 	return bf
+end
+
+-- The tables of Data/ each source reads, as the key of their content (nil: the source reads no Data/ table whose
+-- entries decide what it imports). The recipes take only their value from Data/Professions.lua, never which ones.
+local CONTENT = {
+	quests = function() return "Q" .. ns.Quests.ContentKey() end,
+	areas = function() return "Z" .. ns.Zones.ContentKey() end,
+	taxi = function() return "Z" .. ns.Zones.ContentKey() end,
+}
+
+-- The key of the content a source reads now, nil for a source that reads only the server and the baselines.
+function Backfill.ContentKey(source)
+	local key = CONTENT[source]
+	return key and key() or nil
+end
+
+-- true when the source is done with the content of this version: done, and done with the same content key.
+local function isDone(bf, source)
+	if not bf.done[source] then return false end
+	local key = Backfill.ContentKey(source)
+	return key == nil or bf.keys[source] == key
 end
 
 local function trackerOf(source)
@@ -377,17 +407,18 @@ end
 -- Jobs
 ---------------------------------------------------------------------------------------------------------------------
 -- The import of the first start (and of the sources left to do): every source not done whose category is on, in
--- order. At the end of the first one, the welcome: BACKFILL_DONE and one chat line; a later run that imports
--- something (a category switched on later) gives the short line.
+-- order, also a source done with older content. At the end of the first one, the welcome: BACKFILL_DONE and one chat
+-- line; a later run that imports something (a category switched on later, new content) gives the short line.
 local function runJob()
 	local bf = bfState()
 	bf.started = bf.started or serverNow()
 	local run = newRun(bf)
 	for _, source in ipairs(Backfill.SOURCES) do
-		if not bf.done[source] and sourceOn(source) then
+		if not isDone(bf, source) and sourceOn(source) then
+			local key = Backfill.ContentKey(source)
 			local finished = Source[source](run, trackerOf(source), bf)
 			if not on() then return end   -- the data went read-only, or the switch went off, in the middle
-			if finished then bf.done[source] = serverNow() end
+			if finished then bf.done[source], bf.keys[source] = serverNow(), key end
 		end
 	end
 	bf.finished = serverNow()
@@ -480,26 +511,34 @@ end
 -- Public
 ---------------------------------------------------------------------------------------------------------------------
 -- Starts or resumes the import (CORE_READY + DELAY). Idempotent: nothing when the switch is off, the data is read-only,
--- an import is running, or every source whose category is on is done. Returns true when a run was queued.
+-- an import is running, or every source whose category is on is done with the content of this version. Returns true
+-- when a run was queued.
 function Backfill:Run()
 	if not on() then return false end
 	local bf = bfState()
 	local todo = false
 	for _, source in ipairs(Backfill.SOURCES) do
-		if not bf.done[source] and sourceOn(source) then todo = true end
+		if not isDone(bf, source) and sourceOn(source) then todo = true end
 	end
 	if not todo then return false end
 	queue({ kind = "run" })
 	return true
 end
 
--- A copy of the saved state: { started, finished, done = { [source] = t }, events, points, welcomed, hk, late }, plus the
--- session's running, slices and longest (ms); an empty table with the switch off.
+-- A copy of the saved state: { started, finished, done = { [source] = t }, keys = { [source] = key }, events, points,
+-- welcomed, hk, late }, plus the session's running, slices and longest (ms), and stale = { [source] = true } for the
+-- sources done with older content; an empty table with the switch off.
 function Backfill:Status()
 	local db = ns.Config and ns.Config:Char()
 	local saved = db and type(db.trackers) == "table" and type(db.trackers.bf) == "table" and db.trackers.bf or {}
 	local out = copy(saved)
 	out.done, out.late, out.points = out.done or {}, out.late or {}, out.points or {}
+	out.keys = type(out.keys) == "table" and out.keys or {}
+	out.stale = {}
+	for _, source in ipairs(Backfill.SOURCES) do
+		local key = Backfill.ContentKey(source)
+		if out.done[source] and key ~= nil and out.keys[source] ~= key then out.stale[source] = true end
+	end
 	out.running = session.thread ~= nil
 	out.slices, out.longest = session.slices, session.longest
 	return out
@@ -510,7 +549,8 @@ function Backfill:DebugLines()
 	local status = self:Status()
 	local done = {}
 	for _, source in ipairs(Backfill.SOURCES) do
-		done[#done + 1] = source .. (status.done[source] and " done" or " to do")
+		done[#done + 1] = source .. (status.stale[source] and " to do again (new content)"
+			or status.done[source] and " done" or " to do")
 	end
 	local late = {}
 	for _, source in ipairs(sortedKeys(status.late)) do late[#late + 1] = source .. " " .. status.late[source] end

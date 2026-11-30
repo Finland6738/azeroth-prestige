@@ -2,7 +2,7 @@
 
 *English: [[Getting Started|Getting-Started]]*
 
-> **Stato: nella `v0.3.0`.** L'import è attivo, con le categorie Delver, Pathfinder, Adventurer e Artisan. Ciò che legge dal gioco è **ancora un'ipotesi**: non è stato verificato nel gioco vero. Gli elenchi delle zone e delle storyline sono ancora vuoti, quindi in questa versione **le aree esplorate, le zone intere, i continenti e le storyline non si importano**, e per come è fatto oggi l'addon l'import non verrà ripetuto per loro in seguito (vedi [[Categorie|Categories-it]]).
+> **Stato: nella `v0.3.0`.** L'import è attivo, con le categorie Delver, Pathfinder, Adventurer e Artisan. Ciò che legge dal gioco è **ancora un'ipotesi**: non è stato verificato nel gioco vero. Gli elenchi delle zone e delle storyline sono ancora vuoti, quindi in questa versione **le aree esplorate, le zone intere, i continenti e le storyline non si importano**. L'import li riprende quando una versione successiva riempie gli elenchi, e aggiunge solo ciò che è nuovo, con una breve riga in chat (vedi [[Categorie|Categories-it]]).
 
 ## Hai installato l'addon tardi? Il tuo passato conta lo stesso
 
