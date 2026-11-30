@@ -16,6 +16,8 @@ local RANKS = { "WOOD", "BONE", "STONE", "COPPER", "TIN", "BRONZE", "IRON", "STE
 -- BADGE_EX: "Ex-<rank>" reads the same in Italian.
 local SAME = { ADDON_TITLE = true, STATS_EVENT = true, STATS_EVENT_VOID = true, BADGE_EX = true }
 for _, id in ipairs(RANKS) do SAME["RANK_" .. id] = true end
+-- UI_SUMMARY, UI_TIP_GLOBAL: "Global", "Global Prestige" and "GP" are names (M3.4).
+SAME.UI_SUMMARY, SAME.UI_TIP_GLOBAL = true, true
 -- THEME_*: the theme names (ui-style §3).
 for _, id in ipairs({ "PRESTIGE", "NEBULA", "AURORA" }) do SAME["THEME_" .. id] = true end
 

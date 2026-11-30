@@ -196,7 +196,8 @@ Scritto nello step M1.1, prima del codice: ogni step da M1.2 a M1.10 implementa 
 **Ordine di caricamento** (TOC di §9.4; il TOC elenca solo i file XML che esistono, e `tools/check_addon.py` lo controlla):
 
 ```
-embeds.xml                LibStub, CallbackHandler, AceAddon, AceEvent, AceConsole, AceLocale
+embeds.xml                LibStub, CallbackHandler, AceAddon, AceEvent, AceConsole, AceLocale; da M3.4 LibDataBroker e
+                          LibDBIcon
 Locales\Locales.xml       enUS.lua, itIT.lua
 Core\Core.xml             Init, Features, Log, EventBus, Compat, Scheduler, Restrictions, Hash, Config,
                           Diagnostics, Commands
@@ -242,6 +243,8 @@ addon:Print(text)                          -- una riga in chat con il prefisso d
 addon:RegisterCommand(name, fn, helpKey, opts)   -- sottocomando di /azp e /prestige; fn(args) con args = elenco di parole;
                                            -- opts.dev = true: solo nelle build di sviluppo (Config.DEV, Q22)
 addon:OnSlashCommand(input)                -- primo token in minuscolo = sottocomando; vuoto o "help" → PrintHelp
+addon:OnWindowCommand(input)               -- /prestige (M3.4): senza parole e con `ui` acceso apre o chiude la finestra,
+                                           -- altrimenti è OnSlashCommand
 addon:PrintHelp()                          -- i comandi disponibili, ciascuno con L[helpKey]; quelli dev solo in sviluppo
 addon:AddDebugSection(title, linesFn)      -- una sezione del report di /azp debug
 ```
@@ -548,6 +551,8 @@ Boost:Start()                                -- GROUP_ROSTER_UPDATE, UNIT_LEVEL 
                                              -- istanze, pl ≤ 50; timer "boost" alla fine della finestra
 Boost:Now() -> bool, trigger                 -- mai a livello 51 o più
 Boost:Context(pl) -> { pl, gmx }             -- i campi di contesto di ogni evento (pl facoltativo: quello del tracker)
+Boost:Reason() -> { trigger, level, name, helper, remaining } | nil   -- il motivo per l'indicatore (M3.4); il nome
+                                             -- dell'aiutante resta solo in memoria
 Boost:Span(from, to) -> bool, trigger        -- WasBoosted sullo stato corrente
 Boost:Judge(rule, ev, span) -> why | nil     -- Verdict sullo stato corrente (lo chiama Ledger:Record)
 Boost:QuestTainted(questID) -> bool          -- un obiettivo è avanzato mentre eri BOOSTED
@@ -863,6 +868,22 @@ Badges.AllTextures()                   -- { { path, pixels }, ... }: ogni textur
 
 Errori: `"BAD_STEP"`, `"BAD_APEX"`, `"BAD_CATEGORY"`. I nomi dei file sono di `tools/make_badges.py`; l'estensione degli
 strati è `Badges.LAYER_EXT`, uguale a `LAYER_EXT` dello strumento (`tools/check_badges.py` lo controlla).
+
+### 9.14 Il guscio dell'interfaccia (M3.4)
+
+Moduli di `UI/`, tutti inerti con lo switch `ui` spento ([ui-style §4 e §5.7–§5.9](ui-style.md)): `ns.BoostIndicator`,
+`ns.MainFrame`, `ns.About`, `ns.MinimapButton`.
+
+```lua
+MainFrame.AddView(id, { label, icon, order, build(holder) })     -- stesso id = sostituisce (M3.5–M3.7)
+MainFrame.AddPage(viewId, pageId, { label, order, build(holder) })
+MainFrame:Open(viewId?, pageId?)   :Close()   :Toggle()   :IsShown()   :Select(viewId, pageId?)   -- nil / false se `ui` è spento
+BoostIndicator.State() -> boosted, trigger   .OnChange(fn)   .ReasonText(reason?)   .TooltipLines()
+MinimapButton.Click(button)   .Button()   .Broker()
+```
+
+`Compat` ha in più `Unit.Name`, `UI.Cursor` e `UI.AddToCompartment`. Nuove regole di `Config`:
+`account.settings.minimap`, `char.settings.window`, `char.settings.lastView`.
 
 ## 17. Prestazioni e budget
 

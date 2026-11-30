@@ -9,4 +9,8 @@
 	<Script file="Widgets\ThinBar.lua"/>
 	<Script file="Widgets\Tooltip.lua"/>
 	<Script file="Widgets\Sheet.lua"/>
+	<Script file="BoostIndicator.lua"/>
+	<Script file="MainFrame.lua"/>
+	<Script file="About.lua"/>
+	<Script file="Minimap.lua"/>
 </Ui>

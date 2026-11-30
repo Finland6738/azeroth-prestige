@@ -71,7 +71,8 @@
 - Spec: SPEC-08 §14.1, §14.8
 - Scope: `UI/MainFrame.lua` (window, title bar with logo, tabs), `UI/Minimap.lua` (LibDBIcon, LDB broker), the addon compartment, the boost indicator and toast with reasons, `UI/About.lua` (credits per Q14, licences), `/prestige` toggles the window.
 - Done when:
-  - [ ] The window opens, moves, remembers its position; the boost indicator follows the BOOSTED state with its tooltip.
+  - [x] The window opens, moves, remembers its position; the boost indicator follows the BOOSTED state with its tooltip.
+  - *Done:* `UI/MainFrame.lua` (820 × 560, tabs Profile, History, Settings with placeholders for M3.5-M3.7, sub-pages), `UI/Minimap.lua` (LibDBIcon, broker, AddOn Compartment registered at run time), `UI/BoostIndicator.lua` (title tag, minimap dot, broker sign, ticking tooltip from the new `Boost:Reason`, group notice), `UI/About.lua` (Q14, licences with the Q36 proposal); `/prestige` toggles the window while `ui` is on. The switch stays off. `test_ui_shell.lua`, `test_boost_indicator.lua`. Nothing checked in the real client.
 - Tests: `test_ui_shell.lua`, `test_boost_indicator.lua`.
 - Docs: wiki *Interface Tour*, *About* (both languages), CHANGELOG.
 - Real client: the window and the minimap button.

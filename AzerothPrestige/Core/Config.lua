@@ -110,6 +110,10 @@ Config.rules["account.settings.font"] = { type = "string", optional = true, valu
 Config.rules["account.settings.animations"] = { type = "boolean", optional = true }
 Config.rules["account.settings.effects"] = { type = "boolean", optional = true }
 Config.rules["char.settings.tableSort"] = { type = "table", optional = true }
+-- M3.4: the window ({ x, y, w, h } from the centre), the view open last ("view" or "view:page") and LibDBIcon's table.
+Config.rules["char.settings.window"] = { type = "table", optional = true }
+Config.rules["char.settings.lastView"] = { type = "string", optional = true, maxLen = 40 }
+Config.rules["account.settings.minimap"] = { type = "table", optional = true }
 
 for _, cat in ipairs(Config.CATEGORIES) do
 	Config.rules["char.points." .. cat] = { type = "number", minimum = 0, integer = true, clamp = true }

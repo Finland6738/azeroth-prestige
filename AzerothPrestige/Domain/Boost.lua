@@ -27,7 +27,7 @@ ns.Boost, ns.modules = Boost, ns.modules or {}
 ns.modules.Boost = Boost
 
 local type, pairs, ipairs, tostring, tonumber = type, pairs, ipairs, tostring, tonumber
-local mathFloor, huge = math.floor, math.huge
+local mathFloor, mathCeil, mathMax, huge = math.floor, math.ceil, math.max, math.huge
 local concat, tsort, tableRemove = table.concat, table.sort, table.remove
 
 Boost.LEVEL_GAP = 10          -- §8.6: "at least 10 levels higher"
@@ -323,6 +323,7 @@ local live = {
 	levelUp = nil,           -- the level PLAYER_LEVEL_UP gave, until UnitLevel says the same
 	quests = nil, reps = nil,   -- the quest progress and standings seen while BOOSTED (nil while not)
 	auras = {},              -- auraInstanceID -> true: the helpful auras already seen on the player
+	helpers = {},            -- trigger -> { name, level } of the last helper seen (session only, for Boost:Reason)
 	preCombat = nil,         -- time of the last qualifying A3 aura received out of combat
 	signals = { A1 = 0, A2 = 0, A3 = 0, A4 = 0 },   -- this session, for /azp debug
 	changes = 0,
@@ -454,6 +455,12 @@ local function outsideHelper(unit, pl, needCombat)
 	return Boost.IsFarAbove(pl, Unit.Level(unit))
 end
 
+-- Who gave the assist signal, for the tooltip of the indicator. Kept in memory only: a name is never saved.
+local function remember(trigger, unit)
+	local Unit = ns.Compat.Unit
+	live.helpers[trigger] = { name = Unit.Name(unit), level = Unit.Level(unit) }
+end
+
 local function outsideInstance()
 	return ns.Restrictions.State().instanceType == "none"
 end
@@ -476,11 +483,15 @@ local function scan()
 		local target = unit .. "target"
 		if outsideHelper(unit, pl, true)
 			and (Compat.Unit.IsUnit(target, "target") == true or Compat.Unit.IsUnit(target, "player") == true) then
+			remember("A1", unit)
 			found = signal("A1", now) or found
 			break
 		end
 	end
-	if outsideHelper("targettarget", pl, false) then found = signal("A2", now) or found end
+	if outsideHelper("targettarget", pl, false) then
+		remember("A2", "targettarget")
+		found = signal("A2", now) or found
+	end
 	if found then refresh(now) end
 end
 Boost.Scan = scan   -- for the tests
@@ -513,6 +524,7 @@ local function scanAuras(seedOnly)
 		local source = aura.sourceUnit
 		if source and source ~= "player" and outsideHelper(source, pl, false) then
 			local now = serverNow()
+			remember("A3", source)
 			if ns.Restrictions.InCombat() then
 				if signal("A3", now) then refresh(now) end
 			else
@@ -603,6 +615,33 @@ end
 -- BOOSTED now, and the trigger. Never at level 51 or more.
 function Boost:Now()
 	return activeNow(serverNow())
+end
+
+-- Why the player is BOOSTED now, for the indicator (SPEC-08 §14.8), or nil when not:
+--   { trigger, level (the player's), name, helper (the helper's level, -1 for "??"), remaining (seconds, A1-A3) }
+-- A field the client does not give (or a helper seen before a /reload) is nil.
+function Boost:Reason()
+	local now = serverNow()
+	local boosted, trigger = activeNow(now)
+	if not boosted then return nil end
+	local pl = currentLevel()
+	local reason = { trigger = trigger, level = pl }
+	if trigger == "G" then
+		local Compat, best = ns.Compat, nil
+		for _, unit in ipairs(Compat.Group.Units()) do
+			local level = Compat.Unit.Level(unit)
+			if Boost.IsFarAbove(pl, level) and (best == nil or (best ~= -1 and (level == -1 or level > best))) then
+				best = level
+				reason.name, reason.helper = Compat.Unit.Name(unit), level
+			end
+		end
+	else
+		local helper = live.helpers[trigger]
+		if helper then reason.name, reason.helper = helper.name, helper.level end
+		local s = lastSpan(stateOf(), trigger)
+		if s and s.b then reason.remaining = mathMax(0, mathCeil(s.b - now)) end
+	end
+	return reason
 end
 
 -- The context fields of an event: { pl, gmx } (pl given: the tracker's level for the event).

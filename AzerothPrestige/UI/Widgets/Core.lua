@@ -324,6 +324,7 @@ end
 -- --- Tabs (primary) ---------------------------------------------------------------------------------------------------
 
 Widgets.TAB_HEIGHT = 48
+Widgets.SUBTAB_HEIGHT = 36
 
 -- tabs: { { id = "roster", text = "Roster", icon = "users"?, badge = "3"? }, ... }. Primary tabs of Material 3
 -- (Accord's ui-style §9.6): 48 high, the active one's label (and icon) in accent-text, the others text-2, a state
@@ -332,13 +333,16 @@ Widgets.TAB_HEIGHT = 48
 -- tab in 200 ms. A divider (border) runs under the bar. A tab may carry a count badge (the requests waiting on the Bank
 -- tab): the caller passes its text.
 -- :Select(id), :Active(), :SetTabShown(id, bool), :SetBadge(id, text|nil), :SetTabText(id, text), :Layout().
+-- opts.secondary (M3.4, the sub-pages of a view, ui-style §4): 36 high, an indicator of 2 as wide as the tab, the active
+-- label in text-1.
 -- onSelect(id) runs after a change.
 -- When the tabs ask for more room than the bar has (its width less :SetReserve(points), what lies over its right end),
 -- they are first drawn closer (8 points each side) and, if they are still too many, the ones that do not fit go into a
 -- menu behind a last tab, opts.moreText, which carries the sum of their counts. The active tab always stays on the bar.
 -- A bar whose width is not known yet shows every tab.
 function Widgets.Tabs(parent, tabs, onSelect, opts)
-	local HEIGHT = Widgets.TAB_HEIGHT
+	local secondary = opts ~= nil and opts.secondary == true
+	local HEIGHT = secondary and Widgets.SUBTAB_HEIGHT or Widgets.TAB_HEIGHT
 	local bar = CreateFrame("Frame", nil, parent)
 	bar:SetHeight(HEIGHT)
 	bar.buttons, bar.order, bar.hidden, bar.overflow = {}, {}, {}, {}
@@ -350,12 +354,13 @@ function Widgets.Tabs(parent, tabs, onSelect, opts)
 
 	-- the indicator: a frame over the tabs, a bar with two quarter circles for its top corners (3, 3, 0, 0)
 	local ind = CreateFrame("Frame", nil, bar)
-	ind:SetHeight(3)
+	ind:SetHeight(secondary and 2 or 3)
 	ind:SetFrameLevel((bar:GetFrameLevel() or 1) + 4)
 	ind.middle = ind:CreateTexture(nil, "ARTWORK")
 	Theme.Fill(ind.middle, "accent")
-	ind.middle:SetPoint("TOPLEFT", ind, "TOPLEFT", 3, 0)
-	ind.middle:SetPoint("BOTTOMRIGHT", ind, "BOTTOMRIGHT", -3, 0)
+	local inset = secondary and 0 or 3
+	ind.middle:SetPoint("TOPLEFT", ind, "TOPLEFT", inset, 0)
+	ind.middle:SetPoint("BOTTOMRIGHT", ind, "BOTTOMRIGHT", -inset, 0)
 	local function corner(point, left, right)
 		local t = ind:CreateTexture(nil, "ARTWORK")
 		t:SetTexture(Assets.textures.circle.path)
@@ -366,6 +371,7 @@ function Widgets.Tabs(parent, tabs, onSelect, opts)
 		return t
 	end
 	ind.left, ind.right = corner("TOPLEFT", 0, 0.5), corner("TOPRIGHT", 0.5, 1)
+	if secondary then ind.left:Hide(); ind.right:Hide() end
 	ind:Hide()
 	bar.indicator = ind
 
@@ -500,7 +506,7 @@ function Widgets.Tabs(parent, tabs, onSelect, opts)
 			ind:Hide(); bar.ix, bar.iw = nil, nil
 			return
 		end
-		local w = max(24, b.content - 4)
+		local w = secondary and b.w or max(24, b.content - 4)
 		local x = b.x + (b.w - w) / 2
 		local barW = bar:GetWidth() or 0
 		local function rest(px, pw)
@@ -529,7 +535,7 @@ function Widgets.Tabs(parent, tabs, onSelect, opts)
 
 	local function paint()
 		for id, b in pairs(bar.buttons) do
-			local ink = id == bar.active and "accent-text" or "text-2"
+			local ink = id == bar.active and (secondary and "text-1" or "accent-text") or "text-2"
 			Theme.Text(b.label, ink)
 			Widgets.SetStateColor(b.over, ink)
 			if b.icon then

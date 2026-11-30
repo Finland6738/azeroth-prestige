@@ -42,6 +42,7 @@ Compat.API = {
 	{ id = "Group.InRaid", path = "IsInRaid" },
 	{ id = "Group.Units", path = "GetNumGroupMembers" },
 	{ id = "Unit.IsPlayer", path = "UnitIsPlayer" },
+	{ id = "Unit.Name", path = "UnitName", note = "the helper of the boost indicator (M3.4), shown to the player only" },
 	{ id = "Unit.IsUnit", path = "UnitIsUnit", note = "🔍 V21" },
 	{ id = "Unit.InMyGroup", path = "UnitInParty" },
 	{ id = "Unit.InMyGroup", path = "UnitInRaid" },
@@ -66,6 +67,8 @@ Compat.API = {
 	{ id = "Errors.SetHandler", path = "seterrorhandler" },
 	{ id = "UI.CreateFrame", path = "CreateFrame" },
 	{ id = "UI.Parent", path = "UIParent", absent = true, note = "a FrameXML global" },
+	{ id = "UI.Cursor", path = "GetCursorPosition", note = "the drag of the window (M3.4)" },
+	{ id = "UI.AddToCompartment", path = "AddonCompartmentFrame", absent = true, note = "a FrameXML frame 🔍" },
 	{ id = "Restrictions.combat", path = "InCombatLockdown" },
 	{ id = "Restrictions.encounter", path = "C_InstanceEncounter.IsEncounterInProgress" },
 	{ id = "Restrictions.chatLockdown", path = "C_ChatInfo.InChatMessagingLockdown", note = "🔍 V5" },
@@ -402,6 +405,11 @@ function Unit.Level(unit)
 	local v = num(first("UnitLevel", unit))
 	if v and (v >= 1 or v == -1) then return v end
 	return nil
+end
+
+-- The name of a unit, nil when secret or unknown.
+function Unit.Name(unit)
+	return str(first("UnitName", unit))
 end
 
 function Unit.IsPlayer(unit)
@@ -1093,6 +1101,25 @@ function Compat.UI.CreateFrame(kind, parent, template)
 	local frame = first("CreateFrame", kind, nil, parent, template)
 	if type(frame) == "table" then return frame end
 	return nil
+end
+
+-- Where the pointer is, in screen pixels, or nil.
+function Compat.UI.Cursor()
+	local values = call("GetCursorPosition")
+	if not values then return nil end
+	local x, y = num(values[1]), num(values[2])
+	if x and y then return x, y end
+	return nil
+end
+
+-- Adds an entry to the AddOn Compartment of the minimap (AddonCompartmentFrame:RegisterAddon). Registered at run time
+-- and not with the TOC fields, so that a switched-off interface adds nothing and creates no global (ADR 0017). false
+-- when the client has no compartment or refuses.
+function Compat.UI.AddToCompartment(info)
+	local frame = Resolve("AddonCompartmentFrame")
+	local add = field(frame, "RegisterAddon")
+	if type(add) ~= "function" then return false end
+	return (pcall(add, frame, info))
 end
 
 -- The frame new windows attach to, or nil.

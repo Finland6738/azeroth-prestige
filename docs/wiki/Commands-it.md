@@ -4,7 +4,7 @@
 
 > **Stato: `v0.1.0`, una prima versione di prova: solo comandi, ancora nessuna finestra.** Questa pagina descrive la versione di sviluppo attuale, dove `/azp stats` accetta anche una categoria e quattro categorie danno punti; nessuna delle due cose è ancora pubblicata, e nulla è stato provato nel gioco vero.
 
-I comandi si scrivono in chat. `/azp` e `/prestige` sono lo stesso comando: usa quello che preferisci.
+I comandi si scrivono in chat. `/azp` e `/prestige` sono lo stesso comando: usa quello che preferisci. (Nell'interfaccia in costruzione per il traguardo M3, ancora spenta, `/prestige` **da solo** aprirà e chiuderà la finestra; con delle parole resta uguale ad `/azp`. Vedi [[Giro dell'interfaccia|Interface-Tour-it]].)
 
 | Comando | Cosa fa |
 |---|---|

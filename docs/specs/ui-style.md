@@ -207,9 +207,10 @@ Finestra autonoma come Accord §3 (cornice `Theme.Panel` raggio 12, ombra, linea
 - **Dimensione**: 820 × 560 predefinita ([SPEC-08 §14.1](SPEC-08-ui-badges.md)), minimo 720 × 480, mai più grande dello
   schermo e sempre tutta dentro (la regola di Accord del 2026-11-29); ridimensionabile dall'angolo (icona `south_east`).
   Posizione e dimensione per personaggio, dal centro (`char.settings.window`).
-- **Barra del titolo** (52): logo `logo_64` a 32 punti, "AZEROTH PRESTIGE" in `Display` (Orbitron 22) con il gradiente
-  `accent → accent-2` se gli effetti sono accesi, poi a destra il **riassunto** in `MonoSmall` `text-2` (Global, rank,
-  GP), l'**indicatore di boost** (§5.9) quando BOOSTED, la croce.
+- **Barra del titolo** (52): logo `logo_64` a 32 punti, "AZEROTH PRESTIGE" in `Display` (Orbitron 22) con il bagliore
+  del kit se gli effetti sono accesi, sotto il titolo il **riassunto** in `MonoSmall` (Global, rank, GP), a destra
+  l'**indicatore di boost** (§5.9) quando BOOSTED e la croce. Il riassunto sta sotto il titolo, e non a destra come nel
+  disegno, perché a 720 punti titolo, riassunto e indicatore non stanno sulla stessa riga (M3.4).
 - **Schede primarie** (48): icona Material Symbols da 20 e nome; indicatore `accent` di 3 sotto la scheda attiva. In M3:
   **Profilo** (`person`), **Cronologia** (`history`), **Impostazioni** (`settings`). Le altre di §14.1 compaiono con il
   loro switch, nell'ordine di SPEC-08: **Classifiche** (`leaderboard`) e **Hall of Prestige** (`military_tech`) con
@@ -480,7 +481,7 @@ celebrazione **è** un'animazione.
 
 | Switch | Spento ([ADR 0017](../adr/0017-feature-switches.md)) | Acceso |
 |---|---|---|
-| `ui` | nessun frame creato, nessun comando `/prestige` che apre la finestra (risponde "in arrivo"), nessun pulsante della minimappa, broker, voce del Compartment né pagina nelle impostazioni del gioco; il boost resta solo nella chat | finestra (§4), Profilo, Cronologia, Impostazioni, Info (§5), minimappa, broker e Compartment (§5.8), avviso di boost (§5.9) |
+| `ui` | nessun frame creato, nessun comando `/prestige` che apre la finestra (si comporta come `/azp`: mostra l'elenco dei comandi), nessun pulsante della minimappa, broker, voce del Compartment né pagina nelle impostazioni del gioco; il boost resta solo nella chat | finestra (§4), Profilo, Cronologia, Impostazioni, Info (§5), minimappa, broker e Compartment (§5.8), avviso di boost (§5.9) |
 | `celebrations` | `Ledger` non scrive `celebrationQueue`, nessun frame di celebrazione, `/azp celebrate` non esiste, le card Celebrazioni e Suoni non compaiono | coda e condizioni (M3.8), i quattro livelli e la discesa (§7, M3.9), suoni, anteprima |
 
 I due switch sono indipendenti: con `celebrations` acceso e `ui` spento le celebrazioni partono con le impostazioni
@@ -497,6 +498,13 @@ predefinite. Entrambi si accendono in M3.12.
 | **M3.8** coda e condizioni | §2 (`cel.wait`), §7.4 | — |
 | **M3.9** riproduzione, skip, suoni, texture degli effetti | §7, §8, §12 e [SPEC-09 §15.4](SPEC-09-celebrations.md) | §2 (`Motion`) |
 | **M3.10** anteprime | tutto | §8 |
+
+**Fatto in M3.4** (switch ancora spento). `UI/MainFrame.lua` (§4), `UI/BoostIndicator.lua` (§5.9),
+`UI/About.lua` (§5.7) e `UI/Minimap.lua` (§5.8, modulo `ns.MinimapButton`). La voce dell'AddOn Compartment si registra
+al login con `AddonCompartmentFrame:RegisterAddon` (`Compat.UI.AddToCompartment`) e non con i campi del TOC, che
+comparirebbero anche con lo switch spento e chiederebbero funzioni globali. Le schede Profilo, Cronologia e la pagina
+Generali mostrano un testo segnaposto che M3.5–M3.7 sostituiscono con `MainFrame.AddView` e `AddPage`. L'avviso del
+gruppo è un frame proprio e semplice, non il sistema di toast di Accord. Nulla è stato provato nel client.
 
 ## 10. Domande aperte applicate come proposte
 

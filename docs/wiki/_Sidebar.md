@@ -5,6 +5,7 @@
 - [[Getting Started|Getting-Started]]
 - [[Commands|Commands]]
 - [[Categories|Categories]]
+- [[Interface Tour|Interface-Tour]]
 
 **Reference**
 - [[About and credits|About]]
@@ -16,4 +17,5 @@
 - [[Primi passi|Getting-Started-it]]
 - [[Comandi|Commands-it]]
 - [[Categorie|Categories-it]]
+- [[Giro dell'interfaccia|Interface-Tour-it]]
 - [[Informazioni e crediti|About-it]]

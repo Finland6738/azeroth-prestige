@@ -92,6 +92,15 @@ function addon:OnSlashCommand(input)
 	self:Print(L["CMD_UNKNOWN"]:format((name:gsub("|", "||"))))
 end
 
+-- /prestige alone opens and closes the window while the switch "ui" is on (ui-style §1); with words, or while the
+-- switch is off, it is the same command as /azp.
+function addon:OnWindowCommand(input)
+	if not tostring(input or ""):find("%S") and ns.Features and ns.Features.On("ui") and ns.MainFrame then
+		return ns.MainFrame:Toggle()
+	end
+	return self:OnSlashCommand(input)
+end
+
 addon:RegisterCommand("help", function() addon:PrintHelp() end, "HELP_HELP")
 
 -- Sections of the /azp debug report (Core/Diagnostics.lua, M1.10): a module adds a function returning English text
@@ -116,7 +125,7 @@ end
 
 function addon:OnInitialize()   -- ADDON_LOADED: the SavedVariables are available now
 	if ns.Config then ns.Config:Load() end
-	self:RegisterChatCommand("prestige", "OnSlashCommand")
+	self:RegisterChatCommand("prestige", "OnWindowCommand")
 	self:RegisterChatCommand("azp", "OnSlashCommand")
 end
 

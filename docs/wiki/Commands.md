@@ -4,7 +4,7 @@
 
 > **Status: `v0.1.0`, a first test version: commands only, no window yet.** This page describes the current development version, where `/azp stats` also takes a category and four categories give points; neither is released yet, and nothing has been tried in the real game.
 
-Type the commands in the chat. `/azp` and `/prestige` are the same command: use the one you prefer.
+Type the commands in the chat. `/azp` and `/prestige` are the same command: use the one you prefer. (In the interface being built for milestone M3, still switched off, `/prestige` **alone** will open and close the window instead; with words it stays the same as `/azp`. See [[Interface Tour|Interface-Tour]].)
 
 | Command | What it does |
 |---|---|

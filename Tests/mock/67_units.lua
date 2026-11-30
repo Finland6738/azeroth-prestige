@@ -13,7 +13,7 @@
 --                   inGroup = false }, ... }
 --                   one plate per entry, tokens nameplate1..N; `target` is the unit it targets ("nameplateNtarget":
 --                   "player", "target", "nameplate2", "party1"...); `combat` (default true) answers UnitAffectingCombat;
---                   `inGroup` answers UnitInParty / UnitInRaid; forbidden plates are only returned by
+--                   `inGroup` answers UnitInParty / UnitInRaid; `name` answers UnitName ("Stranger"); forbidden plates are only returned by
 --                   GetNamePlates(true); fires NAME_PLATE_UNIT_ADDED
 --   Mock.nameplates.Clear()
 --   Mock.nameplates.SetTarget(index)   the player's target is that plate ("target"; "targettarget" is what the plate
@@ -50,7 +50,7 @@ function plates.Set(list)
 	plates.plates = {}
 	for i, p in ipairs(list or {}) do
 		plates.plates[i] = { level = p.level == nil and 60 or p.level, player = p.player == true, target = p.target,
-			forbidden = p.forbidden == true, combat = p.combat ~= false, inGroup = p.inGroup == true }
+			forbidden = p.forbidden == true, combat = p.combat ~= false, inGroup = p.inGroup == true, name = p.name }
 	end
 	if plates.target and not plates.plates[plates.target] then plates.target = nil end
 	rebuild()
@@ -132,6 +132,7 @@ end
 
 forPlates("UnitExists", function(p) return p ~= nil end)
 forPlates("UnitLevel", function(p) return p and p.level or 0 end)
+forPlates("UnitName", function(p) if p then return p.name or "Stranger" end end)
 forPlates("UnitIsPlayer", function(p) return p ~= nil and p.player end)
 forPlates("UnitAffectingCombat", function(p) return p ~= nil and p.combat end)
 forPlates("UnitInParty", function(p) return p ~= nil and p.inGroup end)
