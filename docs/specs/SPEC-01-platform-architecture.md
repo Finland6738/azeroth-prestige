@@ -186,7 +186,7 @@ Scritto nello step M1.1, prima del codice: ogni step da M1.2 a M1.10 implementa 
 
 **Convenzioni comuni**
 
-- Ogni file inizia con `local ADDON, ns = ...`. Il modulo è una tabella `ns.<Nome>`, registrata anche in `ns.modules.<Nome>` (per i test e per `/azp debug`). In M1 l'addon **non crea globali**: le sole globali sono le due SavedVariables. La globale `AzerothPrestige` arriva con l'API pubblica in M7, dietro lo switch `api` (§9.9).
+- Ogni file inizia con `local ADDON, ns = ...`. Il modulo è una tabella `ns.<Nome>`, registrata anche in `ns.modules.<Nome>` (per i test e per `/azp debug`). In M1 l'addon **non crea globali**: le sole globali sono le due SavedVariables. Da M3.2, con lo switch `ui` o `celebrations` acceso, si aggiungono gli oggetti con nome dell'interfaccia (`AzerothPrestige…`, [ui-style §1](ui-style.md)). La globale `AzerothPrestige` arriva con l'API pubblica in M7, dietro lo switch `api` (§9.9).
 - Le funzioni senza stato si chiamano con il punto (`Scoring.Rank(pp)`), quelle che usano lo stato del modulo con i due punti (`Ledger:Append(ev)`), come in Azeroth Accord.
 - **Moduli puri**: `Core/Hash`, `Data/*`, `Domain/Ruleset`, `Domain/Scoring` e i nuclei di `Domain/Boost` e `Domain/Ledger` non toccano le API di WoW né `_G`, e ricevono il tempo come argomento (`now`, `t`). Le parti che ascoltano il gioco sono gli adattatori `:Start()`, che leggono il client solo tramite `Compat` e `Restrictions`.
 - Una funzione pubblica **non solleva mai errori** per un input sbagliato: restituisce `nil` (o `false`) e un motivo, un codice breve in `UPPER_SNAKE` (`"DUP"`, `"READONLY"`).
@@ -368,7 +368,7 @@ Restrictions:DebugLines()
 - Il lockdown che il client non dice in modo leggibile (secret o errore) conta come lockdown, il lato sicuro; un'API mancante conta come nessun lockdown (decideranno i risultati dell'invio, M4) 🔍 V5.
 - Un evento che il client non ha viene saltato con un `Log.Warn` (il client vero solleva un errore alla registrazione).
 - Ogni cambio emette `RESTRICTIONS_CHANGED(key, value)`, una volta per cambio; `instanceType` non è una chiave del bus (lo segue `restrictedMap`).
-- `Compat` usa la stessa logica di `SafeGet` per le API che espone: il codice fuori da `Compat` non chiama mai il client direttamente (§9.6).
+- `Compat` usa la stessa logica di `SafeGet` per le API che espone: il codice fuori da `Compat` non chiama mai il client direttamente (§9.6). Unica eccezione, da M3.2: i file di `UI/` disegnano con l'API dei widget (`CreateFrame`, `CreateFont`, `UIParent`, `UISpecialFrames`, `GameTooltip`, `GetPhysicalScreenSize`, `Enum`, `RAID_CLASS_COLORS`); i dati di gioco e i timer passano sempre da `Compat` e `Scheduler` (`Tests/test_compat.lua`).
 
 #### 9.7.8 `Core/Config.lua` (M1.5)
 
@@ -632,6 +632,7 @@ Regole: nome in `UPPER_SNAKE`, nella forma `<AREA>_<FATTO>` al passato; argoment
 | `PROMOTION` | `cat` (o `"GP"`), `fromStep`, `toStep`, `t`, `src` | `Ledger` | celebrazioni (M3); uno per categoria e uno per il Global, anche per un salto di più step; `src = "BF"` quando la promozione nasce da un evento del backfill (M2.7), che le celebrazioni saltano |
 | `LEDGER_RECOMPUTED` | `points` | `Ledger:Recompute` | UI (M3); solo quando il ricalcolo ha cambiato qualcosa (punti, `peak`, `pp` salvati) |
 | `LEDGER_COMPACTED` | `moved` | `Ledger:Compact` | nessuno in M1 (`Ledger.lastCompact`) |
+| `THEME_CHANGED` | `themeId` | `Theme.Apply`, dopo aver ridipinto (M3.2) | le viste di M3 |
 | `BACKFILL_DONE` | `n`, `points` (`{ [cat] = pp }`) | `Backfill`, alla fine dell'import del primo avvio (M2.7) | benvenuto unico (M3) |
 
 Le callback dell'API pubblica di §19.2 (`PROMOTION`, `PROFILE_UPDATED`, `LEGEND_CHANGED`) sono un'altra cosa: arrivano in M7 e si appoggiano a questi eventi.

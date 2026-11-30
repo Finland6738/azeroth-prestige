@@ -1,7 +1,6 @@
 """Offline check of what the release package contains (ADR 0006, ADR 0012, docs/RELEASING.md). No network, no secrets.
 
-Adapted from Azeroth Accord (tools/check_package.py), same owner, GPL-3.0 (ADR 0013). The media rules of Accord come back
-with the media of M3.
+Adapted from Azeroth Accord (tools/check_package.py), same owner, GPL-3.0 (ADR 0013).
 
 Two modes:
 
@@ -16,7 +15,8 @@ Two modes:
       Checks a zip the packager really built, with the same rules plus: the version in the TOC was filled in (and is
       the tag), every file the TOC and the XML files load is inside, and so is every library of the externals.
 
-Rules: LICENSE (the GPL text), LICENSING.md and LICENSE-CONTENT.md ship; Tests/, docs/, tools/, assets/, .github, other
+Rules: LICENSE (the GPL text), LICENSING.md and LICENSE-CONTENT.md ship, and Media/NOTICE.md
+when the package has media (ADR 0012); Tests/, docs/, tools/, assets/, .github, other
 Markdown files and other development files do not; every library the XML files load is one of the externals; no packaged
 Lua file can run as a development build (the `--@debug@` block of Core/Config.lua, from M1.5, is commented out by the
 packager, so Config.DEV is false in a release); the development commands (sim, export, where) are registered only with
@@ -44,6 +44,7 @@ PKGMETA = os.path.join(ROOT, ".pkgmeta")
 NAME = "AzerothPrestige"
 TOC_NAME = NAME + ".toc"
 LICENCE_FILES = ("LICENSE", "LICENSING.md", "LICENSE-CONTENT.md")   # ADR 0012
+MEDIA_NOTICE = "Media/NOTICE.md"   # the one Markdown file that ships besides the licence pages
 LICENSE_FIRST_LINE = "GNU GENERAL PUBLIC LICENSE"
 
 # Never in a package, whatever .pkgmeta says (matched on the path inside the package, folder by folder).
@@ -176,7 +177,7 @@ def forbidden_reason(path):
     name = parts[-1]
     if path == "CHANGELOG.md":
         return None   # the packager writes this file itself, from the git history; shipping it is wanted
-    if path in LICENCE_FILES:
+    if path in LICENCE_FILES or path == MEDIA_NOTICE:
         return None
     if name in FORBIDDEN_FILES or name.endswith(FORBIDDEN_SUFFIXES):
         return "development or documentation file"
@@ -236,6 +237,9 @@ def check_contents(files, texts, problems, zip_mode, tag=None, externals=()):
             problems.append(f"{rel} does not ship: do not ignore it in .pkgmeta")
     if "LICENSE" in files and LICENSE_FIRST_LINE not in texts.get("LICENSE", LICENSE_FIRST_LINE):
         problems.append("LICENSE is not the GPL text")
+
+    if any(f.startswith("Media/") for f in files) and MEDIA_NOTICE not in files:
+        problems.append(f"{MEDIA_NOTICE} does not ship, but the package has media (ADR 0012)")
 
     # The TOC and what it loads.
     meta, listed = toc_info(texts.get(TOC_NAME, ""))
@@ -414,6 +418,7 @@ def self_test(problems):
         "a missing LICENSING.md": (without("/LICENSING.md"), "LICENSING.md does not ship"),
         "a missing LICENSE-CONTENT.md": (without("/LICENSE-CONTENT.md"), "LICENSE-CONTENT.md does not ship"),
         "a Tests folder": ({**GOOD, "AzerothPrestige/Tests/a.lua": ""}, "development folder Tests/"),
+        "media without a notice": ({**GOOD, "AzerothPrestige/Media/a.tga": ""}, "Media/NOTICE.md does not ship"),
         "a Markdown file": ({**GOOD, "AzerothPrestige/README.md": ""}, "documentation file"),
         "an unfilled version": ({**GOOD, "AzerothPrestige/AzerothPrestige.toc":
                                  GOOD["AzerothPrestige/AzerothPrestige.toc"].replace("v1.0.0", "@project-version@")},

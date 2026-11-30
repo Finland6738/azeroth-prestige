@@ -27,3 +27,6 @@ tools/local.ini
 
 # Libraries are fetched from .pkgmeta by tools/fetch_libs.py
 AzerothPrestige/Libs/
+
+# Downloads of the media tools (tools/make_icons.py)
+tools/.cache/

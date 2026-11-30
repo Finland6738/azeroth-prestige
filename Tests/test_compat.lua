@@ -683,7 +683,12 @@ describe("the API list", function()
 		local allowed = { LibStub = true, print = true, date = true, time = true, unpack = true, select = true,
 			type = true, pairs = true, ipairs = true, pcall = true, error = true, tostring = true, tonumber = true,
 			next = true, rawget = true, rawset = true, setmetatable = true, getmetatable = true, assert = true,
-			format = true, string = true, table = true, math = true }
+			format = true, string = true, table = true, math = true,
+			-- locals the files make from the math library (the client has globals of the same names)
+			min = true, max = true, floor = true, ceil = true }
+		-- UI/ draws with the client's widget API (SPEC-01 §9.7.16); game data still goes through Compat.
+		local widgetApi = { CreateFrame = true, CreateFont = true, UIParent = true, UISpecialFrames = true,
+			GameTooltip = true, GetPhysicalScreenSize = true, Enum = true, RAID_CLASS_COLORS = true }
 		local offenders = {}
 		for _, name in ipairs(Mock.loadedFiles) do
 			local own = name:find("^AzerothPrestige/") and not name:find("^AzerothPrestige/Libs/")
@@ -695,7 +700,8 @@ describe("the API list", function()
 				for pos, word in code:gmatch("()([%a_][%w_]*)") do
 					local before = code:sub(pos - 1, pos - 1)
 					local field = before == "." or before == ":"   -- a field or a method, not a global
-					if not field and apiDump[word] and not allowed[word] then
+					if not field and apiDump[word] and not allowed[word]
+						and not (widgetApi[word] and name:find("^AzerothPrestige/UI/")) then
 						offenders[#offenders + 1] = name .. ": " .. word
 					end
 				end

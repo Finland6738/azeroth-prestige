@@ -15,6 +15,8 @@ local RANKS = { "WOOD", "BONE", "STONE", "COPPER", "TIN", "BRONZE", "IRON", "STE
 	"CHALLENGER", "MASTER", "GRANDMASTER", "ASCENDANT", "ASPECT", "KEEPER", "TITAN", "CELESTIAL", "LEGEND" }
 local SAME = { ADDON_TITLE = true, STATS_EVENT = true, STATS_EVENT_VOID = true }
 for _, id in ipairs(RANKS) do SAME["RANK_" .. id] = true end
+-- THEME_*: the theme names (ui-style §3).
+for _, id in ipairs({ "PRESTIGE", "NEBULA", "AURORA" }) do SAME["THEME_" .. id] = true end
 
 -- The only keys the code composes (SPEC-01 §9.10): { prefix, suffix, { values } }. Every member must exist in English.
 -- The step that adds a family adds it here: CAT_<ID>_DESC with the categories (M1.6, M1.10), WHY_<REASON> with the
@@ -22,6 +24,7 @@ for _, id in ipairs(RANKS) do SAME["RANK_" .. id] = true end
 local FAMILIES = {
 	{ "CAT_", "_DESC", { "VAN", "DEL", "PAT", "ADV", "DIP", "ART", "MER", "STE" } },
 	{ "RANK_", "", RANKS },
+	{ "THEME_", "", { "PRESTIGE", "NEBULA", "AURORA" } },
 	{ "FAMILY_", "", { "FORGE", "NOBLE", "CRYSTAL", "MYTH", "ASCENSION" } },
 	{ "WHY_", "", { "BOOST_G", "BOOST_A1", "BOOST_A2", "BOOST_A3", "BOOST_A4", "ALT", "CAP", "LIMIT", "OFF",
 		"UNKNOWN_RULE" } },

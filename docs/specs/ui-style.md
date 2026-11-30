@@ -75,6 +75,7 @@ perché un valore assente vale il predefinito ([SPEC-04 §10.6](SPEC-04-data-mod
 | `account.settings.logLevel` | `debug`, `info`, `warn`, `error` | `warn` | Debug | `ui` |
 | `char.settings.window` | `{ x, y, w, h }` dal centro, come Accord | 820 × 560 al centro | — | `ui` |
 | `char.settings.lastView` | `profile`, `history`, `settings`, o `vista:pagina` (`profile:titles`, `settings:about`) | `profile` | — | `ui` |
+| `char.settings.tableSort` | tabella `[chiave] = { id, desc }`: l'ordine scelto nelle tabelle (Accord §9.9) | vuota | — | `ui` |
 | `char.settings.historyFilter` | categoria o `all`, e `voided` (booleano) | `all`, `true` | — | `ui` |
 
 **Combattimento e schermata di caricamento non si possono spegnere**: il frame dello skip chiama
@@ -85,6 +86,15 @@ disattivate, con il motivo nel tooltip.
 Le impostazioni di §14.6 che **non** arrivano in M3: Badge (M4, switch `badges`), Rete e Privacy (M4, `network`), la
 scelta di mostrare gli alt (M4). La loro card non compare finché lo switch è spento.
 
+**Fatto in M3.2** (switch ancora spento). Sono in `Config.rules`, tutte opzionali (assente = predefinito), le chiavi
+`theme`, `font`, `animations`, `effects` e `char.settings.tableSort`; le altre arrivano con i loro passi. `UI/Theme.lua`,
+`UI/Assets.lua`, `UI/Motion.lua` e `UI/Widgets/` (Core, Controls, DataTable, ThinBar, Tooltip, Sheet) sono le copie di
+Accord; `Widgets/Provenance.lua` non serve a Prestige ed è lasciato fuori. Con `ui` e `celebrations` spenti il tema non
+legge le impostazioni, non crea oggetti font né frame e non si iscrive a nessun evento (`Theme.Start`, al
+`PLAYER_LOGIN`). L'atlante `Media/symbols.tga` contiene solo le icone di Prestige (elenco in `tools/make_icons.py`).
+`tools/check_addon.py` controlla i media, i colori (solo in `UI/Theme.lua`; una riga che il motore richiede è marcata
+`theme-ok`) e i testi di `UI/`.
+
 ## 3. I tre temi
 
 - **Nebula** (scuro) e **Aurora** (chiaro): **i token di Accord, invariati** (Accord §4 e §9.1, compresi
@@ -92,7 +102,7 @@ scelta di mostrare gli alt (M4). La loro card non compare finché lo switch è s
 - **Prestige** (scuro, **predefinito**, 🟡 Q14): il terzo tema, dalla palette del logo (`assets/logo-source.png`), come
   il tema "Accord" nasce dal logo di Accord. Prende il posto del tema "Accord": Prestige non lo ha. I **nomi dei token**
   sono quelli di Accord; cambia solo la colonna dei valori.
-- `Theme.ORDER = { "prestige", "nebula", "aurora" }`, `Theme.DEFAULT = "prestige"`.
+- `Theme.ORDER = { "prestige", "nebula", "aurora" }`, `Theme.DEFAULT_THEME = "prestige"`.
 
 ### 3.1 Token del tema Prestige
 
@@ -486,7 +496,7 @@ predefinite. Entrambi si accendono in M3.12.
 | Q5 suoni | set Discreto (predefinito) ed Epico, scelta del canale (predefinito SFX), suono degli apex a parte | §2, §5.6, `Celebrations/Sounds.lua` (M3.9) |
 | Q6 trasporti | rinvio solo su taxi, navi e zeppelin (`cel.wait.transport`) | §2, `Celebrations/Conditions.lua` (M3.8) |
 | Q7 mappa | mappa aperta → sospensione e ripresa dal punto (`cel.wait.map`) | §2, `Celebrations/Conditions.lua` (M3.8) |
-| Q14 tema e crediti | tema predefinito **Prestige**; "Created and designed by Finland", famiglia di addon nella pagina Info, NEBULA non citata | §3, §5.7, `UI/Theme.lua` `DEFAULT`, `UI/About.lua` |
+| Q14 tema e crediti | tema predefinito **Prestige**; "Created and designed by Finland", famiglia di addon nella pagina Info, NEBULA non citata | §3, §5.7, `UI/Theme.lua` `DEFAULT_THEME`, `UI/About.lua` |
 | Q35 durata (nuova) | la durata è un fattore su L2–L4 e sulla discesa, L1 fisso | §7.6, `Celebrations/Timeline.lua` (M3.9) |
 
 ## 11. Testi e eventi

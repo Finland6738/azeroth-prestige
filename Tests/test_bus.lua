@@ -12,7 +12,7 @@ describe("the bus", function()
 		table.sort(names)
 		deepEq(names, { "BACKFILL_DONE", "BOOST_CHANGED", "CONFIG_CHANGED", "CONFIG_LOADED", "CORE_READY", "LEDGER_APPENDED",
 			"LEDGER_COMPACTED", "LEDGER_RECOMPUTED", "LEDGER_REJECTED", "POINTS_CHANGED", "PROMOTION",
-			"RESTRICTIONS_CHANGED" })
+			"RESTRICTIONS_CHANGED", "THEME_CHANGED" })
 	end)
 
 	it("calls the listeners in order with the arguments", function()

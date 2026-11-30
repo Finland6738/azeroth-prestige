@@ -42,7 +42,8 @@
 - Spec: ADR 0016, `ui-style.md`
 - Scope: copy and rename `UI/Theme.lua` (Nebula, Aurora, Prestige; `DEFAULT_THEME`), `UI/Assets.lua`, `UI/Motion.lua`, `UI/Widgets/*`, `tools/make_media.py` (logo `logo_64`/`logo_256` from `assets/logo-source.png`, shapes, icons), `tools/make_fonts.py` and the three font families with their licences; `AzerothPrestige/Media/NOTICE.md` (ADR 0012); `docs/third-party.md` rows.
 - Done when:
-  - [ ] Switching theme needs no `/reload`; no colour outside `UI/Theme.lua` (`check_addon.py`).
+  - [x] Switching theme needs no `/reload`; no colour outside `UI/Theme.lua` (`check_addon.py`).
+  - *Done:* `UI/Theme.lua` (Prestige by default, Nebula, Aurora, the family and celebration colours), `UI/Assets.lua`, `UI/Motion.lua` and `UI/Widgets/` copied from Accord (without `Provenance`); `tools/make_media.py`, `make_icons.py` (Material Symbols atlas), `make_fonts.py`; the logo, shapes, icons and the three OFL families in `Media/` with `NOTICE.md`; the media, colour and text checks in `check_addon.py`; `test_theme.lua`, `test_widgets.lua`. The `ui` switch stays off: nothing starts. Nothing checked in the real client.
 - Tests: `test_theme.lua`, `test_widgets.lua`, a media check (every file listed, every font with its licence).
 - Docs: `docs/third-party.md`, CHANGELOG.
 - Real client: fonts and textures render.

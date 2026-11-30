@@ -147,3 +147,8 @@ L["WHY_UNKNOWN_RULE"] = "questa versione non conosce la regola"
 -- Backfill (the import at the first start)
 L["BF_WELCOME"] = "Benvenuto in Azeroth Prestige! Sono state importate %d attività passate che il server conferma; il tuo Global Prestige parte da %s %s."
 L["BF_LATE"] = "Azeroth Prestige ha importato altre %d attività passate."
+
+-- Themes of the interface (ui-style §3): names, the same in every language
+L["THEME_PRESTIGE"] = "Prestige"
+L["THEME_NEBULA"] = "Nebula"
+L["THEME_AURORA"] = "Aurora"

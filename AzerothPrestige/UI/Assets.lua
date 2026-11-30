@@ -1,0 +1,151 @@
+-- Assets: the one table of every texture, logo and font file of the addon (docs/specs/ui-style.md §1). Lua 5.1.
+-- Adapted from Azeroth Accord (UI/Assets.lua), same owner, GPL-3.0 (ADR 0013). Changed: no guild logos and no role
+-- icons; the icons are those of Prestige's lists.
+-- * tools/check_addon.py reads this file: every path below exists in Media/ and every file of Media/ is listed here
+--   (so each path is written out in full, not built from the addon name); the sizes are those of the TGA headers.
+-- * All textures are white (the logos excepted): the theme tints them (UI/Theme.lua). `slice` is the 9-slice margin.
+local _, ns = ...
+
+local Assets = {}
+ns.Assets, ns.modules = Assets, ns.modules or {}
+ns.modules.Assets = Assets
+
+local math_floor, ipairs, pairs, tsort = math.floor, ipairs, pairs, table.sort
+
+Assets.textures = {
+	rr_fill_4   = { path = "Interface\\AddOns\\AzerothPrestige\\Media\\rr_fill_4.tga",   w = 64,  h = 64,  slice = 4 },
+	rr_fill_8   = { path = "Interface\\AddOns\\AzerothPrestige\\Media\\rr_fill_8.tga",   w = 64,  h = 64,  slice = 8 },
+	rr_fill_12  = { path = "Interface\\AddOns\\AzerothPrestige\\Media\\rr_fill_12.tga",  w = 64,  h = 64,  slice = 12 },
+	rr_fill_16  = { path = "Interface\\AddOns\\AzerothPrestige\\Media\\rr_fill_16.tga",  w = 64,  h = 64,  slice = 16 },
+	rr_fill_18  = { path = "Interface\\AddOns\\AzerothPrestige\\Media\\rr_fill_18.tga",  w = 64,  h = 64,  slice = 18 },
+	rr_fill_20  = { path = "Interface\\AddOns\\AzerothPrestige\\Media\\rr_fill_20.tga",  w = 64,  h = 64,  slice = 20 },
+	rr_fill_28  = { path = "Interface\\AddOns\\AzerothPrestige\\Media\\rr_fill_28.tga",  w = 64,  h = 64,  slice = 28 },
+	rr_ring_4   = { path = "Interface\\AddOns\\AzerothPrestige\\Media\\rr_ring_4.tga",   w = 64,  h = 64,  slice = 4 },
+	rr_ring_8   = { path = "Interface\\AddOns\\AzerothPrestige\\Media\\rr_ring_8.tga",   w = 64,  h = 64,  slice = 8 },
+	rr_ring_12  = { path = "Interface\\AddOns\\AzerothPrestige\\Media\\rr_ring_12.tga",  w = 64,  h = 64,  slice = 12 },
+	rr_ring_16  = { path = "Interface\\AddOns\\AzerothPrestige\\Media\\rr_ring_16.tga",  w = 64,  h = 64,  slice = 16 },
+	rr_ring_18  = { path = "Interface\\AddOns\\AzerothPrestige\\Media\\rr_ring_18.tga",  w = 64,  h = 64,  slice = 18 },
+	rr_ring_20  = { path = "Interface\\AddOns\\AzerothPrestige\\Media\\rr_ring_20.tga",  w = 64,  h = 64,  slice = 20 },
+	rr_ring_28  = { path = "Interface\\AddOns\\AzerothPrestige\\Media\\rr_ring_28.tga",  w = 64,  h = 64,  slice = 28 },
+	rr_ring2_4  = { path = "Interface\\AddOns\\AzerothPrestige\\Media\\rr_ring2_4.tga",  w = 64,  h = 64,  slice = 4 },
+	rr_ring2_16 = { path = "Interface\\AddOns\\AzerothPrestige\\Media\\rr_ring2_16.tga", w = 64,  h = 64,  slice = 16 },
+	shadow      = { path = "Interface\\AddOns\\AzerothPrestige\\Media\\shadow.tga",      w = 128, h = 128, slice = 48 },
+	glow_s      = { path = "Interface\\AddOns\\AzerothPrestige\\Media\\glow_s.tga",      w = 128, h = 128, slice = 48 },
+	glow_l      = { path = "Interface\\AddOns\\AzerothPrestige\\Media\\glow_l.tga",      w = 128, h = 128, slice = 56 },
+	pill        = { path = "Interface\\AddOns\\AzerothPrestige\\Media\\pill.tga",        w = 64,  h = 32,  slice = 16 },
+	circle      = { path = "Interface\\AddOns\\AzerothPrestige\\Media\\circle.tga",      w = 64,  h = 64 },
+	blob_radial = { path = "Interface\\AddOns\\AzerothPrestige\\Media\\blob_radial.tga", w = 128, h = 128 },
+	icons       = { path = "Interface\\AddOns\\AzerothPrestige\\Media\\symbols.tga",     w = 512, h = 512, cell = 48 },
+}
+
+-- The addon's logo (the AddOn Compartment icon is the TOC's `## IconTexture`, logo_64).
+Assets.logos = {
+	logo_256 = { path = "Interface\\AddOns\\AzerothPrestige\\Media\\logo_256.tga", w = 256, h = 256 },
+	logo_64  = { path = "Interface\\AddOns\\AzerothPrestige\\Media\\logo_64.tga",  w = 64,  h = 64 },
+}
+
+-- The icons: Google's Material Symbols Rounded (Apache 2.0, docs/third-party.md), in one atlas built by
+-- tools/make_icons.py, whose lists these three mirror (tools/check_addon.py compares them).
+-- Glyphs in the order of the cells, 10 per row: the outlined ones first...
+Assets.glyphs = {
+	"chevron_right", "check", "close", "south_east", "arrow_upward", "arrow_downward", "arrow_back", "add",
+	"remove", "search", "filter_alt", "content_copy", "delete", "link", "refresh", "lock", "visibility",
+	"fiber_manual_record", "info", "warning", "notifications", "star", "schedule", "calendar_month", "person",
+	"history", "settings", "leaderboard", "military_tech", "event", "menu_book" }
+-- ...then the filled ones, for the icons that show an active state.
+Assets.filledGlyphs = {
+	"person", "history", "settings", "leaderboard", "military_tech", "event", "star", "info", "warning",
+	"notifications", "fiber_manual_record" }
+-- The kit's name of an icon -> the glyph that draws it. A glyph's own name works too.
+Assets.iconNames = {
+	chevron = "chevron_right", check = "check", cross = "close", dashed = "south_east", arrow_up = "arrow_upward",
+	arrow_down = "arrow_downward", arrow_left = "arrow_back", plus = "add", minus = "remove", search = "search",
+	filter = "filter_alt", copy = "content_copy", trash = "delete", link = "link", refresh = "refresh",
+	lock = "lock", eye = "visibility", dot = "fiber_manual_record", info = "info", warn = "warning",
+	bell = "notifications", star = "star", clock = "schedule", calendar = "calendar_month", user = "person",
+	history = "history", gear = "settings", ranking = "leaderboard", medal = "military_tech", book = "menu_book" }
+
+-- Fonts (docs/third-party.md). Orbitron ships whole (it declares a Reserved Font Name): it is used for the title only, in
+-- capitals, and has no middle dot or arrow. `fallback` is the game font used when SetFont fails or the player chose the
+-- game's fonts ("FRIZQT" for the display face, "STANDARD" for the others).
+Assets.fonts = {
+	display      = { path = "Interface\\AddOns\\AzerothPrestige\\Media\\Fonts\\Orbitron-Bold.ttf",         fallback = "FRIZQT" },
+	text         = { path = "Interface\\AddOns\\AzerothPrestige\\Media\\Fonts\\Outfit-Regular.ttf",        fallback = "STANDARD" },
+	textMedium   = { path = "Interface\\AddOns\\AzerothPrestige\\Media\\Fonts\\Outfit-Medium.ttf",         fallback = "STANDARD" },
+	textSemiBold = { path = "Interface\\AddOns\\AzerothPrestige\\Media\\Fonts\\Outfit-SemiBold.ttf",       fallback = "STANDARD" },
+	mono         = { path = "Interface\\AddOns\\AzerothPrestige\\Media\\Fonts\\JetBrainsMono-Regular.ttf", fallback = "STANDARD" },
+	monoMedium   = { path = "Interface\\AddOns\\AzerothPrestige\\Media\\Fonts\\JetBrainsMono-Medium.ttf",  fallback = "STANDARD" },
+}
+
+-- Every file path of the tables, sorted: for the offline check and the probes.
+function Assets.AllPaths()
+	local out = {}
+	for _, group in ipairs({ Assets.textures, Assets.logos, Assets.fonts }) do
+		for _, t in pairs(group) do out[#out + 1] = t.path end
+	end
+	tsort(out)
+	return out
+end
+
+-- Every texture file (textures and logos, not fonts): what the probes ask the client to load.
+function Assets.TexturePaths()
+	local out = {}
+	for _, group in ipairs({ Assets.textures, Assets.logos }) do
+		for _, t in pairs(group) do out[#out + 1] = t.path end
+	end
+	tsort(out)
+	return out
+end
+
+-- glyph -> its cell (1-based) in the atlas
+local outlinedCell, filledCell = {}, {}
+for i, glyph in ipairs(Assets.glyphs) do outlinedCell[glyph] = i end
+for i, glyph in ipairs(Assets.filledGlyphs) do filledCell[glyph] = #Assets.glyphs + i end
+
+-- Texture coordinates of an icon in the atlas: left, right, top, bottom; nil for an unknown name. `filled` asks for the
+-- filled variant; an icon that has none answers with the outlined one.
+function Assets.IconCoords(name, filled)
+	local glyph = Assets.iconNames[name] or name
+	local i = (filled and filledCell[glyph]) or outlinedCell[glyph]
+	if not i then return nil end
+	local sheet = Assets.textures.icons
+	local per = math_floor(sheet.w / sheet.cell)
+	local col, row = (i - 1) % per, math_floor((i - 1) / per)
+	local s = sheet.cell / sheet.w
+	return col * s, (col + 1) * s, row * s, (row + 1) * s
+end
+
+-- Shows an icon of the atlas on a texture that holds the atlas. An icon the atlas does not have leaves it empty, never
+-- an error (SetTexCoord without numbers is one). Returns true when the icon exists.
+function Assets.SetIcon(texture, name, filled)
+	local l, r, t, b = Assets.IconCoords(name, filled)
+	if not l then
+		texture:SetTexCoord(0, 0, 0, 0)
+		return false
+	end
+	texture:SetTexCoord(l, r, t, b)
+	return true
+end
+
+-- An icon as an inline texture escape for a text ("|T...|t"), `size` points high (default 14); "" for an unknown name.
+-- `filled` as in IconCoords; `red`, `green`, `blue` (0..1) tint it, without them it is white like the atlas.
+function Assets.IconText(name, size, filled, red, green, blue)
+	local l, r, t, b = Assets.IconCoords(name, filled)
+	if not l then return "" end
+	local sheet = Assets.textures.icons
+	size = size or 14
+	local tint = ""
+	if red then
+		local function byte(v) return math_floor(v * 255 + 0.5) end
+		tint = (":%d:%d:%d"):format(byte(red), byte(green), byte(blue))
+	end
+	return ("|T%s:%d:%d:0:0:%d:%d:%d:%d:%d:%d%s|t"):format(sheet.path, size, size, sheet.w, sheet.h,
+		l * sheet.w, r * sheet.w, t * sheet.h, b * sheet.h, tint)
+end
+
+-- An icon inside a text in the colour of the text on a surface (text-1 of the current theme).
+function Assets.SurfaceIconText(name, size)
+	if not ns.Theme then return Assets.IconText(name, size, true) end
+	local r, g, b = ns.Theme.Color("text-1")
+	return Assets.IconText(name, size, true, r, g, b)
+end

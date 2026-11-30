@@ -1,7 +1,7 @@
 """Offline checks of the addon folder: the TOC fields and file list, the XML files it loads, and the locale tables.
 
-Adapted from Azeroth Accord (tools/check_addon.py), same owner, GPL-3.0 (ADR 0013). The media, widget and bug report
-checks of Accord come back with what they check (M3 and later).
+Adapted from Azeroth Accord (tools/check_addon.py), same owner, GPL-3.0 (ADR 0013). The bug report check of Accord
+comes back with what it checks (a later milestone).
 
 Rules:
   * TOC: Interface 16001, the required fields, the two SavedVariables, '## Version: @project-version@'; every listed
@@ -11,6 +11,13 @@ Rules:
   * Locales (ADR 0010, SPEC-01 §9.10): every Locales/*.lua has the keys of enUS.lua in the same order; keys are
     UPPER_SNAKE; every value is a non-empty string; the placeholders are %s and %d, the same ones in the same order in
     every language; no colour codes; every key the code reads exists in English.
+  * Media (from M3.2, once UI/Assets.lua or Media/ exists): every path of UI/Assets.lua exists and every file of Media/
+    is listed there (NOTICE.md and the licence texts excepted) and in docs/third-party.md; the texture sizes are those
+    of the TGA headers; Media/NOTICE.md says the artwork is reserved (ADR 0012); the three font families have their
+    font files and OFL texts; the icon lists are those of tools/make_icons.py and the atlas has its licence; the TOC
+    icon is the logo.
+  * Colours (ADR 0016): no Lua file but UI/Theme.lua writes a colour (a line the engine needs is marked theme-ok).
+  * Widgets: no file of UI/ writes its own text; every text comes from a locale key.
 
 It also runs the self-tests of these rules and of tools/fetch_libs.py and tools/install_addon.py (no network).
 
@@ -25,6 +32,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import fetch_libs     # noqa: E402
 import install_addon  # noqa: E402
+import make_icons     # noqa: E402  (the one list of the icons; the standard library only until it draws)
 
 NAME = "AzerothPrestige"
 ADDON = os.path.join(ROOT, NAME)
@@ -194,7 +202,110 @@ def check_locales(addon, problems):
             problems.append(f"{NAME}/{rel}: the key {key} has no string in {LOCALES}/{BASE}")
 
 
-def check_addon(addon, problems):
+FONT_FAMILIES = ("Outfit", "JetBrainsMono", "Orbitron")
+ASSETS = "UI/Assets.lua"
+THEME = "UI/Theme.lua"
+NOTICE = "NOTICE.md"
+LICENCE_SUFFIXES = ("-OFL.txt", "-LICENSE.txt")
+MEDIA_PATH = re.compile(r'Media(?:\\\\|/)+([A-Za-z0-9_.\\/-]+?\.(?:tga|ttf|png|ogg|mp3))"')
+ASSET_SIZE = re.compile(r'path\s*=\s*"[^"]*?Media\\\\([A-Za-z0-9_]+\.tga)"\s*,\s*w\s*=\s*(\d+)\s*,\s*h\s*=\s*(\d+)')
+
+
+def media_files(addon):
+    media = os.path.join(addon, "Media")
+    return sorted(os.path.relpath(os.path.join(folder, name), media).replace(os.sep, "/")
+                  for folder, _, names in os.walk(media) for name in names)
+
+
+def lua_table(text, name):
+    """The body of `Assets.<name> = { ... }` in UI/Assets.lua, or "" without one."""
+    m = re.search(rf"^Assets\.{name}\s*=\s*\{{(.*?)\}}", text, re.M | re.S)
+    return m.group(1) if m else ""
+
+
+def check_media(addon, third_party, toc_meta, problems):
+    files = media_files(addon)
+    table = os.path.join(addon, *ASSETS.split("/"))
+    if not files and not os.path.isfile(table):
+        return
+    for rel in files:
+        if os.path.basename(rel) not in third_party:
+            problems.append(f"Media/{rel} is not listed in docs/third-party.md (its source and licence)")
+    notice = os.path.join(addon, "Media", NOTICE)
+    if not os.path.isfile(notice):
+        problems.append(f"Media/{NOTICE} is missing (ADR 0012)")
+    else:
+        text = _read(notice)
+        for needed in ("all rights reserved", "LICENSE-CONTENT.md"):
+            if needed.lower() not in text.lower():
+                problems.append(f"Media/{NOTICE} does not say {needed!r}")
+    if not os.path.isfile(table):
+        problems.append(f"{ASSETS} is missing (the table of the media)")
+        return
+    assets = _read(table)
+    used = {re.sub(r"[\\/]+", "/", m.group(1)) for m in MEDIA_PATH.finditer(assets)}
+    for rel in sorted(used - set(files)):
+        problems.append(f"{ASSETS} uses Media/{rel} but the file is missing")
+    for rel in files:
+        if rel != NOTICE and not rel.endswith(LICENCE_SUFFIXES) and rel not in used:
+            problems.append(f"Media/{rel} is not listed in {ASSETS}")
+    for name, w, h in ASSET_SIZE.findall(assets):
+        path = os.path.join(addon, "Media", name)
+        if os.path.isfile(path):
+            with open(path, "rb") as f:
+                header = f.read(18)
+            real = (header[12] | header[13] << 8, header[14] | header[15] << 8) if len(header) == 18 else None
+            if real != (int(w), int(h)):
+                problems.append(f"{ASSETS} says Media/{name} is {w}x{h}, its header says {real}")
+    for family in FONT_FAMILIES:
+        if not any(f.startswith(f"Fonts/{family}-") and f.endswith(".ttf") for f in files):
+            problems.append(f"Media/Fonts has no {family} font file")
+    for rel in files:
+        if rel.endswith((".ttf", ".otf")):
+            family = os.path.basename(rel).split("-")[0]
+            licence = os.path.join(addon, "Media", "Fonts", family + "-OFL.txt")
+            if not os.path.isfile(licence):
+                problems.append(f"Media/Fonts/{family}-OFL.txt (the licence of {rel}) is missing")
+            elif "SIL OPEN FONT LICENSE" not in _read(licence).upper():
+                problems.append(f"Media/Fonts/{family}-OFL.txt is not the SIL Open Font License")
+    for rel in (make_icons.ATLAS_NAME, make_icons.LICENSE_NAME):
+        if rel not in files:
+            problems.append(f"Media/{rel} is missing (tools/make_icons.py writes it)")
+    for name, expected in (("glyphs", make_icons.GLYPHS), ("filledGlyphs", make_icons.FILLED)):
+        if re.findall(r'"([a-z0-9_]+)"', lua_table(assets, name)) != expected:
+            problems.append(f"{ASSETS}: Assets.{name} differs from the list of tools/make_icons.py")
+    if dict(re.findall(r'(\w+)\s*=\s*"([a-z0-9_]+)"', lua_table(assets, "iconNames"))) != make_icons.NAMES:
+        problems.append(f"{ASSETS}: Assets.iconNames differs from NAMES of tools/make_icons.py")
+    if not toc_meta.get("IconTexture", "").lower().endswith("media\\logo_64"):
+        problems.append("TOC ## IconTexture must be the addon's logo (...\\Media\\logo_64)")
+
+
+# Colours written as values: a hex colour, a |c escape, or numbers given to a colour setter or to a tooltip line.
+HARD_COLOURS = (
+    (re.compile(r"#[0-9A-Fa-f]{6}\b"), "a hex colour"),
+    (re.compile(r"\|c[0-9A-Fa-f]{8}"), "a |c colour escape"),
+    (re.compile(r"\b(?:SetColorTexture|SetVertexColor|SetTextColor|SetShadowColor|SetGradient|CreateColor)\s*\(\s*-?\.?[0-9]"),
+     "a colour given as numbers"),
+    (re.compile(r"\bAdd(?:Double)?Line\s*\(.*,\s*-?\.?[0-9][0-9.]*\s*,\s*-?\.?[0-9][0-9.]*\s*,\s*-?\.?[0-9]"),
+     "a tooltip line coloured with numbers"),
+)
+UI_TEXT = re.compile(r"""\bSetText\(\s*(["'])[^"']*[A-Za-z]""")
+
+
+def check_colours_and_texts(addon, problems):
+    for rel in addon_files(addon, (".lua",)):
+        for number, line in enumerate(_read(os.path.join(addon, *rel.split("/"))).splitlines(), 1):
+            code = line.split("--", 1)[0]
+            where = f"{NAME}/{rel}:{number}"
+            if rel != THEME and "theme-ok" not in line:
+                for pattern, what in HARD_COLOURS:
+                    if pattern.search(code):
+                        problems.append(f"{where}: {what} outside {THEME} (use a theme token, or mark the line theme-ok)")
+            if rel.startswith("UI/") and UI_TEXT.search(code):
+                problems.append(f"{where}: the interface writes its own text; use a locale key")
+
+
+def check_addon(addon, problems, third_party=None):
     toc = os.path.join(addon, NAME + ".toc")
     if not os.path.isfile(toc):
         problems.append(f"{NAME}/{NAME}.toc is missing")
@@ -203,6 +314,11 @@ def check_addon(addon, problems):
     check_toc(meta, files, problems)
     check_files(addon, files, problems)
     check_locales(addon, problems)
+    if third_party is None:
+        page = os.path.join(ROOT, "docs", "third-party.md")
+        third_party = _read(page) if os.path.isfile(page) else ""
+    check_media(addon, third_party, meta, problems)
+    check_colours_and_texts(addon, problems)
 
 
 # --- self-test ----------------------------------------------------------------------------------------------------
@@ -279,9 +395,69 @@ def self_test(problems):
             problems.append(f"tools/check_addon.py: {label} was not caught (got {found})")
 
 
+def _tga(w, h):
+    return bytes([0, 0, 2] + [0] * 9 + [w & 255, w >> 8, h & 255, h >> 8, 32, 8])
+
+
+def media_self_test(problems):
+    """A small addon with every kind of media passes; each mistake of the media, colour and text rules is reported."""
+    quoted = lambda items: ", ".join(f'"{i}"' for i in items)
+    assets = ('Assets.textures = {\n\ta = { path = "Interface\\\\AddOns\\\\X\\\\Media\\\\a.tga", w = 64, h = 32 },\n'
+              '\ti = { path = "Interface\\\\AddOns\\\\X\\\\Media\\\\symbols.tga", w = 512, h = 512 },\n}\n'
+              + "".join(f'Assets.f{n} = {{ path = "Interface\\\\X\\\\Media\\\\Fonts\\\\{n}-R.ttf" }}\n' for n in FONT_FAMILIES)
+              + f"Assets.glyphs = {{ {quoted(make_icons.GLYPHS)} }}\nAssets.filledGlyphs = {{ {quoted(make_icons.FILLED)} }}\n"
+              + "Assets.iconNames = { " + ", ".join(f'{k} = "{v}"' for k, v in make_icons.NAMES.items()) + " }\n")
+    good = {"UI/Assets.lua": assets.encode(), "UI/Theme.lua": b'local c = "#FFFFFF"\n',
+            "Media/a.tga": _tga(64, 32), "Media/symbols.tga": _tga(512, 512), "Media/symbols-LICENSE.txt": b"Apache",
+            "Media/NOTICE.md": b"All rights reserved, see LICENSE-CONTENT.md"}
+    for n in FONT_FAMILIES:
+        good[f"Media/Fonts/{n}-R.ttf"] = b"x"
+        good[f"Media/Fonts/{n}-OFL.txt"] = b"SIL Open Font License"
+    listed = " ".join(os.path.basename(rel) for rel in good)
+    toc = {"IconTexture": "Interface\\AddOns\\X\\Media\\logo_64"}
+
+    def run(changes, page=listed, meta=toc):
+        with tempfile.TemporaryDirectory() as tmp:
+            for rel, data in {**good, **changes}.items():
+                if data is None:
+                    continue
+                path = os.path.join(tmp, *rel.split("/"))
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                with open(path, "wb") as f:
+                    f.write(data)
+            found = []
+            check_media(tmp, page, meta, found)
+            check_colours_and_texts(tmp, found)
+            return found
+
+    found = run({})
+    if found:
+        problems.append(f"tools/check_addon.py: the good test media were refused: {found}")
+    cases = {
+        "a file not on the third-party page": (run({}, listed.replace("a.tga", "")), "docs/third-party.md"),
+        "a file the table does not list": (run({"Media/b.tga": _tga(1, 1)}), "not listed in UI/Assets.lua"),
+        "a missing texture": (run({"Media/a.tga": None}), "but the file is missing"),
+        "a wrong size": (run({"Media/a.tga": _tga(64, 64)}), "its header says"),
+        "no notice": (run({"Media/NOTICE.md": None}), "NOTICE.md is missing"),
+        "an open notice": (run({"Media/NOTICE.md": b"free"}), "does not say"),
+        "a font without licence": (run({"Media/Fonts/Orbitron-OFL.txt": None}), "Orbitron-OFL.txt"),
+        "a missing family": (run({"Media/Fonts/Outfit-R.ttf": None}), "no Outfit font file"),
+        "no icon licence": (run({"Media/symbols-LICENSE.txt": None}), "symbols-LICENSE.txt is missing"),
+        "other icons": (run({"UI/Assets.lua": assets.replace('"check", ', "", 1).encode()}), "Assets.glyphs differs"),
+        "no logo icon": (run({}, meta={"IconTexture": "x"}), "IconTexture"),
+        "a colour in a view": (run({"UI/View.lua": b"t:SetVertexColor(1, 0, 0)\n"}), "outside UI/Theme.lua"),
+        "a hex colour in Core": (run({"Core/X.lua": b'local c = "#FF0000"\n'}), "hex colour"),
+        "a sentence in a view": (run({"UI/View.lua": b'fs:SetText("Hello")\n'}), "its own text"),
+    }
+    for label, (found, expect) in cases.items():
+        if not any(expect in p for p in found):
+            problems.append(f"tools/check_addon.py: {label} was not caught (got {found})")
+
+
 def check(problems):
     check_addon(ADDON, problems)
     self_test(problems)
+    media_self_test(problems)
     fetch_libs.self_test(problems)
     install_addon.self_test(problems)
 

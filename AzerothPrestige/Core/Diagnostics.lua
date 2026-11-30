@@ -279,7 +279,7 @@ local function buildBox()
 	frame:EnableMouse(true)
 	local background = frame:CreateTexture(nil, "BACKGROUND")
 	background:SetAllPoints(frame)
-	background:SetColorTexture(0, 0, 0, 0.9)
+	background:SetColorTexture(0, 0, 0, 0.9)   -- theme-ok: the plain box works with the interface switched off
 
 	local title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 	title:SetPoint("TOPLEFT", 12, -10)

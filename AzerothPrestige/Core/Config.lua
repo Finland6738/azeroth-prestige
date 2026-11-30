@@ -76,7 +76,7 @@ Config.defaults = {
 
 -- Rules by path (scope first). type: boolean | number | string | table | timestamp. number: minimum, maximum, integer, and
 -- clamp = true (a finite number out of range or with a fraction is floored and clamped instead of reset: points and
--- peaks are never lowered for a rounding). string: pattern, maxLen. optional: nil is allowed. A value that breaks its
+-- peaks are never lowered for a rounding). string: pattern, maxLen, values (the list of the choices). optional: nil is allowed. A value that breaks its
 -- rule is reset to its default (nil for optional values); with keepBad = true the old value goes to char.bad first.
 -- timestamp: an integer epoch >= 0; one in the future is clamped to now.
 Config.rules = {
@@ -101,6 +101,16 @@ Config.rules = {
 	["char.bad"] = { type = "table" },
 	["char.settings"] = { type = "table" },
 }
+-- The settings of the interface (ui-style §2), all optional: an absent value is the default of the module that reads
+-- it, so no migration is needed and nothing is written until the player chooses. M3.2: the look and the sort memory.
+Config.THEMES = { "prestige", "nebula", "aurora" }   -- as Theme.ORDER (UI/Theme.lua); the tests compare them
+Config.FONTS = { "addon", "game" }
+Config.rules["account.settings.theme"] = { type = "string", optional = true, values = Config.THEMES }
+Config.rules["account.settings.font"] = { type = "string", optional = true, values = Config.FONTS }
+Config.rules["account.settings.animations"] = { type = "boolean", optional = true }
+Config.rules["account.settings.effects"] = { type = "boolean", optional = true }
+Config.rules["char.settings.tableSort"] = { type = "table", optional = true }
+
 for _, cat in ipairs(Config.CATEGORIES) do
 	Config.rules["char.points." .. cat] = { type = "number", minimum = 0, integer = true, clamp = true }
 	Config.rules["char.peak." .. cat] = { type = "number", minimum = 1, maximum = Config.MAX_STEP, integer = true, clamp = true }
@@ -227,6 +237,12 @@ local function violation(rule, value)
 	elseif t == "string" then
 		if rule.maxLen and #value > rule.maxLen then return "too long" end
 		if rule.pattern and not value:find(rule.pattern) then return "bad format" end
+		if rule.values then
+			for _, allowed in ipairs(rule.values) do
+				if value == allowed then return nil end
+			end
+			return "not one of the choices"
+		end
 	end
 	return nil
 end
@@ -588,7 +604,7 @@ function Config:Get(path)
 end
 
 -- Validated write of a setting: only below "account.settings." or "char.settings.", and only a path with a rule in
--- Config.rules (each setting brings its own rule with its milestone; M1 has none). The data fields belong to their
+-- Config.rules (each setting brings its own rule with its milestone). The data fields belong to their
 -- modules (Ledger, Boost), which write them directly. Returns true, or false and "BAD_PATH" | "READONLY" | "BAD_VALUE".
 function Config:Set(path, value)
 	if type(path) ~= "string" then return false, "BAD_PATH" end

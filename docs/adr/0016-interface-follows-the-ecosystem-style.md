@@ -19,3 +19,7 @@ The owner's addons (Finland Dragon Credit Points, Azeroth Accord, Azeroth Unspok
 
 - Positive: one visual family; a tested theme and widget system instead of new code.
 - Negative: duplicated UI code to keep in step by hand.
+
+## Update 2026-11-30 (M3.2)
+
+The theme, asset table, motion and widget kit are copied (`Widgets/Provenance.lua`, which shows where Accord's shared data comes from, is left out). With them come Accord's media tools: the white shapes (`tools/make_media.py`), the icon atlas of Google's Material Symbols Rounded (Apache 2.0, `tools/make_icons.py`) and the three OFL font families (`tools/make_fonts.py`). The checks of point 3 are enforced by `tools/check_addon.py`.

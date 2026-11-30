@@ -1,0 +1,513 @@
+-- Widget kit, part 3: DataTable, the table of Accord's ui-style §3 with the measures and roles of §9.6
+-- (Material 3: rows and header 32, header titles label medium in text-3, the hover a state layer of text-1 at 8 %,
+-- the selected row secondary-container with radius 4): a header on surface-2 OUTSIDE the list,
+-- sortable columns (the sorted one in accent-text with an arrow), fixed and flexible column widths, and rows recycled from a
+-- pool (a fixed number of row frames that are re-filled while the list scrolls with the mouse wheel). Lua 5.1; ordinary
+-- frames. Blizzard's ScrollBox is not used: like Finland Dragon Credit Points (UI/Widgets/DataTable.lua, same owner,
+-- GPL-3.0) the table is its own pool, which behaves the same on every client and needs no fallback.
+-- Budget (a table of a thousand rows): :SetData / :SortBy / scrolling touch at most `pool` rows and create no region;
+-- a sort computes each row's key once and sorts an index list. The pool grows only when the window gets taller.
+--
+-- Sorting (Accord's ui-style §9.9): every column that has a meaning to sort by is clickable, ascending first,
+-- then descending, with the arrow. Rows without a sort key (nil or "") go last in both directions; ties keep the order
+-- the caller gave. With opts.memory the choice is remembered per character (char.settings.tableSort[memory]).
+--
+-- columns: { { id, title (translated), width? (fixed, in points), flex? (share of the free width), align? "LEFT" | "RIGHT" |
+--   "CENTER", sortable? (default true), mono? (numbers), text = function(data) -> string, token? = function(data) -> token,
+--   value? = function(data) -> sort key (default: the text), render? = function(cell, data, row) (custom cell) } }
+-- opts: { rowHeight (32), headerHeight (32), pool (rows made, 40), maxPool (100), emptyText, onRowClick(data, row),
+--   rowSetup(row) (a row is created), rowUpdate(row, data) (a row is filled),
+--   sort = { id, desc } (the first order and its arrow), memory = "view.table" (the remembered sort),
+--   level(data) -> 0, 1, 2... (a row belongs to the row before it of a lower level: a sort orders the rows of one
+--   level under their parent and keeps each with its own), prepare(sorted) (the rows in their order, before they are drawn), onSorted(id, desc) (after a
+--   click on a header sorted the table), onWheel(delta) (the wheel goes to the caller, e.g. a sheet), noScrollbar,
+--   isSelected(data) -> bool (the selected rows; see :SetSelected),
+--   onRefresh(table) (after the rows on screen were filled, also after a scroll),
+--   onSort(id) (the CALLER sorts: a click on a header calls it instead of sorting, :SetData keeps the order it is
+--   given and :SetSortMark paints the arrow; the Roster sorts its rows in its own model, grouped by account) }
+-- Methods: :SetData(list, keepOffset?), :SortBy(id, descending), :SetSortMark(id, descending), :Refresh(), :SetOffset(n), :VisibleRows(),
+--   :GetData(), :GetSort(), :Click(id) (as a click on the header), :SetWindow(visible, skip) (a fixed number of rows from
+--   the `skip`-th, for a table inside a scrolling sheet; a row's cells are also reached by column id, row.cells[id]), :SetEmptyText(text), :Capacity(), :Layout(),
+--   :SetColumns(columns) (another set of
+--   columns, e.g. the Roster's column chooser; call :SetData or :Refresh after it),
+--   :SetSelected(data | function(data) -> bool | nil), :IsSelected(data). A selected row shows its plain cells in
+--   on-secondary-container; a cell with `render` keeps the colour the caller gives it.
+-- Adapted from Azeroth Accord (UI/Widgets/DataTable.lua), same owner, GPL-3.0 (ADR 0013).
+local _, ns = ...
+local Widgets, Theme, Assets = ns.Widgets, ns.Theme, ns.Assets
+
+local floor, max, min, ceil = math.floor, math.max, math.min, math.ceil
+
+local function textOf(col, data)
+	local v = col.text and col.text(data)
+	return v == nil and "" or tostring(v)
+end
+
+local function keyOf(col, data)
+	local v
+	if col.value then
+		v = col.value(data)
+	else
+		v = textOf(col, data)
+		v = tonumber(v) or v
+	end
+	if type(v) == "string" then
+		if v == "" then return nil end
+		return v:lower()
+	end
+	if type(v) == "boolean" then return v and 1 or 0 end
+	return v
+end
+
+-- A stable order of `list` by value(item): numbers before texts, texts without case, items without a value (nil or "")
+-- last in both directions, ties in the order given. Returns a new list (also for the "Sort by" menus).
+function Widgets.Sorted(list, value, descending)
+	local col = { value = value }
+	local order = {}
+	for i, d in ipairs(list) do order[i] = { d = d, i = i, k = keyOf(col, d) } end
+	table.sort(order, function(a, b)
+		if a.k ~= b.k then
+			if a.k == nil or b.k == nil then return b.k == nil end
+			local ta, tb = type(a.k), type(b.k)
+			local less
+			if ta ~= tb then less = ta == "number" else less = a.k < b.k end
+			if descending then return not less end
+			return less
+		end
+		return a.i < b.i
+	end)
+	local out = {}
+	for i, o in ipairs(order) do out[i] = o.d end
+	return out
+end
+
+-- The remembered sorts (Accord's ui-style §9.9): char.settings.tableSort[key] = { id, desc }, per view and character.
+local Memory = {}
+Widgets.SortMemory = Memory
+function Memory.Get(key)
+	local all = ns.Config and ns.Config:Get("char.settings.tableSort")
+	local v = type(all) == "table" and key and all[key]
+	if type(v) == "table" and type(v.id) == "string" then return v.id, v.desc == true end
+	return nil
+end
+function Memory.Set(key, id, descending)
+	if not (ns.Config and key) then return false end
+	local all = {}
+	for k, v in pairs(ns.Config:Get("char.settings.tableSort") or {}) do all[k] = v end
+	all[key] = { id = id, desc = descending and true or false }
+	return ns.Config:Set("char.settings.tableSort", all)
+end
+
+-- Sorts nested rows (opts.level): the rows of the lowest level of `list` are ordered, each followed by what was under it,
+-- sorted the same way.
+local function sortTree(list, col, descending, level)
+	local value = function(d) return keyOf(col, d) end
+	if not level then return Widgets.Sorted(list, value, descending) end
+	if #list == 0 then return {} end
+	local top = level(list[1])
+	for _, d in ipairs(list) do top = min(top, level(d)) end
+	local blocks, current = {}, nil
+	for _, d in ipairs(list) do
+		if current and level(d) > top then
+			current.children[#current.children + 1] = d
+		else
+			current = { head = d, children = {} }
+			blocks[#blocks + 1] = current
+		end
+	end
+	local out = {}
+	for _, b in ipairs(Widgets.Sorted(blocks, function(b) return value(b.head) end, descending)) do
+		out[#out + 1] = b.head
+		for _, d in ipairs(sortTree(b.children, col, descending, level)) do out[#out + 1] = d end
+	end
+	return out
+end
+
+function Widgets.DataTable(parent, columns, opts)
+	opts = opts or {}
+	local rowH, headH = opts.rowHeight or 32, opts.headerHeight or 32
+	local t = CreateFrame("Frame", nil, parent)
+	t.columns, t.data, t.sorted, t.rows = columns, {}, {}, {}
+	t.offset, t.rowH, t.headH = 0, rowH, headH
+	t.sortId, t.sortDesc = nil, false
+	local selected = opts.isSelected
+
+	if t.SetClipsChildren then t:SetClipsChildren(true) end   -- a header or a cell never shows outside the table
+	t.head = CreateFrame("Frame", nil, t)
+	t.head:SetHeight(headH)
+	t.head:SetPoint("TOPLEFT", t, "TOPLEFT", 0, 0)
+	t.head:SetPoint("TOPRIGHT", t, "TOPRIGHT", 0, 0)
+	t.head.fill = Theme.Slice(t.head, "rr_fill_8", "surface-2", "BACKGROUND")
+	t.head.fill:SetAllPoints(t.head)
+	t.list = CreateFrame("Frame", nil, t)
+	t.list:SetPoint("TOPLEFT", t.head, "BOTTOMLEFT", 0, -2)
+	t.list:SetPoint("BOTTOMRIGHT", t, "BOTTOMRIGHT", 0, 0)
+	t.list:EnableMouseWheel(true)
+	t.empty = Theme.NewText(t.list, "Body", "text-3")
+	t.empty:SetJustifyH("LEFT")
+	t.empty:SetPoint("TOPLEFT", t.list, "TOPLEFT", 12, -12)
+	t.empty:SetPoint("TOPRIGHT", t.list, "TOPRIGHT", -12, -12)   -- a long message wraps
+	t.empty:SetText(opts.emptyText or "")
+
+	-- a thin scroll indicator on the right edge (it shows where the window is in a long list; the wheel scrolls)
+	t.scroll = CreateFrame("Frame", nil, t.list)
+	t.scroll:SetWidth(4)
+	t.scroll:SetPoint("TOPRIGHT", t.list, "TOPRIGHT", -2, -2)
+	t.scroll:SetPoint("BOTTOMRIGHT", t.list, "BOTTOMRIGHT", -2, 2)
+	t.scroll.track = t.scroll:CreateTexture(nil, "BACKGROUND")
+	Theme.Fill(t.scroll.track, "border-subtle")
+	t.scroll.track:SetAllPoints(t.scroll)
+	t.scroll.thumb = t.scroll:CreateTexture(nil, "ARTWORK")
+	Theme.Fill(t.scroll.thumb, "border-strong")
+	t.scroll:Hide()
+
+	-- the column positions: the fixed ones keep their width, the flexible ones share what is left. When the fixed widths do
+	-- not fit (a narrow window, many columns: found in game, 2026-11-26), every fixed column shrinks by the same share,
+	-- down to MIN_SHRINK of its width, each flexible one keeps FLEX_MIN, and the texts are cut with dots; what still does
+	-- not fit is clipped at the table's edge (never drawn outside the window).
+	local FLEX_MIN, MIN_SHRINK = 60, 0.45
+	local function widths()
+		local total = (t:GetWidth() or 0) > 50 and t:GetWidth() or 800
+		local fixed, flex, flexCount = 0, 0, 0
+		for _, c in ipairs(columns) do
+			if c.width then fixed = fixed + c.width else flex = flex + (c.flex or 1) flexCount = flexCount + 1 end
+		end
+		local avail = max(total - 16, 0)
+		local k = 1
+		if fixed > 0 and fixed + flexCount * FLEX_MIN > avail then
+			k = max(MIN_SHRINK, (avail - flexCount * FLEX_MIN) / fixed)
+		end
+		local free = max(avail - floor(fixed * k), flexCount * FLEX_MIN)
+		local out, x = {}, 8
+		for i, c in ipairs(columns) do
+			local w = c.width and floor(c.width * k) or (flex > 0 and max(FLEX_MIN, floor(free * (c.flex or 1) / flex)) or 0)
+			out[i] = { x = x, w = w }
+			x = x + w
+		end
+		t.shrink = k
+		return out
+	end
+
+	local function place(fs, frame, col, pos)
+		fs:ClearAllPoints()
+		fs:SetWidth(max(pos.w - 8, 1))
+		fs:SetJustifyH(col.align or "LEFT")
+		fs:SetPoint("LEFT", frame, "LEFT", pos.x, 0)
+	end
+
+	-- header: a button per column; the label sits where the cells' text sits, the arrow of the sorted column next to it
+	t.heads = {}
+	local function makeHead(i)
+		local b = CreateFrame("Button", nil, t.head)
+		b:SetHeight(headH)
+		b.label = Theme.NewText(b, "label-medium", "text-3")
+		b.arrow = b:CreateTexture(nil, "OVERLAY")
+		b.arrow:SetTexture(Assets.textures.icons.path)
+		b.arrow:SetSize(12, 12)
+		Theme.Tint(b.arrow, "accent-text")
+		b.arrow:Hide()
+		b.index = i
+		t.heads[i] = b
+		return b
+	end
+	local function setHead(b, c)
+		b.col = c
+		-- a column that says sortable = false has no click at all
+		b:SetScript("OnClick", c.sortable ~= false and function() t:Click(c.id) end or nil)
+		b.label:SetText((c.title or ""):upper())
+		b:Show()
+	end
+	for i, c in ipairs(columns) do setHead(makeHead(i), c) end
+
+	local function placeHead(b, col, pos)
+		b:ClearAllPoints()
+		b:SetPoint("LEFT", t.head, "LEFT", pos.x, 0)
+		b:SetWidth(max(pos.w - 4, 1))
+		b.label:ClearAllPoints()
+		b.arrow:ClearAllPoints()
+		local align = col.align or "LEFT"
+		if align == "RIGHT" then
+			b.label:SetPoint("RIGHT", b, "RIGHT", -4, 0)
+			b.arrow:SetPoint("RIGHT", b.label, "LEFT", -3, 0)
+		elseif align == "CENTER" then
+			b.label:SetPoint("CENTER", b, "CENTER", 0, 0)
+			b.arrow:SetPoint("LEFT", b.label, "RIGHT", 3, 0)
+		else
+			b.label:SetPoint("LEFT", b, "LEFT", 0, 0)
+			b.arrow:SetPoint("LEFT", b.label, "RIGHT", 3, 0)
+		end
+	end
+
+	function t:Layout()
+		local pos = widths()
+		self.pos = pos
+		for i, b in ipairs(self.heads) do if columns[i] then placeHead(b, columns[i], pos[i]) end end
+		for _, r in ipairs(self.rows) do
+			for i, fs in ipairs(r.cells) do if columns[i] then place(fs, r, columns[i], pos[i]) end end
+		end
+	end
+
+	-- the cells a row needs for the current columns (created once, re-fonted when a column is mono or not; extra cells hide)
+	function t.ensureCells(r)
+		for key in pairs(r.cells) do
+			if type(key) == "string" then r.cells[key] = nil end
+		end
+		for ci, c in ipairs(columns) do
+			local fs = r.cells[ci]
+			if not fs then
+				fs = Theme.NewText(r, c.mono and "Mono" or "Body", "text-1")
+				-- one line: a long text (a Forever full name "Name Surname-Realm") is cut with dots, never wrapped; the
+				-- row's tooltip shows it whole
+				if fs.SetWordWrap then fs:SetWordWrap(false) end
+				if fs.SetMaxLines then fs:SetMaxLines(1) end
+				r.cells[ci] = fs
+			else
+				fs:SetFontObject(Theme.Font(c.mono and "Mono" or "Body"))
+				fs:Show()
+			end
+			r.cells[c.id] = r.cells[ci]   -- also by the column's id
+		end
+		for ci = #columns + 1, #r.cells do r.cells[ci]:Hide() end
+	end
+
+	-- The whole texts of the cells of row `r` that the client cut with dots (FontString:IsTruncated), for its tooltip.
+	function t.CutTexts(r)
+		local out = {}
+		for ci, c in ipairs(columns) do
+			local fs = r.cells[ci]
+			if fs and not c.render and fs.IsTruncated and fs:IsTruncated() and r.data then out[#out + 1] = textOf(c, r.data) end
+		end
+		return out
+	end
+
+	local function newRow(i)
+		local r = CreateFrame("Button", nil, t.list)
+		r:SetHeight(rowH)
+		r:SetPoint("TOPLEFT", t.list, "TOPLEFT", 0, -(i - 1) * rowH)
+		r:SetPoint("TOPRIGHT", t.list, "TOPRIGHT", 0, -(i - 1) * rowH)
+		-- the selected row: the tonal fill under everything else of the row
+		r.selection = Theme.Slice(r, "rr_fill_4", "secondary-container", "BACKGROUND")
+		r.selection:SetDrawLayer("BACKGROUND", -1)
+		r.selection:SetAllPoints(r)
+		r.selection:Hide()
+		-- the hover: a state layer of text-1 at 8 % (Accord's ui-style §9.6), at once (no fade on 40 rows)
+		r.hover = Widgets.StateLayer(r, "text-1", { layer = "BACKGROUND", fade = false })
+		r.line = Widgets.Divider(r, "BORDER")
+		r.line:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 0, 0)
+		r.line:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", 0, 0)
+		r.cells = {}
+		t.ensureCells(r)
+		r:SetScript("OnEnter", function(self)
+			Widgets.SetState(self.hover, "hover")
+			local cut = t.CutTexts(self)
+			if #cut > 0 and Widgets.Tooltip then
+				Widgets.Tooltip.Show(self, cut)
+				self.cutTip = true
+			end
+		end)
+		r:SetScript("OnLeave", function(self)
+			Widgets.SetState(self.hover, nil)
+			if self.cutTip and Widgets.Tooltip then Widgets.Tooltip.Hide() end
+			self.cutTip = nil
+		end)
+		r:SetScript("OnClick", function(self) if opts.onRowClick and self.data then opts.onRowClick(self.data, self) end end)
+		if t.pos then for ci, fs in ipairs(r.cells) do if columns[ci] then place(fs, r, columns[ci], t.pos[ci]) end end end
+		if opts.rowSetup then opts.rowSetup(r) end
+		r:Hide()
+		return r
+	end
+	for i = 1, opts.pool or 40 do t.rows[i] = newRow(i) end
+
+	-- The pool grows only when the table gets taller than its rows (a resize, never while it is filled).
+	local function grow()
+		local h = t.list:GetHeight() or 0
+		local want = min(ceil(h / rowH), opts.maxPool or 100)
+		for i = #t.rows + 1, want do t.rows[i] = newRow(i) end
+	end
+
+	function t:Capacity()
+		if self.window then return min(#self.rows, self.window) end
+		local h = self.list:GetHeight() or 0
+		if h < rowH then h = rowH * 14 end
+		return min(#self.rows, max(floor(h / rowH), 1))
+	end
+
+	-- the sorted column's title in accent-text with the arrow, the others text-3 without
+	local function paintSort(id, descending)
+		for i, b in ipairs(t.heads) do
+			local active = columns[i] ~= nil and columns[i].id == id
+			Theme.Text(b.label, active and "accent-text" or "text-3")
+			b.arrow:SetShown(active)
+			if active then b.arrow:SetTexCoord(Assets.IconCoords(descending and "arrow_down" or "arrow_up")) end
+		end
+	end
+
+	-- Paints the sort arrow without sorting (the caller sorts, opts.onSort). Returns false for an unknown column.
+	function t:SetSortMark(id, descending)
+		for _, c in ipairs(columns) do
+			if c.id == id then
+				self.sortId, self.sortDesc = id, descending and true or false
+				paintSort(id, self.sortDesc)
+				return true
+			end
+		end
+		self.sortId, self.sortDesc = nil, false
+		paintSort(nil, false)
+		return false
+	end
+
+	local function columnOf(id)
+		for _, c in ipairs(columns) do if c.id == id then return c end end
+		return nil
+	end
+
+	function t:SortBy(id, descending)
+		local col = columnOf(id)
+		if not col then return false end
+		if descending == nil then descending = (self.sortId == id) and not self.sortDesc or false end
+		self.sortId, self.sortDesc = id, descending
+		if opts.onSort then
+			paintSort(id, descending)
+			return true
+		end
+		self.sorted = sortTree(self.data, col, descending, opts.level)
+		if opts.prepare then opts.prepare(self.sorted) end
+		paintSort(id, descending)
+		self.offset = 0
+		self:Refresh()
+		return true
+	end
+
+	-- A click on the header of `id`: the caller sorts (opts.onSort), or the table does and remembers it.
+	function t:Click(id)
+		local col = columnOf(id)
+		if not col or col.sortable == false then return false end
+		if opts.onSort then opts.onSort(id) return true end
+		self:SortBy(id)
+		if opts.memory then Memory.Set(opts.memory, self.sortId, self.sortDesc) end
+		if opts.onSorted then opts.onSorted(self.sortId, self.sortDesc) end
+		return true
+	end
+
+	-- The remembered sort, else the first one, once the columns have it.
+	local function restore()
+		local id, desc = Memory.Get(opts.memory)
+		local col = id and columnOf(id)
+		if not (col and col.sortable ~= false) and opts.sort then id, desc = opts.sort.id, opts.sort.desc end
+		if id and columnOf(id) then t:SetSortMark(id, desc) end
+	end
+
+	-- Exactly `visible` rows from the `skip`-th (a table inside a scrolling sheet, which gives it that height).
+	function t:SetWindow(visible, skip)
+		self.window = visible
+		for i = #self.rows + 1, visible do self.rows[i] = newRow(i) end
+		self:SetOffset(skip or 0)
+	end
+
+	-- Another set of columns (the cells and the header buttons are reused, the extra ones hide).
+	function t:SetColumns(cols)
+		columns = cols or {}
+		self.columns = columns
+		for i, c in ipairs(columns) do setHead(self.heads[i] or makeHead(i), c) end
+		for i = #columns + 1, #self.heads do self.heads[i]:Hide() end
+		for _, r in ipairs(self.rows) do t.ensureCells(r) end
+		if self.sortId and not self:SetSortMark(self.sortId, self.sortDesc) then self.sortId = nil end
+		if not self.sortId and not opts.onSort then restore() end
+		self:Layout()
+	end
+
+	function t:GetSort() return self.sortId, self.sortDesc end
+	function t:GetData() return self.sorted end
+
+	function t:SetData(list, keepOffset)
+		self.data = list or {}
+		local offset = self.offset
+		if self.sortId and not opts.onSort then
+			self:SortBy(self.sortId, self.sortDesc)
+			if keepOffset then self:SetOffset(offset) end
+		else
+			self.sorted = {}
+			for i, d in ipairs(self.data) do self.sorted[i] = d end
+			if opts.prepare then opts.prepare(self.sorted) end
+			if not (opts.onSort or keepOffset) then self.offset = 0 end   -- a caller that sorts keeps the place in its list (Refresh clamps it)
+			self:Refresh()
+		end
+	end
+
+	function t:SetOffset(n)
+		local top = max(#self.sorted - self:Capacity(), 0)
+		self.offset = min(max(n, 0), top)
+		self:Refresh()
+	end
+
+	local function paintScroll(total, cap)
+		local s = t.scroll
+		if total <= cap or opts.noScrollbar then s:Hide(); return end
+		local h = (t.list:GetHeight() or 0) - 4
+		if h <= 0 then h = cap * rowH end
+		local size = max(h * cap / total, 12)
+		local top = (h - size) * (t.offset / max(total - cap, 1))
+		s.thumb:ClearAllPoints()
+		s.thumb:SetPoint("TOPLEFT", s, "TOPLEFT", 0, -top)
+		s.thumb:SetPoint("TOPRIGHT", s, "TOPRIGHT", 0, -top)
+		s.thumb:SetHeight(size)
+		s:Show()
+	end
+
+	function t:Refresh()
+		if not self.pos then self:Layout() end
+		local cap = self:Capacity()
+		self.offset = min(self.offset, max(#self.sorted - cap, 0))
+		for i, r in ipairs(self.rows) do
+			local data = i <= cap and self.sorted[self.offset + i] or nil
+			r.data = data
+			if data then
+				local on = self:IsSelected(data)
+				r.selection:SetShown(on)
+				Widgets.SetStateColor(r.hover, on and "on-secondary-container" or "text-1")
+				for ci, c in ipairs(columns) do
+					local fs = r.cells[ci]
+					if c.render then
+						c.render(fs, data, r)
+					else
+						fs:SetText(textOf(c, data))
+						Theme.Text(fs, on and "on-secondary-container" or c.token and c.token(data) or "text-1")
+					end
+				end
+				if opts.rowUpdate then opts.rowUpdate(r, data) end
+				r:Show()
+			else
+				r:Hide()
+			end
+		end
+		self.empty:SetShown(#self.sorted == 0)
+		paintScroll(#self.sorted, cap)
+		if opts.onRefresh then opts.onRefresh(self) end
+	end
+
+	function t:VisibleRows()
+		local out = {}
+		for _, r in ipairs(self.rows) do if r:IsShown() then out[#out + 1] = r end end
+		return out
+	end
+
+	function t:SetEmptyText(text) self.empty:SetText(text or "") end
+
+	-- Which rows are selected: a record (compared as a value), a function of the record, or nil for none.
+	function t:SetSelected(value)
+		selected = value
+		self:Refresh()
+	end
+	function t:IsSelected(data)
+		if type(selected) == "function" then return selected(data) and true or false end
+		return selected ~= nil and data == selected
+	end
+
+	t.list:SetScript("OnMouseWheel", function(_, delta)
+		if opts.onWheel then opts.onWheel(delta) else t:SetOffset(t.offset - delta * 3) end
+	end)
+	t:SetScript("OnSizeChanged", function() grow(); t:Layout(); t:Refresh() end)
+	if not opts.onSort then restore() end
+	t:Layout()
+	return t
+end

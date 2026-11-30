@@ -6,7 +6,6 @@
 ## Version: @project-version@
 ## SavedVariables: AzerothPrestigeDB
 ## SavedVariablesPerCharacter: AzerothPrestigeCharDB
-# Placeholder until M3.2, which adds Media/logo_64: until then the client has no picture to show.
 ## IconTexture: Interface\AddOns\AzerothPrestige\Media\logo_64
 ## Category: Achievements
 ## X-Website: https://github.com/Finland6738/azeroth-prestige
@@ -22,3 +21,4 @@ Core\Core.xml
 Data\Data.xml
 Domain\Domain.xml
 Trackers\Trackers.xml
+UI\UI.xml

@@ -1,0 +1,12 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.blizzard.com/wow/ui/ ..\..\FrameXML\UI.xsd">
+	<!-- Load order of SPEC-01 §9.7; a step adds its file here. -->
+	<Script file="Assets.lua"/>
+	<Script file="Theme.lua"/>
+	<Script file="Motion.lua"/>
+	<Script file="Widgets\Core.lua"/>
+	<Script file="Widgets\Controls.lua"/>
+	<Script file="Widgets\DataTable.lua"/>
+	<Script file="Widgets\ThinBar.lua"/>
+	<Script file="Widgets\Tooltip.lua"/>
+	<Script file="Widgets\Sheet.lua"/>
+</Ui>
