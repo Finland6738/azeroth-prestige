@@ -312,6 +312,10 @@ inizio, fine o "in corso", durata), ordinata dal titolo più alto ([SPEC-08 §14
   dà la frase intera `WHY_<MOTIVO>` e il codice (`BOOST:G`, `ALT`, `CAP`…). Gli eventi importati hanno l'etichetta
   "Importato", quelli di prova "Simulato".
 - **Totali compattati**: l'ultima riga, in `surface-2`, "Eventi compattati: N, PP" per regola ([SPEC-04 §10.3](SPEC-04-data-model.md)).
+- **Larghezze** (punti): Quando 156, Categoria 76, Evento il resto (316 nella finestra predefinita), PP 64, Stato 160.
+  Quando tiene interi `2026-11-30 21:05` e `fino al 2026-11-30` nelle due lingue: `Mono` 13 avanza di 0,6 em, cioè 7,8
+  punti a carattere (18 caratteri = 140,4), e la cella ne lascia 148. Un testo di Evento troppo lungo resta su una riga,
+  il client lo taglia con i puntini e il tooltip della riga dice la regola e il soggetto per intero.
 - 5 000 eventi scorrono senza scatti: nessuna regione creata durante lo scorrimento (Accord §3, DataTable).
 
 **Fatto in M3.6** (switch ancora spento). `UI/HistoryView.lua`. La colonna si chiama "Evento" in italiano (i titoli sono

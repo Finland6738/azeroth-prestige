@@ -258,7 +258,8 @@ end
 
 local function columns()
 	return {
-		{ id = "when", title = L["UI_HIST_COL_WHEN"], width = 128, mono = true, token = token,
+		-- the longest text is "fino al 2026-11-30": 18 characters of Mono 13 (7.8 points each) and the cell's 8
+		{ id = "when", title = L["UI_HIST_COL_WHEN"], width = 156, mono = true, token = token,
 			value = function(row) return row.t end,
 			text = function(row)
 				if row.summary then return L["UI_HIST_UNTIL"]:format(ns.Compat.Time.Date(row.t)) end

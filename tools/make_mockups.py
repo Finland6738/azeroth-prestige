@@ -219,8 +219,11 @@ def table(x, y, w, h, columns, rows):
         if opts.get("fill"):
             out += M.slice_box(0, top, w, 32, fill=opts["fill"], radius=4)
         for cell, (cx, cw, align) in zip(cells, places):
+            # the dots of a cut text take the font and the colour of the box: those of the cell's text
+            look = re.match(r'<span class="f-(\w+)" style="color:var\(--([\w-]+)\)', cell)
+            font, token = look.groups() if look else ("Body", "text-1")
             out += M.div(cx, top, cw, 32, f"text-align:{align};line-height:32px;white-space:nowrap;overflow:hidden;"
-                         "text-overflow:ellipsis;", inner=cell)
+                         f"text-overflow:ellipsis;color:var(--{token});", f"f-{font}", cell)
         out += M.div(0, top + 31, w, 1, "background:var(--border-subtle);")
         top += 32
     return M.div(x, y, w, h, "overflow:hidden;", inner=out)

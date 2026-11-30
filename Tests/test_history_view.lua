@@ -37,6 +37,33 @@ local function wait() Mock.Advance(V().REFRESH_DELAY + 0.1) end
 
 local function rowOf(view, i) return view.table:VisibleRows()[i] end
 
+-- The When column holds its longest texts whole. The mock has no font metrics, so each text has the width of the
+-- client's: Mono is JetBrains Mono, whose every character advances 600 units of 1 000 (ui-style §5.5).
+local MONO_ADVANCE = 0.6
+
+local function whenFits()
+	local late = os.time({ year = 2028, month = 12, day = 28, hour = 23, min = 58 })
+	NS.Config:Char().compact["ADV_QUEST:q:1"] = { n = 2, pp = 80, pv = 0, t1 = late - 90 * DAY, t2 = late }
+	record("ADV_QUEST", "q:2", { l = 40, pl = 40 }, now() - late)
+	local view, holder = open()
+	-- the default window and the smallest one
+	for _, size in ipairs({ { 788, 392 }, { 688, 312 } }) do
+		holder:SetSize(size[1], size[2])
+		Mock.RunScript(holder, "OnSizeChanged")
+		Mock.RunScript(view.table, "OnSizeChanged")
+		eq(view.table.shrink, 1, "no column is shrunk")
+		local rows = view.table:VisibleRows()
+		eq(#rows, 2)
+		eq(rows[1].cells.when:GetText(), NS.Compat.Time.DateTime(late))
+		eq(rows[2].cells.when:GetText(), NS.L["UI_HIST_UNTIL"]:format(NS.Compat.Time.Date(late)))
+		for _, row in ipairs(rows) do
+			local text = row.cells.when:GetText()
+			local width = #text * MONO_ADVANCE * NS.Theme.fontSpecs.Mono[2]
+			truthy(width <= row.cells.when:GetWidth(), text .. ": " .. width .. " > " .. row.cells.when:GetWidth())
+		end
+	end
+end
+
 -- n events written straight into the saved ledger (recording thousands one by one only measures the hash).
 local function fill(n)
 	local db, t = NS.Config:Char(), now()
@@ -197,6 +224,21 @@ describe("the History view", function()
 		eq(row.status.label:GetText(), "Imported")
 		falsy(rowOf(view, 2).status:IsShown(), "a counted event has no label")
 		eq(view.count:GetText(), "Events: 2")
+	end)
+
+	it("shows the date, the minutes and the until date whole", whenFits)
+
+	it("keeps a long name on one line, for the client to cut with dots, and whole in the tooltip", function()
+		local name = "The Very Long Errand of the Last Bell beneath the Drowned Tower of an Invented Valley"
+		Mock.questTitles[812] = name
+		quest(812, 0)
+		local view = open()
+		local row = rowOf(view, 1)
+		eq(row.cells.what._wordWrap, false)
+		truthy(row.cells.what:GetWidth() > 0, "a width, without which the client cannot cut the text")
+		eq(row.cells.what:GetText(), "Quest completed · " .. name)
+		Mock.RunScript(row, "OnEnter")
+		contains(table.concat(NS.Widgets.Tooltip.Lines(), "\n"), name)
 	end)
 
 	it("strikes a voided event through and says why in words, with the code in the tooltip", function()
@@ -402,6 +444,8 @@ describe("History in Italian and in every theme", function()
 		Mock.RunScript(rowOf(view, 1), "OnEnter")
 		contains(table.concat(NS.Widgets.Tooltip.Lines(), "\n"), "un membro del gruppo ha 10 o più livelli")
 	end)
+
+	it("shows the date, the minutes and the until date whole", whenFits)
 
 	it("switches theme without a reload", function()
 		NS.Config:Char().ledger[1] = { id = "00000000000000ab", t = now(), r = "MER_TRADE", k = "opp:x", c = {}, rv = 1,
