@@ -43,6 +43,8 @@ Their text is **struck through**, their points are 0 and **Status** says why:
 | Switched off | the activity was switched off |
 | Unknown rule, No points | the version of the addon cannot score the event |
 
+With **high contrast** on (see [[Settings]]) their activity also starts with *VOIDED*.
+
 Point at the row to read the full reason and its code (for example `BOOST:G` or `ALT`). A one-time activity that was voided, such as a discovery, **cannot be earned again**: see [[Categories]].
 
 ## Old events

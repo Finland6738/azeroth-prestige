@@ -5,10 +5,13 @@
 local _, ns = ...
 local Widgets, Theme = ns.Widgets, ns.Theme
 
+Widgets.THIN_BAR_HC = 6
+
 function Widgets.ThinBar(parent, opts)
 	opts = opts or {}
 	local bar = CreateFrame("Frame", nil, parent)
-	bar:SetHeight(opts.height or 4)
+	local height = opts.height or 4
+	bar:SetHeight(height)
 	if opts.width then bar:SetWidth(opts.width) end
 	bar.track = bar:CreateTexture(nil, "BACKGROUND")
 	Theme.Fill(bar.track, "surface-3")
@@ -34,6 +37,10 @@ function Widgets.ThinBar(parent, opts)
 	end
 	function bar:GetFraction() return self.fraction end
 	bar:SetScript("OnSizeChanged", paint)
+	-- the thin bar of 4 points grows to 6 in high contrast (ui-style §8.1)
+	if height == 4 then
+		Theme.Call(bar, function(self) self:SetHeight(Theme.HighContrast() and Widgets.THIN_BAR_HC or height) end)
+	end
 	paint()
 	return bar
 end

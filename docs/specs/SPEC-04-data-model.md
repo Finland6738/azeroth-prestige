@@ -54,7 +54,7 @@ AzerothPrestigeCharDB = {
 | `bad` | lista | Voce `{ why, at, from, e }`: il motivo (`"BAD_ID"`, `"BAD_RULE"`, `"BAD_TIME"`, … di `Config.ValidateEvent`, `"BAD_INDEX"` per una voce fuori dalla lista, `"NOT_TABLE"` per una tabella di dati di tipo sbagliato), il momento, da dove viene (`"ledger"`, `"oneTime"`, `"compact"`, `"char.ledger"`, …) e il valore com'era. Resta per il debug; oltre 100 voci si scarta la più vecchia |
 | `settings` | tabella | Vuota in M1 |
 
-Da M3.2 `settings` accetta le chiavi dell'aspetto (`account.settings.theme`, `font`, `animations`, `effects`) e `char.settings.tableSort`, tutte opzionali e senza migrazione ([ui-style §2](ui-style.md)).
+Da M3.2 `settings` accetta le chiavi dell'aspetto (`account.settings.theme`, `font`, `animations`, `effects`) e `char.settings.tableSort`, tutte opzionali e senza migrazione ([ui-style §2](ui-style.md)). M3.7 aggiunge allo stesso modo `highContrast`, `reduceEffects`, `logLevel` e le tabelle `cel` (con `wait`) e `sound`, che nascono solo alla prima scelta: una che non è una tabella torna assente.
 
 Nomi riservati (aggiunti dalla loro milestone con un default): `apexReigns` (M6, la forma di §6.5), `celebrationQueue` (M3, §15), `profileVersion` (M4, intero monotono), `hc` (M5, §13.5), `settings.featuredCategory` e `settings.hideMyBadge` (M3/M4).
 

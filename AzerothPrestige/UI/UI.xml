@@ -14,5 +14,6 @@
 	<Script file="ProfileView.lua"/>
 	<Script file="HistoryView.lua"/>
 	<Script file="About.lua"/>
+	<Script file="Settings.lua"/>
 	<Script file="Minimap.lua"/>
 </Ui>

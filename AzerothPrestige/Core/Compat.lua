@@ -72,6 +72,8 @@ Compat.API = {
 	{ id = "UI.Parent", path = "UIParent", absent = true, note = "a FrameXML global" },
 	{ id = "UI.Cursor", path = "GetCursorPosition", note = "the drag of the window (M3.4)" },
 	{ id = "UI.AddToCompartment", path = "AddonCompartmentFrame", absent = true, note = "a FrameXML frame 🔍" },
+	{ id = "UI.RegisterSettingsPanel", path = "Settings.RegisterCanvasLayoutCategory", absent = true, note = "a FrameXML table 🔍 M3.7" },
+	{ id = "UI.RegisterSettingsPanel", path = "Settings.RegisterAddOnCategory", absent = true, note = "a FrameXML table 🔍 M3.7" },
 	{ id = "Restrictions.combat", path = "InCombatLockdown" },
 	{ id = "Restrictions.encounter", path = "C_InstanceEncounter.IsEncounterInProgress" },
 	{ id = "Restrictions.chatLockdown", path = "C_ChatInfo.InChatMessagingLockdown", note = "🔍 V5" },
@@ -1172,6 +1174,16 @@ function Compat.UI.AddToCompartment(info)
 	local add = field(frame, "RegisterAddon")
 	if type(add) ~= "function" then return false end
 	return (pcall(add, frame, info))
+end
+
+-- Adds a canvas page to the game's Settings window (Settings.RegisterCanvasLayoutCategory and
+-- RegisterAddOnCategory, as Azeroth Accord's UI/SettingsModel.lua does). false when the client has no such window or
+-- refuses.
+function Compat.UI.RegisterSettingsPanel(frame, name)
+	local register = Resolve("Settings.RegisterCanvasLayoutCategory")
+	local add = Resolve("Settings.RegisterAddOnCategory")
+	if type(register) ~= "function" or type(add) ~= "function" then return false end
+	return (pcall(function() add(register(frame, name)) end))
 end
 
 -- The frame new windows attach to, or nil.

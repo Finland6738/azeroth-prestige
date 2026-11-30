@@ -43,6 +43,8 @@ Il loro testo è **barrato**, i punti sono 0 e **Stato** dice perché:
 | Attività spenta | l'attività era spenta |
 | Regola ignota, Nessun punto | la versione dell'addon non sa dare punti all'evento |
 
+Con l'**alto contrasto** acceso (vedi [[Impostazioni|Settings-it]]) la loro riga comincia anche con *ANNULLATO*.
+
 Passa il mouse sulla riga per leggere il motivo completo e il suo codice (per esempio `BOOST:G` o `ALT`). Un'attività una tantum annullata, come una scoperta, **non si può guadagnare di nuovo**: vedi [[Categorie|Categories-it]].
 
 ## Eventi vecchi

@@ -281,7 +281,14 @@ local function columns()
 			end },
 		{ id = "what", title = L["UI_HIST_COL_ACTIVITY"], flex = 1, token = token,
 			-- sorted by the rule's name: a subject's name would ask the client for thousands of rows
-			value = function(row) return ProfileView.RuleName(row.ruleId) end, text = HistoryView.Activity },
+			value = function(row) return ProfileView.RuleName(row.ruleId) end,
+			text = function(row)
+				-- in high contrast a voided event also says so in words, beside the strike (ui-style §8.1)
+				if row.why ~= nil and Theme.HighContrast() then
+					return L["UI_HIST_VOIDED"] .. " · " .. HistoryView.Activity(row)
+				end
+				return HistoryView.Activity(row)
+			end },
 		{ id = "pp", title = L["UI_HIST_COL_PP"], width = 64, align = "RIGHT", mono = true,
 			token = function(row) return row.why ~= nil and "text-3" or "accent-text" end,
 			value = function(row) return row.pp end, text = function(row) return number(row.pp) end },
@@ -339,6 +346,11 @@ local function listen()
 			HistoryView.Refresh()
 		end
 	end
+	-- high contrast changes the emblems and labels the voided events (M3.7)
+	ns.Bus:On("THEME_CHANGED", function()
+		local view = HistoryView.view
+		if view and view.holder:IsVisible() then view:Read(true) end
+	end)
 	ns.Bus:On("LEDGER_APPENDED", later)
 	ns.Bus:On("LEDGER_RECOMPUTED", later)
 	ns.Bus:On("LEDGER_COMPACTED", later)

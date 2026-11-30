@@ -13,6 +13,7 @@ local format, concat = string.format, table.concat
 
 Log.SIZE = 200
 Log.LEVELS = { "debug", "info", "warn", "error" }
+Log.VERBOSE_LINES = 40
 local RANK = { debug = 1, info = 2, warn = 3, error = 4 }
 local TAG = { "DEBUG", "INFO", "WARN", "ERROR" }
 
@@ -113,7 +114,10 @@ end
 function Log:DebugLines()
 	local c = Log.Counts()
 	local lines = { ("Lines: %d debug, %d info, %d warn, %d error"):format(c.debug, c.info, c.warn, c.error) }
-	for _, line in ipairs(Log.Lines(5, "warn")) do lines[#lines + 1] = "  " .. line end
+	-- from the level chosen in Settings (M3.7): from "warn" up the last 5 lines, below it more of them
+	local level = ns.Config and ns.Config.Setting and ns.Config:Setting("logLevel") or "warn"
+	local count = (RANK[level] or RANK.warn) >= RANK.warn and 5 or Log.VERBOSE_LINES
+	for _, line in ipairs(Log.Lines(count, level)) do lines[#lines + 1] = "  " .. line end
 	return lines
 end
 

@@ -121,12 +121,19 @@ function Theme.List() return Theme.ORDER end
 -- The name shown to the player (THEME_<ID> of the locale).
 function Theme.Name(id) return Theme.themes[id] and L["THEME_" .. id:upper()] or id end
 
+-- High contrast (account.settings.highContrast, ui-style §8.1): these tokens show a stronger one, in every theme.
+-- One step only: a swapped token is not swapped again.
+Theme.HC = { ["text-3"] = "text-2", ["border-subtle"] = "border", border = "border-strong" }
+local highContrast = false
+function Theme.HighContrast() return highContrast end
+
 local current = Theme.DEFAULT_THEME
 function Theme.Current() return current end
 function Theme.IsDark() return Theme.themes[current].dark end
 
 -- The colour of a token in the current theme (or of `themeId`): r, g, b, a. An unknown token is magenta, so a typo shows.
 function Theme.Color(token, themeId)
+	if highContrast then token = Theme.HC[token] or token end
 	local c = (Theme.themes[themeId or current] or Theme.themes[Theme.DEFAULT_THEME])[token]
 	if not c then return 1, 0, 1, 1 end
 	return c[1], c[2], c[3], c[4]
@@ -299,6 +306,8 @@ end
 
 -- Reads the saved theme (account.settings.theme) and applies it; called when the saved data is loaded.
 function Theme.Load()
+	highContrast = ns.Config ~= nil and ns.Config.db ~= nil and ns.Config.db.account ~= nil
+		and ns.Config:Get("account.settings.highContrast") == true
 	local id = ns.Config and ns.Config.db and ns.Config.db.account and ns.Config:Get("account.settings.theme")
 	if not Theme.Has(id) then id = Theme.DEFAULT_THEME end
 	return Theme.Apply(id)
@@ -549,7 +558,7 @@ function Theme.Wanted()
 end
 
 local function onConfigChanged(path)
-	if path == "account.settings.theme" then Theme.Load()
+	if path == "account.settings.theme" or path == "account.settings.highContrast" then Theme.Load()
 	elseif path == "account.settings.effects" then Theme.Apply()
 	elseif path == "account.settings.font" then Theme.SetupFonts() end
 end

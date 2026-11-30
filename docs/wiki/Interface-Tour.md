@@ -18,7 +18,7 @@
 
 - It opens in the middle of the screen. **Drag the title bar** to move it and the **bottom right corner** to resize it. Its place and size are remembered for each character, and it always stays on the screen. **Esc** closes it. You can open, move and close it in combat too.
 - The **title bar** shows the logo and your **Global Prestige**: rank, division and points (GP).
-- The **tabs** at the top are **Profile**, **History** and **Settings**. **Profile** shows your character (see [[Profile|Profile]]); **History** lists your recorded events (see [[History|History]]); the general settings are empty for now and arrive with a later step; **Settings → About** is ready (see [[About and credits|About]]). The window reopens on the page you left.
+- The **tabs** at the top are **Profile**, **History** and **Settings**. **Profile** shows your character (see [[Profile|Profile]]); **History** lists your recorded events (see [[History|History]]); **Settings → General** has the options (see [[Settings|Settings]]) and **Settings → About** the credits (see [[About and credits|About]]). The window reopens on the page you left.
 
 ## The minimap button
 

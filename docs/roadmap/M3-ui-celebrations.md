@@ -110,7 +110,8 @@
 - Spec: SPEC-08 §14.6 (the parts of M3), §18
 - Scope: `UI/Settings.lua` in the window and in the game's settings (`Settings.RegisterCanvasLayoutCategory`): appearance (theme, font, animations), celebrations (duration 3-15 s, skip, blocking conditions, preview), sounds, accessibility (high contrast, reduce effects), debug; settings saved with a Config migration if needed.
 - Done when:
-  - [ ] Every setting changes behaviour without `/reload`; defaults match the spec.
+  - [x] Every setting changes behaviour without `/reload`; defaults match the spec.
+  - *Done:* `UI/Settings.lua` (the page Settings → General and the canvas page of the game's Settings window): Appearance, Celebrations and Sounds (only with `celebrations`), Accessibility, Debug; the new keys in `Core/Config.lua` with `Config:Setting`, no migration (schema 2, only new optional keys); high contrast on tokens, thin bars, badges and History; `Timeline.Scale` for Q35. Celebration and sound settings and **Reduce effects** are saved and read by M3.8-M3.9; the preview waits for `/azp celebrate` (M3.9). `test_settings.lua`. Both switches stay off. Nothing checked in the real client.
 - Tests: `test_settings.lua`.
 - Docs: wiki *Settings* (both languages), CHANGELOG.
 - Real client: the game's settings window.

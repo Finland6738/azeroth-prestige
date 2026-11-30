@@ -19,6 +19,7 @@
 --                                         backfill made the peak rise, nil otherwise (M2.7).
 --   LEDGER_RECOMPUTED(points)             Domain/Ledger.lua.
 --   LEDGER_COMPACTED(moved)               Domain/Ledger.lua.
+--   SETTINGS_CHANGED(key)                 UI/Settings.lua; the player changed a setting, "cel.duration" (M3.7).
 --   THEME_CHANGED(themeId)                UI/Theme.lua; after Theme.Apply has repainted (M3.2).
 --   BACKFILL_DONE(n, points)              Trackers/Backfill.lua; the end of the import of the first start: the events
 --                                         imported and their points by category (M2.7).
@@ -34,6 +35,7 @@ Bus.EVENTS = {
 	CONFIG_LOADED = true, CONFIG_CHANGED = true, CORE_READY = true, RESTRICTIONS_CHANGED = true, BOOST_CHANGED = true,
 	LEDGER_APPENDED = true, LEDGER_REJECTED = true, POINTS_CHANGED = true, PROMOTION = true, LEDGER_RECOMPUTED = true,
 	LEDGER_COMPACTED = true, BACKFILL_DONE = true, THEME_CHANGED = true,
+	SETTINGS_CHANGED = true,
 }
 
 local listeners = {}   -- event -> array of functions

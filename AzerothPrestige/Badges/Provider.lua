@@ -8,7 +8,8 @@
 -- "BAD_CATEGORY"), and while the switches "ui" and "celebrations" are both off every function gives nil, "OFF"
 -- (ADR 0017: the badges of the other surfaces come with M4).
 --
--- Options (all optional): size = the points the picture is shown at (up to 16 the 16 px file is used), highContrast =
+-- Options (all optional): size = the points the picture is shown at (up to 16 the 16 px file is used), highContrast
+-- (absent: the saved setting, M3.7) =
 -- true for the `_hc` variant (§8.1; the layers of a celebration emblem have none: the high contrast of a celebration is
 -- the plate behind it).
 local _, ns = ...
@@ -44,8 +45,11 @@ end
 
 -- size in points (nil: the large picture), high contrast
 local function options(opts)
-	if type(opts) ~= "table" then return nil, false end
-	return type(opts.size) == "number" and opts.size or nil, opts.highContrast == true
+	if type(opts) ~= "table" then opts = {} end
+	local hc = opts.highContrast
+	-- unless the caller says, the player's choice (account.settings.highContrast, ui-style §8.1), on every surface
+	if hc == nil then hc = ns.Config ~= nil and ns.Config:Get("account.settings.highContrast") == true end
+	return type(opts.size) == "number" and opts.size or nil, hc == true
 end
 
 -- A picture of Media/: the whole texture, since every badge has its own file (an atlas would change only this file).

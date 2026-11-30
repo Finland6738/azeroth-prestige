@@ -21,5 +21,6 @@ Core\Core.xml
 Data\Data.xml
 Domain\Domain.xml
 Trackers\Trackers.xml
+Celebrations\Celebrations.xml
 Badges\Badges.xml
 UI\UI.xml

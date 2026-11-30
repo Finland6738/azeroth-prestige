@@ -116,6 +116,45 @@ Config.rules["char.settings.lastView"] = { type = "string", optional = true, max
 Config.rules["account.settings.minimap"] = { type = "table", optional = true }
 -- M3.6: History's filter { category = a category id or "all", voided = boolean }; UI/HistoryView.lua reads it safely.
 Config.rules["char.settings.historyFilter"] = { type = "table", optional = true }
+-- M3.7: accessibility, celebrations, sounds and debug. The nested tables ("cel", "cel.wait", "sound") exist only once
+-- one of their keys is chosen (Config:Set makes them); Sanitize resets one that is not a table.
+Config.LOG_LEVELS = { "debug", "info", "warn", "error" }       -- as Log.LEVELS (the tests compare them)
+Config.SOUND_CHANNELS = { "Master", "SFX", "Dialog" }
+Config.SOUND_SETS = { "discreet", "epic" }
+-- The blocking conditions the player may switch off (SPEC-09 §15.3); combat and loading screens are always waited for.
+Config.CEL_CONDITIONS = { "encounter", "npc", "panels", "map", "transport", "cinematic", "dead" }
+Config.DURATION_MIN, Config.DURATION_MAX, Config.DURATION_STEP = 3, 15, 0.5
+
+-- The default of every setting, by its path below "account.settings." (ui-style §2). Read through Config:Setting, so
+-- a setting nobody chose is never written.
+Config.SETTING_DEFAULTS = {
+	theme = "prestige", font = "addon", animations = true, effects = true,
+	highContrast = false, reduceEffects = false, logLevel = "warn",
+	["cel.duration"] = 7.5, ["cel.skip"] = true,
+	["sound.on"] = true, ["sound.channel"] = "SFX", ["sound.set"] = "discreet", ["sound.apex"] = true,
+}
+do
+	local function rule(key, def)
+		def.optional = true
+		Config.rules["account.settings." .. key] = def
+	end
+	rule("highContrast", { type = "boolean" })
+	rule("reduceEffects", { type = "boolean" })
+	rule("logLevel", { type = "string", values = Config.LOG_LEVELS })
+	rule("cel", { type = "table" })
+	rule("cel.duration", { type = "number", minimum = Config.DURATION_MIN, maximum = Config.DURATION_MAX })
+	rule("cel.skip", { type = "boolean" })
+	rule("cel.wait", { type = "table" })
+	for _, condition in ipairs(Config.CEL_CONDITIONS) do
+		rule("cel.wait." .. condition, { type = "boolean" })
+		Config.SETTING_DEFAULTS["cel.wait." .. condition] = true
+	end
+	rule("sound", { type = "table" })
+	rule("sound.on", { type = "boolean" })
+	rule("sound.channel", { type = "string", values = Config.SOUND_CHANNELS })
+	rule("sound.set", { type = "string", values = Config.SOUND_SETS })
+	rule("sound.apex", { type = "boolean" })
+end
 
 for _, cat in ipairs(Config.CATEGORIES) do
 	Config.rules["char.points." .. cat] = { type = "number", minimum = 0, integer = true, clamp = true }
@@ -609,6 +648,13 @@ function Config:Get(path)
 	return node
 end
 
+-- The value of an account setting by its short path ("cel.duration"): the saved one, else its default.
+function Config:Setting(key)
+	local value = self:Get("account.settings." .. tostring(key))
+	if value == nil then return Config.SETTING_DEFAULTS[key] end
+	return value
+end
+
 -- Validated write of a setting: only below "account.settings." or "char.settings.", and only a path with a rule in
 -- Config.rules (each setting brings its own rule with its milestone). The data fields belong to their
 -- modules (Ledger, Boost), which write them directly. Returns true, or false and "BAD_PATH" | "READONLY" | "BAD_VALUE".
@@ -621,8 +667,20 @@ function Config:Set(path, value)
 	if not rule then return false, "BAD_PATH" end
 	if Config.readOnly[scope] then return false, "READONLY" end
 	if (ns.Compat and ns.Compat.IsSecret(value)) or violation(rule, value) then return false, "BAD_VALUE" end
+	-- the tables above a nested setting ("cel.wait.map") are made when it is first chosen
+	if value ~= nil then
+		local node = Config.db[scope]
+		for i = 2, #parts - 1 do
+			if node[parts[i]] == nil then node[parts[i]] = {} end
+			node = node[parts[i]]
+			if type(node) ~= "table" then break end
+		end
+	end
 	local parent, leaf = locate(Config.db[scope], parts, 2)
-	if not parent then return false, "BAD_PATH" end
+	if not parent then
+		if value == nil then return true end   -- nothing was chosen there: already the default
+		return false, "BAD_PATH"
+	end
 	if rule.type == "timestamp" and value then value = mathMin(value, serverNow()) end
 	parent[leaf] = value
 	if ns.Bus then ns.Bus:Emit("CONFIG_CHANGED", concat(parts, ".")) end

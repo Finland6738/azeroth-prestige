@@ -28,6 +28,11 @@ SAME.RULE_DEL_FULL_CLEAR = true
 -- History (M3.6): words that are the same in both languages.
 SAME.UI_HIST_COL_PP = true
 SAME.UI_HIST_CATEGORY = true
+-- Settings (M3.7): words that are the same in both languages, and the unit of the seconds.
+for _, key in ipairs({ "SET_FONT", "SET_SECONDS", "SET_DEBUG", "SET_PREVIEW_APEX", "SET_PREVIEW_LEGEND",
+	"SET_CHANNEL_MASTER", "SET_CHANNEL_SFX", "SET_CHANNEL_DIALOG" }) do
+	SAME[key] = true
+end
 -- THEME_*: the theme names (ui-style §3).
 for _, id in ipairs({ "PRESTIGE", "NEBULA", "AURORA" }) do SAME["THEME_" .. id] = true end
 
@@ -38,6 +43,12 @@ local FAMILIES = {
 	{ "CAT_", "_DESC", { "VAN", "DEL", "PAT", "ADV", "DIP", "ART", "MER", "STE" } },
 	{ "RANK_", "", RANKS },
 	{ "THEME_", "", { "PRESTIGE", "NEBULA", "AURORA" } },
+	{ "SET_WAIT_", "", { "COMBAT", "LOADING", "ENCOUNTER", "NPC", "PANELS", "MAP", "TRANSPORT", "CINEMATIC",
+		"DEAD" } },
+	{ "SET_PREVIEW_", "", { "DIVISION", "MATERIAL", "FAMILY", "APEX", "LEGEND", "DEMOTION" } },
+	{ "SET_CHANNEL_", "", { "MASTER", "SFX", "DIALOG" } },
+	{ "SET_SOUND_SET_", "", { "DISCREET", "EPIC" } },
+	{ "SET_LOG_", "", { "DEBUG", "INFO", "WARN", "ERROR" } },
 	{ "FAMILY_", "", { "FORGE", "NOBLE", "CRYSTAL", "MYTH", "ASCENSION" } },
 	{ "RULE_", "", {
 		"VAN_BG_WIN", "VAN_BG_LOSS", "VAN_BG_FIRST", "VAN_KB", "VAN_HK",

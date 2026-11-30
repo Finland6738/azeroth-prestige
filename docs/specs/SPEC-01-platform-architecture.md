@@ -272,6 +272,8 @@ Log.echo                         -- true: le righe compaiono anche in chat; fals
 Log:DebugLines()
 ```
 
+Da M3.7 `Log:DebugLines` elenca le righe dal livello scelto nelle Impostazioni (`account.settings.logLevel`, predefinito `warn`): le ultime 5 da `warn` in su, le ultime 40 (`Log.VERBOSE_LINES`) con `info` o `debug`. Il buffer e la chat non cambiano.
+
 `area` è il nome del modulo (`"Ledger"`), `fmt` una stringa inglese per `string.format`. Chi scrive nel log non mette mai nomi di giocatori: solo id, `ruleId`, conteggi. `Log.Error` passa anche il testo a `Diagnostics.Record`. Una riga non solleva mai errori: un formato sbagliato dà il formato seguito dagli argomenti, un argomento secret diventa `<secret>`, una tabella o una funzione il suo tipo.
 
 #### 9.7.4 `Core/EventBus.lua` (M1.4)
@@ -638,6 +640,7 @@ Regole: nome in `UPPER_SNAKE`, nella forma `<AREA>_<FATTO>` al passato; argoment
 | `LEDGER_RECOMPUTED` | `points` | `Ledger:Recompute` | UI (M3); solo quando il ricalcolo ha cambiato qualcosa (punti, `peak`, `pp` salvati) |
 | `LEDGER_COMPACTED` | `moved` | `Ledger:Compact` | nessuno in M1 (`Ledger.lastCompact`) |
 | `THEME_CHANGED` | `themeId` | `Theme.Apply`, dopo aver ridipinto (M3.2) | le viste di M3 |
+| `SETTINGS_CHANGED` | `key` (`"cel.duration"`, `"minimap"`) | `Settings.Set`, dopo aver salvato (M3.7); chi legge un'impostazione può anche ascoltare `CONFIG_CHANGED` | celebrazioni (M3) |
 | `BACKFILL_DONE` | `n`, `points` (`{ [cat] = pp }`) | `Backfill`, alla fine dell'import del primo avvio (M2.7) | benvenuto unico (M3) |
 
 Le callback dell'API pubblica di §19.2 (`PROMOTION`, `PROFILE_UPDATED`, `LEGEND_CHANGED`) sono un'altra cosa: arrivano in M7 e si appoggiano a questi eventi.
@@ -918,6 +921,26 @@ HistoryView.RuleNotes(ruleId, rv?)   .Explain(row)   .Filter()   .Refresh()
 
 `Compat` ha in più `Quests.Title`, `Reputation.Name`, `Instance.Name` e `Time.DateTime`; `Widgets.Badge` il tono
 `void`. Testi: le chiavi `UI_HIST_` (famiglie `UI_HIST_WHY_<MOTIVO>` e `UI_HIST_SUBJECT_<TIPO>`) e `WHY_OTHER`.
+
+### 9.17 Le Impostazioni (M3.7)
+
+`UI/Settings.lua` (`ns.SettingsView`) disegna la pagina `settings:general` ([ui-style §5.6](ui-style.md)) e, con lo switch
+`ui`, al `PLAYER_LOGIN` (fuori dal combattimento) aggiunge alla finestra delle impostazioni del gioco una categoria
+"canvas" (`Compat.UI.RegisterSettingsPanel`), con le pagine Generali e Info.
+
+```lua
+Config.SETTING_DEFAULTS            -- [chiave sotto "account.settings."] = predefinito
+Config:Setting(key) -> valore      -- salvato, altrimenti il predefinito; lo usano anche celebrazioni e suoni
+Settings.Get(key)   .Set(key, value) -> ok, why   -- "minimap" = il pulsante si vede
+Settings.Build(holder)   .Refresh()   .CanPreview()   .Preview(livello)
+Timeline.Scale(durata?) -> f       -- Celebrations/Timeline.lua: durata / 7,5 (Q35)
+Theme.HighContrast()   Theme.HC    -- gli scambi di ui-style §8.1
+```
+
+`Config:Set` crea le tabelle intermedie (`cel`, `cel.wait`, `sound`) alla prima scelta. Lo schema resta il 2: sono
+chiavi opzionali nuove, senza migrazione, e nessun valore salvato cambia. L'anteprima chiama
+`/azp celebrate test <livello>` (`division`, `material`, `family`, `apex`, `legend`, `demotion`) ed è disattivata
+finché il comando non esiste (M3.9). Testi: le chiavi `SET_`.
 
 ## 17. Prestazioni e budget
 

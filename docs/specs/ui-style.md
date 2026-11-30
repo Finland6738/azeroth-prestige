@@ -335,6 +335,17 @@ Nessun pulsante pieno (la pagina non ha un'azione principale, Accord §9.6). Le 
 `celebrations` acceso. La stessa pagina sta nella finestra delle impostazioni del gioco
 (`Settings.RegisterCanvasLayoutCategory`), senza la barra del titolo e con il suo selettore delle due pagine.
 
+**Fatto in M3.7** (switch ancora spenti). `UI/Settings.lua`. Rispetto alla tabella:
+
+- La card Celebrazioni ha sotto la Durata una riga che dice cosa scala; l'anteprima è disattivata, con il motivo, finché
+  il comando `/azp celebrate` non esiste (M3.9). `Celebrations/Timeline.lua` ha per ora solo `Timeline.Scale` (§7.6).
+- **Livello del log**: decide quali righe elenca il rapporto di `/azp debug` (predefinito `warn`, come prima).
+- Con i dati in sola lettura i controlli sono disattivati e una riga dice perché.
+- **Alto contrasto**: `Theme.HC`, le barre sottili a 6, i badge `*_hc` (`Badges/Provider.lua` legge l'impostazione se chi
+  chiama non dice altro) e "ANNULLATO ·" davanti all'attività nella Cronologia. Le celebrazioni lo leggono da M3.8–M3.9,
+  come **Riduci effetti**, la Durata, lo skip, le condizioni e i suoni: per ora sono solo salvati.
+- Nulla è stato provato nel client.
+
 ### 5.7 Info (M3.4, Q14)
 
 Colonna di card larga 520: logo `logo_256` a 128, nome e versione, "Created and designed by Finland", la **famiglia di

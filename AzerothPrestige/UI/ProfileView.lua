@@ -320,6 +320,8 @@ local function listen()
 			ProfileView.Refresh()
 		end
 	end
+	-- the badges change their file in high contrast (M3.7): drawn again after a change of the look
+	ns.Bus:On("THEME_CHANGED", ProfileView.Refresh)
 	ns.Bus:On("POINTS_CHANGED", later)
 	ns.Bus:On("LEDGER_RECOMPUTED", later)
 	ns.Bus:On("LEDGER_COMPACTED", later)
