@@ -903,6 +903,22 @@ Ledger:Aggregates() -> { { ruleId, cat, n, pp, t1, t2 }, ... }
 `Compat` ha in più `Player.Class`, `Player.Race`, `Player.Guild` e `Time.Date`. Testi: le chiavi `UI_PROFILE_`,
 `UI_STATS_` e la famiglia `RULE_<ID>`, una per regola del ruleset.
 
+### 9.16 La Cronologia (M3.6)
+
+`UI/HistoryView.lua` (`ns.HistoryView`) sostituisce la vista `history` ([ui-style §5.5](ui-style.md)). Legge il ledger
+del personaggio locale quando la vista si mostra e, con un `Scheduler.Debounce` di 0,2 s, a `LEDGER_APPENDED`,
+`LEDGER_RECOMPUTED` e `LEDGER_COMPACTED`; a finestra chiusa non legge nulla. La tabella è una `DataTable` con un pool di
+12 righe (al più 40).
+
+```lua
+HistoryView.Rows(filter?) -> rows, { events, compacted }   -- filter = { category = id | "all", voided = bool }
+HistoryView.Reason(why) -> short, full   .Subject(k)   .Activity(row)   .Status(row) -> text?, tone?
+HistoryView.RuleNotes(ruleId, rv?)   .Explain(row)   .Filter()   .Refresh()
+```
+
+`Compat` ha in più `Quests.Title`, `Reputation.Name`, `Instance.Name` e `Time.DateTime`; `Widgets.Badge` il tono
+`void`. Testi: le chiavi `UI_HIST_` (famiglie `UI_HIST_WHY_<MOTIVO>` e `UI_HIST_SUBJECT_<TIPO>`) e `WHY_OTHER`.
+
 ## 17. Prestazioni e budget
 
 | Metrica | Budget |

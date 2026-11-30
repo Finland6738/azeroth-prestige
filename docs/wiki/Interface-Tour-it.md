@@ -18,7 +18,7 @@
 
 - Si apre al centro dello schermo. **Trascina la barra del titolo** per spostarla e l'**angolo in basso a destra** per ridimensionarla. Posizione e dimensione sono ricordate per ogni personaggio, e resta sempre dentro lo schermo. **Esc** la chiude. Puoi aprirla, spostarla e chiuderla anche in combattimento.
 - La **barra del titolo** mostra il logo e il tuo **Global Prestige**: rank, divisione e punti (GP).
-- Le **schede** in alto sono **Profilo**, **Cronologia** e **Impostazioni**. **Profilo** mostra il tuo personaggio (vedi [[Profilo|Profile-it]]); Cronologia e le impostazioni generali per ora sono vuote e arrivano con i prossimi passi; **Impostazioni → Informazioni** è pronta (vedi [[Informazioni e crediti|About-it]]). La finestra si riapre sulla pagina che hai lasciato.
+- Le **schede** in alto sono **Profilo**, **Cronologia** e **Impostazioni**. **Profilo** mostra il tuo personaggio (vedi [[Profilo|Profile-it]]); **Cronologia** elenca gli eventi registrati (vedi [[Cronologia|History-it]]); le impostazioni generali per ora sono vuote e arrivano con un passo successivo; **Impostazioni → Informazioni** è pronta (vedi [[Informazioni e crediti|About-it]]). La finestra si riapre sulla pagina che hai lasciato.
 
 ## Il pulsante della minimappa
 

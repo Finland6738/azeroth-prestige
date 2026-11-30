@@ -12,6 +12,7 @@
 	<Script file="BoostIndicator.lua"/>
 	<Script file="MainFrame.lua"/>
 	<Script file="ProfileView.lua"/>
+	<Script file="HistoryView.lua"/>
 	<Script file="About.lua"/>
 	<Script file="Minimap.lua"/>
 </Ui>

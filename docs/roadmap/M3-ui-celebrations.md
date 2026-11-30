@@ -97,7 +97,8 @@
 - Spec: SPEC-08 §14.1 (Cronologia), §14.8
 - Scope: `UI/HistoryView.lua`: the ledger with filters per category, the rule explained, PP, voided events struck through with their reason (`BOOST:G`, `ALT`), compacted totals.
 - Done when:
-  - [ ] A ledger of 5 000 events scrolls without stalls (pooled rows).
+  - [x] A ledger of 5 000 events scrolls without stalls (pooled rows).
+  - *Done:* `UI/HistoryView.lua`: the ledger newest first with a chip per tracked category and **Show voided**, the rule explained in each row's tooltip, PP, voided events struck through with their reason in words (code in the tooltip), compacted totals per rule at the end. `test_history_view.lua` scrolls 5 000 events to the end with a pool of 12 rows (40 at most) and checks that no frame or region is made. Frame times and scrolling are not checked in the real client; the high-contrast label of voided events comes with M3.7.
 - Tests: `test_history_view.lua`.
 - Docs: wiki *History* (both languages), CHANGELOG.
 - Real client: scrolling.

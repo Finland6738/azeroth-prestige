@@ -25,6 +25,9 @@ for _, key in ipairs({ "UI_PROFILE_GP", "UI_PROFILE_PP", "UI_STATS_SHARE", "UI_S
 end
 -- RULE_*: the names the game itself uses in both languages (M3.5).
 SAME.RULE_DEL_FULL_CLEAR = true
+-- History (M3.6): words that are the same in both languages.
+SAME.UI_HIST_COL_PP = true
+SAME.UI_HIST_CATEGORY = true
 -- THEME_*: the theme names (ui-style §3).
 for _, id in ipairs({ "PRESTIGE", "NEBULA", "AURORA" }) do SAME["THEME_" .. id] = true end
 
@@ -50,6 +53,10 @@ local FAMILIES = {
 		"STE_RECRUIT", "STE_GUILD_ROLE", "STE_COMMEND", "STE_GROUP_LEAD" } },
 	{ "WHY_", "", { "BOOST_G", "BOOST_A1", "BOOST_A2", "BOOST_A3", "BOOST_A4", "ALT", "CAP", "LIMIT", "OFF",
 		"UNKNOWN_RULE" } },
+	{ "UI_HIST_WHY_", "", { "BOOST_G", "BOOST_A1", "BOOST_A2", "BOOST_A3", "BOOST_A4", "ALT",
+		"CAP", "LIMIT", "OFF", "UNKNOWN_RULE", "OTHER" } },
+	{ "UI_HIST_SUBJECT_", "", { "ENC", "INST", "QUEST", "REP", "STORY", "AREA",
+		"ZONE", "CONTINENT", "NODE", "SECRET", "SKILL", "RECIPE" } },
 }
 
 -- The rules --------------------------------------------------------------------------------------------------------

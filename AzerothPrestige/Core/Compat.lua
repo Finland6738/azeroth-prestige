@@ -130,6 +130,10 @@ Compat.API = {
 	{ id = "Map.Children", path = "C_Map.GetMapChildrenInfo", note = "🔍 Q29" },
 	{ id = "Map.AreaName", path = "C_Map.GetAreaInfo", note = "🔍 Q29" },
 	{ id = "Professions.RecipeName", path = "C_TradeSkillUI.GetRecipeInfo", note = "with the window open 🔍 Q29" },
+	-- M3.6: the names History shows for the subject of an event
+	{ id = "Quests.Title", path = "C_QuestLog.GetTitleForQuestID", note = "nil until the client has the quest 🔍" },
+	{ id = "Reputation.Name", path = "C_Reputation.GetFactionDataByID", note = "🔍" },
+	{ id = "Instance.Name", path = "GetRealZoneText", note = "with an instance id 🔍" },
 }
 
 ---------------------------------------------------------------------------------------------------------------------
@@ -591,6 +595,12 @@ end
 ---------------------------------------------------------------------------------------------------------------------
 -- Quest log and reputation (the anti-boost flags of SPEC-02 §8.6.2)
 ---------------------------------------------------------------------------------------------------------------------
+-- The name of an instance by its id, nil when unknown.
+function Instance.Name(instanceID)
+	if not id(instanceID) then return nil end
+	return str(first("GetRealZoneText", instanceID))
+end
+
 local Quests = {}
 Compat.Quests = Quests
 Quests.MAX = 50   -- more rows than the quest log can hold (25 quests and their headers)
@@ -652,6 +662,12 @@ function Quests.Traits(questID)
 end
 
 -- true when the quest is flagged completed (🔍 I6); nil when unknown.
+-- The title of a quest, nil while the client does not know it.
+function Quests.Title(questID)
+	if not id(questID) then return nil end
+	return str(first("C_QuestLog.GetTitleForQuestID", questID))
+end
+
 function Quests.IsCompleted(questID)
 	if not id(questID) then return nil end
 	return bool(first("C_QuestLog.IsQuestFlaggedCompleted", questID))
@@ -704,6 +720,12 @@ function Reputation.Standings()
 		out[row[1]] = num(field(row[2], "currentStanding"))
 	end
 	return out
+end
+
+-- The name of a faction, nil when unknown.
+function Reputation.Name(factionID)
+	if not id(factionID) then return nil end
+	return str(field(first("C_Reputation.GetFactionDataByID", factionID), "name"))
 end
 
 -- { [factionID] = reaction } of the same rows: the standing 1 (Hated) .. 8 (Exalted), 5 = Friendly (🔍 I10); a row whose
@@ -1060,6 +1082,11 @@ end
 -- "2026-11-30": the date of the time t in the computer's time zone, or in UTC when `utc` is true.
 function Time.Date(t, utc)
 	return date(utc and "!%Y-%m-%d" or "%Y-%m-%d", t)
+end
+
+-- "2026-11-30 21:05": date and time of t in the computer's time zone, or in UTC when `utc` is true.
+function Time.DateTime(t, utc)
+	return date(utc and "!%Y-%m-%d %H:%M" or "%Y-%m-%d %H:%M", t)
 end
 
 local Timer = {}

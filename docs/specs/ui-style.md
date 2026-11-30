@@ -303,10 +303,20 @@ inizio, fine o "in corso", durata), ordinata dal titolo più alto ([SPEC-08 §14
   id), **Attività** (`RULE_<ID>` spiegata, con il soggetto se noto: boss, quest, zona), **PP** (`Mono`, a destra,
   `accent-text`), **Stato**. Ordinata per data decrescente.
 - **Eventi annullati**: testo barrato (una linea di 1 punto `text-3` sopra il testo, perché i font del gioco non hanno il
-  barrato), PP "0", e nello Stato un'etichetta di stato `err` al 16 % con il motivo (`BOOST:G`, `BOOST:A1`, `ALT`, `CAP`…,
-  [SPEC-08 §14.8](SPEC-08-ui-badges.md)) e il tooltip `WHY_<MOTIVO>`. Gli eventi importati hanno l'etichetta `BF`.
+  barrato), PP "0", e nello Stato un'etichetta di stato `err` al 16 % con il motivo **a parole**
+  (`UI_HIST_WHY_<MOTIVO>`, per esempio "Boost: nel gruppo", [SPEC-08 §14.8](SPEC-08-ui-badges.md)); il tooltip della riga
+  dà la frase intera `WHY_<MOTIVO>` e il codice (`BOOST:G`, `ALT`, `CAP`…). Gli eventi importati hanno l'etichetta
+  "Importato", quelli di prova "Simulato".
 - **Totali compattati**: l'ultima riga, in `surface-2`, "Eventi compattati: N, PP" per regola ([SPEC-04 §10.3](SPEC-04-data-model.md)).
 - 5 000 eventi scorrono senza scatti: nessuna regione creata durante lo scorrimento (Accord §3, DataTable).
+
+**Fatto in M3.6** (switch ancora spento). `UI/HistoryView.lua`. La colonna si chiama "Evento" in italiano (i titoli sono
+in maiuscolo e una lettera accentata finale non lo diventa). Il tooltip di una riga dice la regola, la categoria, il
+soggetto, data e PP e come funziona la regola (letto dal ruleset dell'evento). Il nome del soggetto lo chiede al client
+solo per le righe a schermo; senza nome si vede il numero. I filtri restano in `char.settings.historyFilter`, l'ordine in
+`char.settings.tableSort["history.table"]`; i totali restano in fondo con qualunque ordine. Se i chip, l'interruttore e
+il conteggio non stanno su una riga, la barra va a capo. L'etichetta "ANNULLATO" dell'alto contrasto (§8.1) arriva con
+l'impostazione (M3.7). Nulla è stato provato nel client.
 
 ### 5.6 Impostazioni (M3.7)
 

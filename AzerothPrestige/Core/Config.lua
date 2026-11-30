@@ -114,6 +114,8 @@ Config.rules["char.settings.tableSort"] = { type = "table", optional = true }
 Config.rules["char.settings.window"] = { type = "table", optional = true }
 Config.rules["char.settings.lastView"] = { type = "string", optional = true, maxLen = 40 }
 Config.rules["account.settings.minimap"] = { type = "table", optional = true }
+-- M3.6: History's filter { category = a category id or "all", voided = boolean }; UI/HistoryView.lua reads it safely.
+Config.rules["char.settings.historyFilter"] = { type = "table", optional = true }
 
 for _, cat in ipairs(Config.CATEGORIES) do
 	Config.rules["char.points." .. cat] = { type = "number", minimum = 0, integer = true, clamp = true }

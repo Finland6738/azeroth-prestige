@@ -280,7 +280,8 @@ end
 
 -- "err" is the badge of Material 3 (a thing to do, a count): on-error over a solid err fill. The other tones are the
 -- status labels of Accord (online, main, a version): the tone's text over its colour at 16 %.
-local BADGE_TONES = { err = "err", accent = "accent-text", ok = "ok", warn = "warn", neutral = "text-2" }
+-- "void" is the status label in the err colour (a voided event of History).
+local BADGE_TONES = { err = "err", accent = "accent-text", ok = "ok", warn = "warn", neutral = "text-2", void = "err" }
 Widgets.BADGE_TONES = BADGE_TONES
 
 -- A badge: 16 high, full shape. A count badge ("err", the default) is as wide as its text plus 4 points each side, from
