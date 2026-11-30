@@ -4,7 +4,8 @@ Azeroth Prestige has a mixed licence: the code is GPL-3.0-or-later, the artwork 
 documentation is CC BY 4.0 ([LICENSING.md](../LICENSING.md)). This page records where every library, font, picture and
 sound that ships with the addon, or that the repository holds, comes from and under which licence. It is the single place
 to update when one is added; a media check (`tools/check_addon.py`) fails when a file of
-`AzerothPrestige/Media/` is missing from it.
+`AzerothPrestige/Media/` is missing from it (the generated folders `Media/Badges/` and `Media/Emblem/` are listed as
+folders, with their tool).
 
 ## Libraries (embedded by the packager, never committed)
 
@@ -81,7 +82,23 @@ Credit Points. Outfit and JetBrains Mono are static, Latin-subset instances of t
 | `Media/Fonts/Orbitron-Bold.ttf` | Orbitron | SIL OFL 1.1 |
 | `Media/Fonts/Orbitron-OFL.txt` | its licence text | SIL OFL 1.1 |
 
-## Badges and sounds
+## Badges, emblems and celebration layers (M3.3)
 
-None yet. From M3.3 the placeholder badges drawn by the project's own tools (code licence), and later the final badges,
-emblems, frames and sounds (all rights reserved). No Blizzard artwork, icon, texture, font or sound is included.
+Drawn by the project's own tool, `tools/make_badges.py`, from simple vector shapes (polygons, circles and curves
+written in that file): **no picture, icon set, font or texture from outside** is read, and no AI image tool is used. The
+tool is code (GPL-3.0-or-later); the pictures it makes are artwork of Azeroth Prestige
+([LICENSING.md](../LICENSING.md), 🟡 [SPEC-11 Q36](specs/SPEC-11-risks-open-questions.md)). Running the tool again
+makes the same files (`--check` compares them), and `tools/check_badges.py` checks them in CI. The small badges are
+meant to stay (SPEC-08 §14.7); the celebration layers are a first version, to be refined later.
+
+| Files | Content | Origin | Licence |
+|---|---|---|---|
+| `Media/Badges/rank_<rank>_<division>[_16][_hc].tga` (416) | the 26 material ranks × 4 divisions, 64×64 and 16×16, normal and high contrast | drawn by `tools/make_badges.py` | all rights reserved, [LICENSE-CONTENT.md](../LICENSE-CONTENT.md) |
+| `Media/Badges/apex_<rank>[_16][_hc].tga` (36) | the 9 apex ranks, 64×64 (Legend 128×128) and 16×16 | drawn by `tools/make_badges.py` | all rights reserved, [LICENSE-CONTENT.md](../LICENSE-CONTENT.md) |
+| `Media/Badges/seal_<rank>[_hc].tga` (18) | the 9 historic "Ex-apex" seals, 32×32 | drawn by `tools/make_badges.py` | all rights reserved, [LICENSE-CONTENT.md](../LICENSE-CONTENT.md) |
+| `Media/Badges/cat_<category>[_16][_hc].tga` (36) | the emblems of the 8 categories and of the Global, 64×64 and 16×16 | drawn by `tools/make_badges.py` | all rights reserved, [LICENSE-CONTENT.md](../LICENSE-CONTENT.md) |
+| `Media/Emblem/frame_<rank>.png` (35), `symbol_<category>.png` (9), `ring_<family>.png` (5), `numeral_<1-4>.png` (4) | the celebration emblem layers, 256×256 transparent PNG | drawn by `tools/make_badges.py` | all rights reserved, [LICENSE-CONTENT.md](../LICENSE-CONTENT.md) |
+
+## Sounds
+
+None yet. No Blizzard artwork, icon, texture, font or sound is included.

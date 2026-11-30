@@ -320,6 +320,18 @@ T.doc = function(path)
 	return source
 end
 
+-- The bytes of a file of the addon's media, from the path the client would use
+-- ("Interface\\AddOns\\AzerothPrestige\\Media\\..."), with the same case; nil when there is no such file.
+T.media = function(path)
+	local prefix = "Interface\\AddOns\\" .. cfg.addonName .. "\\Media\\"
+	if type(path) ~= "string" or path:sub(1, #prefix) ~= prefix or path:find("..", 1, true) then
+		error("T.media: bad path " .. tostring(path), 2)
+	end
+	local ok, data = pcall(cfg.readfile, cfg.mediaDir .. "/" .. path:sub(#prefix + 1):gsub("\\", "/"))
+	if ok then return data end
+	return nil
+end
+
 -- tools/gen_content.py on an export text and the Data sources { Encounters = text, Quests = ..., Zones = ...,
 -- Secrets = ..., Professions = ... }: { ok = true, files = { [name] = new text of what changed }, report = { line } },
 -- or { ok = false, error = text } (Tests/run_tests.py runs the Python function; M2.10).

@@ -364,6 +364,13 @@ di categoria 64, sigilli 32. Queste sono le **misure a schermo** e la geometria 
   di 2 px intorno alla sagoma, pallino di diametro 18 con contorno di 3 px, pip bianchi con contorno nero di 2 px.
 - **Sigilli "Ex-apex"** (32): in basso a sinistra del badge, sovrapposti al 25 % dell'icona.
 
+**Fatto in M3.3.** I nomi dei file in `Media/Badges/` sono `rank_<rank>_<divisione>` (`rank_dark_iron_iii`),
+`apex_<rank>`, `seal_<rank>` e `cat_<categoria>` (con `global`), con `_16` per i 16 px e `_hc` per l'alto contrasto
+(`rank_gold_iii_16_hc.tga`); i sigilli esistono solo a 32. Il pallino a 16 px è su pixel interi: quadrato di 5 con gli
+angoli sfumati e nucleo 3 × 3 (7 e 5 in alto contrasto). `Badges/Provider.lua` dà texture, coordinate ed etichetta di un
+rank, di un sigillo e di un emblema, e la pila degli strati; sotto i 17 punti usa il file da 16
+([SPEC-01 §9.13](SPEC-01-platform-architecture.md)).
+
 ## 7. Le celebrazioni: strati e misure
 
 Tempi, riti e sequenze sono in [SPEC-09 §15.4](SPEC-09-celebrations.md), con la **tabella dei tempi** del prototipo (§12).
@@ -374,7 +381,11 @@ Qui: gli strati, le misure e i colori che M3.3 disegna e M3.9 anima.
 Dal basso verso l'alto. Ogni strato è una texture bianca o disegnata, tinta da un token di §3.3; le luci usano la fusione
 `ADD`. Un livello usa solo gli strati della sua colonna.
 
-| # | Strato | Texture (M3.3) | L1 | L2 | L3 | L4 |
+In M3.3 sono disegnati gli strati dell'emblema (4–7); le texture degli strati 3 e 8–12 le disegna M3.9. I file sono
+`Emblem/frame_<rank>`, `symbol_<categoria>`, `ring_<famiglia>` (`forge`, `noble`, `crystal`, `myth`, `ascension`) e
+`numeral_<valore>` (`numeral_4` è IV), tutti `.png`.
+
+| # | Strato | Texture | L1 | L2 | L3 | L4 |
 |---|---|---|:-:|:-:|:-:|:-:|
 | 1 | Velo | colore `cel-scrim` | — | — | 0,6 | 0,75 + vignetta |
 | 2 | Bagliore di fondo | `glow_l` tinto del colore della famiglia | — | ✓ | ✓ | ✓ |
@@ -478,13 +489,13 @@ predefinite. Entrambi si accendono in M3.12.
 | Passo | Sezioni di questo documento | Sezioni di Accord |
 |---|---|---|
 | **M3.2** tema, media, movimento, widget | §1, §2 (Aspetto), §3 | §2, §4, §9.1–§9.6, §9.10, §9.12 |
-| **M3.3** badge e strati | §3.3, §6, §7.1, §7.3 | — |
+| **M3.3** badge e strati | §3.3, §6, §7.1 (strati 4–7) | — |
 | **M3.4** finestra, minimappa, boost, Info | §4, §5.7–§5.9 | §3 (finestra), §9.6 (schede), §9.12 |
 | **M3.5** Profilo | §5.1–§5.4, §6 | §9.6 (card, ThinBar), §9.9 |
 | **M3.6** Cronologia | §5.5 | §3 (DataTable), §9.9 |
 | **M3.7** Impostazioni | §2, §5.6, §8 | §3 (Settings), §9.6 |
 | **M3.8** coda e condizioni | §2 (`cel.wait`), §7.4 | — |
-| **M3.9** riproduzione, skip, suoni | §7, §8, §12 e [SPEC-09 §15.4](SPEC-09-celebrations.md) | §2 (`Motion`) |
+| **M3.9** riproduzione, skip, suoni, texture degli effetti | §7, §8, §12 e [SPEC-09 §15.4](SPEC-09-celebrations.md) | §2 (`Motion`) |
 | **M3.10** anteprime | tutto | §8 |
 
 ## 10. Domande aperte applicate come proposte

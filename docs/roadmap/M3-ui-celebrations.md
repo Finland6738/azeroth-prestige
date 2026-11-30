@@ -58,7 +58,8 @@
   - the first version of the **celebration emblem layers** (transparent PNG, 256×256): 35 material frames (26 + 9 apex), 9 category symbols, 5 family rings, 4 Roman numerals;
   - `Badges/Provider.lua`: texture, coordinates and label for a rank (from `Ladder.StepInfo`, `RANK_<ID>`, `FAMILY_<ID>`), the layer stack of a celebration emblem, the high-contrast variant.
 - Done when:
-  - [ ] Every one of the 104 steps and 9 apex ranks, every seal, emblem and emblem layer has a texture; silhouettes differ in greyscale; every family dot is readable at 16 px.
+  - [x] Every one of the 104 steps and 9 apex ranks, every seal, emblem and emblem layer has a texture; silhouettes differ in greyscale; every family dot is readable at 16 px.
+  - *Done:* `tools/make_badges.py` draws 559 files (`Media/Badges/` 506 `.tga`, 4.4 MB; `Media/Emblem/` 53 `.png`, 1.2 MB), identical at every run; `Badges/Provider.lua` (behind `ui` or `celebrations`, both off); `tools/check_badges.py` measures the dots at 16 px (solid core of the family colour, ring contrast at least 4.0:1), the pips and the greyscale differences of every pair; `test_badges_provider.lua`. The effect textures of `ui-style.md` §7.1 (rays, wings, crown, sheen, shock wave, rite tools, particles) were not in this scope: M3.9 draws them. New question Q36 (licence of the drawn badges). Nothing checked in the real client: readability at 16 px and the loading of PNG layers.
 - Tests: `test_badges_provider.lua`, a check that every texture file exists.
 - Docs: `docs/third-party.md` (drawn by the project's tool), CHANGELOG.
 - Real client: readability at 16 px.
@@ -128,7 +129,7 @@
 - Model: Opus · high
 - Depends on: M3.8
 - Spec: SPEC-09 §15.4, SPEC-08 §18 (reduce effects)
-- Scope: the four intensity levels of SPEC-09 §15.4 as approved in the M3.1 prototype: `Celebrations/ToastView.lua` (division), `Celebrations/PanelView.lua` (material), `Celebrations/SceneView.lua` (family, with the rite of each family), `Celebrations/CinematicView.lua` (apex and Legend, `FULLSCREEN_DIALOG`, dimmed background) and the apex demotion animation; emblems built from layers animated with `AnimationGroup`; skip after 2 s with an `OnKeyDown` frame that propagates every key but ESC and is active only out of combat (`SetPropagateKeyboardInput`), `Celebrations/Sounds.lua` (two sets, audio channel; placeholder `.ogg` made by the project or none), `/azp celebrate test <tier>`.
+- Scope: the effect textures of `ui-style.md` §7.1 and §7.3 (rays, apex wings and crown, sheen, shock wave, rite tools, particle flipbooks), drawn by the project's tools; the four intensity levels of SPEC-09 §15.4 as approved in the M3.1 prototype: `Celebrations/ToastView.lua` (division), `Celebrations/PanelView.lua` (material), `Celebrations/SceneView.lua` (family, with the rite of each family), `Celebrations/CinematicView.lua` (apex and Legend, `FULLSCREEN_DIALOG`, dimmed background) and the apex demotion animation; emblems built from layers animated with `AnimationGroup`; skip after 2 s with an `OnKeyDown` frame that propagates every key but ESC and is active only out of combat (`SetPropagateKeyboardInput`), `Celebrations/Sounds.lua` (two sets, audio channel; placeholder `.ogg` made by the project or none), `/azp celebrate test <tier>`.
 - Done when:
   - [ ] Skip never swallows a key other than ESC and never runs in combat; reduce effects removes particles and flashes.
 - Tests: `test_celebration_views.lua`.

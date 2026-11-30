@@ -66,6 +66,23 @@ Gli asset si producono in due fasi:
 1. **Disegnati dal codice (da M3).** `tools/make_badges.py` (step M3.3) disegna con forme vettoriali semplici, senza immagini esterne: le 104 icone di materiale e le 9 apex con pip e pallino della famiglia (sono già quelle definitive, D-47), i sigilli, gli emblemi di categoria e gli strati degli emblemi celebrativi in una prima versione. Bastano per sviluppare e testare tutta la UI.
 2. **Rifinitura (da M4, finale in M7.6).** Gli emblemi celebrativi, le cornici del profilo e le particelle si possono rifinire a mano o con strumenti AI seguendo questa art bible (D-32): pulizia dei bordi, palette fissata, leggibilità, esportazione nei formati richiesti. Le icone piccole restano quelle disegnate dal codice.
 
+**Fatto in M3.3** (prima fase, switch `ui` spento). `tools/make_badges.py` disegna 559 file solo da forme scritte nel suo
+codice (con Pillow, senza immagini, icone o font esterni), e due esecuzioni danno file identici (`--check`):
+
+- `Media/Badges/`: 506 `.tga` (le icone di rank, apex ed emblemi a 64 × 64, Legend a 128 × 128, e a 16 × 16, ognuna
+  anche ad alto contrasto `_hc`; i 9 sigilli a 32 × 32, anche `_hc`), 4,4 MB non compressi;
+- `Media/Emblem/`: 53 `.png` 256 × 256 (35 cornici, 9 simboli, 5 anelli bianchi e grigi che il gioco tinge, 4 numeri
+  romani: `numeral_4` è IV), 1,2 MB. Se il client non carica i PNG, `LAYER_EXT` in `tools/make_badges.py` e in
+  `Badges/Provider.lua` passa a `.tga`.
+
+`tools/check_badges.py` (solo libreria standard, quindi in CI) controlla i file e le dimensioni e misura le regole di
+leggibilità: il nucleo di ogni pallino a 16 px ha esattamente il colore della famiglia, dentro un anello pieno del
+contorno, con contrasto di almeno 3:1 (il minimo è 4,0:1, viola) e colori di famiglia distanti almeno 25 (CIE76; il
+minimo è 45, blu e viola); i pip sono contati; in scala di grigi, su fondo scuro e chiaro, senza pallino e pip, ogni
+coppia di un insieme differisce in almeno la quota di pixel scritta nel controllo (`--measure` stampa i minimi trovati).
+Gli strati degli effetti (raggi, ali, corona, riflesso, onda d'urto, strumenti dei riti, particelle) **non** sono in
+M3.3: li disegna M3.9, che li anima.
+
 **Specifiche tecniche**
 
 | Asset | Quantità | Formato | Dimensioni |
@@ -74,7 +91,8 @@ Gli asset si producono in due fasi:
 | Icone apex | 8 | idem | 64×64 + flipbook 4×4 frame (256×256) |
 | Icona Legend | 1 | idem | 128×128 + flipbook |
 | Sigilli storici "Ex-apex" | 9 | idem | 32×32 overlay |
-| Emblemi categoria + Global | 9 | idem | 64×64 |
+| Emblemi categoria + Global | 9 | idem | 64×64 (+ 16×16) |
+| Varianti ad alto contrasto (`_hc`) | una per ogni file sopra | idem | come il file |
 | Strati degli emblemi celebrativi | 35 cornici di materiale (26 + 9 apex), 9 simboli di categoria e Global, 5 anelli di famiglia, 4 numeri romani | `.png` trasparente (🔍 che il client carichi i PNG va provato in gioco nello step degli asset; in caso contrario la pipeline esporta gli stessi strati in `.tga`) | 256×256 |
 | Cornici del profilo | 6 | `.tga` 32-bit con alpha | 256×128 |
 | Particelle | ~6 | idem | 64×64 flipbook |

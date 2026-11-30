@@ -132,6 +132,9 @@ L["FAMILY_CRYSTAL"] = "Crystal Hearts"
 L["FAMILY_MYTH"] = "Mythic Alloys"
 L["FAMILY_ASCENSION"] = "Eternal Ascension"
 
+-- Badges (M3.3): the label of the historic seal of an apex rank held before (SPEC-08 §14.5)
+L["BADGE_EX"] = "Ex-%s"
+
 -- Why an event gives 0 points
 L["WHY_BOOST_G"] = "a group member is 10 or more levels above you"
 L["WHY_BOOST_A1"] = "a much higher level player was fighting at your side"

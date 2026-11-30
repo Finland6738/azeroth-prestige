@@ -13,7 +13,8 @@ local RANKS = { "WOOD", "BONE", "STONE", "COPPER", "TIN", "BRONZE", "IRON", "STE
 	"MITHRIL", "TRUESILVER", "DARK_IRON", "THORIUM", "TOPAZ", "AMETHYST", "SAPPHIRE", "EMERALD", "RUBY", "DIAMOND",
 	"OBSIDIAN", "ARCANITE", "ORICHALCUM", "ELEMENTIUM", "DRAGONITE",
 	"CHALLENGER", "MASTER", "GRANDMASTER", "ASCENDANT", "ASPECT", "KEEPER", "TITAN", "CELESTIAL", "LEGEND" }
-local SAME = { ADDON_TITLE = true, STATS_EVENT = true, STATS_EVENT_VOID = true }
+-- BADGE_EX: "Ex-<rank>" reads the same in Italian.
+local SAME = { ADDON_TITLE = true, STATS_EVENT = true, STATS_EVENT_VOID = true, BADGE_EX = true }
 for _, id in ipairs(RANKS) do SAME["RANK_" .. id] = true end
 -- THEME_*: the theme names (ui-style §3).
 for _, id in ipairs({ "PRESTIGE", "NEBULA", "AURORA" }) do SAME["THEME_" .. id] = true end

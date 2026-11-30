@@ -1,7 +1,8 @@
 # Azeroth Prestige: media notice
 
-The artwork in this folder (the logo `logo_64.tga` and `logo_256.tga`, and from later versions the rank badges, emblems,
-frames, particles and sounds) is **all rights reserved** by Finland6738 and the contributors. It is a separate work,
+The artwork in this folder (the logo `logo_64.tga` and `logo_256.tga`; the rank badges, seals and category emblems of
+`Badges/`; the celebration emblem layers of `Emblem/`; and from later versions frames, particles and sounds) is
+**all rights reserved** by Finland6738 and the contributors. It is a separate work,
 distributed together with the GPL program under its own terms: you may use it as part of the addon and show it in
 screenshots, videos and streams; anything else needs written permission. Full terms:
 <https://github.com/Finland6738/azeroth-prestige/blob/main/LICENSE-CONTENT.md> (also `LICENSE-CONTENT.md` in the folder

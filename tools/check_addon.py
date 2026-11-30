@@ -16,6 +16,9 @@ Rules:
     of the TGA headers; Media/NOTICE.md says the artwork is reserved (ADR 0012); the three font families have their
     font files and OFL texts; the icon lists are those of tools/make_icons.py and the atlas has its licence; the TOC
     icon is the logo.
+  * Generated media (M3.3): the files of Media/Badges and Media/Emblem are those tools/make_badges.py makes, which
+    names them instead of UI/Assets.lua; docs/third-party.md names both folders and the tool. tools/check_badges.py
+    checks the files, their sizes and the pictures (the family dots at 16 px, the pips, the differences in greyscale).
   * Colours (ADR 0016): no Lua file but UI/Theme.lua writes a colour (a line the engine needs is marked theme-ok).
   * Widgets: no file of UI/ writes its own text; every text comes from a locale key.
 
@@ -30,6 +33,7 @@ import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
+import check_badges   # noqa: E402  (the standard library only: CI has no Pillow)
 import fetch_libs     # noqa: E402
 import install_addon  # noqa: E402
 import make_icons     # noqa: E402  (the one list of the icons; the standard library only until it draws)
@@ -207,6 +211,9 @@ ASSETS = "UI/Assets.lua"
 THEME = "UI/Theme.lua"
 NOTICE = "NOTICE.md"
 LICENCE_SUFFIXES = ("-OFL.txt", "-LICENSE.txt")
+# The folders whose files tools/make_badges.py makes and Badges/Provider.lua names (checked by tools/check_badges.py).
+GENERATED = tuple(folder + "/" for folder in (check_badges.spec.BADGES, check_badges.spec.EMBLEM))
+GENERATOR = "tools/make_badges.py"
 MEDIA_PATH = re.compile(r'Media(?:\\\\|/)+([A-Za-z0-9_.\\/-]+?\.(?:tga|ttf|png|ogg|mp3))"')
 ASSET_SIZE = re.compile(r'path\s*=\s*"[^"]*?Media\\\\([A-Za-z0-9_]+\.tga)"\s*,\s*w\s*=\s*(\d+)\s*,\s*h\s*=\s*(\d+)')
 
@@ -224,7 +231,13 @@ def lua_table(text, name):
 
 
 def check_media(addon, third_party, toc_meta, problems):
-    files = media_files(addon)
+    everything = media_files(addon)
+    generated = [rel for rel in everything if rel.startswith(GENERATED)]
+    files = [rel for rel in everything if not rel.startswith(GENERATED)]
+    for folder in sorted({rel.split("/")[0] for rel in generated}):
+        if f"Media/{folder}/" not in third_party or GENERATOR not in third_party:
+            problems.append(f"Media/{folder}/ is not listed in docs/third-party.md with {GENERATOR} (its source and "
+                            "licence)")
     table = os.path.join(addon, *ASSETS.split("/"))
     if not files and not os.path.isfile(table):
         return
@@ -433,9 +446,15 @@ def media_self_test(problems):
     found = run({})
     if found:
         problems.append(f"tools/check_addon.py: the good test media were refused: {found}")
+    found = run({"Media/Badges/x.tga": _tga(1, 1)}, f"{listed} Media/Badges/ {GENERATOR}")
+    if found:
+        problems.append(f"tools/check_addon.py: a listed generated folder was refused: {found}")
     cases = {
         "a file not on the third-party page": (run({}, listed.replace("a.tga", "")), "docs/third-party.md"),
         "a file the table does not list": (run({"Media/b.tga": _tga(1, 1)}), "not listed in UI/Assets.lua"),
+        "an unlisted generated folder": (run({"Media/Badges/x.tga": _tga(1, 1)}), "Media/Badges/ is not listed"),
+        "a generated folder without its tool": (run({"Media/Emblem/x.png": b"x"}, listed + " Media/Emblem/"),
+                                                "Media/Emblem/ is not listed"),
         "a missing texture": (run({"Media/a.tga": None}), "but the file is missing"),
         "a wrong size": (run({"Media/a.tga": _tga(64, 64)}), "its header says"),
         "no notice": (run({"Media/NOTICE.md": None}), "NOTICE.md is missing"),
@@ -456,6 +475,8 @@ def media_self_test(problems):
 
 def check(problems):
     check_addon(ADDON, problems)
+    check_badges.self_test(problems)
+    check_badges.check(problems)
     self_test(problems)
     media_self_test(problems)
     fetch_libs.self_test(problems)

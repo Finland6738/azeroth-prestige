@@ -843,6 +843,27 @@ Fatto in M2.2: tutti questi accessori sono in `Core/Compat.lua` con le loro voci
 - **Testi** (§9.10): nuova area `BF_` (`BF_WELCOME`, `BF_LATE`) in M2.7, e le righe di `/azp stats <categoria>` nell'area `STATS_` in M2.8 (`STATS_EVENTS_HEADER`, `STATS_EVENT`, `STATS_EVENT_VOID`, `STATS_NO_EVENTS`, `STATS_IMPORTED`, `STATS_AGE_NOW`, `STATS_AGE_MINUTES`, `STATS_AGE_HOURS`, `STATS_AGE_DAYS`, `STATS_UNKNOWN_CATEGORY`, `STATS_CATEGORIES`; i `ruleId` non si traducono). Gli scarti dei tracker (`AFK`, `PRESENCE`, …) compaiono solo in `/azp debug`, in inglese, senza chiavi di traduzione.
 - **Debug**: una sezione per tracker (§9.12.1) e una per il backfill (fonti fatte, eventi, import ritardati), senza nomi di giocatori.
 
+### 9.13 `Badges/Provider.lua` (M3.3)
+
+Modulo `ns.Badges`, puro (nessun frame, evento o API del gioco), caricato da `Badges\Badges.xml` dopo i tracker. Risponde
+solo con lo switch `ui` o `celebrations` acceso, altrimenti `nil, "OFF"`. Un rank è uno step 1–104 o l'id di un apex; una
+categoria è una di `Ladder.CATEGORIES` o `"GLOBAL"`; `opts = { size = punti a schermo, highContrast = booleano }`.
+
+```lua
+Badges.Enabled()                       -- booleano
+Badges.Rank(rank, opts)                -- { texture, coords = {0,1,0,1}, pixels, rank, name, label, step, division, pips,
+                                       --   numeral, apex, family, familyName, dot (token del tema), highContrast }
+Badges.Seal(apexId, opts)              -- sigillo "Ex-<apex>" a 32 px, label BADGE_EX
+Badges.Category(category, opts)        -- { texture, coords, pixels, category, label, highContrast }
+Badges.Emblem(category, rank, opts)    -- la descrizione del rank più category, categoryName e
+                                       --   layers = { { id, order, texture, coords, pixels, tint }, ... } dal basso:
+                                       --   ring (4, tint family-*), frame (5), symbol (6), numeral (7; non per gli apex)
+Badges.AllTextures()                   -- { { path, pixels }, ... }: ogni texture che il provider può dare
+```
+
+Errori: `"BAD_STEP"`, `"BAD_APEX"`, `"BAD_CATEGORY"`. I nomi dei file sono di `tools/make_badges.py`; l'estensione degli
+strati è `Badges.LAYER_EXT`, uguale a `LAYER_EXT` dello strumento (`tools/check_badges.py` lo controlla).
+
 ## 17. Prestazioni e budget
 
 | Metrica | Budget |
