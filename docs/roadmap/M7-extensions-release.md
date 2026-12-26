@@ -144,7 +144,7 @@
 - Depends on: M7.10 and the owner's run of the release checklist
 - Scope: as M1.12, for `1.0.0`; every switch on; the READMEs and the wiki say "stable".
 - Done when:
-  - [ ] Dry run green, zip inspected, changelog section `1.0.0`, the full suite, the long tests and CI green.
+  - [ ] Dry run green, zip inspected, changelog section `1.0.0`, the full suite and the long tests green on the computer (no workflow runs them).
 - Tests: the whole suite and the long tests.
 - Docs: CHANGELOG, READMEs, wiki *Home*.
 - Real client: the release checklist.

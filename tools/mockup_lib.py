@@ -12,7 +12,7 @@ switches (Core/Features.lua). A reader that does not find what it needs raises, 
 Media is named by a placeholder, {{path under AzerothPrestige/Media}}, optionally {{path#crop=x,y,w,h}} (pixels of the
 source); tools/make_mockups.py turns each into a data: URI when it renders. Original art only: the addon's own logo,
 badges, emblem layers, effects, icons (Material Symbols, docs/third-party.md) and fonts, plus the scenery drawn here.
-Standard library only: the check runs in CI without Pillow.
+Standard library only: the check runs without Pillow.
 """
 import html
 import os

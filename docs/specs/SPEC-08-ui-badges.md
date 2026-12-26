@@ -75,7 +75,7 @@ codice (con Pillow, senza immagini, icone o font esterni), e due esecuzioni dann
   romani: `numeral_4` è IV), 1,2 MB. Se il client non carica i PNG, `LAYER_EXT` in `tools/make_badges.py` e in
   `Badges/Provider.lua` passa a `.tga`.
 
-`tools/check_badges.py` (solo libreria standard, quindi in CI) controlla i file e le dimensioni e misura le regole di
+`tools/check_badges.py` (solo libreria standard, lanciato da `tools/check_docs.py`) controlla i file e le dimensioni e misura le regole di
 leggibilità: il nucleo di ogni pallino a 16 px ha esattamente il colore della famiglia, dentro un anello pieno del
 contorno, con contrasto di almeno 3:1 (il minimo è 4,0:1, viola) e colori di famiglia distanti almeno 25 (CIE76; il
 minimo è 45, blu e viola); i pip sono contati; in scala di grigi, su fondo scuro e chiaro, senza pallino e pip, ogni

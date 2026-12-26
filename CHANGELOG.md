@@ -7,6 +7,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Changed
 
 - **Decision: shared code comes from azeroth-lib and a kit** (documents only, nothing changes in the addon): [ADR 0020](docs/adr/0020-shared-code-comes-from-azeroth-lib-and-the-kit.md) amends ADR 0013 and 0016, which ruled out a shared library.
+- **No GitHub workflow runs the tests any more** (owner's decision of 2026-12-26, [ADR 0009](docs/adr/0009-automatic-rules-ci-docs-rule-wiki-sync.md), amendment): `ci.yml` and `long-tests.yml` are removed. `tools/ship_step.py` still runs the documentation checks and the whole offline suite on the computer before every push. The *Docs rule*, DCO, *Wiki sync* and *Release* workflows stay: none of them runs the tests.
 
 ## [0.3.0] - 2026-11-30
 

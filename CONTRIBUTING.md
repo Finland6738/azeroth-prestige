@@ -67,7 +67,7 @@ python -m pip install lupa==2.8            # once
 python -X utf8 Tests/run_tests.py          # all offline tests
 ```
 
-`check_docs.py` checks relative links, the wiki sidebar, links and Italian twins, the design previews (after changing a text, a colour or a view that a preview shows, run `python -X utf8 tools/make_mockups.py`: it needs Chrome or Edge and Pillow), the ADR index, personal data (emails, personal paths, and the names listed in your git-ignored `tools/local.ini`, see `tools/local.example.ini`), your git identity, LF line endings and the changelog; the addon (`tools/check_addon.py`: TOC fields, listed files, the same locale keys in every language) and what the release package would contain (`tools/check_package.py`). CI runs both commands on every pull request. **No change without a test.**
+`check_docs.py` checks relative links, the wiki sidebar, links and Italian twins, the design previews (after changing a text, a colour or a view that a preview shows, run `python -X utf8 tools/make_mockups.py`: it needs Chrome or Edge and Pillow), the ADR index, personal data (emails, personal paths, and the names listed in your git-ignored `tools/local.ini`, see `tools/local.example.ini`), your git identity, LF line endings and the changelog; the addon (`tools/check_addon.py`: TOC fields, listed files, the same locale keys in every language) and what the release package would contain (`tools/check_package.py`). No GitHub workflow runs the tests (since 2026-12-26, [ADR 0009](docs/adr/0009-automatic-rules-ci-docs-rule-wiki-sync.md)): run both commands on your computer before you open a pull request, and say so in it. **No change without a test.**
 
 ### The offline tests
 
@@ -79,7 +79,7 @@ python -X utf8 Tests/run_tests.py          # all offline tests
 | `-v` | a traceback under every failure |
 | `--long` | also the long scenarios (or `AZPRES_LONG=1`); none exists before M4 |
 
-Exit code 0 means every test passed, 1 that a test failed or none ran, 2 that the harness could not start. If the WoW Forever API dump is next to the repository (`../WoW-Addons/docs/api.json`, or the path in `AZPRES_API_DUMP`), the mock also rejects event names the client does not have; CI runs without it, and the dump is never copied into the repository.
+Exit code 0 means every test passed, 1 that a test failed or none ran, 2 that the harness could not start. If the WoW Forever API dump is next to the repository (`../WoW-Addons/docs/api.json`, or the path in `AZPRES_API_DUMP`), the mock also rejects event names the client does not have; the tests run without it too, and the dump is never copied into the repository.
 
 Writing a test:
 
@@ -99,7 +99,7 @@ Writing a test:
 - Small commits with clear messages in English. Use the GitHub noreply address as your git email in this repository.
 - Every pull request updates **in the same PR**: `CHANGELOG.md` ("Unreleased"), the affected docs (specs, ADRs and the ADR index, both READMEs) and **the wiki pages in `docs/wiki/`, in both languages, for any user-visible change**. The *Docs rule* check enforces it for changes to the addon ([ADR 0009](docs/adr/0009-automatic-rules-ci-docs-rule-wiki-sync.md)).
 - The wiki is **never edited on GitHub**: it is published from `docs/wiki/` after every merge ([ADR 0008](docs/adr/0008-github-wiki-generated-from-docs-wiki.md)).
-- A pull request reaches `main` as one squashed commit when `Tests` and `Docs rule` are green; the maintainer squashes external contributions the same way, keeping the contributor as co-author. The maintainer's steps are shipped with `tools/ship_step.py` ([ADR 0007](docs/adr/0007-git-flow-and-automated-shipping.md)).
+- A pull request reaches `main` as one squashed commit when `Docs rule` is green and the maintainer has run the whole suite on it; the maintainer squashes external contributions the same way, keeping the contributor as co-author. The maintainer's steps are shipped with `tools/ship_step.py` ([ADR 0007](docs/adr/0007-git-flow-and-automated-shipping.md)).
 - A pull request that fixes an issue says `Closes #N`.
 
 ## 6. What is not accepted

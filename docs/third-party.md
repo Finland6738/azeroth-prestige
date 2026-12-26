@@ -88,7 +88,7 @@ Drawn by the project's own tool, `tools/make_badges.py`, from simple vector shap
 written in that file): **no picture, icon set, font or texture from outside** is read, and no AI image tool is used. The
 tool is code (GPL-3.0-or-later); the pictures it makes are artwork of Azeroth Prestige
 ([LICENSING.md](../LICENSING.md), [SPEC-11 Q36](specs/SPEC-11-risks-open-questions.md)). Running the tool again
-makes the same files (`--check` compares them), and `tools/check_badges.py` checks them in CI. The small badges are
+makes the same files (`--check` compares them), and `tools/check_badges.py` checks them (run by `tools/check_docs.py`). The small badges are
 meant to stay (SPEC-08 §14.7); the celebration layers are a first version, to be refined later.
 
 | Files | Content | Origin | Licence |

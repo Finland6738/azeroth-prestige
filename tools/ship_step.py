@@ -1,19 +1,21 @@
-"""Ship a finished step: one squashed commit, push, pull request, wait for CI, fast-forward main (ADR 0007).
+"""Ship a finished step: one squashed commit, push, pull request, docs rule, fast-forward main (ADR 0007).
 
 The owner authorised this automation: a milestone step (or a fix) reaches main without waiting for a manual review,
-but ONLY when the local checks and the required CI checks are green. On any failure the script stops and leaves the
-pull request open, with the reason printed.
+but ONLY when the local checks and the checks of the pull request are green. No GitHub workflow runs the tests since
+2026-12-26 (ADR 0009, amendment): the whole suite runs here, on this computer, and the checks of the pull request are
+"Docs rule" and the DCO warning. On any failure the script stops and leaves the pull request open, with the reason
+printed.
 
 Why a fast-forward and not GitHub's squash merge: GitHub writes the squash commit itself and authors it with the
 account's primary email, which is personal, and it refuses the noreply address as --author-email ("Invalid email
 address"). So the script squashes the step locally into ONE commit authored and committed by the noreply identity,
-lets CI check exactly that commit in the pull request, and then pushes the same commit to main as a fast-forward.
+lets GitHub check exactly that commit in the pull request, and then pushes the same commit to main as a fast-forward.
 GitHub marks the pull request as merged because its head commit is now on main.
 
 Usage, from the repository root, on the step branch (never on main):
   python -I -X utf8 tools/ship_step.py --title "M1: transport and codec" --body-file pr.md [--commit "message"]
   --commit "message"   commit every pending change first (git add -A) with this message
-  --no-merge           stop after the pull request is open and CI is green
+  --no-merge           stop after the pull request is open and its checks are green
   --dry-run            print what would happen, change nothing
 
 Steps:
@@ -22,7 +24,7 @@ Steps:
   3. merges origin/main into the branch if main moved (a conflict stops the script);
   4. squashes the branch into one commit on top of origin/main, message = --title, noreply author and committer;
   5. pushes the branch (--force-with-lease: the squash rewrites it) and opens the pull request (or reuses it);
-  6. waits for the CI checks of the pull request (gh pr checks --watch);
+  6. waits for the checks of the pull request, "Docs rule" and DCO (gh pr checks --watch);
   7. fast-forwards main to the checked commit (git push origin <sha>:main), stopping if main moved meanwhile,
      deletes the branch, updates the local main and stops if the new main commit is not fully noreply.
 The wiki is published by the "Wiki sync" workflow after the push to main, not by this script.
@@ -57,13 +59,12 @@ def out(cmd):
 
 
 def local_checks(dry):
-    # Azeroth Prestige runs the whole suite on every step and waits for CI (owner, 2026-11-26, ADR 0007): there is no
-    # option to leave the tests out.
+    # Azeroth Prestige runs the whole suite on every step (owner, 2026-11-26, ADR 0007): there is no option to leave the
+    # tests out, and since 2026-12-26 this is the only place that runs them (ADR 0009, amendment).
     run([sys.executable, "-I", "-X", "utf8", "tools/check_docs.py"], capture=False, dry=dry)
     tests = os.path.join(ROOT, "Tests", "run_tests.py")
     if os.path.isfile(tests):
-        # No -I here: lupa may live in the user's site-packages, which isolated mode ignores (CI installs it system-wide
-        # and does use -I). The tests fetch the libraries themselves when they are missing.
+        # No -I here: lupa may live in the user's site-packages, which isolated mode ignores. The tests fetch the libraries themselves when they are missing.
         run([sys.executable, "-X", "utf8", tests], capture=False, dry=dry)
 
 
@@ -95,14 +96,14 @@ def wait_for_checks(number):
         time.sleep(10)
     proc = subprocess.run(["gh", "pr", "checks", number, "--watch", "--fail-fast", "--interval", "15"], cwd=ROOT)
     if proc.returncode != 0:
-        sys.exit(f"Stopped: the CI checks of pull request #{number} are not green. The pull request stays open.")
+        sys.exit(f"Stopped: the checks of pull request #{number} are not green. The pull request stays open.")
 
 
 def fast_forward_main(branch, number, sha):
     run(["git", "fetch", "origin", "main"])
     if out(["git", "rev-parse", f"{sha}^"]) != out(["git", "rev-parse", "origin/main"]):
-        sys.exit(f"Stopped: main moved while CI was running. Run the script again on {branch}: it merges main, "
-                 f"squashes and waits for CI on the new commit. Pull request #{number} stays open.")
+        sys.exit(f"Stopped: main moved while the checks were running. Run the script again on {branch}: it merges main, "
+                 f"squashes and waits for the checks of the new commit. Pull request #{number} stays open.")
     run(["git", "push", "origin", f"{sha}:refs/heads/main"])
     for _ in range(6):   # GitHub needs a moment to notice that the head commit is on main
         if out(["gh", "pr", "view", number, "--json", "state", "--jq", ".state"]) == "MERGED":
@@ -155,12 +156,12 @@ def main(argv):
     run(["git", "push", "--force-with-lease", "-u", "origin", branch], dry=dry)
     number = open_pr(branch, a.title, a.body_file, dry)
     if dry:
-        print("(dry run) would wait for CI and fast-forward main")
+        print("(dry run) would wait for the checks and fast-forward main")
         return 0
     sha = out(["git", "rev-parse", "HEAD"])
     wait_for_checks(number)
     if a.no_merge:
-        print(f"CI is green. Pull request #{number} left open (--no-merge).")
+        print(f"The checks are green. Pull request #{number} left open (--no-merge).")
         return 0
     fast_forward_main(branch, number, sha)
     print(f"Shipped pull request #{number}: main is now {sha[:7]}. The wiki is published by the 'Wiki sync' workflow.")

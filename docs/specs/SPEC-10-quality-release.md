@@ -14,7 +14,7 @@
   - `ProfileStore`: merge prima/seconda mano, monotonicità, plausibilità.
   - `Leaderboard`: assegnazione a cascata dei 9 × 100 posti apex, spareggi, consenso `LBD`, apertura e chiusura dei regni.
   - `Celebrations/Queue`: tutte le transizioni della macchina a stati.
-- CI GitHub Actions: `tools/check_docs.py`, controllo del pacchetto e **tutta** la suite offline a ogni PR (`ci.yml`), scenari lunghi in `long-tests.yml` ([ADR 0009](../adr/0009-automatic-rules-ci-docs-rule-wiki-sync.md)). Nessuna modifica senza test ([ADR 0007](../adr/0007-git-flow-and-automated-shipping.md)).
+- Nessun workflow di GitHub esegue i test (proprietario, 2026-12-26): `tools/ship_step.py` esegue sul PC `tools/check_docs.py`, con il controllo del pacchetto, e **tutta** la suite offline prima di ogni push; gli scenari lunghi si lanciano a mano con `--long` ([ADR 0009](../adr/0009-automatic-rules-ci-docs-rule-wiki-sync.md)). Nessuna modifica senza test ([ADR 0007](../adr/0007-git-flow-and-automated-shipping.md)).
 
 ### 20.2 Test in gioco
 

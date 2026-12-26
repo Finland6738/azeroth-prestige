@@ -18,7 +18,9 @@ The project is developed in milestone steps by automated sessions, often while t
 7. Never `--force` on `main`, never rewrite published history, never skip hooks. Never `gh pr merge` and never a merge from GitHub's web interface: GitHub would author the commit with the account's personal email.
 8. Choices that belong to the owner (licence, names, scope, deleting their data) are not made autonomously: they are asked, or opened as an issue with the options, and listed as open questions in [SPEC-11](../specs/SPEC-11-risks-open-questions.md) with a proposed answer that the code applies until the owner decides.
 
+9. **No tests in the workflows (owner, 2026-12-26).** GitHub no longer runs the tests ([ADR 0009, amendment](0009-automatic-rules-ci-docs-rule-wiki-sync.md#amendment-owner-2026-12-26-no-tests-in-the-workflows)). Where points 4 and 5 speak of CI, only the *Docs rule* and DCO checks are left. `ship_step.py` still runs `tools/check_docs.py` and the whole offline suite on the computer before every push, with no option to skip them.
+
 ## Consequences
 
-- Positive: one readable, tested commit per step on `main`, no manual merge work, CI as the gate.
+- Positive: one readable, tested commit per step on `main`, no manual merge work, the local checks as the gate (CI too, until 2026-12-26).
 - Negative: no human review before merge; the checks must be good enough to be trusted.

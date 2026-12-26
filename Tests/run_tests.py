@@ -4,8 +4,8 @@ Usage: python -X utf8 Tests/run_tests.py [filter] [-v] [--long]
   filter   run only the tests whose "file > group > test" name contains this text (case-insensitive)
   -v       print a traceback under every failure
   --long   also run the long scenarios (a test reads `T.long`; the same as the environment variable AZPRES_LONG=1).
-           The "Long tests" workflow runs them (.github/workflows/long-tests.yml); the network simulator and the
-           large scenarios arrive from milestone M4 on.
+           No workflow runs them (ADR 0009, amendment): run them by hand. The network simulator and the large
+           scenarios arrive from milestone M4 on.
 Exit code: 0 all tests passed, 1 a test failed (or none ran), 2 the harness could not start (lupa or libraries
 missing, bad TOC).
 
@@ -77,7 +77,7 @@ def local_name(element):
 
 def exact_case(path):
     """True when every component of `path` below the repository root has exactly the case on disk (the client is
-    case-insensitive and CI is not: a TOC line that works on Windows must still work on Linux)."""
+    case-insensitive and Linux is not: a TOC line that works on Windows must still work on Linux)."""
     current = ROOT
     for part in os.path.relpath(path, ROOT).split(os.sep):
         if part not in os.listdir(current):

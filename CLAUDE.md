@@ -19,7 +19,7 @@ For every milestone step or fix:
 3. Run `python -I -X utf8 tools/check_docs.py` and the whole offline suite `python -X utf8 Tests/run_tests.py` (from M1.3). Both must pass.
 4. Write the pull request body (what and why, what was **not** verified in the real client) and ship **without asking**:
    `python -I -X utf8 tools/ship_step.py --title "M<N>: <summary>" --body-file <file> --commit "<message>"`
-   It squashes the step into one noreply commit, pushes, opens the PR, waits for CI and fast-forwards `main`. If it stops, leave the PR open and report why.
+   It squashes the step into one noreply commit, pushes, opens the PR, waits for its *Docs rule* check and fast-forwards `main`. No GitHub workflow runs the tests (owner, 2026-12-26, ADR 0009): the local run is the only one. If it stops, leave the PR open and report why.
 5. **Never** `gh pr merge` and never merge from the GitHub web interface: GitHub would author the commit with the owner's personal email.
 6. The wiki is published by the `Wiki sync` workflow after the merge: never edit the wiki on GitHub, and **never run `tools/sync_wiki.py`** (not even with `--help`: it publishes).
 

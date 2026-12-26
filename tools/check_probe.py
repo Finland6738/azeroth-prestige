@@ -1,7 +1,7 @@
-"""Offline check of the throwaway probe addon (tools/probe/AzPr_Probe), run by tools/check_docs.py and in CI.
+"""Offline check of the throwaway probe addon (tools/probe/AzPr_Probe), run by tools/check_docs.py.
 
   1. The TOC declares exactly "## Interface: 16001" and the SavedVariable AzPr_ProbeDB.
-  2. Every file the TOC lists exists (exact case: CI runs on Linux), none twice, and every .lua file of the folder is
+  2. Every file the TOC lists exists (exact case: Linux tells them apart), none twice, and every .lua file of the folder is
      listed.
   3. The check registry (Checks.lua) has each of V1-V21 and L exactly once.
   4. The load order: AzPr_Probe.lua first, Checks.lua second, then the Checks_<area>.lua files (they call
