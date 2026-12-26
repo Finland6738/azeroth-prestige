@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- **Decision: shared code comes from azeroth-lib and a kit** (documents only, nothing changes in the addon): [ADR 0020](docs/adr/0020-shared-code-comes-from-azeroth-lib-and-the-kit.md) amends ADR 0013 and 0016, which ruled out a shared library.
+
 ## [0.3.0] - 2026-11-30
 
 **This version releases milestones M2 and M3 together; there is no `v0.2.0`.** It is the first with the **window** (Profile, History and Settings), the minimap button and the **celebrations**, and it includes four trackers, **Delver, Adventurer, Pathfinder and Artisan**, with the one-time import of what a character did before (backfill). **The game data it ships is mostly empty, so several things give no points yet**: **dungeon and raid clears and full clears** (with their first-time and raid rewards), **whole zones** and **continents**, **secrets**, **storylines** and the **rare recipe** bonus, in every profession (only Leatherworking recipes are listed, and each recipe learned counts the minimum, 10 PP). A **boss** counts only when the game itself gives the addon a level for it, because no list of bosses ships, observed ones included. The import brings no explored areas and no storylines yet; it runs again for them when a later version fills the lists, so nothing a character did before the install is lost. **Nothing has been run through the in-game checklists of M2 and M3 yet**: the window and the celebrations have not been checked in the game, what the trackers read from it is still an assumption, and the celebrations are silent because no sound file ships. Vanguard, Diplomat, Merchant and Steward, badges shown to other players and leaderboards come in later versions.

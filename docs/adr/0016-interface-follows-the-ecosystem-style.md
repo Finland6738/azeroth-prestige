@@ -1,6 +1,6 @@
 # 0016. The interface follows the ecosystem style of the owner's addons
 
-- Status: Accepted
+- Status: Accepted; point 1 amended by [ADR 0020](0020-shared-code-comes-from-azeroth-lib-and-the-kit.md) (2026-12-26: shared code comes from azeroth-lib and the kit)
 - Date: 2026-11-26 (as in Azeroth Accord, ADR 0021 there)
 
 ## Context

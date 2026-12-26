@@ -20,10 +20,11 @@ They record *why* the project is built a certain way. A decision that changes is
 | [0010](0010-interface-and-documentation-languages.md) | Languages: a multilingual interface (English by default, Italian), bilingual manual | accepted |
 | [0011](0011-offline-tests-with-lupa-and-a-mock-client.md) | Offline tests with lupa and a mock client | accepted |
 | [0012](0012-licensing-gpl-code-cc-docs-reserved-art.md) | Licensing: GPL-3.0 code, CC BY 4.0 documentation, reserved artwork | accepted |
-| [0013](0013-reuse-azeroth-accord-and-unspoken-foundations.md) | Reuse the foundations of Azeroth Accord and Azeroth Unspoken | accepted |
+| [0013](0013-reuse-azeroth-accord-and-unspoken-foundations.md) | Reuse the foundations of Azeroth Accord and Azeroth Unspoken | accepted (points 2 and 3 amended by 0020) |
 | [0014](0014-design-previews-original-art-invented-data.md) | Design previews: original art, invented data, drawn from the addon's texts | accepted |
 | [0015](0015-one-version-per-milestone.md) | One version per milestone; `v1.0.0` after M7 | accepted (amended 2026-11-30: no `v0.2.0`) |
-| [0016](0016-interface-follows-the-ecosystem-style.md) | The interface follows the ecosystem style of the owner's addons | accepted |
+| [0016](0016-interface-follows-the-ecosystem-style.md) | The interface follows the ecosystem style of the owner's addons | accepted (point 1 amended by 0020) |
 | [0017](0017-feature-switches.md) | Feature switches keep unfinished features out of a release | accepted |
 | [0018](0018-one-fresh-session-per-step.md) | One fresh development session per step, coordinated | accepted |
 | [0019](0019-integrations-public-api-only.md) | Integrations with other addons: only a public read-only API | accepted |
+| [0020](0020-shared-code-comes-from-azeroth-lib-and-the-kit.md) | Shared code comes from azeroth-lib and the kit, embedded in the package (amends 0013 and 0016) | accepted (nothing adopted yet) |

@@ -21,8 +21,9 @@ scrive le differenze da Finland Dragon Credit Points (FDCP). Questo documento **
   movimento di `Motion` (100–250 ms), il controllo "nessun colore fuori da `UI/Theme.lua`" e "nessun testo fuori dai
   file di lingua".
 
-Accord si **legge soltanto**: non si modifica mai e non diventa una libreria condivisa. I suoi file si **copiano e si
-adattano** ai nomi di Prestige (M3.2) e ogni file copiato dice nell'intestazione da dove viene. Nessuna arte di Blizzard
+Accord si **legge soltanto**: da qui non si modifica mai. I suoi file sono stati **copiati e adattati** ai nomi di Prestige
+(M3.2) e ogni file copiato dice nell'intestazione da dove viene; la parte comune passa al kit condiviso quando il kit la
+contiene ([ADR 0020](../adr/0020-shared-code-comes-from-azeroth-lib-and-the-kit.md)). Nessuna arte di Blizzard
 né di terzi nel repository: badge, emblemi, strati e particelle sono disegnati dagli strumenti del progetto
 ([SPEC-08 §14.7](SPEC-08-ui-badges.md)).
 
