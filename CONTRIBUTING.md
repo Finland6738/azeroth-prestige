@@ -77,7 +77,7 @@ python -X utf8 Tests/run_tests.py          # all offline tests
 | --- | --- |
 | `<text>` | only the tests whose `file > group > test` name contains the text |
 | `-v` | a traceback under every failure |
-| `--long` | also the long scenarios (or `AZPRES_LONG=1`); none exists before M4 |
+| `--long` | also the long scenarios (or `AZPRES_LONG=1`); none exists before M4. Required before a merge that changes `AzerothPrestige/Network/`, `AzerothPrestige/Domain/`, `AzerothPrestige/Core/Compat.lua`, `Tests/sim/`, `Tests/lib/` or `Tests/run_tests.py` (`tools/ship_step.py` adds it by itself) |
 
 Exit code 0 means every test passed, 1 that a test failed or none ran, 2 that the harness could not start. If the WoW Forever API dump is next to the repository (`../WoW-Addons/docs/api.json`, or the path in `AZPRES_API_DUMP`), the mock also rejects event names the client does not have; the tests run without it too, and the dump is never copied into the repository.
 

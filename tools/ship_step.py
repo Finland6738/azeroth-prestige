@@ -20,7 +20,8 @@ Usage, from the repository root, on the step branch (never on main):
 
 Steps:
   1. refuses to run on main or with a dirty tree (unless --commit);
-  2. runs the local checks: tools/check_docs.py and, when it exists, Tests/run_tests.py;
+  2. runs the local checks: tools/check_docs.py and, when it exists, Tests/run_tests.py, with --long when the branch
+     changes one of LONG_PATHS;
   3. merges origin/main into the branch if main moved (a conflict stops the script);
   4. squashes the branch into one commit on top of origin/main, message = --title, noreply author and committer;
   5. pushes the branch (--force-with-lease: the squash rewrites it) and opens the pull request (or reuses it);
@@ -42,6 +43,9 @@ CO_AUTHOR = os.environ.get("AZPRES_CO_AUTHOR", "Co-Authored-By: Claude Opus 5.5 
 NAME = "Finland6738"
 EMAIL = "200480737+Finland6738@users.noreply.github.com"
 IDENTITY = ["-c", f"user.name={NAME}", "-c", f"user.email={EMAIL}"]
+# A change under these paths also needs the long scenarios (ADR 0009, amendment).
+LONG_PATHS = ("AzerothPrestige/Network/", "AzerothPrestige/Domain/", "AzerothPrestige/Core/Compat.lua",
+              "Tests/sim/", "Tests/lib/", "Tests/run_tests.py")
 
 
 def run(cmd, check=True, capture=True, dry=False):
@@ -58,6 +62,14 @@ def out(cmd):
     return subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True).stdout.strip()
 
 
+def needs_long():
+    """True when a file of LONG_PATHS differs from where the branch left origin/main, committed or not."""
+    base = out(["git", "merge-base", "origin/main", "HEAD"])
+    changed = out(["git", "diff", "--name-only", "--no-renames", base]).splitlines()
+    changed += out(["git", "ls-files", "--others", "--exclude-standard"]).splitlines()
+    return any(path.startswith(LONG_PATHS) for path in changed)
+
+
 def local_checks(dry):
     # Azeroth Prestige runs the whole suite on every step (owner, 2026-11-26, ADR 0007): there is no option to leave the
     # tests out, and since 2026-12-26 this is the only place that runs them (ADR 0009, amendment).
@@ -65,7 +77,8 @@ def local_checks(dry):
     tests = os.path.join(ROOT, "Tests", "run_tests.py")
     if os.path.isfile(tests):
         # No -I here: lupa may live in the user's site-packages, which isolated mode ignores. The tests fetch the libraries themselves when they are missing.
-        run([sys.executable, "-X", "utf8", tests], capture=False, dry=dry)
+        long_runs = ["--long"] if needs_long() else []
+        run([sys.executable, "-X", "utf8", tests, *long_runs], capture=False, dry=dry)
 
 
 def squash(title, dry):

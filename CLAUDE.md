@@ -16,7 +16,7 @@ For every milestone step or fix:
 
 1. Branch from an up-to-date `main`: `step/m<N>-<k>-<name>` (or `fix/…`, `docs/…`, `chore/…`). Never commit to `main`.
 2. Do the work, **with tests** (no change without a test). In the same branch update `CHANGELOG.md` ("Unreleased"), the affected specs and ADRs (and the ADR index), `README.md` + `README.it.md` when features or status change, `docs/wiki/` in both languages for anything user-visible, and the step's checkbox in its milestone file.
-3. Run `python -I -X utf8 tools/check_docs.py` and the whole offline suite `python -X utf8 Tests/run_tests.py` (from M1.3). Both must pass.
+3. Run `python -I -X utf8 tools/check_docs.py` and the whole offline suite `python -X utf8 Tests/run_tests.py` (from M1.3), with `--long` when the step changes `AzerothPrestige/Network/`, `AzerothPrestige/Domain/`, `AzerothPrestige/Core/Compat.lua`, `Tests/sim/`, `Tests/lib/` or `Tests/run_tests.py` (`ship_step.py` adds it by itself). Both must pass.
 4. Write the pull request body (what and why, what was **not** verified in the real client) and ship **without asking**:
    `python -I -X utf8 tools/ship_step.py --title "M<N>: <summary>" --body-file <file> --commit "<message>"`
    It squashes the step into one noreply commit, pushes, opens the PR, waits for its *Docs rule* check and fast-forwards `main`. No GitHub workflow runs the tests (owner, 2026-12-26, ADR 0009): the local run is the only one. If it stops, leave the PR open and report why.

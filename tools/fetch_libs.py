@@ -1,4 +1,4 @@
-"""Downloads the libraries pinned in .pkgmeta into AzerothPrestige/Libs/ for local development and CI.
+"""Downloads the libraries pinned in .pkgmeta into AzerothPrestige/Libs/ for local development.
 
 Adapted from Azeroth Accord (tools/fetch_libs.py), same owner, GPL-3.0 (ADR 0013).
 
@@ -59,7 +59,7 @@ BACKOFF = 2.0  # seconds before the second attempt, doubled after each failure
 
 
 def fetch_bytes(zip_url, attempts=ATTEMPTS, backoff=BACKOFF, opener=None, sleep=time.sleep):
-    """Reads a URL, retrying with exponential backoff on 429, 5xx and network errors (shared CI runners get rate limited)."""
+    """Reads a URL, retrying with exponential backoff on 429, 5xx and network errors (shared addresses get rate limited)."""
     opener = opener or (lambda u: urllib.request.urlopen(u, timeout=60))
     for attempt in range(1, attempts + 1):
         try:

@@ -1,5 +1,5 @@
 """Checks the pictures tools/make_badges.py draws (M3.3, docs/specs/ui-style.md sections 6 and 7). Standard library only:
-CI has no Pillow, so the TGA and PNG files are read here.
+No Pillow needed: the TGA and PNG files are read here.
 
 Rules:
   * Files: Media/Badges and Media/Emblem hold exactly the files of make_badges.expected(), in the right size, 32 bit.

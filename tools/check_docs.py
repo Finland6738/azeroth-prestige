@@ -9,7 +9,7 @@
   4. Privacy: no tracked text file contains an email address (except GitHub noreply addresses), a personal path
      (a drive letter path, /home/<name> or /Users/<name>) or a real name of the owner. The names are listed in the
      git-ignored tools/local.ini ([privacy] names = ..., one per line or comma separated, see local.example.ini), so
-     they never enter the repository themselves; CI has no local.ini and checks emails and paths only. Locally, the
+     they never enter the repository themselves; without a local.ini only emails and paths are checked. The
      git identity of this repository must be the GitHub noreply address (git config user.email), and the owner's
      private notes (prompt.txt, .gpt-ideas/) must not be tracked.
   5. Text files use LF line endings.

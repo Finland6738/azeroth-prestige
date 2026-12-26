@@ -35,7 +35,7 @@ import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
-import check_badges   # noqa: E402  (the standard library only: CI has no Pillow)
+import check_badges   # noqa: E402  (the standard library only, no Pillow)
 import fetch_libs     # noqa: E402
 import install_addon  # noqa: E402
 import make_icons     # noqa: E402  (the one list of the icons; the standard library only until it draws)

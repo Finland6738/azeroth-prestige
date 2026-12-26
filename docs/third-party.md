@@ -9,7 +9,7 @@ are listed as folders, with their tool).
 
 ## Libraries (embedded by the packager, never committed)
 
-Pinned in [`.pkgmeta`](../.pkgmeta) and downloaded by `tools/fetch_libs.py` (from M1.2) for development and CI.
+Pinned in [`.pkgmeta`](../.pkgmeta) and downloaded by `tools/fetch_libs.py` (from M1.2) for development.
 
 | Library | Version | Licence | Used for |
 |---|---|---|---|

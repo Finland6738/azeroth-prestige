@@ -1,8 +1,8 @@
 # Adapted from Azeroth Accord (.pkgmeta), same owner, GPL-3.0 (ADR 0013).
 package-as: AzerothPrestige
 
-# One source of truth for library versions: tools/fetch_libs.py (step M1.2) reads this block for local development and
-# CI; the BigWigs packager reads it for releases. Each entry is a whole repository at a tag (ADR 0006).
+# One source of truth for library versions: tools/fetch_libs.py (step M1.2) reads this block for local development;
+# the BigWigs packager reads it for releases. Each entry is a whole repository at a tag (ADR 0006).
 # LibSerialize and LibDeflate are added only if the M0 check V14 finds C_EncodingUtil missing (SPEC-01 §9.5).
 externals:
   AzerothPrestige/Libs/Ace3:
