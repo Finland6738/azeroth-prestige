@@ -186,6 +186,7 @@ Le decisioni 5.1–5.6, 5.11–5.20, 5.23–5.31, 5.34–5.40 e 5.44–5.50 non 
 | D-50 | Q32, Q33 e Q34 approvate come implementate: chiave `Nome-Cognome-Forever`; livello dei boss osservati e kill di boss non ancora censiti come in Q33, con ogni livello ≤ 0 scartato; zone complete solo con le tre prove di Q34, export dell'issue #42 ignorato per le zone ([SPEC-11](SPEC-11-risks-open-questions.md)) | ✅ | Proprietario, 2026-11-30 |
 | D-51 | Q36 approvata: i badge, i sigilli, gli emblemi e gli strati delle celebrazioni disegnati da `tools/make_badges.py` (`Media/Badges/`, `Media/Emblem/`) sono **arte riservata**; lo strumento e le forme semplici di `tools/make_media.py` restano codice GPL ([ADR 0012](../adr/0012-licensing-gpl-code-cc-docs-reserved-art.md), [SPEC-11](SPEC-11-risks-open-questions.md)) | ✅ | Proprietario, 2026-11-30 |
 | D-52 | **`v0.2.0` non esce**: M2 e M3 escono insieme come **`v0.3.0`**, con note di rilascio che dicono che cosa non dà ancora punti; la preparazione di `v0.2.0` (M2.14), in attesa dell'export dei contenuti dal gioco, è assorbita da M3.12 ([ADR 0015](../adr/0015-one-version-per-milestone.md)) | ✅ | Proprietario, 2026-11-30 |
+| D-53 | Q37: la **libreria condivisa** azeroth-lib si adotta **dopo M4**; le tre correzioni che non la usano (chiave del personaggio, valori segreti negli eventi) si fanno prima ([piano](../roadmap/L-azeroth-lib.md), [ADR 0020](../adr/0020-shared-code-comes-from-azeroth-lib-and-the-kit.md)) | ✅ | Proprietario, 2026-12-27 |
 
 ## 24. Fonti
 

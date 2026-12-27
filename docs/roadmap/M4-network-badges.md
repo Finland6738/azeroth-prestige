@@ -6,6 +6,8 @@
 
 **Release:** `v0.4.0` after M4.13, the **public beta**.
 
+**Before M4.1** (confirmed by the owner, 2026-12-27): the corrections L.3, L.3b and L.3c of the [azeroth-lib plan](L-azeroth-lib.md), which need no library: from here on the character key travels to other players. The library itself comes after M4 ([D-53](../specs/SPEC-00-vision-scope.md)); M4.1 also settles how M4.3 fits [ADR 0020](../adr/0020-shared-code-comes-from-azeroth-lib-and-the-kit.md) point 4, since the library already has a *Comm* module.
+
 | Step | Title | Kind | Model | Effort |
 |---|---|---|---|---|
 | M4.1 | Specification of the protocol | specification, network protocol | Opus | high |

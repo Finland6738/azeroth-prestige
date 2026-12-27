@@ -1,0 +1,396 @@
+# L — The shared library (azeroth-lib)
+
+**Goal:** the foundations Prestige wrote for itself (events, timers, guarded calls, who the player is, the diagnostic report) come from [azeroth-lib](https://github.com/Finland6738/azeroth-lib), as [ADR 0020](../adr/0020-shared-code-comes-from-azeroth-lib-and-the-kit.md) decided, and the old code is deleted. Three defects of the saved identity and one of the report are corrected on the way.
+
+**Exit criterion (in game):** the [checklist](../checklists/L.md) passes with one client and one character: same character, same points, same history as before, and a clean `/azp debug`.
+
+**Release:** proposed `v0.4.1` after L.8 ([Q38](../specs/SPEC-11-risks-open-questions.md)). **From the merge of L.4 to the merge of L.8 no version of Prestige is released** ([why](#the-release-gate)).
+
+**When:** **after M4**, the owner's decision of 2026-12-27 ([D-53](../specs/SPEC-00-vision-scope.md), [Q37](../specs/SPEC-11-risks-open-questions.md)). Three corrections need no library and are done **before M4.1**, as the owner confirmed the same day, because M4 sends the character key to other players: L.3, L.3b and L.3c.
+
+**M4 will change this page.** It adds the network and the profiles, so new code will call the bus, the timers and `Compat`, and the saved data will have a new schema. L.1 starts by reading the tables again on the code of that day. Read against library tag `v0.1.0` and Prestige `4c7278d`, on 2026-12-27. Nothing here has been tried in the game.
+
+| Step | Title | Kind | Model | Effort | Why |
+|---|---|---|---|---|---|
+| L.1 | Embedding and *Bus* | standard on existing foundations | Sonnet | medium | one file, two functions used, the recipe exists in another addon |
+| L.2 | *Timers* and `AfterCombat` | many call sites | Sonnet | high | about 50 calls in 16 files, and a key means something else than a tag |
+| L.3 | Fix, **before M4**: the saved identity survives the load | small data fix | Sonnet | medium | two corrections named line by line, no library |
+| L.3b | Fix, **before M4**: the key waits for the client | saved data | Opus | high | a mistake costs a player's points or doubles a character |
+| L.3c | Fix, **before M4**: a secret unit in an event raises nothing | small fix | Sonnet | medium | four lines, one check already there |
+| L.4 | *Safe* under `Compat` | many call sites | Sonnet | high | about 30 places by hand, and the mock client changes |
+| L.5 | *Client*: who the player is | many edge cases | Sonnet | high | the rules and their tests come with L.3b; only the source of the answers changes |
+| L.6 | *Client*: combat and chat | standard on existing foundations | Sonnet | medium | one file, few callers |
+| L.7 | *Report* | many edge cases | Sonnet | high | privacy: nothing that is hidden today may show |
+| L.8 | Final tag, in-game check, release preparation | checklist, release preparation | Sonnet | low | no design left |
+
+L.3, L.3b and L.3c need no library: they come before M4 and ship with `v0.4.0`. After M4, L.1 comes first and L.8 last. L.2 and L.4 need only L.1; L.5 needs L.3b and L.4; L.6 needs L.2 and L.5; L.7 needs L.4 and L.5. Each step can ship without the ones after it.
+
+## What each module replaces
+
+Rules for every row: the module is called directly, with no wrapper of ours around it; what is replaced is deleted in the same pull request; only the modules in use are listed in `embeds.xml`. Prestige sends no messages today, so *Comm* has no table here. M4 comes first and writes its transport (M4.3) without the library; [ADR 0020](../adr/0020-shared-code-comes-from-azeroth-lib-and-the-kit.md) point 4 says that nothing is copied from another addon when the library already has it, and the library has *Comm*. **M4.1 settles how the two fit**, and whether an L step replaces that transport afterwards.
+
+### *Bus* → `Core/EventBus.lua`
+
+| Today | Becomes | Called by |
+|---|---|---|
+| `Bus:On(event, fn)`, `Bus:Emit(event, ...)` | the same names on `ns.Bus = Bus:New("AzerothPrestige", { events = EVENTS, quietErrors = true, onError = … })`; `onError` calls `Log.Error` | Queue, Conditions, Config, Init, Restrictions, Boost, Ledger, Backfill, BoostIndicator, HistoryView, MainFrame, Minimap, ProfileView, Settings, Theme |
+| `Bus:Off`, `Bus:ListenerCount` | `Off(event, fn)`, `Count` | tests only |
+| `Bus:DebugLines`, `Bus.errors` | the same names | the debug section, tests |
+
+Differences:
+- `Off(event)` without a function removes nothing and returns `false`; today it removes every listener.
+- A listener removed while its event is delivered does not run any more; today it still runs that once.
+- An event that is not in the list is recorded in `Bus.errors` ("On of an unknown event: X"); today it is in `Bus.unknown`. The check in `Tests/lib/harness.lua` that fails such a test must read the new place.
+- The library calls `xpcall` with arguments. Our mock client already passes them on, so nothing changes there (tried).
+
+**Stays:** the list `EVENTS` and its comments: they are our contract ([SPEC-01 §9.8](../specs/SPEC-01-platform-architecture.md)).
+
+### *Timers* → `Core/Scheduler.lua`, `Compat.Timer`, `Restrictions.OutOfCombat`
+
+| Today | Becomes | Called by |
+|---|---|---|
+| `After(s, fn, tag)`, `Every(s, fn, tag)` | `ns.Timers:After(s, fn, key)`, `:Every(s, fn, key)` | Fx, Queue, Export, Restrictions, Boost, Ledger, Adventurer, Artisan, Backfill, Pathfinder, BoostIndicator, MainFrame, Controls |
+| `Debounce(tag, s, fn)` | `:After(s, fn, key)`: **the order of the arguments changes** | Boost, Adventurer, Artisan, Backfill, Delver, Pathfinder, BoostIndicator, HistoryView, ProfileView |
+| `CancelTag(tag)`, `Has(tag)` | `:Cancel(key)`, `:Waiting(key)` | the same files |
+| `Cancel(handle)`, `Count()` | `handle:Cancel()`; no count, only the first line of `DebugLines` | tests only |
+| `Restrictions.OutOfCombat(tag, fn)` | `:AfterCombat(fn, key)` | `UI/Minimap.lua`, `UI/Settings.lua` |
+
+Differences:
+- **One key holds one waiting call.** Today two `After` with one tag both run; with the library only the second does (tried: 11 becomes 10). Two places count on it. `seek` in `Trackers/Pathfinder.lua`: two areas found within 2 seconds would lose the first, **and its points**: no key there. The snackbar in `UI/Widgets/Controls.lua`: the key is the snackbar itself, so two of them do not stop each other.
+- Wrong arguments raise; today they return `nil`.
+- `Every` is a chain of single timers that keeps its beat, and a missed beat is not made up. In the mock client (10 frames a second) `Every(0.02)` runs 10 times a second and not 50, so the tests of `Celebrations/Fx.lua` and of the window drag must advance in small steps. In the game a ticker does not run more than once a frame either.
+- `AfterCombat` runs its work at the event of the client, maybe before our `Restrictions` says that combat is over. Neither caller asks it.
+
+**Stays:** nothing of the file. The rows of `Compat.API` for `C_Timer` stay: they tell in `/azp debug` what the client lacks.
+
+### *Safe* → the lower half of `Core/Compat.lua`, `Restrictions.SafeGet`
+
+| Today | Becomes | Called by |
+|---|---|---|
+| `Resolve(path)` | `Safe.Find` | 7 places in `Compat` |
+| `first(path, ...)`, `field(t, key)` | `Safe.Get` (in parentheses where one value may pass), `Safe.Field` | about 125 places in `Compat`; a `local` keeps the names |
+| `IsSecret` | `Safe.IsSecret` | `Compat`, and Conditions, Config, Diagnostics, Export, Log, Boost, Adventurer, Artisan, Delver, Pathfinder |
+| `call(path, ...)` and `values[2]` | stays a local helper of a few lines that packs the results of `Safe.Call` | 23 places in `Compat` |
+| `Compat.Call`, `Compat.Run`, `Compat.Readable` | `Safe.Call`; `not Safe.IsSecret(v)` | 7 places; tests |
+| `Restrictions.SafeGet(fn, ...)` | deleted | tests only |
+
+Differences:
+- The states are `ok`, `secret`, `missing`, `error` and the new `blocked`, for `available`, `restricted`, `missing`, `error`: about 10 comparisons change by hand. A state that is not `ok` or `secret` gives no result; `blocked` must be treated as `error`, never as "no".
+- After `error` comes the text of the error, not a result: code that reads the second value without looking at the state would take it for data.
+- `canaccesstable` is asked too. The mock answers `false` for a table with a single secret field, and *Safe* would then lose the whole table: the mock is corrected in the same step ([library ADR 0006](https://github.com/Finland6738/azeroth-lib/blob/main/docs/adr/0006-safe-calls-with-a-state.md)).
+
+**Stays:** `Compat` itself, with everything that knows the game (`Player`, `Quests`, `Reputation`, …), and `Compat.API`. Its loops stay on `Safe.Field`: `Safe.Copy` stops at 20 000 entries, and a character may have up to 50 000 completed quests (`Quests.MAX_COMPLETED`).
+
+### *Client* → parts of `Core/Compat.lua`, `Core/Config.lua`, `Core/Restrictions.lua`
+
+| Today | Becomes | Called by |
+|---|---|---|
+| `Player.Name`, `Player.Surname`, `Player.Realm` | `(Client.Name())`, `(Client.Surname())`, `(Client.Realm())` | `Config`, `Diagnostics`, `Compat` |
+| `Player.Guild` | `(Client.Guild())` | `UI/ProfileView.lua` |
+| `Player.CharKey` | `Config:MyCharKey()` | `Diagnostics` |
+| `Config:RegisterCharacter` once at `PLAYER_LOGIN` | the same function when the key is ready, and again when it changes ([below](#the-saved-data)) | `Core/Init.lua` |
+| `InCombat`, `state.combat` | `Client.Restricted("combat")` | Conditions, Player, Boost, Backfill |
+| `ChatLockdown`, the 1 second poll | `Client.Restricted("chat")`, no poll of ours | nobody until M4 |
+| the events of combat behind `RESTRICTIONS_CHANGED` | a `Client.Listen` that emits it | Conditions, Boost |
+
+Differences:
+- **On WoW Forever there is no key at `PLAYER_LOGIN`:** the library says `nil, "wait"` until `PLAYER_ENTERING_WORLD`, because only then is a missing realm really missing. Today we take the key at `PLAYER_LOGIN`.
+- The library's own key on Forever is `Name Surname-`, ours is `Name-Surname-Forever`. With a realm the two are equal.
+- `Restricted` answers `nil` when the client does not say. For combat and chat that means "wait", so callers test `~= false`.
+- The library looks every second only while something it knows is restricted. A boss fight or a restricted map known only to us does not make it look.
+- *Client* starts one or two short timers at each `PLAYER_ENTERING_WORLD`, also when nobody listens. Two cases of `Tests/test_mock.lua` count timers and fail as soon as it is embedded (tried; the other four modules change no test).
+
+**Stays:** our key and its builder `Config.CharKey` ([ADR 0021](../adr/0021-the-character-key-keeps-its-form-and-waits-for-the-client.md)); `Player.NO_REALM`, `Player.RealmName`, GUID, class, level and the rest; `InEncounter`, `RestrictedMap`, `IsTrial`, `instanceType`: the library does not have them.
+
+### *Report* → the first half of `Core/Diagnostics.lua`
+
+| Today | Becomes | Called by |
+|---|---|---|
+| `Diag.CleanError(text)` | `ns.Report:Clean(text)` | `Core/Export.lua` |
+| `Diag.Record(text)` | `ns.Report:Error(text, stack)` | `Core/Log.lua` |
+| `Diag.Redact`, `replaceWord` | the option `names`, a function that returns **a list** | inside the file |
+| `Diag.Collect`, `Diag.Report`, `errorLines` | `ns.Report:Text()`; `addon:AddDebugSection` calls `Report:Add` | `Core/Commands.lua` through `Show` |
+| `Diag.Errors`, `Diag.ClearErrors` | `Report:Errors()`, two numbers; a new report for each test | tests only |
+
+Differences the reader of a report sees:
+- the message after a path stays (defect 4 below);
+- names become `<name 1>`, `<name 2>`, the same number for the same name, instead of `<name>` and `<realm>`; they are found in any capitals, and a capitalised word beside a name is hidden too;
+- repeated errors are counted wherever they are in the list, and are shown up to 1000 characters and not 300; paths keep `Interface/AddOns/`.
+
+To take care of:
+- "Forever" is no one's name: our function must take it off the keys, or "WoW Forever" becomes `WoW <name 1>` (tried);
+- a function that returns names one by one and not in a list hides **everything** (`<withheld>`, tried);
+- a `#` and four digits after a word is taken for a BattleTag: `quest#55012` becomes `<battletag>` and `rc:12345#6789abcd` becomes `rc:<battletag>abcd` (tried). The second is the context key of a craft.
+
+**Stays:** `Core/Log.lua` (levels, areas, ring); `Diag.Install`, `Show`, `ShowText` and the copy box; `knownNames`, which knows our ledger; a section "Client" with locale, realm type and switches, which the library's header does not have.
+
+## The saved data
+
+**Where the character's key is saved:** `AzerothPrestigeCharDB.charKey`; the keys of `AzerothPrestigeDB.myChars` and their `renamedTo`; inside the hash of every event id of the ledger. **No guild key is saved anywhere.** When M5 needs one, it uses `Client.GuildKey()` from the start.
+
+| | Our key | `Client.PlayerKey()` |
+|---|---|---|
+| with a realm | `Name-Realm` | `Name-Realm`, the same |
+| Forever | `Name-Surname-Forever` | `Name Surname-` |
+| Forever, no surname | `Name-Forever` | `Name-` |
+| not known yet | a wrong key, or none | `nil, "wait"` |
+
+**What no step may change.** Players have data of `v0.1.0` and `v0.3.0`, and will have data of `v0.4.0`. The names of the saved variables, the migrations that exist, the character keys and the one-time event keys (`oneTime`) go on working as they are. No step deletes or resets a player's data: that is only the owner's decision.
+
+**Proposal: the saved keys stay as they are** ([ADR 0021](../adr/0021-the-character-key-keeps-its-form-and-waits-for-the-client.md)). They are neither rebuilt nor normalised. *Client* only says who is playing now, the form stays ours, the adoption brings no new schema, no data is moved. We found no reason stronger than the risk to do otherwise.
+
+1. When `Client.PlayerKey()` answers, `Config.CharKey` builds our key from `Client.Name`, `Realm` and `Surname`, and the character is registered: at `PLAYER_LOGIN` if it is ready, else when `Client.Listen` says `"player"`.
+2. Until then the key saved by the last session serves the events (`AzerothPrestigeCharDB.charKey`, which L.3 makes survive the load).
+3. A character with neither has no key for the moment between the two events, and its events are refused, as today. Whoever moves a baseline must first see a key: `checkReputation` in `Trackers/Adventurer.lua` moves it **before** it records, and the gain would be lost.
+4. **A poorer key never replaces a better saved one.** The library may first say `Name-` and correct itself a second later (tried). If the client gives neither realm nor surname, and the saved key has the same first name and one of them, the saved key stays in use, unless both GUIDs can be read and differ.
+5. If the key changes during the session, the character is registered again: the wrong entry gets `renamedTo`, by GUID or by the saved key, and the right one loses its own.
+6. A wrong key already saved stays in `myChars`, marked `renamedTo`. The ids of the events already in the ledger are not rewritten: they are only compared inside the same ledger, and one-time rewards are protected by `oneTime`, which has no key in it.
+
+**Why not the library's key.** Every Forever character would get a second entry in `myChars`; every new event id would change form in the middle of the ledger; the owner approved today's form ([D-50](../specs/SPEC-00-vision-scope.md)); and M4 sends the key to other players, so two forms would meet.
+
+**Why not `Client.Find`.** It returns the older key only where data has it, so a new installation would get the other form. It looks in one table, and cannot recognise a wrong key (`Name-Forever`, `Unknown-Forever`) or search by GUID, which is what heals them.
+
+**Going back to the version before** works: same schema, same key. For L.3 and L.3b that version is `v0.3.0`. That version drops `charKey` at the load on Forever and writes it again at login, as it does today.
+
+**Known limit, unchanged:** a surname with a space or a hyphen gives no key, so no points. Nobody has seen one; the checklist asks what the client gives.
+
+### The tests that prove it
+
+All in L.3b unless said, on our own code; L.5 must pass them again, unchanged, on the library's. "Same" means the same points, peaks, number of events and event ids.
+
+1. Each old fixture (`char_schema_0`, `char_schema_1`, `char_schema_2_q31`, `account_schema_0`) loads and gives the same before and after the change.
+2. Forever, saved by `v0.3.0`: after the login one entry in `myChars`, no `renamedTo`, the same.
+3. `/reload`, and an event recorded between `PLAYER_LOGIN` and `PLAYER_ENTERING_WORLD`: it has the saved key, and the same event told twice counts once.
+4. Name, realm and surname that come late, one by one and together: at the first look, one second later, after a fight. One entry without `renamedTo` in the end.
+5. A character saved as `Name-Forever`, `Name-Realm-Forever` or `Unknown-Forever`: healed, counted once, the same.
+6. Good key, wrong key, good key again: the good entry is not marked as renamed (L.3).
+7. Reputation gained while offline, with no saved key: it is recorded once when the key comes.
+8. A real rename, with and without a GUID: the old entry points to the new one.
+9. Two characters of the account with the same first name and different surnames: two entries, no shared points.
+10. The files written by the new version, loaded by the code of the version before (`v0.3.0` for L.3b, `v0.4.0` for L.5; a copy of its `Config.lua` rules as a fixture): the same.
+11. Read-only data (a newer schema): nothing is written.
+12. A client that never gives a key: no error, no entry, no lost baseline.
+13. Saved `Name-Surname-Forever`, and a client that says only the first name for the whole session: the saved key is used, no `Name-Forever` is written.
+14. A list of realm names with spaces, hyphens, apostrophes and accents: the key is the one today's code builds, letter by letter.
+15. The `oneTime` keys of the fixtures are the same before and after, and a one-time activity already used gives nothing.
+
+## The defects
+
+Each one was reproduced on 2026-12-27 with a small local test that is not in the repository. Numbers 2 and 3 were already known from the code review ([#69](https://github.com/Finland6738/azeroth-prestige/issues/69), [#93](https://github.com/Finland6738/azeroth-prestige/issues/93)); 1 and 4 have no issue.
+
+| # | Defect | What the test showed | Corrected in |
+|---|---|---|---|
+| 1 | **A realm that comes late gives a wrong key for the whole session.** `RegisterCharacter` runs once, at `PLAYER_LOGIN`, and keeps its answer | With the realm missing at login: `Testchar-Forever`, and still so after the client says `Testchar-TestRealm`. A name not loaded yet gives `Unknown-TestRealm`. The next login heals the character by its GUID; the wrong entry stays for ever and the events of that session have ids of the wrong key. No points are lost | L.3b |
+| 2 | ([#69](https://github.com/Finland6738/azeroth-prestige/issues/69)) **On WoW Forever the saved key is thrown away at every load.** The rule of `char.charKey` allows one hyphen, `Name-Surname-Forever` has two | `char.charKey: reset (bad format)` after every `/reload`; so the saved key never serves as a reserve, and a rename without a GUID is not recognised. No points are lost | L.3 |
+| 3 | ([#93](https://github.com/Finland6738/azeroth-prestige/issues/93)) **After a wrong key, or a rename and back, the right character stays marked as renamed.** `renamedTo` is taken off only when the GUID changes | Good, wrong, good: `Testchar-TestRealm → Testchar-Forever` and `Testchar-Forever → Testchar-TestRealm`, each renamed to the other. Harmless today; M4 would publish it | L.3 |
+| 4 | **When an error text is cleaned, a path swallows the message after it.** | `cannot open D:\Games\file.lua because it is locked` becomes `cannot open <path>`; and a folder with an apostrophe stays half visible: `D:/Games/Jane O'Neil/x.lua` leaves `'Neil/x.lua`. The library keeps the message and hides the whole path. After `WTF/Account/<account>` with nothing behind it both lose the words that follow: accepted, since the words could be the account's name | L.7 |
+
+## The open issues on the same files
+
+The issues of the code review ([index](https://github.com/Finland6738/azeroth-prestige/issues/179)) that touch the files above. None is corrected by this plan's pull request.
+
+**The move, or a step of it, corrects them**
+
+| Issue | Where |
+|---|---|
+| [#67](https://github.com/Finland6738/azeroth-prestige/issues/67), first half: `Compat.IsSecret` compares before asking | L.4 deletes that function; `Safe.IsSecret` asks `type()` and the client first, and compares under `pcall`. In the game this half did no harm: a secret compared with `nil` did not raise ([library ADR 0006](https://github.com/Finland6738/azeroth-lib/blob/main/docs/adr/0006-safe-calls-with-a-state.md)) |
+| [#69](https://github.com/Finland6738/azeroth-prestige/issues/69): the saved key is reset at every load | L.3 |
+| [#93](https://github.com/Finland6738/azeroth-prestige/issues/93): a stale `renamedTo` | L.3 |
+
+**Corrected in Prestige, before the move**
+
+| Issue | Why before |
+|---|---|
+| [#67](https://github.com/Finland6738/azeroth-prestige/issues/67), second half: event handlers compare a unit with a text, outside `pcall` | **No module corrects it, and in the game a secret text compared with a text did raise.** Four places: `Tracker:Dispatch` in `Trackers/Base.lua`, and `UNIT_AURA`, `UNIT_QUEST_LOG_CHANGED` and `UNIT_LEVEL` in `Domain/Boost.lua` (the issue names the first two; the last one searches inside the text, which raises too). L.3c corrects them with `Compat.IsSecret`; L.4 later renames the call. Whether these events ever bring a secret is not known |
+
+**Corrected in Prestige, after the step that changes the same lines**
+
+| Issue | After | Note |
+|---|---|---|
+| [#70](https://github.com/Finland6738/azeroth-prestige/issues/70): a recreated character inherits the old ledger | L.3b | It waits for the owner's decision and does not block the plan. L.3b leaves the saved GUID and the ledger exactly as today, so that every answer stays possible |
+| [#96](https://github.com/Finland6738/azeroth-prestige/issues/96): every `UPDATE_FACTION` reads all the factions | L.2 | the limit it asks for is `ns.Timers:Within`; L.3b touches the same function. If it cannot wait for M4, it is corrected after L.3b with the timers of today |
+| [#78](https://github.com/Finland6738/azeroth-prestige/issues/78): every craft reads the whole profession window | L.2 | same timers in Artisan and Backfill |
+| [#121](https://github.com/Finland6738/azeroth-prestige/issues/121): a group member whose level comes late | L.2 | it needs a new timer: written once, in the new form |
+| [#125](https://github.com/Finland6738/azeroth-prestige/issues/125): a ticker that always fails | L.2 | **the library does not correct it**: a repetition that raises goes on, and `onError` reaches our log each time. Asked to the library (11 in the list below) |
+| [#126](https://github.com/Finland6738/azeroth-prestige/issues/126): the chat fallback of the report | L.7 | `ShowText` stays ours |
+
+**Nothing to do with the move**: they can be corrected at any time, in a pull request of their own and not while a step has the same file open.
+
+- `Compat`: [#77](https://github.com/Finland6738/azeroth-prestige/issues/77), [#87](https://github.com/Finland6738/azeroth-prestige/issues/87), [#95](https://github.com/Finland6738/azeroth-prestige/issues/95), [#101](https://github.com/Finland6738/azeroth-prestige/issues/101), [#120](https://github.com/Finland6738/azeroth-prestige/issues/120), [#122](https://github.com/Finland6738/azeroth-prestige/issues/122), [#124](https://github.com/Finland6738/azeroth-prestige/issues/124). They are in what knows the game, which stays.
+- `Config`: [#92](https://github.com/Finland6738/azeroth-prestige/issues/92), [#99](https://github.com/Finland6738/azeroth-prestige/issues/99), [#117](https://github.com/Finland6738/azeroth-prestige/issues/117), [#118](https://github.com/Finland6738/azeroth-prestige/issues/118). No step touches migrations, the validation of events or the read-only warnings. [#118](https://github.com/Finland6738/azeroth-prestige/issues/118) would announce a migration: the adoption makes none.
+- `Restrictions`: [#75](https://github.com/Finland6738/azeroth-prestige/issues/75). Its fix listens to `RESTRICTIONS_CHANGED`, which L.6 keeps as it is.
+- `EventBus`, `Diagnostics`: [#139](https://github.com/Finland6738/azeroth-prestige/issues/139), [#166](https://github.com/Finland6738/azeroth-prestige/issues/166), [#167](https://github.com/Finland6738/azeroth-prestige/issues/167) are new features. They use the bus or the copy box, whose names stay; the adoption adds no feature.
+
+[#178](https://github.com/Finland6738/azeroth-prestige/issues/178) lists what only the game can say. Its first check has an answer from the library's trial on Forever (above); So has the one about the character's file: seen on Forever on 2026-12-27, each character has a folder of its own, named first name, hyphen, surname ([library checklist M2](https://github.com/Finland6738/azeroth-lib/blob/main/docs/checklists/M2.md), line 3.3), so two characters with the same first name do not share their data. What a character deleted and made again with the same full name finds is still not known. The letters of a surname are in our [checklist](../checklists/L.md), as far as one character can tell.
+
+## The release gate
+
+In the game, the newest copy of a module embedded by any addon serves all of them. The names of *Safe*, *Client* and *Report* are fixed only from `v0.2.0` of the library. A Prestige released with their `v0.1.0` form could meet another addon with the `v0.2.0` form, and break on the player's computer. *Bus* and *Timers* are fixed already, so L.1 and L.2 may be released at any time, and L.3, L.3b and L.3c do not use the library.
+
+So L.4 writes in [RELEASING](../RELEASING.md) that nothing is released until L.8, which removes the line. The best order is: the library decides on [the list below](#what-prestige-asks-of-the-library), publishes a pre-release (for example `v0.2.0-beta.1`), and L.4 to L.7 embed that one. If it changes nothing, `v0.1.0` serves.
+
+## The steps
+
+L.3, L.3b and L.3c are done before M4.1, in this order; the others after M4.13.
+
+### L.1 — Embedding and *Bus*
+- Branch: `step/l-1-bus`
+- Model: Sonnet · medium
+- Depends on: M4 (D-53)
+- Spec: SPEC-01 §9.7.4, §9.8, §9.11; ADR 0020; the table of *Bus* above
+- Scope: `.pkgmeta` (external `AzerothPrestige/Libs/AzerothLib`, tag `v0.1.0`), `embeds.xml` (only *Bus*, after Ace3), `tools/fetch_libs.py`, `tools/check_package.py` and `tools/check_addon.py` if they list the libraries; `Core/EventBus.lua` keeps the event list and makes the bus; `Tests/lib/harness.lua` (unknown events).
+- Done when:
+  - [ ] `Core/EventBus.lua` holds no delivery code; a listener that raises reaches `Log.Error` once and stops no other; an unknown event still fails a test.
+  - [ ] The package check finds the module and the library's `LICENSE`.
+- Tests: `test_bus.lua` keeps only what is ours (the event list, the wiring to the log, the debug section); the whole suite.
+- The player sees: nothing.
+- Docs: `docs/third-party.md` (the library, MIT), CLAUDE.md (shared code comes from the library, no longer from the other addon), SPEC-01, ADR 0020 (status), CHANGELOG.
+- Real client: checklist 1.
+
+### L.2 — *Timers* and `AfterCombat`
+- Branch: `step/l-2-timers`
+- Model: Sonnet · high
+- Depends on: L.1
+- Spec: SPEC-01 §9.7.6-§9.7.7, §17; the table of *Timers* above
+- Scope: delete `Core/Scheduler.lua`, `Compat.Timer` and `Restrictions.OutOfCombat`; make `ns.Timers`; change every caller; no key in `seek` of Pathfinder, the snackbar as its own key.
+- Done when:
+  - [ ] No `Scheduler` is left in the addon; no timer of the client is used outside the library.
+  - [ ] Two areas discovered within 2 seconds both give their points; two snackbars do not stop each other.
+- Tests: those two cases, written first and red with a shared key; the tests that ask `Scheduler.Has` and `Count` ask `Waiting` and `DebugLines`; `Fx` and drag advance in steps of 0.02 s. Long tests (`Compat.lua` changes).
+- The player sees: nothing; celebrations and window drag as smooth as before.
+- Docs: SPEC-01 (§9.7.6 and the places that name the scheduler), CHANGELOG.
+- Real client: checklist 5, 6, 7.
+
+### L.3 — Fix: the saved identity survives the load
+- Branch: `fix/saved-charkey-forever`
+- Model: Sonnet · medium
+- Depends on: nothing; before M4.1
+- Spec: SPEC-04 §10.1-§10.2; defects 2 and 3 (closes issues 69 and 93)
+- Scope: `Core/Config.lua`: the rule of `char.charKey` also accepts `Name-Surname-Forever` (three parts, none empty); `RegisterCharacter` takes `renamedTo` off the entry of the current key whenever it has one.
+- Done when:
+  - [ ] After a `/reload` on Forever there is no "bad format" and the key is there before the login.
+  - [ ] Data already damaged by defect 3 is right after one login.
+- Tests: tests 6 and 8 of the list, for Forever too; three hyphens, an empty part and 65 characters are still refused.
+- The player sees: nothing.
+- Docs: SPEC-04 (what the field accepts), CHANGELOG.
+- Real client: checklist 2.
+
+### L.3b — Fix: the key waits for the client
+- Branch: `fix/late-character-key`
+- Model: Opus · high
+- Depends on: L.3; before M4.1
+- Spec: ADR 0021; SPEC-02 §6.1; SPEC-04 §10.1-§10.2; SPEC-01 §9.7 (life cycle, point 2), §9.7.8; [the saved data](#the-saved-data); defect 1
+- Scope: the rules of the saved data with our own code: a missing realm or surname counts only from `PLAYER_ENTERING_WORLD`, a name not loaded yet is no name; `Core/Config.lua` (`MyCharKey`, `RegisterCharacter`), `Core/Init.lua` (register when ready, again if the key changes), the `Player` functions of `Core/Compat.lua`, `Trackers/Adventurer.lua` (no baseline is moved without a key; the same check on the other trackers that keep one). One function tells whether the key is ready, so that L.5 changes only that one.
+- Done when:
+  - [ ] The fifteen tests above pass, and tests 4, 7 and 13 were red on the old code.
+  - [ ] No schema change and no migration; [#70](https://github.com/Finland6738/azeroth-prestige/issues/70) is neither solved nor made harder.
+- Tests: the fifteen; long tests.
+- The player sees: nothing.
+- Docs: SPEC-01, SPEC-02 §6.1, SPEC-04, ADR 0021 (accepted), CHANGELOG.
+- Real client: checklist 2, 3, 4, 10.
+
+### L.3c — Fix: a secret unit in an event raises nothing
+- Branch: `fix/secret-event-units`
+- Model: Sonnet · medium
+- Depends on: nothing; before M4.1
+- Spec: SPEC-01 §9.6; [#67](https://github.com/Finland6738/azeroth-prestige/issues/67), second half
+- Scope: `Tracker:Dispatch` in `Trackers/Base.lua`; `UNIT_AURA`, `UNIT_QUEST_LOG_CHANGED` and `UNIT_LEVEL` in `Domain/Boost.lua`: `Compat.IsSecret` is asked before the unit is compared or searched. An event whose unit is secret is left out. `Compat.IsSecret` itself stays as it is until L.4.
+- Done when:
+  - [ ] No event argument is compared, searched or used as a key in these two files before it is known to be readable.
+- Tests: `test_trackers_base.lua` and `test_boost.lua`: each of the four events with a secret unit runs no handler and raises nothing; with a readable unit nothing changes. The mock cannot make `==` raise, so a spy proves the order.
+- The player sees: nothing.
+- Docs: SPEC-01 if it describes the unit filter, CHANGELOG.
+- Real client: whether these events ever bring a secret unit ([#178](https://github.com/Finland6738/azeroth-prestige/issues/178)); not known.
+
+### L.4 — *Safe* under `Compat`
+- Branch: `step/l-4-safe`
+- Model: Sonnet · high
+- Depends on: L.1; the library's answer to the list below
+- Spec: SPEC-01 §9.6, §9.7.5; the table of *Safe* above
+- Scope: `Core/Compat.lua`, `Restrictions.SafeGet`, the ten files that ask `Compat.IsSecret`, `Tests/mock/90_secrets.lua`; `embeds.xml`; the tag if a pre-release is out.
+- Done when:
+  - [ ] No `issecretvalue`, `canaccessvalue` or `canaccesstable` is left in the addon's own files.
+  - [ ] For every function of `Compat`: missing, raising, blocked and secret give the same answer as before (`blocked` as `error`).
+- Tests: that table of cases, run on the old code first; `test_compat.lua`, `test_restrictions.lua`; long tests.
+- The player sees: nothing.
+- Docs: SPEC-01, RELEASING (the gate), CHANGELOG.
+- Real client: checklist 3, 8.
+
+### L.5 — *Client*: who the player is
+- Branch: `step/l-5-identity`
+- Model: Opus · high
+- Depends on: L.3b, L.4
+- Spec: ADR 0021; SPEC-02 §6.1; SPEC-04 §10.1-§10.2; SPEC-01 §9.7 (life cycle, point 2), §9.7.8; [the saved data](#the-saved-data)
+- Scope: the answers come from `Client` and not from our own reading: `Core/Init.lua` (listen for `"player"`), the `Player` functions of `Core/Compat.lua`, `Core/Diagnostics.lua` (where it asks the key), `UI/ProfileView.lua` (guild); `Tests/test_mock.lua` (the library's timers).
+- Done when:
+  - [ ] The fifteen tests pass without being changed.
+  - [ ] No schema change and no migration; our own reading of name, surname and realm is deleted.
+- Tests: the fifteen; long tests.
+- The player sees: nothing.
+- Docs: SPEC-01, CHANGELOG.
+- Real client: checklist 2, 3, 4.
+
+### L.6 — *Client*: combat and chat
+- Branch: `step/l-6-restrictions`
+- Model: Sonnet · medium
+- Depends on: L.2, L.5
+- Spec: SPEC-01 §9.7.7; the table of *Client* above
+- Scope: `Core/Restrictions.lua` keeps encounter, map, trial and instance type; combat and chat come from `Client`; the poll goes.
+- Done when:
+  - [ ] `RESTRICTIONS_CHANGED` comes with the same keys and values, once for each change; no timer of ours runs in combat because of it.
+  - [ ] An unknown answer counts as restricted.
+- Tests: `test_restrictions.lua` (start and end of a fight, `/reload` in combat, a client that is late, a client that does not say), `test_celebration_queue.lua`, `test_boost.lua`.
+- The player sees: nothing.
+- Docs: SPEC-01, CHANGELOG.
+- Real client: checklist 5.
+
+### L.7 — *Report*
+- Branch: `step/l-7-report`
+- Model: Sonnet · high
+- Depends on: L.4, L.5
+- Spec: SPEC-01 §9.7.15, SPEC-10 §20.2; the table of *Report* above; defect 4
+- Scope: `Core/Diagnostics.lua` keeps the handler, the names, the "Client" section and the box; `Core/Log.lua`, `Core/Export.lua`, `Core/Init.lua` (`AddDebugSection`).
+- Done when:
+  - [ ] Defect 4 is gone, with both examples of the table as tests.
+  - [ ] Everything the old report hid is hidden: the old tests pass with the new placeholders. "WoW Forever" stays readable.
+  - [ ] A context key such as `rc:12345#6789abcd` can be read in the report, or no line of the report holds one.
+- Tests: `test_diagnostics.lua` rewritten on `Report:Text()`; one test with a surname, a realm, a counterpart of the ledger and a character of the account; a `names` function that raises gives `<withheld>` and no error.
+- The player sees: `/azp debug` with numbered names, whole messages after a path, and the errors in a slightly different form.
+- Docs: SPEC-01, SPEC-10, the wiki page *Commands* in both languages if it shows a placeholder, CHANGELOG.
+- Real client: checklist 8, 9.
+
+### L.8 — Final tag, in-game check, release preparation
+- Branch: `step/l-8-close`
+- Model: Sonnet · low
+- Depends on: L.1-L.7, library `v0.2.0`
+- Scope: the tag in `.pkgmeta` becomes `v0.2.0`, with the renames its changelog lists; the gate leaves RELEASING; the [checklist](../checklists/L.md) is corrected where a step changed; if Q38 is yes, the preparation of `v0.4.1` (changelog, READMEs, dry run). The tag of the release is asked to the owner first.
+- Done when:
+  - [ ] The whole suite passes with `v0.2.0`, long tests included; the dry run is green and the zip holds the modules and the library's `LICENSE`.
+  - [ ] The owner has run the checklist, or it is written as not run.
+- Tests: the whole suite.
+- Docs: CHANGELOG, RELEASING, `docs/third-party.md`, checklists index, READMEs if released.
+- Real client: the checklist.
+
+## What Prestige asks of the library
+
+For *Safe*, *Client* and *Report* a change is free until `v0.2.0`. In order of importance to us.
+
+| # | Module | What I must write today | What I would like to write |
+|---|---|---|---|
+| 1 | *Client* | A key without realm and surname (`Name-`) is given as final, and may be corrected a second later. I cannot tell it from a true one, so I register, then repair | `local key, sure = Client.PlayerKey()`, with `"name only"` as second result when neither a realm nor a surname was found: I would not write it over a better key |
+| 2 | *Client* | `if not Client.PlayerKey() then return end; local name, surname, realm = (Client.Name()), (Client.Surname()), (Client.Realm())`: four questions, each with a second result to throw away | `local name, surname, realm = Client.Identity()`, or `nil, "wait"`: the parts of one same answer. Every addon that keeps its own form needs it |
+| 3 | *Report* | My `names` function takes "Forever" out of every key by hand, or "WoW Forever" is hidden | `Report:New(name, { names = fn, keep = { "Forever" } })` |
+| 4 | *Report* | Texts such as `quest#55012` and `rc:12345#6789…` become `<battletag>`; I must write my lines another way | nothing: a BattleTag begins with a letter and has at most 12 characters before the `#`. For the rest, an option `battletags = false` |
+| 5 | *Report* | If `names` returns texts and not a list, everything is `<withheld>` and nothing says why | the same safe answer, and one line in `Text()`: "names: not a list" |
+| 6 | *Client* | Two tests of ours change, because at `PLAYER_ENTERING_WORLD` it starts timers with no listener, while its rules say that nothing runs then | no timer without a listener, or the exception written in the rules |
+| 7 | *Client* | `Client.Listen(fn)` and then a first question of my own, since `fn` hears only changes | `Client.Listen(fn, true)`: `fn` is told the present state at once |
+| 8 | *Safe* | I do not use `Copy`: it stops at 20 000 entries, and `false` does not say whether something was secret or too much | `Safe.Copy(t, max)`, with `"secret"` or `"limit"` as third result |
+| 9 | *Report* | To test one kept error I search the whole `Text()` | `Report:List()`: the kept errors, cleaned, with their count |
+| 10 | *Bus* (names fixed: only additions) | An unknown event name is among the errors of the listeners, and my test harness must recognise it by its text | a field on the entry, `kind = "unknown"` |
+| 11 | *Timers* (names fixed: only additions) | A repetition that always raises goes on for ever and calls `onError` at every beat; to stop it I count the failures myself, and I am not told when it works again ([#125](https://github.com/Finland6738/azeroth-prestige/issues/125)) | `Timers:New(name, { maxFailures = 5 })`: after that many in a row it stops, and `onError` is told once |
+
+Not asked: a change to `Client.Find`. It does what it says; Prestige has no use for it.
+
+## Questions for the owner
+
+[Q37](../specs/SPEC-11-risks-open-questions.md) is answered: the adoption comes after M4. [Q38](../specs/SPEC-11-risks-open-questions.md) is open (one small release at the end) and blocks nothing before L.8. The form of the key is not a question: the owner approved it on 2026-11-30 (D-50) and the plan keeps it.

@@ -31,4 +31,4 @@ On 2026-12-26 the owner's six addons were compared. The copies have drifted apar
 - Positive: a fix is written and tested once, and the addons stop drifting apart.
 - Negative: this addon must raise its tag and be released to receive a fix, and moving to the shared code is work spread over many steps.
 - For `azeroth-lib` the newest copy embedded by any addon is the one that runs in the game, so its released functions must keep working.
-- Not verified in the game: nothing has been moved yet.
+- Not verified in the game: nothing has been moved yet. The steps are in the [plan of the adoption](../roadmap/L-azeroth-lib.md) (2026-12-27).

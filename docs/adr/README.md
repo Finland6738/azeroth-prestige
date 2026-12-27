@@ -27,4 +27,5 @@ They record *why* the project is built a certain way. A decision that changes is
 | [0017](0017-feature-switches.md) | Feature switches keep unfinished features out of a release | accepted |
 | [0018](0018-one-fresh-session-per-step.md) | One fresh development session per step, coordinated | accepted |
 | [0019](0019-integrations-public-api-only.md) | Integrations with other addons: only a public read-only API | accepted |
-| [0020](0020-shared-code-comes-from-azeroth-lib-and-the-kit.md) | Shared code comes from azeroth-lib and the kit, embedded in the package (amends 0013 and 0016) | accepted (nothing adopted yet) |
+| [0020](0020-shared-code-comes-from-azeroth-lib-and-the-kit.md) | Shared code comes from azeroth-lib and the kit, embedded in the package (amends 0013 and 0016) | accepted (nothing adopted yet; [plan](../roadmap/L-azeroth-lib.md)) |
+| [0021](0021-the-character-key-keeps-its-form-and-waits-for-the-client.md) | The character key keeps its form and waits for the client | proposed |
