@@ -24,8 +24,9 @@ LibSerialize and LibDeflate will be added only if the M0 check V14 finds `C_Enco
 | File | Origin | Licence |
 |---|---|---|
 | `assets/logo-source.png` | The project's logo (1024×1024), made for Azeroth Prestige with an image generation tool and chosen by the owner, 2026-11-26 | all rights reserved, [LICENSE-CONTENT.md](../LICENSE-CONTENT.md) |
+| `assets/logo-icon.jpg` | The same logo drawn for small sizes (1024×1024), supplied by the owner, 2026-12-29 | all rights reserved, [LICENSE-CONTENT.md](../LICENSE-CONTENT.md) |
 
-`tools/make_media.py` derives the two in-game logo files of the table below from it.
+`tools/make_media.py` derives the two in-game logo files of the table below from the second.
 
 ## The media of the addon (`AzerothPrestige/Media/`)
 
@@ -35,7 +36,7 @@ Every file of the folder is listed here; `tools/check_addon.py` fails when one i
 | File | Origin | Licence |
 |---|---|---|
 | `Media/NOTICE.md` | written for the project | CC BY 4.0 |
-| `Media/logo_64.tga`, `Media/logo_256.tga` | `assets/logo-source.png`, resized by `tools/make_media.py` | all rights reserved, [LICENSE-CONTENT.md](../LICENSE-CONTENT.md) |
+| `Media/logo_64.tga`, `Media/logo_256.tga` | `assets/logo-icon.jpg`, cut and resized by `tools/make_media.py` | all rights reserved, [LICENSE-CONTENT.md](../LICENSE-CONTENT.md) |
 | `Media/rr_fill_4.tga` | drawn by `tools/make_media.py` (white shape, tinted by the theme) | GPL-3.0-or-later |
 | `Media/rr_fill_8.tga` | drawn by `tools/make_media.py` (white shape, tinted by the theme) | GPL-3.0-or-later |
 | `Media/rr_fill_12.tga` | drawn by `tools/make_media.py` (white shape, tinted by the theme) | GPL-3.0-or-later |

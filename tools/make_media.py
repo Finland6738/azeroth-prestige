@@ -1,7 +1,7 @@
 """Generates the textures of AzerothPrestige/Media/ (M3.2, docs/specs/ui-style.md sections 1 and 3).
 
 Adapted from Azeroth Accord (tools/make_media.py), same owner, GPL-3.0 (ADR 0013). Changed: the logo comes from
-assets/logo-source.png, and the guild logos of Accord are left out.
+assets/logo-icon.jpg, and the guild logos of Accord are left out.
 
 Every shape is WHITE with an alpha channel: the addon tints it with the colour of a theme token (SetVertexColor), so no
 file belongs to a theme. All files are 32-bit uncompressed TGA with power-of-two sizes.
@@ -15,7 +15,8 @@ file belongs to a theme. All files are 32-bit uncompressed TGA with power-of-two
   pill              64x32    pill (half-circle ends), 9-slice on the left and right
   circle            64x64    filled circle
   blob_radial       128x128  radial fall-off for generated covers and soft spots
-  logo_256, logo_64          the addon logo (all rights reserved, LICENSE-CONTENT.md) from assets/logo-source.png
+  logo_256, logo_64          the addon logo (all rights reserved, LICENSE-CONTENT.md) drawn for small sizes, from assets/logo-icon.jpg,
+                             without its margin
 
 Usage: python -X utf8 tools/make_media.py   (needs Pillow; rewrites the files; the committed result is what ships)
 The list of files and their slice margins is mirrored in AzerothPrestige/UI/Assets.lua, which tools/check_addon.py
@@ -29,6 +30,9 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "AzerothPrestige", "Media")
 SS = 4   # supersampling
+# The square of assets/logo-icon.jpg (left, top, right, bottom) that the logo textures show: the picture without its empty
+# margin, wide enough that a round mask cuts nothing that matters.
+LOGO_CROP = (36, 60, 996, 1020)
 
 
 def white(mask):
@@ -97,9 +101,9 @@ def main():
     made.append(save(white(rounded((64, 32), 16)), "pill"))
     made.append(save(white(circle(64)), "circle"))
     made.append(save(white(radial(128)), "blob_radial"))
-    logo = Image.open(os.path.join(ROOT, "assets", "logo-source.png")).convert("RGBA")
+    logo = Image.open(os.path.join(ROOT, "assets", "logo-icon.jpg")).convert("RGBA")
     for size in (256, 64):
-        made.append(save(logo.resize((size, size), Image.LANCZOS), f"logo_{size}"))
+        made.append(save(logo.crop(LOGO_CROP).resize((size, size), Image.LANCZOS), f"logo_{size}"))
     total = 0
     for p in made:
         n = os.path.getsize(p)
