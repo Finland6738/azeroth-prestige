@@ -191,7 +191,7 @@ local function onTurnedIn(tracker, id)
 	session.turnedIn[questID] = t
 	if session.removed[questID] then
 		session.removed[questID] = nil
-		ns.Scheduler.CancelTag(REMOVED_TAG .. questID)
+		ns.Timers:Cancel(REMOVED_TAG .. questID)
 	end
 	local quests = savedTraits(tracker:State())
 	local traits = traitsAtTurnIn(quests, questID)
@@ -208,7 +208,7 @@ end
 local function abandon(tracker, questID)
 	if not session.removed[questID] then return end
 	session.removed[questID] = nil
-	ns.Scheduler.CancelTag(REMOVED_TAG .. questID)
+	ns.Timers:Cancel(REMOVED_TAG .. questID)
 	if not tracker:On() or ns.Compat.Quests.IsCompleted(questID) == true then return end
 	savedTraits(tracker:State())[questID], session.read[questID] = nil, nil
 	if ns.Boost then ns.Boost:ClearQuest(questID) end
@@ -221,7 +221,7 @@ local function onRemoved(tracker, id)
 	local done = session.turnedIn[questID]
 	if done and serverNow() - done <= Adventurer.ABANDON_WINDOW then return end
 	session.removed[questID] = true
-	ns.Scheduler.Debounce(REMOVED_TAG .. questID, Adventurer.ABANDON_WINDOW, function() abandon(tracker, questID) end)
+	ns.Timers:After(Adventurer.ABANDON_WINDOW, function() abandon(tracker, questID) end, REMOVED_TAG .. questID)
 end
 
 local function onAccepted(tracker, id)
@@ -278,8 +278,8 @@ local function start(tracker)
 	tracker:Listen("QUEST_TURNED_IN", function(id) onTurnedIn(tracker, id) end)
 	tracker:Listen("QUEST_REMOVED", function(id) onRemoved(tracker, id) end)
 	tracker:Listen("QUEST_LOG_UPDATE", function()
-		if ns.Scheduler.Has(SCAN_TAG) then return end
-		ns.Scheduler.After(Adventurer.SCAN_DELAY, function()
+		if ns.Timers:Waiting(SCAN_TAG) then return end
+		ns.Timers:After(Adventurer.SCAN_DELAY, function()
 			if tracker:On() then scan(tracker) end
 		end, SCAN_TAG)
 	end)

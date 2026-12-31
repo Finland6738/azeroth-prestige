@@ -32,7 +32,7 @@ Pathfinder.BASELINE_DELAY = 5      -- seconds after a zone change before what is
 Pathfinder.CURRENT_STATE = 0       -- Enum.FlightPathState: Current (🔍 I13)
 Pathfinder.KNOWN_STATES = { [0] = true, [1] = true }   -- Current, Reachable; 2 is Unreachable (🔍 I13)
 local POLL_TAG, COARSE_TAG = "pathfinder.secret", "pathfinder.coarse"
-local BASELINE_TAG, AREA_TAG = "pathfinder.baseline", "pathfinder.area"
+local BASELINE_TAG = "pathfinder.baseline"
 
 -- What this session knows and does not save.
 local session = {
@@ -151,9 +151,10 @@ local function seek(tracker, mapID, x, y, t, attempt)
 	if discover(tracker, mapID, x, y, t) then return end
 	local wait = Pathfinder.AREA_RETRIES[attempt]
 	if not wait then return end
-	ns.Scheduler.After(wait, function()
+	-- no key: the search of another discovery waits beside this one, and a shared key would lose an area and its points
+	ns.Timers:After(wait, function()
 		if tracker:On() then seek(tracker, mapID, x, y, t, attempt + 1) end
-	end, AREA_TAG)
+	end)
 end
 
 -- strong: the "Discovered" message. The other signal (MAP_EXPLORATION_UPDATED) says less, so it counts only against a
@@ -175,13 +176,13 @@ end
 local function takeBaseline(tracker)
 	local mapID, x, y = whereAmI()
 	if not mapID then return end
-	ns.Scheduler.Debounce(BASELINE_TAG, Pathfinder.BASELINE_DELAY, function()
+	ns.Timers:After(Pathfinder.BASELINE_DELAY, function()
 		if not tracker:On() then return end
 		local areas = ns.Compat.Map.ExploredAreas(mapID, x, y)
 		if not areas then return end
 		local known = knownOn(mapID)
 		for areaID in pairs(areas) do known[areaID] = true end
-	end)
+	end, BASELINE_TAG)
 end
 
 ---------------------------------------------------------------------------------------------------------------------
@@ -227,8 +228,8 @@ end
 -- Secrets (SPEC-01 §17: coarse check at zone changes and every 10 s, 1 Hz only near a secret, never in instances)
 ---------------------------------------------------------------------------------------------------------------------
 local function stopSecrets()
-	ns.Scheduler.CancelTag(POLL_TAG)
-	ns.Scheduler.CancelTag(COARSE_TAG)
+	ns.Timers:Cancel(POLL_TAG)
+	ns.Timers:Cancel(COARSE_TAG)
 end
 
 -- The player's map and its secrets still to be found, or nil when there is nothing to watch: no secret at all, the
@@ -287,15 +288,15 @@ local function checkSecrets(tracker)
 	if not mapID then return stopSecrets() end
 	local nearest, left = look(tracker, mapID, list)
 	if left == 0 then return stopSecrets() end
-	if not ns.Scheduler.Has(COARSE_TAG) then
-		ns.Scheduler.Every(Pathfinder.COARSE_EVERY, function()
-			if not ns.Scheduler.Has(POLL_TAG) then checkSecrets(tracker) end   -- while polling, 1 Hz is all (§17)
+	if not ns.Timers:Waiting(COARSE_TAG) then
+		ns.Timers:Every(Pathfinder.COARSE_EVERY, function()
+			if not ns.Timers:Waiting(POLL_TAG) then checkSecrets(tracker) end   -- while polling, 1 Hz is all (§17)
 		end, COARSE_TAG)
 	end
 	if not nearest or nearest > Pathfinder.SECRET_RANGE then
-		ns.Scheduler.CancelTag(POLL_TAG)
-	elseif not ns.Scheduler.Has(POLL_TAG) then
-		ns.Scheduler.Every(1 / Pathfinder.SECRET_HZ, function() checkSecrets(tracker) end, POLL_TAG)
+		ns.Timers:Cancel(POLL_TAG)
+	elseif not ns.Timers:Waiting(POLL_TAG) then
+		ns.Timers:Every(1 / Pathfinder.SECRET_HZ, function() checkSecrets(tracker) end, POLL_TAG)
 	end
 end
 

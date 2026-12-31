@@ -316,7 +316,7 @@ local function listen()
 	-- the import at the first start changes the points thousands of times in a row: one drawing after the last
 	local function later()
 		if not MainFrame:IsShown() then return end
-		if not ns.Scheduler.Debounce("ui.profile", ProfileView.REFRESH_DELAY, ProfileView.Refresh) then
+		if not ns.Timers:After(ProfileView.REFRESH_DELAY, ProfileView.Refresh, "ui.profile") then
 			ProfileView.Refresh()
 		end
 	end

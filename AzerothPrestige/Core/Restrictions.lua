@@ -11,7 +11,7 @@ local Restrictions = {}
 ns.Restrictions, ns.modules = Restrictions, ns.modules or {}
 ns.modules.Restrictions = Restrictions
 
-local type, pairs, ipairs, select, tostring, unpack = type, pairs, ipairs, select, tostring, unpack
+local pairs, ipairs, select, tostring, unpack = pairs, ipairs, select, tostring, unpack
 local Compat = ns.Compat
 
 Restrictions.KEYS = { "combat", "encounter", "chatLockdown", "restrictedMap", "trial" }
@@ -23,7 +23,6 @@ local POLL_TAG = "Restrictions.chatLockdown"
 local state = { combat = false, encounter = false, chatLockdown = false, restrictedMap = false, instanceType = "none",
 	trial = false }
 local changes, started = 0, false
-local pending, pendingOrder = {}, {}   -- OutOfCombat: tag -> fn, and the tags in the order they came
 
 ---------------------------------------------------------------------------------------------------------------------
 -- SafeGet
@@ -88,11 +87,11 @@ local poll
 
 -- Starts the 1 s re-reading of the chat lockdown while something is restricted, and stops it when nothing is.
 local function updatePoll()
-	local running = ns.Scheduler.Has(POLL_TAG)
+	local running = ns.Timers:Waiting(POLL_TAG)
 	if Restrictions.AnyActive() then
-		if not running then ns.Scheduler.Every(Restrictions.POLL_SECONDS, poll, POLL_TAG) end
+		if not running then ns.Timers:Every(Restrictions.POLL_SECONDS, poll, POLL_TAG) end
 	elseif running then
-		ns.Scheduler.CancelTag(POLL_TAG)
+		ns.Timers:Cancel(POLL_TAG)
 	end
 end
 
@@ -122,35 +121,6 @@ function Restrictions.Refresh()
 end
 
 ---------------------------------------------------------------------------------------------------------------------
--- Out of combat
----------------------------------------------------------------------------------------------------------------------
-
-local function runSafely(tag, fn)
-	local ok, err = pcall(fn)
-	if not ok then ns.Log.Error("Restrictions", "out of combat %s failed: %s", tostring(tag), tostring(err):sub(1, 160)) end
-end
-
--- Runs fn now when out of combat; in combat, once at PLAYER_REGEN_ENABLED (a second call with the same tag replaces
--- the first). For what touches protected frames (SPEC-01 §9.6).
-function Restrictions.OutOfCombat(tag, fn)
-	if type(fn) ~= "function" then return false end
-	if tag == nil then tag = fn end
-	if not state.combat then
-		runSafely(tag, fn)
-		return true
-	end
-	if pending[tag] == nil then pendingOrder[#pendingOrder + 1] = tag end
-	pending[tag] = fn
-	return true
-end
-
-local function runPending()
-	local order, fns = pendingOrder, pending
-	pending, pendingOrder = {}, {}
-	for _, tag in ipairs(order) do runSafely(tag, fns[tag]) end
-end
-
----------------------------------------------------------------------------------------------------------------------
 -- Events
 ---------------------------------------------------------------------------------------------------------------------
 
@@ -166,7 +136,6 @@ function handlers.PLAYER_REGEN_ENABLED()
 	set("combat", false)
 	set("chatLockdown", readLockdown())
 	updatePoll()
-	runPending()
 end
 
 function handlers.ENCOUNTER_START()
@@ -206,11 +175,9 @@ end
 function Restrictions:DebugLines()
 	local parts = {}
 	for _, key in ipairs(Restrictions.KEYS) do parts[#parts + 1] = key .. "=" .. tostring(state[key]) end
-	local waiting = #pendingOrder
 	return {
 		"State: " .. table.concat(parts, ", ") .. ", instanceType=" .. tostring(state.instanceType),
-		("Changes: %d; waiting for the end of combat: %d; lockdown polling: %s"):format(changes, waiting,
-			ns.Scheduler.Has(POLL_TAG) and "on" or "off"),
+		("Changes: %d; lockdown polling: %s"):format(changes, ns.Timers:Waiting(POLL_TAG) and "on" or "off"),
 	}
 end
 

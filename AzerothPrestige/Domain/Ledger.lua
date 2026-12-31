@@ -341,7 +341,7 @@ local function append(ev, now)
 	db.rv = ns.Ruleset.Current() or e.rv
 	state.digest = nil
 
-	if ns.Scheduler and not ns.Scheduler.Has("ledger") then Ledger:ScheduleCompaction(now) end
+	if ns.Timers and not ns.Timers:Waiting("ledger") then Ledger:ScheduleCompaction(now) end
 	emit("LEDGER_APPENDED", e)
 	if atEnd or not key then
 		-- At the end, or outside every window: no other event's DR or cap changes, so the points just add up (the
@@ -728,7 +728,7 @@ end
 ---------------------------------------------------------------------------------------------------------------------
 -- Start (PLAYER_LOGIN)
 ---------------------------------------------------------------------------------------------------------------------
--- The compaction timer (tag "ledger"): COMPACT_DELAY seconds from now when there is something to compact, else a day
+-- The compaction timer (key "ledger"): COMPACT_DELAY seconds from now when there is something to compact, else a day
 -- of play; none while the ledger is empty (an event arms it). After each run it is armed again.
 local function compactable(db, now)
 	local ledger = db.ledger
@@ -741,13 +741,13 @@ local function compactable(db, now)
 end
 
 function Ledger:ScheduleCompaction(now)
-	local Scheduler, db = ns.Scheduler, charDB()
-	if not Scheduler or not db or readOnly() then return nil end
-	Scheduler.CancelTag("ledger")
+	local Timers, db = ns.Timers, charDB()
+	if not Timers or not db or readOnly() then return nil end
+	Timers:Cancel("ledger")
 	if #db.ledger == 0 then return nil end
 	now = epoch(now) and now or serverNow()
 	local delay = compactable(db, now) and Ledger.COMPACT_DELAY or Ledger.COMPACT_EVERY
-	return Scheduler.After(delay, function()
+	return Timers:After(delay, function()
 		local t = serverNow()
 		Ledger:Compact(t)
 		Ledger:ScheduleCompaction(t)

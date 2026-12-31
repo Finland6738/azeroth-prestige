@@ -14,7 +14,7 @@
 -- The core is pure: Boost.New, GroupTrigger, ContextFields, Signal, SetGroup, IsBoosted, WasBoosted, Verdict,
 -- ViolatesG and Violations take the time as an argument and never call the game. Secret values are skipped, never
 -- read (they come in only through hand-made input: Compat already turns them into nil). The adapter (Boost:Start and
--- the methods) reads the client only through ns.Compat and ns.Restrictions, scans with ns.Scheduler (2 Hz, only in
+-- the methods) reads the client only through ns.Compat and ns.Restrictions, scans with ns.Timers (2 Hz, only in
 -- combat, outside instances and at level 50 or less) and keeps its state in AzerothPrestigeCharDB.boost, so a /reload
 -- or a logout does not end a window. Each change of (boosted, trigger) emits BOOST_CHANGED(boosted, trigger).
 --
@@ -394,12 +394,12 @@ local function refresh(now)
 		note("Debug", "boosted = %s (%s)", tostring(boosted), tostring(trigger))
 		if ns.Bus then ns.Bus:Emit("BOOST_CHANGED", boosted, trigger) end
 	end
-	local Scheduler = ns.Scheduler
 	local expiry = boosted and nextExpiry(stateOf(), now) or nil
 	if expiry then
-		Scheduler.Debounce(EXPIRY_TAG, expiry - now + 0.5, function() refresh() end)
+		-- always more than half a second: nextExpiry gives only ends after now, and they are finite
+		ns.Timers:After(expiry - now + 0.5, function() refresh() end, EXPIRY_TAG)
 	else
-		Scheduler.CancelTag(EXPIRY_TAG)
+		ns.Timers:Cancel(EXPIRY_TAG)
 	end
 end
 
@@ -474,7 +474,7 @@ end
 -- One scan (A1, A2). Every answer goes through Compat: a secret or failing one is nil and counts as "no".
 local function scan()
 	if not shouldScan() then
-		ns.Scheduler.CancelTag(SCAN_TAG)
+		ns.Timers:Cancel(SCAN_TAG)
 		return
 	end
 	local Compat, now, pl = ns.Compat, serverNow(), currentLevel()
@@ -497,12 +497,11 @@ end
 Boost.Scan = scan   -- for the tests
 
 local function updateScan()
-	local Scheduler = ns.Scheduler
-	local running = Scheduler.Has(SCAN_TAG)
+	local running = ns.Timers:Waiting(SCAN_TAG)
 	if shouldScan() then
-		if not running then Scheduler.Every(1 / Boost.SCAN_HZ, scan, SCAN_TAG) end
+		if not running then ns.Timers:Every(1 / Boost.SCAN_HZ, scan, SCAN_TAG) end
 	elseif running then
-		Scheduler.CancelTag(SCAN_TAG)
+		ns.Timers:Cancel(SCAN_TAG)
 	end
 end
 
@@ -711,7 +710,7 @@ function Boost:DebugLines()
 		("BOOSTED: %s%s; changes this session: %d"):format(tostring(boosted), trigger and (" (" .. trigger .. ")") or "",
 			live.changes),
 		("Spans: %d; quest flags: %d; reputation flags: %d; scan: %s"):format(#state.spans, size(state.quests),
-			size(state.reps), ns.Scheduler.Has(SCAN_TAG) and "on" or "off"),
+			size(state.reps), ns.Timers:Waiting(SCAN_TAG) and "on" or "off"),
 		"Signals this session: " .. concat(counts, ", "),
 	}
 end

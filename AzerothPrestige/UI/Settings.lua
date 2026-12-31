@@ -431,7 +431,7 @@ function Settings.Start()
 		if path:find("^account%.settings%.") then Settings.Refresh() end
 	end)
 	-- a window of the game's own: after a /reload in combat it waits for the end of the fight
-	ns.Restrictions.OutOfCombat("ui.settings", register)
+	ns.Timers:AfterCombat(register, "ui.settings")
 	return true
 end
 

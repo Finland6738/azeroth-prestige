@@ -368,7 +368,7 @@ local function onEnteringWorld(tracker, isLogin, isReload)
 		local enc = openEncounter(tracker:State())
 		if enc and ns.Compat.Unit.IsAFK("player") == false then enc.af = nil end
 	end
-	ns.Scheduler.Debounce(LOST_TAG, Delver.LOST_CHECK_DELAY, function() checkLost(tracker) end)
+	ns.Timers:After(Delver.LOST_CHECK_DELAY, function() checkLost(tracker) end, LOST_TAG)
 end
 
 ---------------------------------------------------------------------------------------------------------------------

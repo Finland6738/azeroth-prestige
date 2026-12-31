@@ -181,9 +181,9 @@ end
 
 -- The list changes many times in a row (opening, filtering, crafting): it is read once, after the last change.
 local function scheduleScan(tracker)
-	ns.Scheduler.Debounce(SCAN_TAG, Artisan.SCAN_DELAY, function()
+	ns.Timers:After(Artisan.SCAN_DELAY, function()
 		if tracker:On() then scanRecipes(tracker) end
-	end)
+	end, SCAN_TAG)
 end
 
 ---------------------------------------------------------------------------------------------------------------------
@@ -225,7 +225,7 @@ local function start(tracker)
 	tracker:Listen("UNIT_SPELLCAST_SUCCEEDED", function(_, castGUID, spellID)
 		onCast(tracker, castGUID, spellID)
 	end, "player")
-	ns.Scheduler.After(Artisan.LOGIN_DELAY, function()
+	ns.Timers:After(Artisan.LOGIN_DELAY, function()
 		if tracker:On() then checkSkills(tracker, true) end
 	end, LOGIN_TAG)
 end

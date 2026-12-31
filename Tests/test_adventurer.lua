@@ -377,7 +377,7 @@ describe("accept and abandon", function()
 		notNil(saved().log[QUEST], "the turn-in may still come")
 		Mock.Advance(A().ABANDON_WINDOW + 0.1)
 		isNil(saved().log[QUEST])
-		eq(NS.Scheduler.Has("adventurer.removed.812"), false)
+		eq(NS.Timers:Waiting("adventurer.removed.812"), false)
 	end)
 
 	it("clear the boost flag of the quest: taken again and done alone, it counts", function()

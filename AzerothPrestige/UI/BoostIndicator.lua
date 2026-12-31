@@ -82,18 +82,18 @@ function Indicator.ShowTooltip(owner, content, anchor)
 	reread = function()
 		if Tooltip.Owner() ~= owner or not Tooltip.IsShown() then
 			reread = nil
-			ns.Scheduler.CancelTag(TICK_TAG)
+			ns.Timers:Cancel(TICK_TAG)
 		elseif not owner:IsShown() or not Tooltip.Show(owner, content(), anchor) then
 			Indicator.HideTooltip()
 		end
 	end
-	ns.Scheduler.Every(1, function() if reread then reread() end end, TICK_TAG)
+	ns.Timers:Every(1, function() if reread then reread() end end, TICK_TAG)
 	return true
 end
 
 function Indicator.HideTooltip()
 	reread = nil
-	ns.Scheduler.CancelTag(TICK_TAG)
+	ns.Timers:Cancel(TICK_TAG)
 	Widgets.Tooltip.Hide()
 end
 
@@ -183,7 +183,7 @@ end
 function Indicator.Toast() return toast end
 
 function Indicator.HideToast()
-	ns.Scheduler.CancelTag(TOAST_TAG)
+	ns.Timers:Cancel(TOAST_TAG)
 	if toast then toast:Hide() end
 end
 
@@ -197,7 +197,7 @@ function Indicator.ShowToast()
 		+ toast.advice:GetStringHeight() + 16
 	toast:SetHeight(max(64, height))
 	Motion.FadeIn(toast, Motion.SLOW)
-	ns.Scheduler.Debounce(TOAST_TAG, Indicator.TOAST_SECONDS, function() Indicator.HideToast() end)
+	ns.Timers:After(Indicator.TOAST_SECONDS, function() Indicator.HideToast() end, TOAST_TAG)
 	return true
 end
 

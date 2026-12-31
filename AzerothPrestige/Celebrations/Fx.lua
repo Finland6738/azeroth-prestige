@@ -3,7 +3,7 @@
 --
 --   Fx.TEXTURES     the effect textures of tools/make_effects.py (Media/Effects), with their sizes
 --   Fx.Director     the clock of one scene: cues at given seconds, paused and resumed with the scene, a ticker of the
---                   Scheduler only while a scene plays (no OnUpdate, SPEC-01 §17)
+--                   timers only while a scene plays (no OnUpdate, SPEC-01 §17)
 --   Fx.Alpha ...    one-shot AnimationGroups (alpha, scale, pop, rotation, translation, flipbook) made once per region
 --                   and reused; every one is tracked by the director, so a suspended scene pauses them all
 --   Fx.Particles    a pool of particle textures with a cap per form; nothing is emitted with "Reduce effects"
@@ -86,17 +86,17 @@ local function clock()
 	return ns.Compat.Time.Monotonic() or 0
 end
 
--- A director drives one scene with a ticker of the Scheduler (tag Fx.TAG); nothing runs until Start.
+-- A director drives one scene with a repetition of ns.Timers (key Fx.TAG); nothing runs until Start.
 function Fx.Director()
 	return setmetatable({ cues = {}, groups = {}, tickers = {}, t = 0, running = false }, Director)
 end
 
 -- The ticker runs only while the scene plays and is not paused.
 function Director:Tick(on)
-	ns.Scheduler.CancelTag(Fx.TAG)
+	ns.Timers:Cancel(Fx.TAG)
 	if on then
 		self.last = clock()
-		ns.Scheduler.Every(Fx.TICK, function()
+		ns.Timers:Every(Fx.TICK, function()
 			local now = clock()
 			local elapsed = now - (self.last or now)
 			self.last = now

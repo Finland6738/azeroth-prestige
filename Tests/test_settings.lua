@@ -481,6 +481,17 @@ describe("Settings in the game's Settings window", function()
 		eq(other.controls.theme:Active(), "aurora")
 	end)
 
+	-- UI/Settings.lua leaves a window of the game's own to ns.Timers:AfterCombat.
+	it("after a reload in combat the category waits for the end of the fight", function()
+		Mock.SetCombat(true)
+		Mock.Reload()
+		eq(#Mock.settingsCategories, 0)
+		truthy(NS.Timers:Waiting("ui.settings"))
+		Mock.SetCombat(false)
+		eq(#Mock.settingsCategories, 1)
+		falsy(NS.Timers:Waiting("ui.settings"))
+	end)
+
 	it("lives without the client's Settings window", function()
 		Settings = nil
 		eq(NS.Compat.UI.RegisterSettingsPanel(CreateFrame("Frame"), "x"), false)

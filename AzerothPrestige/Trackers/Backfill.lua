@@ -464,7 +464,7 @@ end
 local step
 
 local function schedule(seconds)
-	ns.Scheduler.After(seconds or 0, step, TAG)
+	ns.Timers:After(seconds or 0, step, TAG)
 end
 
 -- One slice: resumes the coroutine until it gives the frame back, then asks for the next frame (or a later one).
@@ -573,9 +573,9 @@ local LATE = { TRADE_SKILL_SHOW = "recipes", TRADE_SKILL_LIST_UPDATE = "recipes"
 
 local function onLate(source)
 	if not on() then return end
-	ns.Scheduler.Debounce(LATE_TAG .. source, Backfill.LATE_DELAY, function()
+	ns.Timers:After(Backfill.LATE_DELAY, function()
 		if on() then queue({ kind = "late", source = source }) end
-	end)
+	end, LATE_TAG .. source)
 end
 
 local function start()
@@ -584,7 +584,7 @@ local function start()
 		local source = LATE[event]
 		pcall(events.RegisterEvent, events, event, function() onLate(source) end)
 	end
-	ns.Scheduler.After(Backfill.DELAY, function() Backfill:Run() end, TAG .. ".start")
+	ns.Timers:After(Backfill.DELAY, function() Backfill:Run() end, TAG .. ".start")
 end
 
 if ns.Bus then ns.Bus:On("CORE_READY", start) end

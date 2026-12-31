@@ -22,12 +22,6 @@ local function accessors()
 		{ "Instance.Info", C.Instance.Info },
 		{ "Quests.Progress", C.Quests.Progress }, { "Reputation.Standings", C.Reputation.Standings },
 		{ "Time.Server", C.Time.Server }, { "Time.Monotonic", C.Time.Monotonic }, { "Time.RealmDate", C.Time.RealmDate },
-		{ "Timer.After", function() return C.Timer.After(1, function() end) end },
-		{ "Timer.NewTicker", function()
-			local h = C.Timer.NewTicker(1, function() end)
-			if h then h:Cancel() end
-			return h
-		end },
 		{ "Chat.Line", function() return C.Chat.Line("a line") end },
 		{ "Player.RealmName", C.Player.RealmName }, { "Errors.Handler", C.Errors.Handler },
 		{ "Errors.SetHandler", function() return C.Errors.SetHandler(function() end) end },
@@ -372,29 +366,6 @@ describe("the accessors", function()
 		deepEq(T0.RealmDate(), { year = 2026, month = 1, day = 1 }, "the UTC date of the server time otherwise")
 	end)
 
-	it("hand out timers, or nil without C_Timer", function()
-		local ran = 0
-		local h = NS.Compat.Timer.After(1, function() ran = ran + 1 end)
-		notNil(h)
-		Mock.Advance(1.2)
-		eq(ran, 1)
-		local t = NS.Compat.Timer.NewTicker(1, function() ran = ran + 1 end)
-		Mock.Advance(2.05)
-		eq(ran, 3)
-		t:Cancel()
-		eq(type(h), "userdata", "WoW Forever hands out a userdata (seen in game): it is a handle too")
-		truthy(NS.Compat.Timer.Cancel(t))
-		falsy(NS.Compat.Timer.Cancel(nil))
-		falsy(NS.Compat.Timer.Cancel({}), "a handle without Cancel does not raise")
-		local h2 = NS.Compat.Timer.After(1, function() ran = ran + 100 end)
-		truthy(NS.Compat.Timer.Cancel(h2))
-		Mock.Advance(2)
-		eq(ran, 3, "a cancelled timer does not run")
-		C_Timer = nil
-		isNil(NS.Compat.Timer.After(1, function() end))
-		isNil(NS.Compat.Timer.NewTicker(1, function() end))
-	end)
-
 	it("write a chat line, and the addon prints through it", function()
 		Mock.ClearOutput()
 		truthy(NS.Compat.Chat.Line("one"))
@@ -602,7 +573,6 @@ describe("a secret value never raises", function()
 		isNil(C.Instance.Info())
 		deepEq(C.Auras.HelpfulOnPlayer(), {})
 		deepEq(C.NamePlates.Units(), {})
-		isNil(C.Timer.After(1, function() end))
 	end)
 
 	it("with every API raising", function()

@@ -112,15 +112,15 @@ function MainFrame.BeginMove(f)
 	local cx, cy = cursor()
 	if not cx then return end
 	f.drag = { cx = cx, cy = cy }
-	-- a ticker while the drag lasts, never a script that runs every frame (SPEC-01 §17)
-	ns.Scheduler.Every(DRAG_PERIOD, function() follow(f) end, DRAG_TAG)
+	-- a repetition while the drag lasts, never a script that runs every frame (SPEC-01 §17)
+	ns.Timers:Every(DRAG_PERIOD, function() follow(f) end, DRAG_TAG)
 end
 
 function MainFrame.EndMove(f)
 	if not f.drag then return end
 	follow(f)
 	f.drag = nil
-	ns.Scheduler.CancelTag(DRAG_TAG)
+	ns.Timers:Cancel(DRAG_TAG)
 	save(f)
 end
 

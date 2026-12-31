@@ -83,7 +83,7 @@ Ogni voce va testata sul client live con l'addon di prova `AzPr_Probe` (`tools/p
 
 | Modulo | Responsabilità |
 | --- | --- |
-| `Core` | Bootstrap, namespace, versioning, EventBus interno (pub/sub), scheduler (`C_Timer`), logging |
+| `Core` | Bootstrap, namespace, versioning, EventBus interno (pub/sub), timer (`C_Timer`), logging |
 | `Restrictions` | Stato centralizzato: in combattimento, encounter, chat lockdown, mappa ristretta, trial. Wrapper safe per i secret values (`canaccessvalue`) |
 | `Boost` | Stato BOOSTED (trigger G, A1–A4), finestre di attività, flag per quest ed encounter ([§8.6](SPEC-02-progression-scoring.md)) |
 | `Data` | Ruleset versionati, ladder, encounter/quest/zone tables, segreti, localizzazioni |
@@ -110,7 +110,7 @@ azeroth-prestige/
 │  │                                 # AceLocale, AceComm), ChatThrottleLib, LibDataBroker, LibDBIcon, AzerothLib,
 │  │                                 # (LibSerialize, LibDeflate)
 │  ├─ Locales/  Locales.xml enUS.lua itIT.lua ...   # una lingua = un file (ADR 0010)
-│  ├─ Core/     Core.xml Init.lua Features.lua Log.lua EventBus.lua Compat.lua Scheduler.lua
+│  ├─ Core/     Core.xml Init.lua Features.lua Log.lua EventBus.lua Compat.lua Timers.lua
 │  │            Restrictions.lua Hash.lua Config.lua Diagnostics.lua Export.lua Commands.lua  # §9.7
 │  ├─ Data/     Ladder.lua Ruleset_v1.lua Encounters.lua Quests.lua Zones.lua Secrets.lua Professions.lua
 │  ├─ Domain/   Ruleset.lua Scoring.lua Boost.lua Ledger.lua ProfileStore.lua Attestation.lua Leaderboard.lua
@@ -170,7 +170,7 @@ API\Public.lua
 | ChatThrottleLib | Rispetto del throttle server | Raccomandata dalla wiki |
 | `C_EncodingUtil` **oppure** LibSerialize + LibDeflate | Serializzazione e compressione | 🔍 V14: preferire le API native se presenti |
 | LibDataBroker + LibDBIcon | Pulsante minimappa e broker | — |
-| [azeroth-lib](https://github.com/Finland6738/azeroth-lib) `v0.6.0` (MIT) | Il bus interno (`AzerothLib-Bus-1.0`, L.1); altri moduli con i passi di [L](../roadmap/L-azeroth-lib.md) | [ADR 0020](../adr/0020-shared-code-comes-from-azeroth-lib-and-the-kit.md): `embeds.xml` carica solo i moduli in uso; il pacchetto porta l'intera libreria e la sua `LICENSE` |
+| [azeroth-lib](https://github.com/Finland6738/azeroth-lib) `v0.6.0` (MIT) | Il bus interno (`AzerothLib-Bus-1.0`, L.1) e i timer (`AzerothLib-Timers-1.0`, L.2); altri moduli con i passi di [L](../roadmap/L-azeroth-lib.md) | [ADR 0020](../adr/0020-shared-code-comes-from-azeroth-lib-and-the-kit.md): `embeds.xml` carica solo i moduli in uso; il pacchetto porta l'intera libreria e la sua `LICENSE` |
 | **Nessuna** libreria per le nameplate | Si aggancia alla nameplate di base | Gli adapter per Plater e simili stanno in §19.1 |
 
 ### 9.6 Regole di codice
@@ -198,9 +198,9 @@ Scritto nello step M1.1, prima del codice: ogni step da M1.2 a M1.10 implementa 
 
 ```
 embeds.xml                LibStub, CallbackHandler, AceAddon, AceEvent, AceConsole, AceLocale; da M3.4 LibDataBroker e
-                          LibDBIcon; da L.1 AzerothLib-Bus-1.0
+                          LibDBIcon; da L.1 AzerothLib-Bus-1.0, da L.2 AzerothLib-Timers-1.0
 Locales\Locales.xml       enUS.lua, itIT.lua
-Core\Core.xml             Init, Features, Log, EventBus, Compat, Scheduler, Restrictions, Hash, Config,
+Core\Core.xml             Init, Features, Log, EventBus, Compat, Timers, Restrictions, Hash, Config,
                           Diagnostics, Commands
 Data\Data.xml             Ladder, Ruleset_v1
 Domain\Domain.xml         Ruleset, Scoring, Boost, Ledger
@@ -220,8 +220,8 @@ Domain\Domain.xml         Ruleset, Scoring, Boost, Ledger
 | M1.4 | `Log` | `Core/Log.lua` | Log a livelli in un buffer circolare |
 | M1.4 | `Bus` | `Core/EventBus.lua` | Pub/sub interno (§9.8) |
 | M1.4 | `Compat` | `Core/Compat.lua` | Unica porta verso le API del gioco |
-| M1.4 | `Scheduler` | `Core/Scheduler.lua` | Timer `C_Timer`, mai `OnUpdate` permanenti |
-| M1.4 | `Restrictions` | `Core/Restrictions.lua` | Stato delle restrizioni, `SafeGet`, rinvio fuori combattimento |
+| M1.4 | `Timers` | `Core/Timers.lua` | Timer di azeroth-lib (L.2), mai `OnUpdate` permanenti |
+| M1.4 | `Restrictions` | `Core/Restrictions.lua` | Stato delle restrizioni, `SafeGet` |
 | M1.5 | `Config` | `Core/Config.lua` | SavedVariables, schema 1, migrazioni, sola lettura, `myChars` ([SPEC-04 §10](SPEC-04-data-model.md)) |
 | M1.6 | `Ladder` | `Data/Ladder.lua` | Categorie, 26 rank di materiale × 4 divisioni, famiglie, apex (M2.11) |
 | M1.6 | `Scoring` | `Domain/Scoring.lua` | Funzioni pure di §6.4 e §8.1 |
@@ -331,30 +331,34 @@ Compat.Time.Server() -> secondi UTC         -- GetServerTime()
 Compat.Time.Monotonic() -> secondi          -- GetTime()
 Compat.Time.RealmDate() -> { year, month, day }   -- calendario del realm (C_DateAndTime.GetCurrentCalendarTime 🔍),
                                             -- altrimenti la data UTC di Time.Server()
-Compat.Timer.After(s, fn) -> handle | nil   Compat.Timer.NewTicker(s, fn) -> handle | nil   -- usati solo da Scheduler
-Compat.Timer.Cancel(handle) -> bool         -- ferma un handle, senza mai sollevare errori
 Compat.Chat.Line(text)                      -- una riga nella chat frame di default
 Compat.Errors.Handler() -> fn | nil   Compat.Errors.SetHandler(fn) -> bool            -- (M1.10) l'error handler Lua
 Compat.UI.CreateFrame(kind, parent, template) -> frame | nil   Compat.UI.Parent()     -- (M1.10) frame senza nome
 Compat.API                                  -- { { id, path, note, absent } }: le API usate, per il controllo sul dump;
-                                            -- absent = true per quelle che il dump non ha (DEFAULT_CHAT_FRAME)
+                                            -- absent = true per quelle che il dump non ha (DEFAULT_CHAT_FRAME). Le righe
+                                            -- di C_Timer restano (§9.7.6): /azp debug dice che cosa manca al client
 ```
 
 Le tabelle del client (aure, calendario, nameplate) si leggono campo per campo: un campo secret diventa `nil` e il resto resta leggibile. `Tests/test_compat.lua` chiama ogni accessore con ogni API di `Compat.API` che restituisce secret, che va in errore o che manca, e controlla che nessuno sollevi un errore né restituisca un valore secret; controlla anche che i file dell'addon fuori da `Compat.lua` e `Init.lua` (caricato prima) non nominino funzioni del client presenti nel dump. `addon:Print` scrive con `Compat.Chat.Line`.
 
-#### 9.7.6 `Core/Scheduler.lua` (M1.4)
+#### 9.7.6 `Core/Timers.lua` (M1.4, L.2)
+
+I timer sono del modulo `AzerothLib-Timers-1.0` di azeroth-lib ([ADR 0020](../adr/0020-shared-code-comes-from-azeroth-lib-and-the-kit.md); regole nella [sua pagina](https://github.com/Finland6738/azeroth-lib/blob/main/docs/wiki/Timers.md)). Il file crea `ns.Timers` con `New("AzerothPrestige", { quietErrors = true, onError = … })` e la sezione "Timers" di `/azp debug`; si chiama direttamente, con i due punti, senza funzioni nostre in mezzo.
 
 ```lua
-Scheduler.After(seconds, fn, tag) -> handle | nil    -- una volta
-Scheduler.Every(seconds, fn, tag) -> handle | nil    -- ripetuto, fermato da Cancel
-Scheduler.Debounce(tag, seconds, fn)                 -- un solo timer per tag: una nuova chiamata sposta la scadenza
-Scheduler.Cancel(handle)   Scheduler.CancelTag(tag)
-Scheduler.Count() -> n                               -- timer attivi
-Scheduler.Has(tag) -> bool                           -- c'è un timer attivo con questo tag
-Scheduler:DebugLines()
+ns.Timers:After(seconds, fn, key) -> handle | nil    -- una volta; la chiave è facoltativa
+ns.Timers:Every(seconds, fn, key) -> handle | nil    -- ripetuto; la chiave è facoltativa
+ns.Timers:AfterCombat(fn, key) -> handle | nil       -- subito fuori dal combattimento, altrimenti quando finisce
+ns.Timers:Cancel(key) -> bool   ns.Timers:Waiting(key) -> bool   handle:Cancel()
+ns.Timers:DebugLines()
 ```
 
-Solo `C_Timer` tramite `Compat.Timer`, mai `OnUpdate` permanenti (§17). Ogni callback gira in `pcall`; un errore va in `Log.Error` (un `Every` continua). Argomenti sbagliati (secondi negativi o non numerici, `Every` con 0, `fn` non funzione) e un client senza timer danno `nil`: il chiamante fa a meno della funzione. Un handle di `C_Timer` è una tabella oppure una userdata: in WoW Forever `NewTimer` e `NewTicker` danno una userdata (`LuaFunctionContainer`, visto in gioco il 2026-11-29). Prima `Compat.Timer` accettava solo tabelle, così in gioco nessun timer dell'addon partiva; il mock dà userdata come il client.
+- Una chiave tiene una sola chiamata in attesa, anche fra timer e `AfterCombat`: una nuova sostituisce la precedente. Una chiamata che può aspettare accanto a un'altra dello stesso tipo non ha chiave (la ricerca dell'area di Pathfinder: due aree scoperte entro 2 secondi danno tutte e due i punti) oppure ha la sua (ogni snackbar è la chiave di sé stessa).
+- Solo `C_Timer` (`NewTimer`), e solo tramite la libreria, mai `OnUpdate` permanenti (§17). Una ripetizione è una catena di timer singoli: tiene il passo, un battito perso non si recupera, e non gira più di una volta per frame.
+- Un errore di un callback non ferma gli altri né la sua ripetizione (`maxFailures` non è impostato): va in `Log.Error` con la chiave, `-` se non ne ha.
+- Argomenti sbagliati sollevano un errore (secondi non finiti, `fn` non funzione, `Every` con 0 o meno); un ritardo negativo gira al frame dopo. I ritardi sono tutti costanti, tranne la scadenza della finestra del boost (sempre oltre 0,5 s) e la durata di una snackbar (nessun chiamante la passa).
+- Un client senza timer dà `nil`: il chiamante fa a meno della funzione. L'handle del client (in WoW Forever una userdata, visto in gioco il 2026-11-29) non viene guardato.
+- `AfterCombat` esegue al segnale del client, forse prima che `Restrictions` dica che il combattimento è finito: i due chiamanti (`UI/Minimap.lua`, `UI/Settings.lua`) non glielo chiedono. Dopo un `/reload` in combattimento il lavoro aspetta la fine.
 
 #### 9.7.7 `Core/Restrictions.lua` (M1.4)
 
@@ -365,7 +369,6 @@ Restrictions.InCombat()  .InEncounter()  .ChatLockdown()  .RestrictedMap()  .IsT
 Restrictions.AnyActive() -> bool            -- combattimento, encounter, mappa ristretta o lockdown
 Restrictions.Refresh()                      -- rilegge tutto dal client (al PLAYER_ENTERING_WORLD e ai cambi di zona)
 Restrictions.SafeGet(fn, ...) -> ...        -- i valori di fn(...) in pcall: ogni valore secret diventa nil, un errore dà nil
-Restrictions.OutOfCombat(tag, fn)           -- subito fuori dal combattimento, altrimenti al PLAYER_REGEN_ENABLED (una per tag)
 Restrictions:DebugLines()
 ```
 
@@ -376,7 +379,8 @@ Restrictions:DebugLines()
 - Il lockdown che il client non dice in modo leggibile (secret o errore) conta come lockdown, il lato sicuro; un'API mancante conta come nessun lockdown (decideranno i risultati dell'invio, M4) 🔍 V5.
 - Un evento che il client non ha viene saltato con un `Log.Warn` (il client vero solleva un errore alla registrazione).
 - Ogni cambio emette `RESTRICTIONS_CHANGED(key, value)`, una volta per cambio; `instanceType` non è una chiave del bus (lo segue `restrictedMap`).
-- `Compat` usa la stessa logica di `SafeGet` per le API che espone: il codice fuori da `Compat` non chiama mai il client direttamente (§9.6). Unica eccezione, da M3.2: i file di `UI/` (e da M3.9 le viste di `Celebrations/`) disegnano con l'API dei widget (`CreateFrame`, `CreateFont`, `UIParent`, `UISpecialFrames`, `GameTooltip`, `GetPhysicalScreenSize`, `Enum`, `RAID_CLASS_COLORS`); i dati di gioco e i timer passano sempre da `Compat` e `Scheduler` (`Tests/test_compat.lua`).
+- Il lavoro rimandato alla fine del combattimento è di `ns.Timers:AfterCombat` (§9.7.6).
+- `Compat` usa la stessa logica di `SafeGet` per le API che espone: il codice fuori da `Compat` non chiama mai il client direttamente (§9.6). Unica eccezione, da M3.2: i file di `UI/` (e da M3.9 le viste di `Celebrations/`) disegnano con l'API dei widget (`CreateFrame`, `CreateFont`, `UIParent`, `UISpecialFrames`, `GameTooltip`, `GetPhysicalScreenSize`, `Enum`, `RAID_CLASS_COLORS`); i dati di gioco passano sempre da `Compat` e i timer da `ns.Timers` (`Tests/test_compat.lua`, `test_bus.lua`).
 
 #### 9.7.8 `Core/Config.lua` (M1.5)
 
@@ -552,7 +556,7 @@ Boost:Start()                                -- GROUP_ROSTER_UPDATE, UNIT_LEVEL 
                                              -- PLAYER_ENTERING_WORLD, ZONE_CHANGED_NEW_AREA, UNIT_AURA("player"),
                                              -- QUEST_LOG_UPDATE, UNIT_QUEST_LOG_CHANGED("player"), UPDATE_FACTION;
                                              -- il combattimento da RESTRICTIONS_CHANGED("combat"); scansione A1/A2 a
-                                             -- 2 Hz (Scheduler, tag "boost.scan") solo in combattimento, fuori dalle
+                                             -- 2 Hz (ns.Timers, chiave "boost.scan") solo in combattimento, fuori dalle
                                              -- istanze, pl ≤ 50; timer "boost" alla fine della finestra
 Boost:Now() -> bool, trigger                 -- mai a livello 51 o più
 Boost:Context(pl) -> { pl, gmx }             -- i campi di contesto di ogni evento (pl facoltativo: quello del tracker)
@@ -695,9 +699,9 @@ Copie indipendenti ([ADR 0013](../adr/0013-reuse-azeroth-accord-and-unspoken-fou
 | `Tests/run_tests.py`, `Tests/lib/assert.lua`, `Tests/lib/harness.lua` | stessi nomi | M1.3 | Nome dell'addon e variabili d'ambiente `AZPRES_*`; niente `csv.lua` finché non serve |
 | `Tests/mock/00_core`, `10_clock`, `20_frames`, `25_frames_more`, `30_timers`, `40_chat`, `60_client`, `65_group`, `66_classes`, `70_encoding` | stessi nomi | M1.3 | `40_chat`: messaggi addon con lockdown e throttle; `60_client`: locale, realm normalizzato, tipo di realm, trial; `65_group`: livelli dei membri (anche `-1` e secret); nuovo `90_secrets.lua` (secret values, `issecretvalue`, `canaccessvalue`, restrizioni forzate). Non si copiano gilda, club, calendario, LFG, professioni, banca, oggetti, borse e community: arrivano con i tracker che li usano (M2, M5) |
 | `Tests/test_addon.lua`, `test_locales.lua`, `test_features.lua`, `test_mock.lua` | stessi nomi | M1.3 | Le regole di §9.10 e gli switch di §9.9 |
-| `Core/Compat.lua` | `Core/Compat.lua` | M1.4 | Restano `Resolve`, `Call`, i secret values, `Player`, il tempo e i timer; si tolgono gilda, club, LFG, professioni, banca di gilda, calendario, BattleTag e canali; le restrizioni della chat passano a `Restrictions.lua`; si aggiungono `Client`, `Group.MemberLevels`, `Unit`, `NamePlates`, `Auras`, `Instance`, poi `Quests` e `Reputation` in M1.9 (§9.7.5) |
+| `Core/Compat.lua` | `Core/Compat.lua` | M1.4 | Restano `Resolve`, `Call`, i secret values, `Player`, il tempo e i timer (tolti in L.2, §9.7.6); si tolgono gilda, club, LFG, professioni, banca di gilda, calendario, BattleTag e canali; le restrizioni della chat passano a `Restrictions.lua`; si aggiungono `Client`, `Group.MemberLevels`, `Unit`, `NamePlates`, `Auras`, `Instance`, poi `Quests` e `Reputation` in M1.9 (§9.7.5) |
 | `Core/Bus.lua` | `Core/EventBus.lua` | M1.4 | Gli eventi di §9.8; la consegna copiata da Accord è sostituita in L.1 da `AzerothLib-Bus-1.0` |
-| — (in Accord stanno dentro `Compat`) | `Core/Log.lua`, `Core/Scheduler.lua`, `Core/Restrictions.lua` | M1.4 | Nuovi, costruiti sulle funzioni di Accord per timer, restrizioni della chat e lockdown |
+| — (in Accord stanno dentro `Compat`) | `Core/Log.lua`, `Core/Scheduler.lua`, `Core/Restrictions.lua` | M1.4 | Nuovi, costruiti sulle funzioni di Accord per timer, restrizioni della chat e lockdown; `Core/Scheduler.lua` è sostituito in L.2 da `AzerothLib-Timers-1.0` |
 | `Core/Config.lua` | `Core/Config.lua` | M1.5 | Campo `schema` (non `schemaVersion`); le variabili e i default di SPEC-04 §10; niente token, tabelle per gilda né viste; `myChars` e `charKey`; regole di validazione degli eventi del ledger e tabella `bad`; caricamento, migrazioni, sola lettura e `--@debug@` identici |
 | `Core/Hash.lua` | `Core/Hash.lua` | M1.8 | Restano `SHA256`, `ToHex`, `SHA256Hex`, `Short`, `Fast`; si tolgono HMAC e i byte casuali (nessun segreto in M1) |
 | `Core/Diagnostics.lua` | `Core/Diagnostics.lua` | M1.10 | Le sezioni di §9.7.15; `Redact` usa `myChars`, controparti, testimoni, realm e GUID e passa su ogni riga; un riquadro di copia semplice al posto del box del tema; il client si legge tramite `Compat` |
@@ -798,7 +802,7 @@ Pathfinder.AREA_RETRIES = { 1, 1 }   .BASELINE_DELAY = 5   -- riletture di una s
 Pathfinder.CURRENT_STATE = 0   .KNOWN_STATES = { [0], [1] }   -- Enum.FlightPathState (🔍 I13)
 Pathfinder.ZoneComplete(uiMapID) -> bool     -- tutte le aree di Data/Zones consumate da PAT_AREA
 Pathfinder.ContinentComplete(uiMapID) -> bool   -- tutte le sue zone consumate da PAT_ZONE_FULL
-Pathfinder.tracker                           -- il tracker "pathfinder"; timer: pathfinder.coarse, .secret (1 Hz), .area, .baseline
+Pathfinder.tracker                           -- il tracker "pathfinder"; timer: pathfinder.coarse, .secret (1 Hz), .baseline; la ricerca dell'area non ha chiave
 
 Artisan.Occurrence(castGUID, ms) -> string | nil   -- Hash.Short(castGUID, 8), altrimenti i millisecondi di GetTime
 Artisan.RequiredSkill(recipeID) -> rs, rare  -- Data/Professions; senza dato rs = 0 (Q26)
@@ -898,8 +902,8 @@ MinimapButton.Click(button)   .Button()   .Broker()
 
 `UI/ProfileView.lua` (`ns.ProfileView`) aggiunge alla vista `profile` le pagine `overview`, `titles` e `stats`
 ([ui-style §5.1–§5.4](ui-style.md)); i dettagli di una categoria si aprono dentro `overview`. Legge solo il
-personaggio locale e si ridisegna quando la pagina si mostra e, con un `Scheduler.Debounce` di 0,2 s, quando
-cambiano i punti.
+personaggio locale e si ridisegna quando la pagina si mostra e, con un `ns.Timers:After` di 0,2 s sotto la chiave
+`ui.profile`, quando cambiano i punti.
 
 ```lua
 ProfileView.Character() -> { name, level, race, className, classFile, guild }
@@ -915,7 +919,7 @@ Ledger:Aggregates() -> { { ruleId, cat, n, pp, t1, t2 }, ... }
 ### 9.16 La Cronologia (M3.6)
 
 `UI/HistoryView.lua` (`ns.HistoryView`) sostituisce la vista `history` ([ui-style §5.5](ui-style.md)). Legge il ledger
-del personaggio locale quando la vista si mostra e, con un `Scheduler.Debounce` di 0,2 s, a `LEDGER_APPENDED`,
+del personaggio locale quando la vista si mostra e, con un `ns.Timers:After` di 0,2 s (chiave `ui.history`), a `LEDGER_APPENDED`,
 `LEDGER_RECOMPUTED` e `LEDGER_COMPACTED`; a finestra chiusa non legge nulla. La tabella è una `DataTable` con un pool di
 12 righe (al più 40).
 
@@ -985,7 +989,7 @@ Sounds.Cue(forma, famiglia, apex)   .Play(cue) -> ok, why   .Stop()   .FILES
 Fx.Director()  Fx.Particles(parent, cap)  Fx.NewEmblem(parent, size)   -- d:At(t, fn) d:Every(fn) d:Pause() d:Resume(pos)
 ```
 
-Il regista di una scena usa un ticker dello `Scheduler` (tag `Celebrations.scene`) solo mentre la scena è in corso. In
+Il regista di una scena usa una ripetizione di `ns.Timers` (chiave `Celebrations.scene`) solo mentre la scena è in corso. In
 `Compat` si aggiungono `Sound.Play(path, canale)`, `Sound.Stop(handle, fadeMs)` e `UI.InLockdown()`. La sezione "Celebration
 player" di `/azp debug` dice che cosa è sullo schermo. In `Compat` si aggiungono `Unit.Speed`,
 `Cinematic.Playing`, `UI.Panel` e `UI.FrameShown`.
@@ -1001,7 +1005,7 @@ player" di `/azp debug` dice che cosa è sullo schermo. In `Compat` si aggiungon
 | Tempo di login | < 150 ms per caricare l'addon. Compattazione e sync differiti di 10 s |
 | Polling posizione (segreti) | 1 Hz, solo fuori dalle istanze e solo se un segreto non consumato è entro 500 yard; il controllo largo che lo decide gira ai cambi di zona e ogni 10 s, solo su una mappa con segreti non consumati ([SPEC-03 §7.12.4](SPEC-03-activity-catalog.md)) |
 | Scansione anti-boost (A1, A2) | 2 Hz, solo in combattimento, fuori dalle istanze e con livello del giocatore ≤ 50 |
-| Tracker di M2 | Solo eventi di gioco, nessun timer permanente; i tratti delle quest del log si rileggono al più una volta al secondo (`Scheduler.Debounce`) |
+| Tracker di M2 | Solo eventi di gioco, nessun timer permanente; i tratti delle quest del log si rileggono al più una volta al secondo (`ns.Timers`, chiave `adventurer.scan`) |
 | Backfill | Parte 15 s dopo il login, a fette di al più 4 ms o 50 voci per frame, fuori dal combattimento e dalle istanze ([SPEC-03 §7.12.6](SPEC-03-activity-catalog.md)) |
 
 ## 19. Compatibilità e policy

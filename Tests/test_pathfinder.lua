@@ -81,8 +81,8 @@ local function nodes(list) Mock.taxi.nodes[TAXI] = list end
 local function node(id, state) return { nodeID = id, state = state or 1 } end
 local function open() Mock.OpenTaxi(TAXI) end
 
-local function polling() return NS.Scheduler.Has("pathfinder.secret") end
-local function watching() return NS.Scheduler.Has("pathfinder.coarse") end
+local function polling() return NS.Timers:Waiting("pathfinder.secret") end
+local function watching() return NS.Timers:Waiting("pathfinder.coarse") end
 
 -- Counts the readings of the player's position from now on.
 local function positionReads()
@@ -248,7 +248,21 @@ describe("a discovery", function()
 		Mock.map.explored[ZONE] = { A1 }
 		Mock.Advance(10)
 		eq(count(), 0)
-		falsy(NS.Scheduler.Has("pathfinder.area"))
+		-- the search has no key: no one-time timer without a key waits any more
+		for _, line in ipairs(NS.Timers:DebugLines()) do falsy(line:find("^%-: "), line) end
+	end)
+
+	-- Each message waits on its own: a key shared by the retries would lose the first area and its points.
+	it("gives the points of two areas discovered within those 2 seconds", function()
+		stand(ZONE, 0.5, 0.5, {})
+		message(ERR_ZONE_EXPLORED:format("First"))
+		Mock.Advance(0.5)
+		stand(OTHER_ZONE, 0.5, 0.5, {})
+		message(ERR_ZONE_EXPLORED:format("Second"))
+		Mock.map.explored[ZONE], Mock.map.explored[OTHER_ZONE] = { A1 }, { A3 }
+		Mock.Advance(3)
+		eq(count(), 2)
+		eq(points(), 2 * 25)
 	end)
 
 	it("reads again the point of the message, not where the player went", function()
@@ -809,7 +823,7 @@ describe("the switch and the saved data", function()
 		eq(count(), 0)
 		falsy(polling())
 		falsy(watching())
-		falsy(NS.Scheduler.Has("pathfinder.baseline"))
+		falsy(NS.Timers:Waiting("pathfinder.baseline"))
 		isNil(AzerothPrestigeCharDB.trackers.pathfinder)
 	end)
 

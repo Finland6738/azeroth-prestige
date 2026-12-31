@@ -271,9 +271,9 @@ function Widgets.Snackbar(host)
 		self.text:SetText(text or "")
 		self:SetFrameLevel(host:GetFrameLevel() + 20)
 		Motion.FadeIn(self, Motion.BASE)
-		ns.Scheduler.After(seconds or 4, function()
+		ns.Timers:After(seconds or 4, function()
 			if self.ticket == mine and self:IsShown() then Motion.FadeOut(self, Motion.BASE) end
-		end, "ui.snackbar")
+		end, self)   -- its own key: two snackbars do not stop each other
 	end
 	function sb:Dismiss()
 		self.ticket = self.ticket + 1

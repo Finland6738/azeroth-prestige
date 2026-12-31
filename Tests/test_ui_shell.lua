@@ -162,7 +162,7 @@ describe("the window", function()
 		Mock.cursor = { 500, 500 }
 		run(f.titleBar, "OnDragStart")
 		Mock.cursor = { 600, 450 }
-		Mock.Advance(0.1)
+		Mock.Advance(0.1, 0.02)
 		local _, _, _, x, y = f:GetPoint(1)
 		eq(x, 100)
 		eq(y, -50)
@@ -202,7 +202,7 @@ describe("the window", function()
 		run(f.titleBar, "OnDragStart")
 		f:Hide()
 		eq(f.drag, nil)
-		falsy(NS.Scheduler.Has("ui.window.drag"))
+		falsy(NS.Timers:Waiting("ui.window.drag"))
 	end)
 
 	it("opens, moves and closes in combat", function()

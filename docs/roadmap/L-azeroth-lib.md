@@ -283,8 +283,9 @@ The port: L.1, L.2, L.4, L.7, L.8. The round of corrections after it, before M4.
 - Spec: SPEC-01 §9.7.6-§9.7.7, §17; the table of *Timers* above
 - Scope: delete `Core/Scheduler.lua`, `Compat.Timer` and `Restrictions.OutOfCombat`; make `ns.Timers`; change every caller; no key in `seek` of Pathfinder, the snackbar as its own key.
 - Done when:
-  - [ ] No `Scheduler` is left in the addon; no timer of the client is used outside the library.
-  - [ ] Two areas discovered within 2 seconds both give their points; two snackbars do not stop each other.
+  - [x] No `Scheduler` is left in the addon; no timer of the client is used outside the library.
+  - [x] Two areas discovered within 2 seconds both give their points; two snackbars do not stop each other.
+- *Done:* `Core/Timers.lua` makes `ns.Timers` (`quietErrors`, `onError` to `Log.Error`, no `maxFailures`); `Core/Scheduler.lua`, `Compat.Timer` and `Restrictions.OutOfCombat` are deleted, and the `C_Timer` rows of `Compat.API` stay. Only the search of a discovered area takes no key, and each snackbar is its own; the two tests were red with a shared key. The one computed delay that reaches a timer is the boost's end of window, always more than half a second (no caller gives a snackbar a duration). The tests of the scenes run the mock client in frames of 0.02 s. No test file has long scenarios. Targeted tests only; nothing tried in the game.
 - Tests: those two cases, written first and red with a shared key; the tests that ask `Scheduler.Has` and `Count` ask `Waiting` and `DebugLines`; `Fx` and drag advance in steps of 0.02 s. Long tests (`Compat.lua` changes).
 - The player sees: nothing; celebrations and window drag as smooth as before.
 - Docs: SPEC-01 (§9.7.6 and the places that name the scheduler), CHANGELOG.

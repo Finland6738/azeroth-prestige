@@ -151,7 +151,7 @@ function MinimapButton.Start()
 	ns.BoostIndicator.OnChange(MinimapButton.Update)
 	MinimapButton.Update()
 	-- a frame of the game's own: after a /reload in combat it waits for the end of the fight
-	ns.Restrictions.OutOfCombat("ui.compartment", compartment)
+	ns.Timers:AfterCombat(compartment, "ui.compartment")
 	return broker ~= nil
 end
 

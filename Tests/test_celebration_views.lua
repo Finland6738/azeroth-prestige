@@ -4,7 +4,11 @@
 -- the player of the queue. Nothing here is drawn: the tests look at the frames, textures and animations the views ask
 -- the (mock) client for.
 
-local function on() before_boot(function(M) M.features = { celebrations = true } end) end
+-- The director of a scene looks at its clock every 0.02 s (Fx.TICK): the frames of the mock client are that short here,
+-- or a repetition would run only 10 times a second.
+local function on()
+	before_boot(function(M) M.features, M.frameStep = { celebrations = true }, 0.02 end)
+end
 
 local function P() return NS.CelebrationPlayer end
 local function TL() return NS.Timeline end
@@ -33,7 +37,7 @@ end
 -- Runs the clock to `t` seconds of the scene on screen.
 local function at(t)
 	local now = P().Current().t
-	if t > now then Mock.Advance(t - now, 0.05) end
+	if t > now then Mock.Advance(t - now) end
 end
 
 local function phase(form, name, k)

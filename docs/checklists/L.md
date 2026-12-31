@@ -15,7 +15,7 @@ Then install as in [M1, Install](M1.md#install), with `fetch_libs.py`: there is 
 
 | Done | Step | Do | Expected result | Proves |
 |---|---|---|---|---|
-| ☐ | 1 | Log in; `/azp debug` | No Lua error. The section *Events* says 0 errors | L.1 |
+| ☐ | 1 | Log in; `/azp debug` | No Lua error. The sections *Events* and *Timers* say 0 errors | L.1, L.2 |
 | ☐ | 2 | Compare `/azp stats` and the History tab with your screenshot. `/reload`; compare again | The same points, ranks and events, both times. In the report, the section *Saved data* shows no `bad format` | L.3, L.5 |
 | ☐ | 3 | Look at the Profile page | Your name, level, class and guild are right | L.4, L.5 |
 | ☐ | 4 | Do something that gives points (a quest, a flight path, a skill-up), `/reload` at once, look at History. Log out to the character list, log in, look again | The event is there once, every time | L.5 |

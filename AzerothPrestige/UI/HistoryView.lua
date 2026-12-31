@@ -343,7 +343,7 @@ local function listen()
 	-- the import at the first start adds thousands of events in a row: one reading after the last
 	local function later()
 		if not MainFrame:IsShown() then return end
-		if not ns.Scheduler.Debounce("ui.history", HistoryView.REFRESH_DELAY, HistoryView.Refresh) then
+		if not ns.Timers:After(HistoryView.REFRESH_DELAY, HistoryView.Refresh, "ui.history") then
 			HistoryView.Refresh()
 		end
 	end

@@ -187,7 +187,7 @@ describe("the M2 switches as shipped", function()
 	end
 
 	it("start the import of the first start", function()
-		truthy(NS.Scheduler.Has("backfill.start"))
+		truthy(NS.Timers:Waiting("backfill.start"))
 		Mock.Advance(60)
 		truthy(AzerothPrestigeCharDB.trackers.bf.finished)
 		eq(#Mock.errors, 0)
@@ -202,7 +202,7 @@ describe("with the M2 switches off nothing of the trackers runs", function()
 	end)
 
 	it("registers no game event, starts no timer and writes no state", function()
-		eq(NS.Scheduler.Count(), 0)
+		eq(NS.Timers:DebugLines()[1], "Timers: 0 waiting, 0 error(s)")
 		for name, events in pairs(M2_EVENTS) do
 			falsy(NS.Trackers.Get(name).running, name)
 			deepEq(listened(name), {})
@@ -212,7 +212,7 @@ describe("with the M2 switches off nothing of the trackers runs", function()
 		Mock.Advance(60)
 		for _, tag in ipairs({ "artisan.login", "artisan.scan", "backfill.start", "pathfinder.baseline",
 			"pathfinder.coarse", "pathfinder.secret" }) do
-			falsy(NS.Scheduler.Has(tag), tag)
+			falsy(NS.Timers:Waiting(tag), tag)
 		end
 		deepEq(AzerothPrestigeCharDB.trackers, {})
 		deepEq(AzerothPrestigeCharDB.ledger, {})

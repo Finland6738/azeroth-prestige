@@ -1,4 +1,4 @@
--- Core/EventBus.lua, Core/Scheduler.lua and Core/Log.lua (M1.4, SPEC-01 §9.7.3, §9.7.4, §9.7.6, §9.8).
+-- Core/EventBus.lua, Core/Timers.lua and Core/Log.lua (M1.4, L.1, L.2, SPEC-01 §9.7.3, §9.7.4, §9.7.6, §9.8).
 
 -- These tests count the timers and the listeners of one module, so no tracker, no import of the first start and no
 -- interface runs beside it.
@@ -86,90 +86,83 @@ describe("the bus", function()
 	end)
 end)
 
-describe("the scheduler", function()
-	it("runs a timer once after its delay", function()
-		local ran = 0
-		local h = NS.Scheduler.After(2, function() ran = ran + 1 end, "test")
-		notNil(h)
-		eq(NS.Scheduler.Count(), 1)
-		truthy(NS.Scheduler.Has("test"))
-		Mock.Advance(1.5)
-		eq(ran, 0)
-		Mock.Advance(1)
-		eq(ran, 1)
-		eq(NS.Scheduler.Count(), 0)
-		Mock.Advance(5)
-		eq(ran, 1)
-		falsy(NS.Scheduler.Cancel(h), "a timer that fired is no longer running")
+describe("the timers", function()
+	it("are those of azeroth-lib, with their errors kept out of the client's handler", function()
+		eq(getmetatable(NS.Timers), LibStub("AzerothLib-Timers-1.0").meta)
+		eq(NS.modules.Timers, NS.Timers)
+		truthy(NS.Timers.quietErrors)
+		isNil(NS.Timers.maxFailures, "a repetition that always fails goes on (issue 125)")
 	end)
 
-	it("repeats until cancelled", function()
-		local ran = 0
-		local h = NS.Scheduler.Every(1, function() ran = ran + 1 end, "tick")
+	-- WoW Forever hands out a userdata from C_Timer.NewTimer (seen in game on 2026-11-29), and so does the mock client.
+	it("run with the handles of the client, once or again and again", function()
+		local once, ticks = 0, 0
+		NS.Timers:After(1, function() once = once + 1 end, "once")
+		local tick = NS.Timers:Every(1, function() ticks = ticks + 1 end, "tick")
 		Mock.Advance(3.05)
-		eq(ran, 3)
-		truthy(NS.Scheduler.Cancel(h))
+		eq(once, 1)
+		eq(ticks, 3)
+		truthy(tick:Cancel())
 		Mock.Advance(3)
-		eq(ran, 3)
-		eq(NS.Scheduler.Count(), 0)
-		eq(Mock.PendingTimers(), 0, "the C_Timer ticker is cancelled too")
+		eq(ticks, 3)
+		eq(Mock.PendingTimers(), 0, "the client's timer is cancelled too")
 	end)
 
-	it("cancels by tag", function()
+	it("log a failing callback and go on", function()
 		local ran = 0
-		NS.Scheduler.After(1, function() ran = ran + 1 end, "a")
-		NS.Scheduler.Every(1, function() ran = ran + 1 end, "a")
-		NS.Scheduler.After(1, function() ran = ran + 10 end, "b")
-		eq(NS.Scheduler.CancelTag("a"), 2)
-		eq(NS.Scheduler.CancelTag(nil), 0)
-		Mock.Advance(1.5)
-		eq(ran, 10)
-	end)
-
-	it("debounces: one timer per tag, the deadline moves with each call", function()
-		local ran = 0
-		local bump = function() ran = ran + 1 end
-		NS.Scheduler.Debounce("save", 2, bump)
-		Mock.Advance(1.5)
-		NS.Scheduler.Debounce("save", 2, bump)
-		Mock.Advance(1.5)
-		eq(ran, 0)
-		eq(NS.Scheduler.Count(), 1)
-		Mock.Advance(1)
-		eq(ran, 1)
-		isNil(NS.Scheduler.Debounce(nil, 1, bump))
-	end)
-
-	it("logs a failing callback and goes on", function()
-		local ran = 0
-		NS.Scheduler.After(1, function() error("timer broke") end, "bad")
-		NS.Scheduler.Every(1, function() ran = ran + 1; if ran == 1 then error("first tick broke") end end, "tick")
+		NS.Log.Clear()
+		NS.Timers:After(1, function() error("timer broke") end, "bad")
+		NS.Timers:Every(1, function() ran = ran + 1; if ran == 1 then error("first tick broke") end end, "tick")
+		NS.Timers:After(1, function() error("no key broke") end)
 		Mock.Advance(2.05)
-		eq(ran, 2, "the ticker keeps going after an error")
-		eq(#Mock.errors, 0)
+		eq(ran, 2, "the repetition keeps going after an error")
+		eq(#Mock.errors, 0, "nothing reaches the client's error handler")
 		local errors = table.concat(NS.Log.Lines(nil, "error"), "\n")
-		contains(errors, "timer bad failed")
-		contains(errors, "first tick broke")
-		contains(table.concat(NS.Scheduler:DebugLines(), "\n"), "2 failed")
+		eq(#NS.Log.Lines(nil, "error"), 3)
+		matches(errors, "ERROR Timers: timer bad failed: [^\n]*timer broke")
+		matches(errors, "ERROR Timers: timer tick failed: [^\n]*first tick broke")
+		matches(errors, "ERROR Timers: timer %- failed: [^\n]*no key broke")
 	end)
 
-	it("refuses bad arguments", function()
-		isNil(NS.Scheduler.After(-1, function() end))
-		isNil(NS.Scheduler.After(1, nil))
-		isNil(NS.Scheduler.After("1", function() end))
-		isNil(NS.Scheduler.After(0 / 0, function() end))
-		isNil(NS.Scheduler.Every(0, function() end))
-		falsy(NS.Scheduler.Cancel({}))
-		eq(NS.Scheduler.Count(), 0)
+	-- UI/Minimap.lua and UI/Settings.lua leave their work to AfterCombat.
+	it("log work kept for the end of combat that fails, and run the rest", function()
+		local after = 0
+		Mock.SetCombat(true)
+		NS.Timers:AfterCombat(function() error("broken frame") end, "bad")
+		NS.Timers:AfterCombat(function() after = after + 1 end, "good")
+		eq(after, 0)
+		Mock.SetCombat(false)
+		eq(after, 1)
+		eq(#Mock.errors, 0)
+		matches(table.concat(NS.Log.Lines(nil, "error"), "\n"), "ERROR Timers: timer bad failed: [^\n]*broken frame")
 	end)
 
-	it("returns nil without C_Timer, and the caller does without", function()
+	it("have a debug section named Timers", function()
+		NS.Timers:Every(5, function() end, "clock")
+		local text = NS.Diagnostics.Report()
+		contains(text, "== Timers ==")
+		contains(text, "Timers: 1 waiting, 0 error(s)")
+		contains(text, "clock: every 5 s")
+	end)
+
+	it("return nil without C_Timer, and the callers do without", function()
 		C_Timer = nil
-		isNil(NS.Scheduler.After(1, function() end))
-		isNil(NS.Scheduler.Every(1, function() end))
-		eq(NS.Scheduler.Count(), 0)
+		isNil(NS.Timers:After(1, function() end, "a"))
+		isNil(NS.Timers:Every(1, function() end, "b"))
+		falsy(NS.Timers:Waiting("a"))
+		eq(NS.Timers:DebugLines()[1], "Timers: 0 waiting, 0 error(s)")
 		Mock.SetCombat(true)   -- Restrictions cannot poll the lockdown, but nothing breaks
 		truthy(NS.Restrictions.InCombat())
+	end)
+
+	it("are the only timers of the addon", function()
+		for _, name in ipairs(Mock.loadedFiles) do
+			if name:find("^AzerothPrestige/") and not name:find("^AzerothPrestige/Libs/")
+				and name ~= "AzerothPrestige/Core/Compat.lua" then   -- its list of APIs names C_Timer for /azp debug
+				local code = Mock.ReadSource(name):gsub("%-%-[^\n]*", "")
+				falsy(code:find("C_Timer", 1, true), name)
+			end
+		end
 	end)
 
 	it("no file of the addon uses OnUpdate (SPEC-01 §17)", function()

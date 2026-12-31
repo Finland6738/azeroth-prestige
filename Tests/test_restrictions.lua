@@ -1,10 +1,15 @@
 -- Core/Restrictions.lua (M1.4, SPEC-01 §3.2, §9.7.7): combat, encounter, chat lockdown, restricted map and trial, each
--- change published on the bus; SafeGet; work deferred to the end of combat.
+-- change published on the bus; SafeGet. Work deferred to the end of combat is ns.Timers:AfterCombat (test_bus.lua).
 
 -- These tests count the timers of one module, so no tracker and no import of the first start runs beside it.
 before_boot(function(M)
 	M.features = { delver = false, adventurer = false, pathfinder = false, artisan = false, backfill = false }
 end)
+
+-- How many calls wait in ns.Timers: the polling of the chat lockdown is the only one here.
+local function waiting()
+	return tonumber(NS.Timers:DebugLines()[1]:match("^Timers: (%d+) waiting"))
+end
 
 -- Records RESTRICTIONS_CHANGED as "key=value" strings.
 local function recorder()
@@ -18,7 +23,7 @@ describe("the state at login", function()
 		deepEq(NS.Restrictions.State(), { combat = false, encounter = false, chatLockdown = false, restrictedMap = false,
 			instanceType = "none", trial = false })
 		falsy(NS.Restrictions.AnyActive())
-		eq(NS.Scheduler.Count(), 0, "no polling while nothing is restricted")
+		eq(waiting(), 0, "no polling while nothing is restricted")
 	end)
 
 	it("gives a copy of the state, not the live table", function()
@@ -141,7 +146,7 @@ describe("the chat lockdown", function()
 	it("is re-read every second while something is restricted, and the polling stops after", function()
 		local seen = recorder()
 		Mock.SetCombat(true)
-		eq(NS.Scheduler.Count(), 1, "one ticker")
+		eq(waiting(), 1, "one ticker")
 		Mock.chat.lockdown = true
 		Mock.Advance(1.05)
 		truthy(NS.Restrictions.ChatLockdown())
@@ -154,7 +159,7 @@ describe("the chat lockdown", function()
 		Mock.Advance(1.05)
 		falsy(NS.Restrictions.ChatLockdown())
 		Mock.Advance(1.05)
-		eq(NS.Scheduler.Count(), 0, "no polling once nothing is restricted")
+		eq(waiting(), 0, "no polling once nothing is restricted")
 		eq(Mock.PendingTimers(), 0)
 	end)
 
@@ -172,7 +177,7 @@ describe("the chat lockdown", function()
 		Mock.chat.lockdown = true
 		Mock.SetRestriction("Map", true)
 		truthy(NS.Restrictions.ChatLockdown())
-		eq(NS.Scheduler.Count(), 1, "the lockdown alone keeps the polling on")
+		eq(waiting(), 1, "the lockdown alone keeps the polling on")
 	end)
 
 	it("counts a secret or failing answer as a lockdown", function()
@@ -206,7 +211,7 @@ describe("the chat lockdown", function()
 		Mock.ForceRestrictions(false)
 		Mock.Advance(2.1)
 		falsy(NS.Restrictions.AnyActive())
-		eq(NS.Scheduler.Count(), 0)
+		eq(waiting(), 0)
 	end)
 end)
 
@@ -217,7 +222,7 @@ describe("after a /reload", function()
 		Mock.Reload()
 		truthy(NS.Restrictions.InEncounter())
 		truthy(NS.Restrictions.RestrictedMap())
-		eq(NS.Scheduler.Count(), 1)
+		eq(waiting(), 1)
 	end)
 end)
 
@@ -251,43 +256,6 @@ describe("SafeGet", function()
 		isNil(NS.Restrictions.SafeGet(function(v) return v < 1 end, Mock.SECRET))
 		isNil(NS.Restrictions.SafeGet(function(v) return v.field end, Mock.SECRET))
 		eq(#Mock.errors, 0)
-	end)
-end)
-
-describe("out of combat", function()
-	it("runs at once out of combat", function()
-		local ran = 0
-		truthy(NS.Restrictions.OutOfCombat("frames", function() ran = ran + 1 end))
-		eq(ran, 1)
-	end)
-
-	it("waits for the end of combat, once per tag, in order", function()
-		local log = {}
-		Mock.SetCombat(true)
-		NS.Restrictions.OutOfCombat("a", function() log[#log + 1] = "a1" end)
-		NS.Restrictions.OutOfCombat("b", function() log[#log + 1] = "b" end)
-		NS.Restrictions.OutOfCombat("a", function() log[#log + 1] = "a2" end)
-		deepEq(log, {})
-		Mock.SetCombat(false)
-		deepEq(log, { "a2", "b" })
-		Mock.SetCombat(true)
-		Mock.SetCombat(false)
-		eq(#log, 2, "nothing runs twice")
-	end)
-
-	it("logs an error of the deferred work instead of raising", function()
-		local after = 0
-		Mock.SetCombat(true)
-		NS.Restrictions.OutOfCombat("bad", function() error("broken frame") end)
-		NS.Restrictions.OutOfCombat("good", function() after = after + 1 end)
-		Mock.SetCombat(false)
-		eq(after, 1)
-		eq(#Mock.errors, 0)
-		contains(table.concat(NS.Log.Lines(nil, "error"), "\n"), "broken frame")
-	end)
-
-	it("refuses something that is not a function", function()
-		falsy(NS.Restrictions.OutOfCombat("x", nil))
 	end)
 end)
 

@@ -586,7 +586,7 @@ local function step()
 		running, report = nil, nil
 		return finish(text, stats)
 	end
-	ns.Scheduler.After(0, step, Export.TAG)
+	ns.Timers:After(0, step, Export.TAG)
 end
 
 -- Starts the export of the parts; done(text, stats) at the end, or done(nil, reason) when it failed; onProgress(part,
@@ -602,7 +602,7 @@ end
 -- Stops the running export: neither callback runs. false when none runs.
 function Export.Cancel()
 	if not running then return false end
-	ns.Scheduler.CancelTag(Export.TAG)
+	ns.Timers:Cancel(Export.TAG)
 	running, finish, report = nil, nil, nil
 	return true
 end

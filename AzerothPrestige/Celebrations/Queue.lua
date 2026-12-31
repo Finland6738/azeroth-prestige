@@ -358,11 +358,11 @@ end
 -- The conditions are read on a timer only while there is something to show and a player to show it.
 local function updatePoll()
 	local needed = started and player ~= nil and (current ~= nil or nextEntry() ~= nil)
-	local running = ns.Scheduler.Has(Queue.TAG)
+	local running = ns.Timers:Waiting(Queue.TAG)
 	if needed and not running then
-		ns.Scheduler.Every(Queue.POLL, function() Queue.Evaluate() end, Queue.TAG)
+		ns.Timers:Every(Queue.POLL, function() Queue.Evaluate() end, Queue.TAG)
 	elseif running and not needed then
-		ns.Scheduler.CancelTag(Queue.TAG)
+		ns.Timers:Cancel(Queue.TAG)
 	end
 end
 
@@ -571,7 +571,7 @@ function Queue:DebugLines()
 	local active = started and Conditions.Active() or {}
 	return {
 		("State: %s; player: %s; polling: %s"):format(state, player and "yes" or "none",
-			ns.Scheduler.Has(Queue.TAG) and "on" or "off"),
+			ns.Timers:Waiting(Queue.TAG) and "on" or "off"),
 		"Blocking now: " .. (#active > 0 and concat(active, ", ") or "nothing"),
 		"Queue: " .. (#parts > 0 and concat(parts, "; ") or "empty"),
 	}
