@@ -20,7 +20,7 @@ body:
     id: client
     attributes:
       label: Game client
-      description: The `client:` and `locale:` lines of the `/azp debug` report (or of the probe export in M0).
+      description: The `client:` and `locale:` lines of the `== Client ==` section of the `/azp debug` report (or of the probe export in M0).
       placeholder: "1.60.1 (build 70170), enUS"
     validations:
       required: true

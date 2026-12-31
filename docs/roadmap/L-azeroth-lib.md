@@ -382,9 +382,10 @@ The port: L.1, L.2, L.4, L.7, L.8. The round of corrections after it, before M4.
 - Spec: SPEC-01 §9.7.15, SPEC-10 §20.2; the table of *Report* above; defect 4
 - Scope: `Core/Diagnostics.lua` keeps the handler, the names, the "Client" section and the box; `Core/Log.lua`, `Core/Export.lua`, `Core/Init.lua` (`AddDebugSection`).
 - Done when:
-  - [ ] Defect 4 is gone, with both examples of the table as tests.
-  - [ ] Everything the old report hid is hidden: the old tests pass with the new placeholders. "WoW Forever" stays readable.
-  - [ ] A context key such as `rc:12345#6789abcd` can be read in the report, or no line of the report holds one.
+  - [x] Defect 4 is gone, with both examples of the table as tests.
+  - [x] Everything the old report hid is hidden: the old tests pass with the new placeholders. "WoW Forever" stays readable.
+  - [x] A context key such as `rc:12345#6789abcd` can be read in the report, or no line of the report holds one.
+- *Done:* `Core/Diagnostics.lua` makes `ns.Report` and keeps the names, the "Client" section, the error handler and the box. The cases of what was hidden were written first and passed on the old report. No line of the report holds a ledger key, so none was rewritten. `Forever` is in `keep` and our special case is gone; written right after a name it is numbered like one. The names function gives `nil` (the report is withheld) when the client or the saved data cannot be read. A comparison of the old and new cleaning found no leak in paths of the shapes a computer writes; it found forms the game does not write that the library shows (`Account/<name>` without `WTF`, `home/` or `Users/` inside a relative path, `~` or relative folders before `Interface/AddOns`) and a name glued to the next word by a colour code. They are listed in the pull request. Targeted tests only; nothing tried in the game.
 - Tests: `test_diagnostics.lua` rewritten on `Report:Text()`; one test with a surname, a realm, a counterpart of the ledger and a character of the account; a `names` function that raises gives `<withheld>` and no error.
 - The player sees: `/azp debug` with numbered names, whole messages after a path, and the errors in a slightly different form.
 - Docs: SPEC-01, SPEC-10, the wiki page *Commands* in both languages if it shows a placeholder, CHANGELOG.

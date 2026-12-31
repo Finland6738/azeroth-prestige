@@ -39,7 +39,7 @@ Events older than about a month are kept only as totals, so they are not listed.
 
 ## Reporting a problem: `/azp debug`
 
-It opens a window with a technical report, already selected: press **Ctrl+C** to copy it, then paste it into your bug report. **Esc** closes the window. The report says the addon and game versions, the language, the state of the addon and its latest errors. It holds **no character names, no realm names and no folders** of your computer. It is always in English. If the window cannot open, the report is printed in the chat.
+It opens a window with a technical report, already selected: press **Ctrl+C** to copy it, then paste it into your bug report. **Esc** closes the window. The report says the addon and game versions, the latest errors, the language and the state of the addon. It holds **no character names, no realm names and no folders** of your computer: where a name would be, you read `<name 1>`, `<name 2>`, the same number for the same name. It is always in English. If the window cannot open, the report is printed in the chat.
 
 ## Previewing the celebrations: `/azp celebrate test <level>`
 

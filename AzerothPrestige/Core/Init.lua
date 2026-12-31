@@ -104,10 +104,11 @@ end
 addon:RegisterCommand("help", function() addon:PrintHelp() end, "HELP_HELP")
 
 -- Sections of the /azp debug report (Core/Diagnostics.lua, M1.10): a module adds a function returning English text
--- lines, never player names.
+-- lines, never player names. The report is made after some modules have added theirs: the list keeps them until then.
 addon.debugSections = {}
 
 function addon:AddDebugSection(title, linesFn)
+	if ns.Report then ns.Report:Add(title, linesFn) end
 	for _, section in ipairs(self.debugSections) do
 		if section.title == title then
 			section.linesFn = linesFn

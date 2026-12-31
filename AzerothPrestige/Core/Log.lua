@@ -70,9 +70,7 @@ local function write(level, area, fmt, ...)
 	if size < Log.SIZE then size = size + 1 end
 	counts[level] = counts[level] + 1
 	if echoOn() and ns.Compat then ns.Compat.Chat.Line(line) end
-	if level == 4 and ns.Diagnostics and type(ns.Diagnostics.Record) == "function" then
-		pcall(ns.Diagnostics.Record, area .. ": " .. text(fmt, ...))
-	end
+	if level == 4 and ns.Report then ns.Report:Error(area .. ": " .. text(fmt, ...)) end
 	return line
 end
 

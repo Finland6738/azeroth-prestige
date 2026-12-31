@@ -39,7 +39,7 @@ Gli eventi più vecchi di circa un mese si conservano solo come totali, quindi n
 
 ## Segnalare un problema: `/azp debug`
 
-Apre una finestra con un rapporto tecnico già selezionato: premi **Ctrl+C** per copiarlo, poi incollalo nella tua segnalazione. **Esc** chiude la finestra. Il rapporto dice le versioni dell'addon e del gioco, la lingua, lo stato dell'addon e i suoi ultimi errori. **Non contiene nomi di personaggi, nomi di realm né cartelle** del tuo computer. È sempre in inglese. Se la finestra non si apre, il rapporto viene scritto in chat.
+Apre una finestra con un rapporto tecnico già selezionato: premi **Ctrl+C** per copiarlo, poi incollalo nella tua segnalazione. **Esc** chiude la finestra. Il rapporto dice le versioni dell'addon e del gioco, gli ultimi errori, la lingua e lo stato dell'addon. **Non contiene nomi di personaggi, nomi di realm né cartelle** del tuo computer: dove ci sarebbe un nome leggi `<name 1>`, `<name 2>`, lo stesso numero per lo stesso nome. È sempre in inglese. Se la finestra non si apre, il rapporto viene scritto in chat.
 
 ## Provare le celebrazioni: `/azp celebrate test <livello>`
 

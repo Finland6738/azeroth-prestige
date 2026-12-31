@@ -581,7 +581,7 @@ local function step()
 	slice = nil
 	if not ok then
 		running, report = nil, nil
-		return finish(nil, ns.Diagnostics.CleanError(text))
+		return finish(nil, ns.Report:Clean(text))
 	end
 	if co.status(running) == "dead" then
 		running, report = nil, nil

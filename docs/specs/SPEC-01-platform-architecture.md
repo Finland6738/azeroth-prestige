@@ -170,7 +170,7 @@ API\Public.lua
 | ChatThrottleLib | Rispetto del throttle server | Raccomandata dalla wiki |
 | `C_EncodingUtil` **oppure** LibSerialize + LibDeflate | Serializzazione e compressione | 🔍 V14: preferire le API native se presenti |
 | LibDataBroker + LibDBIcon | Pulsante minimappa e broker | — |
-| [azeroth-lib](https://github.com/Finland6738/azeroth-lib) `v0.6.0` (MIT) | Il bus interno (`AzerothLib-Bus-1.0`, L.1), i timer (`AzerothLib-Timers-1.0`, L.2) e le chiamate protette (`AzerothLib-Safe-1.0`, L.4); altri moduli con i passi di [L](../roadmap/L-azeroth-lib.md) | [ADR 0020](../adr/0020-shared-code-comes-from-azeroth-lib-and-the-kit.md): `embeds.xml` carica solo i moduli in uso; il pacchetto porta l'intera libreria e la sua `LICENSE` |
+| [azeroth-lib](https://github.com/Finland6738/azeroth-lib) `v0.6.0` (MIT) | Il bus interno (`AzerothLib-Bus-1.0`, L.1), i timer (`AzerothLib-Timers-1.0`, L.2) e le chiamate protette (`AzerothLib-Safe-1.0`, L.4) e il rapporto diagnostico (`AzerothLib-Report-1.0`, L.7); altri moduli con i passi di [L](../roadmap/L-azeroth-lib.md) | [ADR 0020](../adr/0020-shared-code-comes-from-azeroth-lib-and-the-kit.md): `embeds.xml` carica solo i moduli in uso; il pacchetto porta l'intera libreria e la sua `LICENSE` |
 | **Nessuna** libreria per le nameplate | Si aggancia alla nameplate di base | Gli adapter per Plater e simili stanno in §19.1 |
 
 ### 9.6 Regole di codice
@@ -275,7 +275,7 @@ Log:DebugLines()
 
 Da M3.7 `Log:DebugLines` elenca le righe dal livello scelto nelle Impostazioni (`account.settings.logLevel`, predefinito `warn`): le ultime 5 da `warn` in su, le ultime 40 (`Log.VERBOSE_LINES`) con `info` o `debug`. Il buffer e la chat non cambiano.
 
-`area` è il nome del modulo (`"Ledger"`), `fmt` una stringa inglese per `string.format`. Chi scrive nel log non mette mai nomi di giocatori: solo id, `ruleId`, conteggi. `Log.Error` passa anche il testo a `Diagnostics.Record`. Una riga non solleva mai errori: un formato sbagliato dà il formato seguito dagli argomenti, un argomento secret diventa `<secret>`, una tabella o una funzione il suo tipo.
+`area` è il nome del modulo (`"Ledger"`), `fmt` una stringa inglese per `string.format`. Chi scrive nel log non mette mai nomi di giocatori: solo id, `ruleId`, conteggi. `Log.Error` passa anche il testo a `ns.Report:Error` (§9.7.15). Una riga non solleva mai errori: un formato sbagliato dà il formato seguito dagli argomenti, un argomento secret diventa `<secret>`, una tabella o una funzione il suo tipo.
 
 #### 9.7.4 `Core/EventBus.lua` (M1.4, L.1)
 
@@ -604,24 +604,23 @@ Uno span copre i secondi `a ≤ t < b`: un segnale a `t` copre da `t` a `t + 59`
 
 Gli span e i flag di quest e reputazione sono salvati nel CharDB (`boost`, [SPEC-04 §10.1](SPEC-04-data-model.md)), così sopravvivono a `/reload` e logout; in sola lettura (o prima di Config) lo stato vive solo nella sessione. Al login `Start` pulisce (`Prune`), chiude lo span G lasciato aperto dalla sessione prima e lo riapre se il gruppo lo richiede ancora. I flag si prendono così: quando lo stato diventa BOOSTED `Boost` legge il progresso delle quest e gli standing (`Compat.Quests.Progress`, `Compat.Reputation.Standings`); a ogni `QUEST_LOG_UPDATE`, `UNIT_QUEST_LOG_CHANGED` o `UPDATE_FACTION` mentre lo è, ogni quest il cui progresso è salito e ogni fazione il cui standing è salito riceve il flag del trigger attivo; un ultimo confronto quando lo stato finisce. Una quest presa mentre eri BOOSTED non riceve il flag per quello che aveva già. Ogni cambio di `(boosted, trigger)` emette `BOOST_CHANGED(boosted, trigger)`. A livello 51 (`PLAYER_LEVEL_UP`) tutti gli span ancora aperti si chiudono.
 
-#### 9.7.15 `Core/Diagnostics.lua` e `Core/Commands.lua` (M1.10)
+#### 9.7.15 `Core/Diagnostics.lua` e `Core/Commands.lua` (M1.10, L.7)
 
 ```lua
-Diagnostics.Install() -> bool                -- avvolge l'error handler (una volta, al caricamento) e raccoglie gli errori
-                                             -- Lua dei file dell'addon (buffer di 10); il precedente li riceve comunque
-Diagnostics.Record(message)   Diagnostics.Errors()   Diagnostics.ClearErrors()
-Diagnostics.CleanError(message) -> text      -- senza cartelle del PC né nomi degli account WTF, una riga, 300 caratteri
-Diagnostics.Redact(text) -> text             -- i charKey noti (myChars, controparti e testimoni del ledger) e il nome
-                                             -- diventano <name>, i realm <realm>, i GUID dei giocatori <guid>
-Diagnostics.Collect() -> sections            -- { { title, lines } }: prima gli ultimi errori, poi le sezioni di
-                                             -- addon:AddDebugSection; ogni riga passa da Redact, una sezione che
-                                             -- fallisce lo dice
-Diagnostics.Report() -> text                 -- intestazione (versione e build, client, Interface, locale, tipo di realm,
-                                             -- switch accesi) e le sezioni; testo inglese, non tradotto (ADR 0010
-                                             -- punto 7), tagliato a 30 000 caratteri
-Diagnostics.Show() -> bool                   -- un riquadro semplice da copiare (il tema arriva in M3); false se il
-                                             -- client non lo costruisce e il rapporto va in chat
+Diagnostics.Install() -> bool                -- avvolge l'error handler (una volta, al caricamento) e passa al
+                                             -- rapporto gli errori Lua che nominano l'addon, senza stack; il precedente
+                                             -- li riceve comunque
+Diagnostics.Show() -> bool                   -- ns.Report:Text() in un riquadro semplice da copiare (il tema arriva in
+                                             -- M3); false se il client non lo costruisce e il rapporto va in chat,
+                                             -- con ogni "|" raddoppiato
+Diagnostics.ShowText(testo, titolo) -> bool  -- lo stesso per un testo qualsiasi (l'export dei contenuti, M2.10)
 Diagnostics.Box() -> frame | nil             -- il riquadro, dopo il primo Show
+
+ns.Report                                    -- AzerothLib-Report-1.0 (L.7), chiamato direttamente:
+ns.Report:Error(testo)                       -- un errore (Log.Error e l'error handler); ne tiene 10 diversi
+ns.Report:Clean(testo) -> testo              -- senza percorsi né nomi (Export)
+ns.Report:Add(titolo, fn)                    -- una sezione; ci passa addon:AddDebugSection
+ns.Report:Text() -> testo                    -- il rapporto, al massimo 30 000 byte
 
 Commands.SIM_MAX = 50
 Commands.StatsLines() -> list                -- le righe di /azp stats, tradotte
@@ -630,6 +629,10 @@ Commands.FindCategory(testo) -> cat | nil    -- id o nome inglese della categori
 Commands.CategoryLines(cat) -> list          -- le righe di /azp stats <categoria>, tradotte (M2.8)
 Commands.Stats(args)   Commands.Debug()   Commands.Sim(args)
 ```
+
+Il rapporto è del modulo `AzerothLib-Report-1.0` di azeroth-lib (L.7, [ADR 0020](../adr/0020-shared-code-comes-from-azeroth-lib-and-the-kit.md); che cosa nasconde e che cosa no è nella [sua pagina](https://github.com/Finland6738/azeroth-lib/blob/main/docs/wiki/Report.md)). `Core/Diagnostics.lua` lo crea una volta con `New("AzerothPrestige", { version, names, keep = { "Forever" }, maxLines = 0, maxBytes = 30000, maxErrors = 10 })`. L'intestazione (nome, versione, build e Interface del client) è della libreria; seguono gli errori, i più recenti in alto, contati anche se ripetuti non di seguito; poi la sezione **Client** (le righe `addon:`, `client:`, `interface:`, `locale:`, `realm type:`, `switches on:`) e le sezioni di `addon:AddDebugSection`, nell'ordine di registrazione. Testo inglese, non tradotto (ADR 0010 punto 7). `maxLines = 0`: il log del rapporto è la nostra sezione *Log*.
+
+`names` è una funzione nostra che dà **una lista** di testi: la chiave, il nome, il cognome e il realm (nelle due forme) di chi gioca, i personaggi dell'account con `renamedTo`, le controparti e i testimoni del ledger, ciascuno una volta. La libreria taglia le chiavi nelle parti, trova ogni nome con qualsiasi maiuscola e scrive `<name 1>`, `<name 2>`; `keep` dice che `Forever` al posto del realm non è il nome di nessuno, così "WoW Forever" si legge. Se una parte della lista non si può leggere (il client, l'account o il ledger), la funzione dà `nil` e **tutto il rapporto è trattenuto** (`<withheld>`): una lista monca sembrerebbe completa. Lo stesso oltre 20 000 nomi diversi; una voce di più di 500 byte non è un nome e non viene cercata. Il rapporto non contiene chiavi del ledger: un testo come `rc:12345#6789abcd` sarebbe preso per un BattleTag.
 
 | Comando | Cosa fa | Chi |
 | --- | --- | --- |
@@ -715,7 +718,7 @@ Copie indipendenti ([ADR 0013](../adr/0013-reuse-azeroth-accord-and-unspoken-fou
 | — (in Accord stanno dentro `Compat`) | `Core/Log.lua`, `Core/Scheduler.lua`, `Core/Restrictions.lua` | M1.4 | Nuovi, costruiti sulle funzioni di Accord per timer, restrizioni della chat e lockdown; `Core/Scheduler.lua` è sostituito in L.2 da `AzerothLib-Timers-1.0` |
 | `Core/Config.lua` | `Core/Config.lua` | M1.5 | Campo `schema` (non `schemaVersion`); le variabili e i default di SPEC-04 §10; niente token, tabelle per gilda né viste; `myChars` e `charKey`; regole di validazione degli eventi del ledger e tabella `bad`; caricamento, migrazioni, sola lettura e `--@debug@` identici |
 | `Core/Hash.lua` | `Core/Hash.lua` | M1.8 | Restano `SHA256`, `ToHex`, `SHA256Hex`, `Short`, `Fast`; si tolgono HMAC e i byte casuali (nessun segreto in M1) |
-| `Core/Diagnostics.lua` | `Core/Diagnostics.lua` | M1.10 | Le sezioni di §9.7.15; `Redact` usa `myChars`, controparti, testimoni, realm e GUID e passa su ogni riga; un riquadro di copia semplice al posto del box del tema; il client si legge tramite `Compat` |
+| `Core/Diagnostics.lua` | `Core/Diagnostics.lua` | M1.10 | Da L.7 il rapporto è di azeroth-lib (§9.7.15): restano l'elenco dei nomi da nascondere, la sezione "Client", l'error handler e un riquadro di copia semplice al posto del box del tema; il client si legge tramite `Compat` |
 
 Non si copiano in M1: `Core/Demo.lua`, `Core/Role.lua`, `Data/*` di Accord, `Net/*` (Codec e trasporto arrivano in M4), il kit di interfaccia (M3) e il simulatore di rete `Tests/sim/` (M4).
 

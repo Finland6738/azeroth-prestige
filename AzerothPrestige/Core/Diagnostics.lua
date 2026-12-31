@@ -1,13 +1,11 @@
--- Diagnostics: the report behind /azp debug and a small buffer of the addon's own Lua errors (SPEC-01 §9.7.15,
--- SPEC-10 §20.2). Lua 5.1. Adapted from Azeroth Accord (Core/Diagnostics.lua), same owner, GPL-3.0 (ADR 0013): the
--- error buffer, CleanError, the wrapped error handler, the section collector and the length limit come from there.
--- Changed: the sections are those of addon:AddDebugSection of Prestige, the names hidden are the account's characters
--- and the witnesses of the ledger, the copy box is a plain one here (the theme arrives in M3; since M2.10 it also shows
--- the content export of development builds) and every client call goes through Core/Compat.lua.
+-- Diagnostics: the report behind /azp debug (SPEC-01 §9.7.15, SPEC-10 §20.2). Lua 5.1. AzerothLib-Report-1.0 (MIT,
+-- ADR 0020) keeps the errors, hides paths and names and makes the text; here are what is ours: the names to hide, the
+-- "Client" section, the wrapped error handler and the copy box (plain, the theme arrives in M3; since M2.10 it also
+-- shows the content export of development builds). The handler and the box are adapted from Azeroth Accord
+-- (Core/Diagnostics.lua), same owner, GPL-3.0 (ADR 0013). Every client call goes through Core/Compat.lua.
 --
--- The report is English and is not translated (ADR 0010 point 7). It never holds a character name, a realm name or a
--- folder of the player's PC: the sections only count and name states, and every line is cleaned of the names this
--- client knows before it is shown.
+-- The report is English and is not translated (ADR 0010 point 7). ns.Report is the library's object, called directly:
+-- Error(text), Clean(text), Add(title, fn) and Text().
 local ADDON, ns = ...
 local Diag = {}
 ns.Diagnostics, ns.modules = Diag, ns.modules or {}
@@ -15,62 +13,95 @@ ns.modules.Diagnostics = Diag
 
 local Safe = LibStub("AzerothLib-Safe-1.0")
 local type, tostring, pcall, ipairs, pairs = type, tostring, pcall, ipairs, pairs
-local concat, tsort, remove = table.concat, table.sort, table.remove
+local concat = table.concat
 
-Diag.MAX_ERRORS = 10        -- distinct errors kept (the oldest goes first)
-Diag.MAX_LENGTH = 300       -- characters kept of one error
-Diag.MAX_COUNT = 9999
-Diag.MAX_CHARS = 30000      -- characters of a report: a box with hundreds of KB is slow and no issue needs it
-Diag.MIN_NAME = 2           -- a shorter word is never treated as a name
-
-local errors = {}           -- { { text, count, at }, ... } oldest first
 local installed, inside = false, false
 local box                   -- the copy box, built at the first Show
 
 ---------------------------------------------------------------------------------------------------------------------
--- Error ring buffer
+-- Names
 ---------------------------------------------------------------------------------------------------------------------
--- The error text without the player's folders: `Interface\AddOns\AzerothPrestige\Core\Log.lua:12: boom` becomes
--- `AzerothPrestige/Core/Log.lua:12: boom`; a saved-variables folder loses the account's name, any other drive or home
--- path becomes `<path>`; no newlines, a length limit.
-function Diag.CleanError(message)
-	if Safe.IsSecret(message) then return "<secret>" end
-	local text = tostring(message == nil and "" or message)
-	text = text:gsub("\r", ""):gsub("\n", " | ")
-	text = text:gsub("\\", "/")                                  -- one kind of separator from here on
-	text = text:gsub("%a:/[^\n]-/AddOns/", "")                   -- C:/Games/WoW/_forever_/Interface/AddOns/
-	text = text:gsub("/[^%s:]-/Interface/AddOns/", "")           -- a Unix home folder before Interface/AddOns/
-	text = text:gsub("Interface/AddOns/", "")
-	text = text:gsub("Account/[^/:\"'|]+", "Account/<account>")  -- WTF/Account/<name>/...
-	text = text:gsub("%f[%a]%a:/[^:\"'|]*", "<path>")            -- any other drive path, spaces included
-	text = text:gsub("/[Uu]sers/[^:\"'|]*", "<path>")
-	text = text:gsub("/[Hh]ome/[^:\"'|]*", "<path>")
-	if #text > Diag.MAX_LENGTH then text = text:sub(1, Diag.MAX_LENGTH - 3) .. "..." end
-	return text
-end
-
-local function now()
-	local t = ns.Compat and ns.Compat.Time.Monotonic()
-	return type(t) == "number" and t or 0
-end
-
--- Keeps one error. The same text as the latest one only raises its counter.
-function Diag.Record(message)
-	local text = Diag.CleanError(message)
-	local last = errors[#errors]
-	if last and last.text == text then
-		if last.count < Diag.MAX_COUNT then last.count = last.count + 1 end
-		last.at = now()
-		return
+-- Every character this client knows, as a list of plain texts for the report to hide: the character playing with its
+-- surname and realm (both forms), the account's characters with their renamedTo, the counterparts and witnesses of the
+-- ledger. The library cuts a key into its parts. Each text comes once: past 20000 different ones the library withholds
+-- the whole report.
+--
+-- nil, so that the report is withheld too, when a part cannot be read: without the other characters of the account and
+-- of the ledger the list would look complete and not be.
+local function knownNames()
+	local list, seen = {}, {}
+	local function add(name)
+		if type(name) == "string" and not Safe.IsSecret(name) and not seen[name] then
+			seen[name] = true
+			list[#list + 1] = name
+		end
 	end
-	errors[#errors + 1] = { text = text, count = 1, at = now() }
-	while #errors > Diag.MAX_ERRORS do remove(errors, 1) end
+	local player = pcall(function()
+		local Player = ns.Compat.Player
+		add(Player.CharKey())
+		add(Player.Name())
+		add(Player.Surname())
+		add(Player.Realm())
+		add(Player.RealmName())
+	end)
+	local account = pcall(function()
+		for key, entry in pairs(ns.Config:Account().myChars) do
+			add(key)
+			if type(entry) == "table" then add(entry.renamedTo) end
+		end
+	end)
+	local ledger = pcall(function()
+		local char = ns.Config:Char()
+		add(char.charKey)
+		for _, ev in ipairs(char.ledger) do
+			if type(ev.c) == "table" then add(ev.c.o) end
+			if type(ev.w) == "table" then
+				for _, witness in pairs(ev.w) do add(witness) end
+			end
+		end
+	end)
+	if player and account and ledger then return list end
+	return nil
 end
 
--- The kept errors, oldest first: { { text, count, at }, ... }. Not to be changed.
-function Diag.Errors() return errors end
-function Diag.ClearErrors() for i = #errors, 1, -1 do errors[i] = nil end end
+---------------------------------------------------------------------------------------------------------------------
+-- The report
+---------------------------------------------------------------------------------------------------------------------
+-- The facts of the client and the build that the library's header does not have, in the order of the bug report form.
+local function clientLines()
+	local C = ns.Compat
+	local version, build = C.Client.Build()
+	local on = {}
+	for _, name in ipairs(ns.Features.Names()) do
+		if ns.Features.On(name) then on[#on + 1] = name end
+	end
+	return {
+		("addon: %s (%s build)"):format(ns.addon:Version(), ns.Config.DEV and "development" or "release"),
+		("client: %s (build %s)"):format(tostring(version or "unknown"), tostring(build or "unknown")),
+		("interface: %s%s"):format(tostring(C.Client.Interface() or "unknown"),
+			ns.addon:IsForever() and " (WoW Forever)" or " (not recognised as WoW Forever)"),
+		("locale: %s"):format(tostring(C.Client.Locale() or "unknown")),
+		("realm type: %s"):format(C.Client.RealmType() or "unknown (not Hardcore)"),
+		("switches on: %s"):format(#on > 0 and concat(on, ", ") or "none"),
+	}
+end
 
+ns.Report = LibStub("AzerothLib-Report-1.0"):New(ADDON, {
+	version = ns.addon:Version(),
+	names = knownNames,
+	keep = { ns.Compat.Player.NO_REALM },   -- "Forever" is no one's name: "WoW Forever" stays readable
+	maxLines = 0,                           -- the log of the report is the "Log" section of Core/Log.lua
+	maxBytes = 30000,                       -- a box with hundreds of KB is slow and no issue needs it
+	maxErrors = 10,
+})
+
+-- "Client" first, then the sections registered before this file; addon:AddDebugSection adds the later ones.
+ns.Report:Add("Client", clientLines)
+for _, section in ipairs(ns.addon.debugSections) do ns.Report:Add(section.title, section.linesFn) end
+
+---------------------------------------------------------------------------------------------------------------------
+-- The game's error handler
+---------------------------------------------------------------------------------------------------------------------
 -- Wraps the game's error handler once: an error whose text names this addon is kept, then goes on to the previous
 -- handler unchanged. Errors of other addons are not recorded.
 function Diag.Install()
@@ -81,7 +112,9 @@ function Diag.Install()
 		if not inside then
 			inside = true
 			pcall(function()
-				if not Safe.IsSecret(message) and tostring(message):find(ADDON, 1, true) then Diag.Record(message) end
+				if Safe.IsSecret(message) then return end
+				local text = tostring(message)
+				if text:find(ADDON, 1, true) then ns.Report:Error(text) end
 			end)
 			inside = false
 		end
@@ -329,7 +362,7 @@ function Diag.Box() return box end
 
 -- /azp debug: the report in the copy box, else line by line in the chat. Returns true when the box took it.
 function Diag.Show()
-	return Diag.ShowText(Diag.Report())
+	return Diag.ShowText(ns.Report:Text())
 end
 
 -- Any text in the copy box with its title (the CMD_DEBUG_TITLE one by default), else line by line in the chat: the
@@ -338,7 +371,7 @@ function Diag.ShowText(text, title)
 	text = tostring(text or "")
 	local ok, why = pcall(openBox, text, title)
 	if ok then return true end
-	if ns.Log then ns.Log.Warn("Diagnostics", "copy box failed: %s", Diag.CleanError(why)) end
+	if ns.Log then ns.Log.Warn("Diagnostics", "copy box failed: %s", ns.Report:Clean(why)) end
 	for line in (text .. "\n"):gmatch("(.-)\n") do
 		-- A "|" of a report line must not start a chat escape sequence.
 		ns.addon:Print((line:gsub("|", "||")))
