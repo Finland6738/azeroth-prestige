@@ -19,6 +19,7 @@ local Pathfinder = {}
 ns.Pathfinder, ns.modules = Pathfinder, ns.modules or {}
 ns.modules.Pathfinder = Pathfinder
 
+local Safe = LibStub("AzerothLib-Safe-1.0")
 local type, pairs, ipairs = type, pairs, ipairs
 local mathSqrt, huge = math.sqrt, math.huge
 local tsort = table.sort
@@ -305,7 +306,7 @@ end
 ---------------------------------------------------------------------------------------------------------------------
 -- UI_INFO_MESSAGE(errorType, message): the discovery of an area or of a flight path.
 local function onMessage(tracker, message)
-	if ns.Compat.IsSecret(message) then return tracker:Skip("SECRET") end
+	if Safe.IsSecret(message) then return tracker:Skip("SECRET") end
 	local Text = ns.Compat.Text
 	if Text.Matches("ERR_NEWTAXIPATH", message) then
 		session.newPath = serverNow()

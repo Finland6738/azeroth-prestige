@@ -13,6 +13,7 @@ local Diag = {}
 ns.Diagnostics, ns.modules = Diag, ns.modules or {}
 ns.modules.Diagnostics = Diag
 
+local Safe = LibStub("AzerothLib-Safe-1.0")
 local type, tostring, pcall, ipairs, pairs = type, tostring, pcall, ipairs, pairs
 local concat, tsort, remove = table.concat, table.sort, table.remove
 
@@ -26,10 +27,6 @@ local errors = {}           -- { { text, count, at }, ... } oldest first
 local installed, inside = false, false
 local box                   -- the copy box, built at the first Show
 
-local function isSecret(v)
-	return ns.Compat ~= nil and ns.Compat.IsSecret(v)
-end
-
 ---------------------------------------------------------------------------------------------------------------------
 -- Error ring buffer
 ---------------------------------------------------------------------------------------------------------------------
@@ -37,7 +34,7 @@ end
 -- `AzerothPrestige/Core/Log.lua:12: boom`; a saved-variables folder loses the account's name, any other drive or home
 -- path becomes `<path>`; no newlines, a length limit.
 function Diag.CleanError(message)
-	if isSecret(message) then return "<secret>" end
+	if Safe.IsSecret(message) then return "<secret>" end
 	local text = tostring(message == nil and "" or message)
 	text = text:gsub("\r", ""):gsub("\n", " | ")
 	text = text:gsub("\\", "/")                                  -- one kind of separator from here on
@@ -84,7 +81,7 @@ function Diag.Install()
 		if not inside then
 			inside = true
 			pcall(function()
-				if not isSecret(message) and tostring(message):find(ADDON, 1, true) then Diag.Record(message) end
+				if not Safe.IsSecret(message) and tostring(message):find(ADDON, 1, true) then Diag.Record(message) end
 			end)
 			inside = false
 		end
@@ -104,7 +101,7 @@ end
 local function knownNames()
 	local out, seen = {}, {}
 	local function add(name, placeholder)
-		if type(name) == "string" and not isSecret(name) and #name >= Diag.MIN_NAME and not seen[name] then
+		if type(name) == "string" and not Safe.IsSecret(name) and #name >= Diag.MIN_NAME and not seen[name] then
 			seen[name] = true
 			out[#out + 1] = { name = name, placeholder = placeholder }
 		end
@@ -115,7 +112,7 @@ local function knownNames()
 	end
 	-- "Name-Realm" or "Name-Surname-Forever": every part before the last hyphen is a name, the last one the realm.
 	local function addKey(key)
-		if type(key) ~= "string" or isSecret(key) then return end
+		if type(key) ~= "string" or Safe.IsSecret(key) then return end
 		local parts = {}
 		for part in key:gmatch("[^%-]+") do parts[#parts + 1] = part end
 		if #parts < 2 then return add(key, "<name>") end
@@ -191,7 +188,7 @@ end
 -- `text` with every known character key, name and realm replaced by <name> or <realm> (whole words), and every
 -- player GUID by <guid>. Anything that is not a string comes back as it is.
 function Diag.Redact(text)
-	if type(text) ~= "string" or isSecret(text) then return text end
+	if type(text) ~= "string" or Safe.IsSecret(text) then return text end
 	return redact(text, knownNames())
 end
 
@@ -239,7 +236,7 @@ function Diag.Collect()
 		if type(lines) ~= "table" then lines = {} end
 		local clean = {}
 		for i, line in ipairs(lines) do
-			clean[i] = isSecret(line) and "<secret>" or redact(tostring(line), names)
+			clean[i] = Safe.IsSecret(line) and "<secret>" or redact(tostring(line), names)
 		end
 		sections[#sections + 1] = { title = title, lines = clean }
 	end

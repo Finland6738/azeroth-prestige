@@ -20,6 +20,7 @@ local Delver = {}
 ns.Delver, ns.modules = Delver, ns.modules or {}
 ns.modules.Delver = Delver
 
+local Safe = LibStub("AzerothLib-Safe-1.0")
 local type, pairs, ipairs = type, pairs, ipairs
 local mathFloor, mathMax, mathMin, huge = math.floor, math.max, math.min, math.huge
 
@@ -37,7 +38,7 @@ local function finite(v) return type(v) == "number" and v == v and v > -huge and
 
 -- A whole number >= 0 that the client lets the addon read, else nil (a secret is never compared).
 local function whole(v)
-	if ns.Compat.IsSecret(v) or not finite(v) or v < 0 or v ~= mathFloor(v) then return nil end
+	if Safe.IsSecret(v) or not finite(v) or v < 0 or v ~= mathFloor(v) then return nil end
 	return v
 end
 

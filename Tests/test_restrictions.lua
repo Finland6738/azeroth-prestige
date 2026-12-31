@@ -1,5 +1,5 @@
 -- Core/Restrictions.lua (M1.4, SPEC-01 §3.2, §9.7.7): combat, encounter, chat lockdown, restricted map and trial, each
--- change published on the bus; SafeGet. Work deferred to the end of combat is ns.Timers:AfterCombat (test_bus.lua).
+-- change published on the bus; a refused call. Work deferred to the end of combat is ns.Timers:AfterCombat (test_bus.lua).
 
 -- These tests count the timers of one module, so no tracker and no import of the first start runs beside it.
 before_boot(function(M)
@@ -226,35 +226,30 @@ describe("after a /reload", function()
 	end)
 end)
 
-describe("SafeGet", function()
-	it("returns the values of a plain function", function()
-		local a, b, c = NS.Restrictions.SafeGet(function(x) return x, nil, "c" end, 1)
-		eq(a, 1)
-		isNil(b)
-		eq(c, "c")
-		eq(select("#", NS.Restrictions.SafeGet(function() return 1, nil, nil end)), 3, "the count of values is kept")
+describe("a refused call (ADDON_ACTION_BLOCKED)", function()
+	-- The client announces a refused action while the function runs, and then the function answers as usual.
+	local function refuse(holder, key)
+		local original = holder[key]
+		holder[key] = function(...)
+			Mock.Fire("ADDON_ACTION_BLOCKED", "AzerothPrestige", key)
+			return original(...)
+		end
+	end
+
+	it("on the chat lockdown is a lockdown, never a \"no\"", function()
+		refuse(C_ChatInfo, "InChatMessagingLockdown")
+		NS.Restrictions.Refresh()
+		truthy(NS.Restrictions.ChatLockdown())
 	end)
 
-	it("turns every secret value into nil", function()
-		local a, b, c = NS.Restrictions.SafeGet(function() return Mock.SECRET, 2, Mock.Secret(3) end)
-		isNil(a)
-		eq(b, 2)
-		isNil(c)
-		Mock.HideReturns("UnitLevel")
-		isNil(NS.Restrictions.SafeGet(UnitLevel, "player"))
-	end)
-
-	it("gives nil for an error or something that is not a function", function()
-		isNil(NS.Restrictions.SafeGet(function() error("boom") end))
-		isNil(NS.Restrictions.SafeGet(nil))
-		isNil(NS.Restrictions.SafeGet("UnitLevel"))
-		isNil(NS.Restrictions.SafeGet(Mock.SECRET))
-	end)
-
-	it("never raises, even when the function does arithmetic on a secret", function()
-		isNil(NS.Restrictions.SafeGet(function(v) return v + 1 end, Mock.SECRET))
-		isNil(NS.Restrictions.SafeGet(function(v) return v < 1 end, Mock.SECRET))
-		isNil(NS.Restrictions.SafeGet(function(v) return v.field end, Mock.SECRET))
+	it("keeps the last known answer of the other states, as a failing one does", function()
+		Mock.SetCombat(true)
+		Mock.world.inCombat = false
+		refuse(_G, "InCombatLockdown")
+		refuse(C_InstanceEncounter, "IsEncounterInProgress")
+		NS.Restrictions.Refresh()
+		truthy(NS.Restrictions.InCombat(), "not the false of a refused call")
+		falsy(NS.Restrictions.InEncounter())
 		eq(#Mock.errors, 0)
 	end)
 end)

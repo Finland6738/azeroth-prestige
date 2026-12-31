@@ -26,6 +26,7 @@ local Boost = {}
 ns.Boost, ns.modules = Boost, ns.modules or {}
 ns.modules.Boost = Boost
 
+local Safe = LibStub("AzerothLib-Safe-1.0")
 local type, pairs, ipairs, tostring, tonumber = type, pairs, ipairs, tostring, tonumber
 local mathFloor, mathCeil, mathMax, huge = math.floor, math.ceil, math.max, math.huge
 local concat, tsort, tableRemove = table.concat, table.sort, table.remove
@@ -45,12 +46,7 @@ for i, g in ipairs(Boost.TRIGGERS) do RANK[g] = i end
 local ASSIST = { A1 = true, A2 = true, A3 = true }
 local SCAN_TAG, EXPIRY_TAG = "boost.scan", "boost"
 
-local function secret(v)
-	local Compat = ns.Compat
-	return Compat ~= nil and Compat.IsSecret(v)
-end
-
-local function finite(v) return not secret(v) and type(v) == "number" and v == v and v > -huge and v < huge end
+local function finite(v) return not Safe.IsSecret(v) and type(v) == "number" and v == v and v > -huge and v < huge end
 
 -- A level as the client gives it: a whole number 1..1000, or -1 ("??", far above). nil for anything else.
 local function levelOf(v)
@@ -68,7 +64,7 @@ local function playerLevelOf(v)
 end
 
 local function isBoostWhy(why)
-	return not secret(why) and type(why) == "string" and why:find("^BOOST:%w+$") ~= nil
+	return not Safe.IsSecret(why) and type(why) == "string" and why:find("^BOOST:%w+$") ~= nil
 end
 
 ---------------------------------------------------------------------------------------------------------------------
@@ -102,7 +98,7 @@ end
 
 -- Trigger G: a member level (a list, false for an unknown one) counts as 10+ above pl. Never at pl >= 51.
 function Boost.GroupTrigger(pl, levels)
-	if secret(levels) or type(levels) ~= "table" then return false end
+	if Safe.IsSecret(levels) or type(levels) ~= "table" then return false end
 	for _, v in ipairs(levels) do
 		if Boost.IsFarAbove(pl, v) then return true end
 	end
@@ -114,7 +110,7 @@ end
 function Boost.ContextFields(pl, levels)
 	local p = playerLevelOf(pl)
 	local gmx = p
-	if not secret(levels) and type(levels) == "table" then
+	if not Safe.IsSecret(levels) and type(levels) == "table" then
 		for _, v in ipairs(levels) do
 			local l = levelOf(v)
 			if l == -1 then
@@ -129,7 +125,7 @@ end
 
 -- true when an event's context breaks G: pl <= MAX_LEVEL and gmx >= pl + 10 or -1. What a peer recomputes (A19).
 function Boost.ViolatesG(c)
-	if secret(c) or type(c) ~= "table" then return false end
+	if Safe.IsSecret(c) or type(c) ~= "table" then return false end
 	return Boost.IsFarAbove(c.pl, c.gmx)
 end
 
@@ -137,7 +133,7 @@ end
 -- Flagged by the peers (§8.6.3, A19; the trust levels arrive with SPEC-05 in M4/M5). Backfill events are exempt.
 function Boost.Violations(events)
 	local out = {}
-	if secret(events) or type(events) ~= "table" then return out end
+	if Safe.IsSecret(events) or type(events) ~= "table" then return out end
 	for _, ev in ipairs(events) do
 		if type(ev) == "table" and ev.src ~= "BF" and ev.why == nil and finite(ev.pp) and ev.pp > 0
 			and Boost.ViolatesG(ev.c) then
@@ -241,7 +237,7 @@ end
 -- The questID of an event: span.quest, else the contextKey "q:<id>" or "qr:<id>@<t>" (SPEC-03 §7.11).
 local function questOf(ev, span)
 	if finite(span.quest) then return span.quest end
-	local k = not secret(ev.k) and type(ev.k) == "string" and ev.k or ""
+	local k = not Safe.IsSecret(ev.k) and type(ev.k) == "string" and ev.k or ""
 	return tonumber(k:match("^qr?:(%d+)"))
 end
 
@@ -255,9 +251,9 @@ end
 -- the level of who gave you items or gold in a trade, is 10+ above ("BOOST:A4"). A player above MAX_LEVEL and a
 -- backfill event (src "BF": no way to know, §8.6.3) are never voided. Returns "BOOST:<trigger>" or nil.
 function Boost.Verdict(state, rule, ev, span)
-	if type(rule) ~= "table" or type(ev) ~= "table" or secret(ev) or ev.src == "BF" then return nil end
-	span = (not secret(span) and type(span) == "table") and span or {}
-	local c = (not secret(ev.c) and type(ev.c) == "table") and ev.c or {}
+	if type(rule) ~= "table" or type(ev) ~= "table" or Safe.IsSecret(ev) or ev.src == "BF" then return nil end
+	span = (not Safe.IsSecret(span) and type(span) == "table") and span or {}
+	local c = (not Safe.IsSecret(ev.c) and type(ev.c) == "table") and ev.c or {}
 	local pl = playerLevelOf(c.pl)
 	if pl and pl > Boost.MAX_LEVEL then return nil end
 	if Boost.ViolatesG(c) then return "BOOST:G" end

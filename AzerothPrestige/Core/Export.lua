@@ -48,6 +48,7 @@ local Export = {}
 ns.Export, ns.modules = Export, ns.modules or {}
 ns.modules.Export = Export
 
+local Safe = LibStub("AzerothLib-Safe-1.0")
 local type, ipairs, pairs, next, tostring = type, ipairs, pairs, next, tostring
 local mathFloor, huge = math.floor, math.huge
 local concat, tsort = table.concat, table.sort
@@ -116,7 +117,7 @@ end
 
 -- A whole number >= 0 the client lets the addon read, else nil (a secret is never compared).
 local function whole(v)
-	if ns.Compat.IsSecret(v) or type(v) ~= "number" or v ~= v or v < 0 or v == huge or v ~= mathFloor(v) then
+	if Safe.IsSecret(v) or type(v) ~= "number" or v ~= v or v < 0 or v == huge or v ~= mathFloor(v) then
 		return nil
 	end
 	return v

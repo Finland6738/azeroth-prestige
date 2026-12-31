@@ -339,8 +339,9 @@ The port: L.1, L.2, L.4, L.7, L.8. The round of corrections after it, before M4.
 - Spec: SPEC-01 §9.6, §9.7.5; the table of *Safe* above
 - Scope: `Core/Compat.lua`, `Restrictions.SafeGet`, the ten files that ask `Compat.IsSecret`, `Tests/mock/90_secrets.lua`; `embeds.xml`.
 - Done when:
-  - [ ] No `issecretvalue`, `canaccessvalue` or `canaccesstable` is left in the addon's own files.
-  - [ ] For every function of `Compat`: missing, raising, blocked and secret give the same answer as before (`blocked` as `error`).
+  - [x] No `issecretvalue`, `canaccessvalue` or `canaccesstable` is left in the addon's own files.
+  - [x] For every function of `Compat`: missing, raising, blocked and secret give the same answer as before (`blocked` as `error`).
+- *Done:* the table of cases is in `Tests/test_compat.lua`, one row for each function and each client function it calls; its answers were written on the old code, where only the `blocked` cases were red. One answer differs: with a secret `UIParent` (never seen) the old guard handed the secret on, and now the answer is nil. `Chat.Line`, `FrameShown`, `Panel`, the compartment and the settings page had their own `pcall`: they go through `Safe.Call` too, so a refused call counts there as well, except in `Chat.Line`: `AddMessage` is not protected, the line is already in the chat, and `print` would show it twice. A full reading of 50 000 completed quests takes about 0.145 s on the mock and took 0.108 before. Targeted tests only; nothing tried in the game.
 - Tests: that table of cases, run on the old code first; `test_compat.lua`, `test_restrictions.lua`; long tests.
 - The player sees: nothing.
 - Docs: SPEC-01, RELEASING (the gate), CHANGELOG.

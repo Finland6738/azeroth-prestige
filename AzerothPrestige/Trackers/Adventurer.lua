@@ -20,6 +20,7 @@ local Adventurer = {}
 ns.Adventurer, ns.modules = Adventurer, ns.modules or {}
 ns.modules.Adventurer = Adventurer
 
+local Safe = LibStub("AzerothLib-Safe-1.0")
 local type, pairs, ipairs, next = type, pairs, ipairs, next
 local mathFloor, mathMax, mathMin, huge = math.floor, math.max, math.min, math.huge
 local tsort = table.sort
@@ -46,7 +47,7 @@ local function finite(v) return type(v) == "number" and v == v and v > -huge and
 
 -- A whole number above 0 that the client lets the addon read, else nil (a secret is never compared).
 local function positive(v)
-	if ns.Compat.IsSecret(v) or not finite(v) or v < 1 or v ~= mathFloor(v) then return nil end
+	if Safe.IsSecret(v) or not finite(v) or v < 1 or v ~= mathFloor(v) then return nil end
 	return v
 end
 

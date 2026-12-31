@@ -1,8 +1,9 @@
 -- Compat: the only door to the game API (SPEC-01 §9.7.5). Every call is guarded: a missing, failing or secret-returning
 -- API turns one feature off, never the addon. Code outside this file (and Core/Init.lua, which loads before it) never
--- calls the client directly (SPEC-01 §9.6); Tests/test_compat.lua checks it. Lua 5.1.
--- Adapted from Azeroth Accord (Core/Compat.lua), same owner, GPL-3.0 (ADR 0013): Resolve, Call, the secret values,
--- Player, the time and the timers come from there; guild, club, LFG, professions, guild bank, calendar, BattleTag and
+-- calls the client directly (SPEC-01 §9.6); Tests/test_compat.lua checks it. The guard itself (missing, raising,
+-- refused, secret) is azeroth-lib's Safe module (ADR 0020). Lua 5.1.
+-- Adapted from Azeroth Accord (Core/Compat.lua), same owner, GPL-3.0 (ADR 0013): Player, the time and the timers
+-- come from there; guild, club, LFG, professions, guild bank, calendar, BattleTag and
 -- channels are left out; the chat restrictions moved to Core/Restrictions.lua; Client, Group.MemberLevels, Unit,
 -- NamePlates, Auras, Instance, Quests and Reputation are new, and so are Map, Taxi, Professions, Text and PvP (M2.2)
 -- and Journal (M2.10), and Cinematic, Unit.Speed and the frames of the blocking conditions (M3.8).
@@ -15,13 +16,12 @@ local Compat = {}
 ns.Compat, ns.modules = Compat, ns.modules or {}
 ns.modules.Compat = Compat
 
-local AVAILABLE, MISSING, ERROR, RESTRICTED = "available", "missing", "error", "restricted"
-Compat.AVAILABLE, Compat.MISSING, Compat.ERROR, Compat.RESTRICTED = AVAILABLE, MISSING, ERROR, RESTRICTED
+local Safe = LibStub("AzerothLib-Safe-1.0")
 
-local type, pcall, select, ipairs, tostring, unpack = type, pcall, select, ipairs, tostring, unpack
+local type, pcall, select, ipairs, tostring = type, pcall, select, ipairs, tostring
 local floor, min = math.floor, math.min
 
--- The APIs this file (and Core/Restrictions.lua through Compat.Call) uses: { id = the accessor, path, note, absent }.
+-- The APIs this file (and Core/Restrictions.lua through Safe.Call) uses: { id = the accessor, path, note, absent }.
 -- absent = true: not in the dump (a FrameXML global, or a name to verify in game).
 Compat.API = {
 	{ id = "Player.Name", path = "UnitName" },
@@ -150,105 +150,24 @@ Compat.API = {
 }
 
 ---------------------------------------------------------------------------------------------------------------------
--- Resolve, secret values, guarded calls
+-- Guarded calls
 ---------------------------------------------------------------------------------------------------------------------
+-- Safe.Call says what happened: "ok", "secret" (each secret result as nil), "missing", "error" (then the text of the
+-- error), "blocked" (the client announced a refused action during the call). Only "ok" and "secret" give results.
+-- Safe.Get gives EVERY result of those two and one nil otherwise, or nothing when the function returns nothing: where
+-- only one value may pass, put it in parentheses.
+local first, field = Safe.Get, Safe.Field
 
-local function index(value, part) return value[part] end   -- one function for every step: no closure per lookup
-local PARTS = {}                                              -- path -> its names, split once (the paths are a fixed set)
+local function index(value, part) return value[part] end   -- for a pcall that must tell a secret entry from no entry
 
--- "C_ChatInfo.InChatMessagingLockdown" -> the value in the global table, or nil. Never raises.
-function Compat.Resolve(path)
-	if type(path) ~= "string" or path == "" then return nil end
-	local parts = PARTS[path]
-	if not parts then
-		parts = {}
-		for part in path:gmatch("[^.]+") do parts[#parts + 1] = part end
-		PARTS[path] = parts
-	end
-	local value = _G
-	for i = 1, #parts do
-		if type(value) ~= "table" then return nil end
-		local ok, nextValue = pcall(index, value, parts[i])
-		if not ok then return nil end
-		value = nextValue
-	end
-	return value
-end
-local Resolve = Compat.Resolve
-
--- A secret value can be passed around but not read, compared or used in arithmetic: never look inside one. The client
--- functions are looked up on every call (tests replace them). Checked before type(): the client's type() answers the
--- type a secret hides.
-function Compat.IsSecret(value)
-	if value == nil then return false end
-	local isSecret, canAccess = issecretvalue, canaccessvalue
-	if type(isSecret) == "function" then
-		local ok, secret = pcall(isSecret, value)
-		if not ok or secret then return true end
-	end
-	if type(canAccess) == "function" then
-		local ok, readable = pcall(canAccess, value)
-		if not ok or not readable then return true end
-	end
-	return false
-end
-local IsSecret = Compat.IsSecret
-
--- true when the addon may read the value (nil included).
-function Compat.Readable(value)
-	return not IsSecret(value)
-end
-
--- Runs fn(...) under pcall. Returns state, count, values-table. A secret result becomes nil and the state restricted;
--- an error is error; fn not a function is missing.
-local function pack(...) return select("#", ...), { ... } end
-
-local function run(fn, ...)
-	if type(fn) ~= "function" then return MISSING, 0, {} end
-	local n, packed = pack(pcall(fn, ...))
-	if not packed[1] then return ERROR, 0, {} end
-	local state, values, count = AVAILABLE, {}, n - 1
-	for i = 1, count do
-		local v = packed[i + 1]
-		if IsSecret(v) then state, v = RESTRICTED, nil end
-		values[i] = v
-	end
-	return state, count, values
-end
-
--- Compat.Run(fn, ...) -> state, value1, value2, ...: the guard of Compat.Call for a function the caller holds
--- (Restrictions.SafeGet).
-function Compat.Run(fn, ...)
-	local state, count, values = run(fn, ...)
-	return state, unpack(values, 1, count)
-end
-
--- Compat.Call("C_ChatInfo.InChatMessagingLockdown", ...) -> state, value1, value2, ...; every secret value is nil.
-function Compat.Call(path, ...)
-	local state, count, values = run(Resolve(path), ...)
-	return state, unpack(values, 1, count)
-end
-
--- The values of a call that ran (secret ones as nil) as a table, plus the state; nil, state when it did not run.
-local function call(path, ...)
-	local state, _, values = run(Resolve(path), ...)
-	if state == AVAILABLE or state == RESTRICTED then return values, state end
+-- The results of a call that ran, secret ones as nil, as a table with their count, plus the state; nil, state when it
+-- did not run.
+local function pack(state, ...)
+	if state == "ok" or state == "secret" then return { n = select("#", ...), ... }, state end
 	return nil, state
 end
-
--- The first value of a call that ran, else nil (secret: nil too).
-local function first(path, ...)
-	local values = call(path, ...)
-	if values then return values[1] end
-	return nil
-end
-
--- A field of a table the client gave, or nil when the table or the field is secret or indexing it raises.
-local function field(t, key)
-	if IsSecret(t) or type(t) ~= "table" then return nil end
-	local ok, v = pcall(index, t, key)
-	if not ok or IsSecret(v) then return nil end
-	return v
+local function call(path, ...)
+	return pack(Safe.Call(path, ...))
 end
 
 local function str(v) return type(v) == "string" and v ~= "" and v or nil end
@@ -464,7 +383,7 @@ function Unit.InMyGroup(unit)
 	local party, partyState = call("UnitInParty", unit)
 	local raid, raidState = call("UnitInRaid", unit)
 	if (party and party[1]) or (raid and raid[1] ~= nil and raid[1] ~= false) then return true end
-	if partyState == AVAILABLE and raidState == AVAILABLE then return false end
+	if partyState == "ok" and raidState == "ok" then return false end
 	return nil
 end
 
@@ -521,7 +440,7 @@ function Compat.Auras.HelpfulOnPlayer()
 		local values, state = call("C_UnitAuras.GetAuraDataByIndex", "player", i, "HELPFUL")
 		if not values then break end
 		local aura = values[1]
-		if aura == nil and state ~= RESTRICTED then break end
+		if aura == nil and state ~= "secret" then break end
 		local id = num(field(aura, "auraInstanceID"))
 		if id then out[#out + 1] = { auraInstanceID = id, sourceUnit = str(field(aura, "sourceUnit")) } end
 	end
@@ -636,7 +555,7 @@ function Quests.Progress()
 		local id = num(field(info, "questID"))
 		if id and id > 0 and field(info, "isHeader") ~= true then
 			local objectives = first("C_QuestLog.GetQuestObjectives", id)
-			local total, readable = 0, type(objectives) == "table" and not IsSecret(objectives)
+			local total, readable = 0, type(objectives) == "table" and not Safe.IsSecret(objectives)
 			for j = 1, readable and 20 or 0 do
 				local o = field(objectives, j)
 				if o == nil then break end
@@ -712,7 +631,7 @@ end
 -- Asks the client for the data of a quest that is not in the log (🔍 I8). true when the call ran.
 function Quests.RequestLoad(questID)
 	if not id(questID) then return false end
-	return (Compat.Call("C_QuestLog.RequestLoadQuestByID", questID)) == AVAILABLE
+	return (Safe.Call("C_QuestLog.RequestLoadQuestByID", questID)) == "ok"
 end
 
 local Reputation = {}
@@ -795,7 +714,7 @@ end
 
 -- A set of ids out of a list the client gave; nil when it is not a table.
 local function idSet(list, key, max)
-	if type(list) ~= "table" or IsSecret(list) then return nil end
+	if type(list) ~= "table" or Safe.IsSecret(list) then return nil end
 	local out = {}
 	for i = 1, max do
 		local entry = field(list, i)
@@ -820,7 +739,7 @@ end
 function Map.ExploredOverlays(mapID)
 	if not id(mapID) then return nil end
 	local list = first("C_MapExplorationInfo.GetExploredMapTextures", mapID)
-	if type(list) ~= "table" or IsSecret(list) then return nil end
+	if type(list) ~= "table" or Safe.IsSecret(list) then return nil end
 	local out = {}
 	for i = 1, Map.MAX do
 		local info = field(list, i)
@@ -857,7 +776,7 @@ end
 function Map.Children(mapID, mapType)
 	if not id(mapID) then return nil end
 	local list = first("C_Map.GetMapChildrenInfo", mapID, mapType, true)
-	if type(list) ~= "table" or IsSecret(list) then return nil end
+	if type(list) ~= "table" or Safe.IsSecret(list) then return nil end
 	local out, skipped = {}, 0
 	for i = 1, Map.MAX_CHILDREN do
 		local entry = field(list, i)
@@ -885,7 +804,7 @@ function Journal.Tiers() return id(first("EJ_GetNumTiers")) end
 -- Selects a tier; true when the call ran.
 function Journal.SelectTier(tier)
 	if not id(tier) then return false end
-	return (Compat.Call("EJ_SelectTier", tier)) == AVAILABLE
+	return (Safe.Call("EJ_SelectTier", tier)) == "ok"
 end
 
 -- The instances of the selected tier, dungeons or raids: { { journalID, name, instanceID } }, instanceID being the id
@@ -935,7 +854,7 @@ function Taxi.MapID() return id(first("GetTaxiMapID")) end
 function Taxi.Nodes(mapID)
 	if not id(mapID) then return nil end
 	local list = first("C_TaxiMap.GetAllTaxiNodes", mapID)
-	if type(list) ~= "table" or IsSecret(list) then return nil end
+	if type(list) ~= "table" or Safe.IsSecret(list) then return nil end
 	local out = {}
 	for i = 1, Taxi.MAX do
 		local node = field(list, i)
@@ -950,7 +869,7 @@ end
 function Taxi.KnownOnMap(mapID)
 	if not id(mapID) then return nil end
 	local list = first("C_TaxiMap.GetTaxiNodesForMap", mapID)
-	if type(list) ~= "table" or IsSecret(list) then return nil end
+	if type(list) ~= "table" or Safe.IsSecret(list) then return nil end
 	local out = {}
 	for i = 1, Taxi.MAX do
 		local node = field(list, i)
@@ -987,12 +906,12 @@ end
 -- out. The skill a recipe requires comes from Data/Professions.lua until V10 names a field of the client (🔍 I18).
 function Professions.Recipes()
 	local list = first("C_TradeSkillUI.GetAllRecipeIDs")
-	if type(list) ~= "table" or IsSecret(list) then return nil end
+	if type(list) ~= "table" or Safe.IsSecret(list) then return nil end
 	local out, partial = {}, false
 	for i = 1, Professions.MAX_RECIPES do
 		local ok, entry = pcall(index, list, i)
-		if ok and not IsSecret(entry) and entry == nil then break end
-		local recipeID = ok and not IsSecret(entry) and id(entry) or nil
+		if ok and not Safe.IsSecret(entry) and entry == nil then break end
+		local recipeID = ok and not Safe.IsSecret(entry) and id(entry) or nil
 		local info = recipeID and first("C_TradeSkillUI.GetRecipeInfo", recipeID)
 		local learned = bool(field(info, "learned"))
 		if recipeID and learned ~= nil then
@@ -1014,15 +933,19 @@ end
 local NOT_OWN = { "C_TradeSkillUI.IsTradeSkillLinked", "C_TradeSkillUI.IsTradeSkillGuild",
 	"C_TradeSkillUI.IsTradeSkillGuildMember", "C_TradeSkillUI.IsNPCCrafting", "C_TradeSkillUI.IsDataSourceChanging" }
 
+-- A state that answers nothing about the window. After "error" and "blocked" the second result of Safe.Call is a text,
+-- not an answer.
+local UNKNOWN = { error = true, blocked = true, secret = true }
+
 -- true when the profession window can be read as the player's own: the client does not say it is not ready, nor that
 -- it shows a linked or guild member's profession, an NPC's, or that its source is changing (🔍 I17). A check the
--- client does not have is passed; one that raises or answers with a secret is not.
+-- client does not have is passed; one that raises, is refused or answers with a secret is not.
 function Professions.OwnWindow()
-	local state, ready = Compat.Call("C_TradeSkillUI.IsTradeSkillReady")
-	if state == ERROR or state == RESTRICTED or ready == false then return false end
+	local state, ready = Safe.Call("C_TradeSkillUI.IsTradeSkillReady")
+	if UNKNOWN[state] or ready == false then return false end
 	for _, path in ipairs(NOT_OWN) do
-		local answered, yes = Compat.Call(path)
-		if answered == ERROR or answered == RESTRICTED or yes then return false end
+		local answered, yes = Safe.Call(path)
+		if UNKNOWN[answered] or yes then return false end
 	end
 	return true
 end
@@ -1047,9 +970,9 @@ end
 -- true when text follows the format of the client's global string (ERR_ZONE_EXPLORED, ERR_ZONE_EXPLORED_XP,
 -- ERR_NEWTAXIPATH, 🔍 I12, I13), false when not; nil when the string or the text is not readable.
 function Text.Matches(globalName, text)
-	if type(globalName) ~= "string" or IsSecret(text) or type(text) ~= "string" then return nil end
-	local format = Resolve(globalName)
-	if IsSecret(format) or type(format) ~= "string" or format == "" then return nil end
+	if type(globalName) ~= "string" or Safe.IsSecret(text) or type(text) ~= "string" then return nil end
+	local format = Safe.Find(globalName)
+	if Safe.IsSecret(format) or type(format) ~= "string" or format == "" then return nil end
 	local cached = PATTERNS[globalName]
 	if not cached or cached.format ~= format then
 		cached = { format = format, pattern = Text.Pattern(format) }
@@ -1146,10 +1069,13 @@ local Chat = {}
 Compat.Chat = Chat
 
 -- One line in the default chat frame; print() when the client has none. Returns true when the chat frame took it.
+-- AddMessage is not protected: after "blocked" (another refused action, heard during the call) the line is already
+-- there, so printing it would show it twice.
 function Chat.Line(text)
-	local frame = Resolve("DEFAULT_CHAT_FRAME")
+	local frame = Safe.Find("DEFAULT_CHAT_FRAME")
 	local add = field(frame, "AddMessage")
-	if type(add) == "function" and pcall(add, frame, text) then return true end
+	local state = type(add) == "function" and Safe.Call(add, frame, text) or "missing"
+	if state ~= "missing" and state ~= "error" then return true end
 	print(text)
 	return false
 end
@@ -1169,7 +1095,7 @@ end
 -- Installs fn as the Lua error handler. false when fn is not a function or the client refuses.
 function Compat.Errors.SetHandler(fn)
 	if type(fn) ~= "function" then return false end
-	return (Compat.Call("seterrorhandler", fn)) == AVAILABLE
+	return (Safe.Call("seterrorhandler", fn)) == "ok"
 end
 
 Compat.UI = {}
@@ -1181,27 +1107,25 @@ function Compat.UI.CreateFrame(kind, parent, template)
 	return nil
 end
 
--- A method of a frame the client gave, run under pcall: its first result, nil when missing, failing or secret.
+-- A method of a frame the client gave: its first result, nil when missing, failing, refused or secret.
 local function method(frame, name)
 	local fn = field(frame, name)
-	if type(fn) ~= "function" then return nil end
-	local ok, v = pcall(fn, frame)
-	if not ok or IsSecret(v) then return nil end
-	return v
+	if type(fn) ~= "function" then return nil end   -- a text would be taken for the path of a global function
+	return (first(fn, frame))
 end
 
 -- Whether the frame of that global name ("WorldMapFrame") is shown; nil when there is no such frame or it does not
 -- say.
 function Compat.UI.FrameShown(name)
 	if type(name) ~= "string" then return nil end
-	return bool(method(Resolve(name), "IsShown"))
+	return bool(method(Safe.Find(name), "IsShown"))
 end
 
 -- The name of the shown frame in a UI panel slot (GetUIPanel("left")), "?" when it has none; nil when the slot is
 -- empty or unreadable.
 function Compat.UI.Panel(slot)
 	local frame = first("GetUIPanel", slot)
-	if IsSecret(frame) or type(frame) ~= "table" or not method(frame, "IsShown") then return nil end
+	if Safe.IsSecret(frame) or type(frame) ~= "table" or not method(frame, "IsShown") then return nil end
 	return str(method(frame, "GetName")) or "?"
 end
 
@@ -1218,20 +1142,22 @@ end
 -- and not with the TOC fields, so that a switched-off interface adds nothing and creates no global (ADR 0017). false
 -- when the client has no compartment or refuses.
 function Compat.UI.AddToCompartment(info)
-	local frame = Resolve("AddonCompartmentFrame")
+	local frame = Safe.Find("AddonCompartmentFrame")
 	local add = field(frame, "RegisterAddon")
 	if type(add) ~= "function" then return false end
-	return (pcall(add, frame, info))
+	local state = Safe.Call(add, frame, info)
+	return state == "ok" or state == "secret"
 end
 
 -- Adds a canvas page to the game's Settings window (Settings.RegisterCanvasLayoutCategory and
 -- RegisterAddOnCategory, as Azeroth Accord's UI/SettingsModel.lua does). false when the client has no such window or
 -- refuses.
 function Compat.UI.RegisterSettingsPanel(frame, name)
-	local register = Resolve("Settings.RegisterCanvasLayoutCategory")
-	local add = Resolve("Settings.RegisterAddOnCategory")
+	local register = Safe.Find("Settings.RegisterCanvasLayoutCategory")
+	local add = Safe.Find("Settings.RegisterAddOnCategory")
 	if type(register) ~= "function" or type(add) ~= "function" then return false end
-	return (pcall(function() add(register(frame, name)) end))
+	-- one guarded call for the two: the category goes from one to the other as the client gives it
+	return (Safe.Call(function() add(register(frame, name)) end)) == "ok"
 end
 
 -- true while the client is in combat lockdown (InCombatLockdown), when an addon may not change the keyboard
@@ -1242,7 +1168,7 @@ end
 
 -- The frame new windows attach to, or nil.
 function Compat.UI.Parent()
-	local frame = Resolve("UIParent")
+	local frame = Safe.Find("UIParent")
 	if type(frame) == "table" then return frame end
 	return nil
 end

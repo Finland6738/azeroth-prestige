@@ -55,6 +55,26 @@ local function accessors()
 		{ "Unit.Speed", function() return C.Unit.Speed("player") end }, { "Cinematic.Playing", C.Cinematic.Playing },
 		{ "UI.Panel", function() return C.UI.Panel("left") end },
 		{ "UI.FrameShown", function() return C.UI.FrameShown("WorldMapFrame") end },
+		-- the rest of the functions, for the table of cases below
+		{ "Player.Surname", C.Player.Surname }, { "Player.RealmKey", C.Player.RealmKey },
+		{ "Player.Class", C.Player.Class }, { "Player.Race", C.Player.Race }, { "Player.Guild", C.Player.Guild },
+		{ "Unit.Name", function() return C.Unit.Name("party1") end },
+		{ "Instance.DungeonInfo", function() return C.Instance.DungeonInfo(55) end },
+		{ "Instance.Name", function() return C.Instance.Name(9002) end },
+		{ "Quests.Title", function() return C.Quests.Title(812) end },
+		{ "Reputation.Name", function() return C.Reputation.Name(69) end },
+		{ "Map.Info", function() return C.Map.Info(9411) end },
+		{ "Map.Children", function() return C.Map.Children(9410, 3) end },
+		{ "Map.AreaName", function() return C.Map.AreaName(90362) end },
+		{ "Journal.Tiers", C.Journal.Tiers }, { "Journal.SelectTier", function() return C.Journal.SelectTier(1) end },
+		{ "Journal.Instances", function() return C.Journal.Instances(false) end },
+		{ "Journal.Encounters", function() return C.Journal.Encounters(1) end },
+		{ "Professions.RecipeName", function() return C.Professions.RecipeName(92329) end },
+		{ "Sound.Play", function() return C.Sound.Play("x.ogg", "SFX") end },
+		{ "Sound.Stop", function() return C.Sound.Stop(1, 100) end },
+		{ "UI.Cursor", C.UI.Cursor }, { "UI.InLockdown", C.UI.InLockdown },
+		{ "UI.AddToCompartment", function() return C.UI.AddToCompartment({ text = "x" }) end },
+		{ "UI.RegisterSettingsPanel", function() return C.UI.RegisterSettingsPanel({}, "x") end },
 	}
 end
 
@@ -83,9 +103,9 @@ end
 
 -- The function paths of Compat.API (DEFAULT_CHAT_FRAME is a frame, not a function).
 local function functionPaths()
-	local out = {}
+	local out, Safe = {}, LibStub("AzerothLib-Safe-1.0")
 	for _, entry in ipairs(NS.Compat.API) do
-		if type(NS.Compat.Resolve(entry.path)) == "function" then out[#out + 1] = entry.path end
+		if type(Safe.Find(entry.path)) == "function" then out[#out + 1] = entry.path end
 	end
 	return out
 end
@@ -112,86 +132,28 @@ local function busy()
 	Mock.pvp.hk = 12
 end
 
-describe("Resolve and Call", function()
-	it("resolves a path to the client's value, or nil without an error", function()
-		eq(NS.Compat.Resolve("C_ChatInfo.InChatMessagingLockdown"), C_ChatInfo.InChatMessagingLockdown)
-		eq(NS.Compat.Resolve("UnitName"), UnitName)
-		isNil(NS.Compat.Resolve("C_Nothing.Here"))
-		isNil(NS.Compat.Resolve("UnitName.field"))
-		isNil(NS.Compat.Resolve(""))
-		isNil(NS.Compat.Resolve(nil))
-		isNil(NS.Compat.Resolve(42))
-	end)
-
-	it("survives a table whose index raises", function()
-		C_Trap = setmetatable({}, { __index = function() error("no access") end })
-		isNil(NS.Compat.Resolve("C_Trap.Anything"))
-		C_Trap = nil
-	end)
-
-	it("tells available, missing, error and restricted apart", function()
-		local C = NS.Compat
-		local state, value = C.Call("GetLocale")
-		eq(state, "available")
-		eq(value, "enUS")
-		eq((C.Call("C_Nothing.Here")), "missing")
-		C_Test = { Boom = function() error("broken") end, Hidden = function() return 1, Mock.SECRET, 3 end }
-		eq((C.Call("C_Test.Boom")), "error")
-		local s, a, b, c = C.Call("C_Test.Hidden")
-		eq(s, "restricted")
-		eq(a, 1)
-		isNil(b, "the secret value is dropped")
-		eq(c, 3, "the values after it keep their place")
-		C_Test = nil
-	end)
-
-	it("keeps nil and false answers and their count", function()
-		C_Test = { Many = function() return nil, false, nil end }
-		local n = select("#", NS.Compat.Call("C_Test.Many"))
-		eq(n, 4, "the state and three values")
-		eq(select(3, NS.Compat.Call("C_Test.Many")), false)
-		C_Test = nil
-	end)
-
-	it("Run guards a function the caller holds", function()
-		local s, v = NS.Compat.Run(function(x) return x * 2 end, 21)
-		eq(s, "available")
-		eq(v, 42)
-		eq((NS.Compat.Run(nil)), "missing")
-		eq((NS.Compat.Run(function() error("x") end)), "error")
-		eq((NS.Compat.Run(function() return Mock.SECRET end)), "restricted")
-	end)
-end)
-
 describe("secret values", function()
-	it("are recognised through issecretvalue and canaccessvalue, read at every call", function()
-		local C = NS.Compat
-		truthy(C.IsSecret(Mock.SECRET))
-		falsy(C.IsSecret("plain"))
-		falsy(C.IsSecret(nil))
-		falsy(C.Readable(Mock.SECRET))
-		truthy(C.Readable(12))
-		truthy(C.Readable(nil))
-		local original = issecretvalue
-		issecretvalue = function() return true end
-		truthy(C.IsSecret("plain"), "the client function is looked up on every call")
-		issecretvalue = original
-		local access = canaccessvalue
-		canaccessvalue = function() return false end
-		truthy(C.IsSecret(3), "canaccessvalue false also means secret")
-		canaccessvalue = access
-	end)
-
 	it("a client without the secret API treats nothing as secret", function()
-		issecretvalue, canaccessvalue = nil, nil
-		falsy(NS.Compat.IsSecret("plain"))
+		issecretvalue, canaccessvalue, canaccesstable = nil, nil, nil
 		eq(NS.Compat.Player.Name(), "Testchar")
 	end)
 
 	it("a failing issecretvalue counts as a secret", function()
 		issecretvalue = function() error("tainted") end
-		truthy(NS.Compat.IsSecret("plain"))
 		isNil(NS.Compat.Player.Name())
+	end)
+
+	it("are asked only of azeroth-lib's Safe: no file of the addon calls the client's checks", function()
+		local found = {}
+		for _, name in ipairs(Mock.loadedFiles) do
+			if name:find("^AzerothPrestige/") and not name:find("^AzerothPrestige/Libs/") then
+				local source = Mock.ReadSource(name)
+				for _, word in ipairs({ "issecretvalue", "canaccessvalue", "canaccesstable" }) do
+					if source and source:find(word, 1, true) then found[#found + 1] = name .. ": " .. word end
+				end
+			end
+		end
+		deepEq(found, {})
 	end)
 end)
 
@@ -374,6 +336,26 @@ describe("the accessors", function()
 		DEFAULT_CHAT_FRAME = nil
 		falsy(NS.Compat.Chat.Line("three"), "print() when there is no chat frame")
 		eq(Mock.PlainOutput()[3], "three")
+	end)
+
+	it("write a chat line once when an action is refused during the call", function()
+		local frame, printed = DEFAULT_CHAT_FRAME, 0
+		local add, raw, plainPrint = frame.AddMessage, rawget(frame, "AddMessage"), print
+		frame.AddMessage = function(...)
+			Mock.Fire("ADDON_ACTION_BLOCKED", "AzerothPrestige", "AddMessage")
+			return add(...)
+		end
+		print = function(...)
+			printed = printed + 1
+			return plainPrint(...)
+		end
+		Mock.ClearOutput()
+		local taken = NS.Compat.Chat.Line("once")
+		print = plainPrint
+		rawset(frame, "AddMessage", raw)
+		truthy(taken)
+		deepEq(Mock.PlainOutput(), { "once" })
+		eq(printed, 0, "print() is not called")
 	end)
 end)
 
@@ -579,7 +561,7 @@ describe("a secret value never raises", function()
 		busy()
 		for _, path in ipairs(functionPaths()) do
 			local holder, key = path:match("^(.-)%.([^.]+)$")
-			if holder then NS.Compat.Resolve(holder)[key] = function() error("broken") end
+			if holder then LibStub("AzerothLib-Safe-1.0").Find(holder)[key] = function() error("broken") end
 			else _G[path] = function() error("broken") end end
 		end
 		callAll()
@@ -589,7 +571,7 @@ describe("a secret value never raises", function()
 		busy()
 		for _, path in ipairs(functionPaths()) do
 			local holder, key = path:match("^(.-)%.([^.]+)$")
-			if holder then NS.Compat.Resolve(holder)[key] = nil else _G[path] = nil end
+			if holder then LibStub("AzerothLib-Safe-1.0").Find(holder)[key] = nil else _G[path] = nil end
 		end
 		callAll()
 	end)
@@ -612,6 +594,530 @@ describe("a secret value never raises", function()
 	end)
 end)
 
+---------------------------------------------------------------------------------------------------------------------
+-- The table of cases (L.4): what every accessor that calls the client answers when the client function is missing,
+-- raises, gives secret results or answers normally, and when the client announces a refused action during the call
+-- (ADDON_ACTION_BLOCKED). The answers were written down on the code that had its own guard, before azeroth-lib's Safe
+-- took its place: they must stay the same (one exception, marked at its row).
+---------------------------------------------------------------------------------------------------------------------
+
+-- The worlds of the table: a realm with a normalized name, inside a raid instance, one with no normalized name, WoW
+-- Forever (no realm name, a surname), the open world and a raid group.
+local function world(name)
+	busy()
+	Mock.player.realmType, Mock.player.guild = "hardcore", "The Guild"
+	Mock.lfg[55] = { min = 55, max = 60, size = 40, instanceID = 9002 }
+	Mock.journal.tiers[1] = { dungeons = { { journalID = 1, instanceID = 9001, name = "Deep",
+		encounters = { { id = 90011, name = "Boss" } } } } }
+	Mock.maps[9410] = { name = "Land", type = 2 }
+	Mock.maps[9411] = { name = "Vale", type = 3, parent = 9410 }
+	Mock.areaNames[90362] = "Mill"
+	Mock.questTitles[812], Mock.factionNames[69], Mock.instanceNames[9002] = "A quest", "A faction", "A raid"
+	Mock.recipes.line = 9171
+	Mock.SetPanel("left", "CharacterFrame")
+	Mock.ShowFrame("WorldMapFrame")
+	Mock.cursor = { 10, 20 }
+	if name == "forever" then
+		GetNormalizedRealmName = function() return "" end
+		GetRealmName = function() return "" end
+		UnitFullName = function() return "Testchar", "Ashgrove" end
+	elseif name == "unnormalized" then
+		GetNormalizedRealmName = function() return "" end
+	elseif name == "open" then
+		Mock.EnterInstance(nil)
+	elseif name == "raid" then
+		Mock.group.Set{ raid = true, members = { { level = 60 }, { level = 59 } } }
+	end
+end
+
+local function packed(...) return select("#", ...), { ... } end
+
+-- An answer as text: every result in its place (their count shows), tables with their keys sorted.
+local function render(v)
+	if issecretvalue(v) then return "SECRET" end
+	local kind = type(v)
+	if kind == "string" then return '"' .. v .. '"' end
+	if kind == "number" then return ("%.14g"):format(v) end
+	if kind == "function" then return "function" end
+	if kind ~= "table" then return tostring(v) end
+	if v.GetObjectType then return "frame" end
+	local parts = {}
+	for k, x in pairs(v) do parts[#parts + 1] = tostring(k) .. "=" .. render(x) end
+	table.sort(parts)
+	return "{" .. table.concat(parts, ",") .. "}"
+end
+
+local function answer(fn)
+	local n, results = packed(pcall(fn))
+	if not results[1] then return "RAISED " .. tostring(results[2]) end
+	local out = {}
+	for i = 2, n do out[#out + 1] = render(results[i]) end
+	return table.concat(out, ", ")
+end
+
+local function accessor(id)
+	for _, a in ipairs(accessors()) do
+		if a[1] == id then return a[2] end
+	end
+	fail("no accessor called " .. id)
+end
+
+-- The table and the key behind "C_Map.GetMapInfo" or behind a method of a client's object ("WorldMapFrame.IsShown").
+local function locate(path)
+	local holder, key = _G, nil
+	for part in path:gmatch("[^.]+") do
+		if key then holder = holder[key] end
+		key = part
+	end
+	return holder, key
+end
+
+-- What stands at a path under each condition, given what stands there normally. "secret" hides every result of a
+-- function (or the value itself), "secretN" only its Nth; "blocked" announces a refused action during the call.
+local function stand(condition, original, key)
+	if condition == "missing" then return nil end
+	if condition == "raises" then return function() error("broken") end end
+	if condition == "blocked" then
+		return function(...)
+			Mock.Fire("ADDON_ACTION_BLOCKED", "AzerothPrestige", key)
+			return original(...)
+		end
+	end
+	if type(original) ~= "function" then return Mock.Secret(original) end
+	local only = tonumber(condition:match("%d+$"))
+	return function(...)
+		local n, v = packed(original(...))
+		for i = 1, n do
+			if (not only or i == only) and v[i] ~= nil and not issecretvalue(v[i]) then v[i] = Mock.Secret(v[i]) end
+		end
+		return unpack(v, 1, n)
+	end
+end
+
+-- Calls fn with the condition in place at every one of the paths, then puts the client back.
+local function under(condition, paths, fn)
+	local places = {}
+	for _, path in ipairs(paths) do
+		local holder, key = locate(path)
+		local original = holder[key]
+		if condition == "missing" or condition:find("^secret") or type(original) == "function" then
+			places[#places + 1] = { holder = holder, key = key, raw = rawget(holder, key), original = original }
+		end
+	end
+	for _, p in ipairs(places) do
+		local value = stand(condition, p.original, p.key)
+		rawset(p.holder, p.key, value)
+		-- a method of a client's frame comes back from its metatable: false stands for "not there"
+		if value == nil and p.holder[p.key] ~= nil then rawset(p.holder, p.key, false) end
+	end
+	local out = answer(fn)
+	for _, p in ipairs(places) do rawset(p.holder, p.key, p.raw) end
+	return out
+end
+
+local CASES = {
+	{ "Player.Name", "base", '"Testchar"',
+		{ "UnitName", missing = 'nil', raises = 'nil', secret = 'nil', only = { [1] = 'nil' } }, },
+	{ "Player.Realm", "base", '"TestRealm"',
+		{ "GetNormalizedRealmName", missing = '"TestRealm"', raises = '"TestRealm"', secret = '"TestRealm"' },
+		{ "GetRealmName", missing = '"TestRealm"', raises = '"TestRealm"', secret = '"TestRealm"' },
+		{ "*", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Player.Realm", "unnormalized", '"TestRealm"',
+		{ "GetNormalizedRealmName", missing = '"TestRealm"', raises = '"TestRealm"', secret = '"TestRealm"' },
+		{ "GetRealmName", missing = 'nil', raises = 'nil', secret = 'nil' },
+		{ "*", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Player.Surname", "base", 'nil',
+		{ "GetNormalizedRealmName", missing = 'nil', raises = 'nil', secret = 'nil' },
+		{ "GetRealmName", missing = 'nil', raises = 'nil', secret = 'nil' },
+		{ "UnitFullName", missing = 'nil', raises = 'nil', secret = 'nil' },
+		{ "*", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Player.Surname", "forever", '"Ashgrove"',
+		{ "GetNormalizedRealmName", missing = '"Ashgrove"', raises = '"Ashgrove"', secret = '"Ashgrove"' },
+		{ "GetRealmName", missing = '"Ashgrove"', raises = '"Ashgrove"', secret = '"Ashgrove"' },
+		{ "UnitFullName", missing = 'nil', raises = 'nil', secret = 'nil', only = { [2] = 'nil' } },
+		{ "*", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Player.RealmKey", "base", '"TestRealm"',
+		{ "GetNormalizedRealmName", missing = '"TestRealm"', raises = '"TestRealm"', secret = '"TestRealm"' },
+		{ "GetRealmName", missing = '"TestRealm"', raises = '"TestRealm"', secret = '"TestRealm"' },
+		{ "*", missing = '"Forever"', raises = '"Forever"', secret = '"Forever"' }, },
+	{ "Player.RealmKey", "forever", '"Forever"',
+		{ "GetNormalizedRealmName", missing = '"Forever"', raises = '"Forever"', secret = '"Forever"' },
+		{ "GetRealmName", missing = '"Forever"', raises = '"Forever"', secret = '"Forever"' },
+		{ "*", missing = '"Forever"', raises = '"Forever"', secret = '"Forever"' }, },
+	{ "Player.RealmName", "base", '"Test Realm"',
+		{ "GetRealmName", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Player.CharKey", "base", '"Testchar-TestRealm"',
+		{ "UnitName", missing = 'nil', raises = 'nil', secret = 'nil', only = { [1] = 'nil' } },
+		{ "GetNormalizedRealmName", missing = '"Testchar-TestRealm"', raises = '"Testchar-TestRealm"',
+			secret = '"Testchar-TestRealm"' },
+		{ "GetRealmName", missing = '"Testchar-TestRealm"', raises = '"Testchar-TestRealm"',
+			secret = '"Testchar-TestRealm"' },
+		{ "UnitFullName", missing = '"Testchar-TestRealm"', raises = '"Testchar-TestRealm"',
+			secret = '"Testchar-TestRealm"' },
+		{ "*", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Player.CharKey", "forever", '"Testchar-Ashgrove-Forever"',
+		{ "UnitName", missing = 'nil', raises = 'nil', secret = 'nil', only = { [1] = 'nil' } },
+		{ "GetNormalizedRealmName", missing = '"Testchar-Ashgrove-Forever"',
+			raises = '"Testchar-Ashgrove-Forever"', secret = '"Testchar-Ashgrove-Forever"' },
+		{ "GetRealmName", missing = '"Testchar-Ashgrove-Forever"', raises = '"Testchar-Ashgrove-Forever"',
+			secret = '"Testchar-Ashgrove-Forever"' },
+		{ "UnitFullName", missing = '"Testchar-Forever"', raises = '"Testchar-Forever"',
+			secret = '"Testchar-Forever"', only = { [2] = '"Testchar-Forever"' } },
+		{ "*", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Player.GUID", "base", '"Player-1-0000A001"',
+		{ "UnitGUID", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Player.Level", "base", '60',
+		{ "UnitLevel", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Player.MaxLevel", "base", '60',
+		{ "GetMaxPlayerLevel", missing = '60', raises = '60', secret = '60' }, },
+	{ "Player.ClassID", "base", '1',
+		{ "UnitClass", missing = 'nil', raises = 'nil', secret = 'nil', only = { [3] = 'nil' } }, },
+	{ "Player.Class", "base", '"Warrior", "WARRIOR"',
+		{ "UnitClass", missing = 'nil', raises = 'nil', secret = 'nil, nil', only = { [1] = 'nil, "WARRIOR"',
+			[2] = '"Warrior", nil' } }, },
+	{ "Player.Race", "base", '"Orc"',
+		{ "UnitRace", missing = 'nil', raises = 'nil', secret = 'nil', only = { [1] = 'nil' } }, },
+	{ "Player.Guild", "base", '"The Guild"',
+		{ "GetGuildInfo", missing = 'nil', raises = 'nil', secret = 'nil', only = { [1] = 'nil' } }, },
+	{ "Player.Faction", "base", '"H"',
+		{ "UnitFactionGroup", missing = 'nil', raises = 'nil', secret = 'nil', only = { [1] = 'nil' } }, },
+	{ "Player.IsTrial", "base", 'false',
+		{ "IsTrialAccount", missing = 'false', raises = 'false', secret = 'false' },
+		{ "IsVeteranTrialAccount", missing = 'false', raises = 'false', secret = 'false' },
+		{ "*", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Client.Locale", "base", '"enUS"',
+		{ "GetLocale", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Client.Build", "base", '"1.60.1", "70170"',
+		{ "GetBuildInfo", missing = 'nil', raises = 'nil', secret = 'nil, nil', only = { [1] = 'nil, "70170"',
+			[2] = '"1.60.1", nil' } }, },
+	{ "Client.Interface", "base", '16001',
+		{ "GetBuildInfo", missing = 'nil', raises = 'nil', secret = 'nil', only = { [4] = 'nil' } }, },
+	{ "Client.RealmType", "base", '"hardcore"',
+		{ "C_GameRules.IsHardcoreActive", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Group.InGroup", "base", 'true',
+		{ "IsInGroup", missing = 'false', raises = 'false', secret = 'false' }, },
+	{ "Group.InRaid", "raid", 'true',
+		{ "IsInRaid", missing = 'false', raises = 'false', secret = 'false' }, },
+	{ "Group.Units", "base", '{1="party1",2="party2"}',
+		{ "GetNumGroupMembers", missing = '{}', raises = '{}', secret = '{}' },
+		{ "IsInRaid", missing = '{1="party1",2="party2"}', raises = '{1="party1",2="party2"}',
+			secret = '{1="party1",2="party2"}' },
+		{ "*", missing = '{}', raises = '{}', secret = '{}' }, },
+	{ "Group.Units", "raid", '{1="raid1",2="raid2"}',
+		{ "GetNumGroupMembers", missing = '{}', raises = '{}', secret = '{}' },
+		{ "IsInRaid", missing = '{1="party1",2="party2"}', raises = '{1="party1",2="party2"}',
+			secret = '{1="party1",2="party2"}' },
+		{ "UnitIsUnit", missing = '{1="raid1",2="raid2",3="raid3"}', raises = '{1="raid1",2="raid2",3="raid3"}',
+			secret = '{1="raid1",2="raid2",3="raid3"}' },
+		{ "*", missing = '{}', raises = '{}', secret = '{}' }, },
+	{ "Group.MemberLevels", "base", '{1=60,2=-1}',
+		{ "GetNumGroupMembers", missing = '{}', raises = '{}', secret = '{}' },
+		{ "UnitLevel", missing = '{1=false,2=false}', raises = '{1=false,2=false}', secret = '{1=false,2=false}' },
+		{ "*", missing = '{}', raises = '{}', secret = '{}' }, },
+	{ "Unit.Level", "base", '60',
+		{ "UnitLevel", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Unit.Name", "base", '"Ally"',
+		{ "UnitName", missing = 'nil', raises = 'nil', secret = 'nil', only = { [1] = 'nil' } }, },
+	{ "Unit.IsPlayer", "base", 'true',
+		{ "UnitIsPlayer", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Unit.IsUnit", "base", 'true',
+		{ "UnitIsUnit", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Unit.InMyGroup", "base", 'true',
+		{ "UnitInParty", missing = 'nil', raises = 'nil', secret = 'nil' },
+		{ "UnitInRaid", missing = 'true', raises = 'true', secret = 'true' },
+		{ "*", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Unit.InMyGroup", "raid", 'false',
+		{ "UnitInParty", missing = 'nil', raises = 'nil', secret = 'nil' },
+		{ "UnitInRaid", missing = 'nil', raises = 'nil', secret = 'nil' },
+		{ "*", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Unit.AffectingCombat", "base", 'false',
+		{ "UnitAffectingCombat", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Unit.IsAFK", "base", 'false',
+		{ "UnitIsAFK", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Unit.IsDeadOrGhost", "base", 'false',
+		{ "UnitIsDeadOrGhost", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Unit.OnTaxi", "base", 'false',
+		{ "UnitOnTaxi", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Unit.Speed", "base", '0',
+		{ "GetUnitSpeed", missing = 'nil', raises = 'nil', secret = 'nil', only = { [1] = 'nil' } }, },
+	{ "Unit.BossLevel", "base", '62',
+		{ "UnitLevel", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "NamePlates.Units", "base", '{1="nameplate1",2="nameplate2"}',
+		{ "C_NamePlate.GetNamePlates", missing = '{}', raises = '{}', secret = '{}' }, },
+	{ "Auras.HelpfulOnPlayer", "base", '{1={auraInstanceID=7,sourceUnit="party1"},2={auraInstanceID=9}}',
+		{ "C_UnitAuras.GetAuraDataByIndex", missing = '{}', raises = '{}', secret = '{}' }, },
+	{ "Instance.Info", "base", 'true, "raid"',
+		{ "IsInInstance", missing = 'nil, nil', raises = 'nil, nil', secret = 'nil, nil', only = {
+			[1] = 'nil, nil', [2] = 'nil, nil' } }, },
+	{ "Instance.Details", "base", '{difficultyID=9,instanceID=9002,instanceType="raid",lfgID=55,maxPlayers=40,name="Instance 9002"}',
+		{ "GetInstanceInfo", missing = 'nil', raises = 'nil', secret = 'nil', only = {
+			[1] = '{difficultyID=9,instanceID=9002,instanceType="raid",lfgID=55,maxPlayers=40}',
+			[2] = '{difficultyID=9,instanceID=9002,lfgID=55,maxPlayers=40,name="Instance 9002"}',
+			[3] = '{difficultyID=0,instanceID=9002,instanceType="raid",lfgID=55,maxPlayers=40,name="Instance 9002"}',
+			[5] = '{difficultyID=9,instanceID=9002,instanceType="raid",lfgID=55,maxPlayers=0,name="Instance 9002"}',
+			[8] = 'nil',
+			[10] = '{difficultyID=9,instanceID=9002,instanceType="raid",maxPlayers=40,name="Instance 9002"}' } }, },
+	{ "Instance.EncounterInProgress", "base", 'false',
+		{ "C_InstanceEncounter.IsEncounterInProgress", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Instance.LockoutDone", "base", 'true',
+		{ "C_RaidLocks.IsEncounterComplete", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Instance.LockoutId", "base", '77',
+		{ "GetNumSavedInstances", missing = 'nil', raises = 'nil', secret = 'nil' },
+		{ "GetSavedInstanceInfo", missing = 'nil', raises = 'nil', secret = 'nil', only = { [2] = 'nil',
+			[5] = 'nil', [14] = 'nil' } },
+		{ "*", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Instance.DungeonLevels", "base", '55, 60',
+		{ "GetLFGDungeonInfo", missing = 'nil', raises = 'nil', secret = 'nil', only = { [4] = 'nil',
+			[5] = 'nil' } }, },
+	{ "Instance.DungeonInfo", "base", '{instanceID=9002,max=60,min=55,name="Dungeon 55",size=40}',
+		{ "GetLFGDungeonInfo", missing = 'nil', raises = 'nil', secret = 'nil', only = {
+			[1] = '{instanceID=9002,max=60,min=55,size=40}', [4] = 'nil', [5] = 'nil',
+			[13] = '{instanceID=9002,max=60,min=55,name="Dungeon 55"}',
+			[23] = '{max=60,min=55,name="Dungeon 55",size=40}' } }, },
+	{ "Instance.Name", "base", '"A raid"',
+		{ "GetRealZoneText", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Quests.Progress", "base", '{812=2}',
+		{ "C_QuestLog.GetNumQuestLogEntries", missing = '{}', raises = '{}', secret = '{}', only = { [1] = '{}' } },
+		{ "C_QuestLog.GetInfo", missing = '{}', raises = '{}', secret = '{}' },
+		{ "C_QuestLog.GetQuestObjectives", missing = '{}', raises = '{}', secret = '{}' },
+		{ "*", missing = '{}', raises = '{}', secret = '{}' }, },
+	{ "Quests.InLog", "base", '{1=812}',
+		{ "C_QuestLog.GetNumQuestLogEntries", missing = '{}', raises = '{}', secret = '{}', only = { [1] = '{}' } },
+		{ "C_QuestLog.GetInfo", missing = '{}', raises = '{}', secret = '{}' },
+		{ "*", missing = '{}', raises = '{}', secret = '{}' }, },
+	{ "Quests.Traits", "base", '{elite=true,frequency=0,l=30,repeatable=false,tag=81}',
+		{ "C_QuestLog.GetQuestDifficultyLevel", missing = '{elite=true,frequency=0,repeatable=false,tag=81}',
+			raises = '{elite=true,frequency=0,repeatable=false,tag=81}',
+			secret = '{elite=true,frequency=0,repeatable=false,tag=81}' },
+		{ "C_QuestLog.GetQuestTagInfo", missing = '{frequency=0,l=30,repeatable=false}',
+			raises = '{frequency=0,l=30,repeatable=false}', secret = '{frequency=0,l=30,repeatable=false}' },
+		{ "C_QuestLog.IsRepeatableQuest", missing = '{elite=true,frequency=0,l=30,tag=81}',
+			raises = '{elite=true,frequency=0,l=30,tag=81}', secret = '{elite=true,frequency=0,l=30,tag=81}' },
+		{ "C_QuestLog.GetLogIndexForQuestID", missing = '{elite=true,l=30,repeatable=false,tag=81}',
+			raises = '{elite=true,l=30,repeatable=false,tag=81}',
+			secret = '{elite=true,l=30,repeatable=false,tag=81}' },
+		{ "C_QuestLog.GetInfo", missing = '{elite=true,l=30,repeatable=false,tag=81}',
+			raises = '{elite=true,l=30,repeatable=false,tag=81}',
+			secret = '{elite=true,l=30,repeatable=false,tag=81}' },
+		{ "*", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Quests.Title", "base", '"A quest"',
+		{ "C_QuestLog.GetTitleForQuestID", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Quests.IsCompleted", "base", 'true',
+		{ "C_QuestLog.IsQuestFlaggedCompleted", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Quests.AllCompleted", "base", '{1=812}',
+		{ "C_QuestLog.GetAllCompletedQuestIDs", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Quests.RequestLoad", "base", 'true',
+		{ "C_QuestLog.RequestLoadQuestByID", missing = 'false', raises = 'false', secret = 'true' }, },
+	{ "Reputation.Standings", "base", '{69=3000}',
+		{ "C_Reputation.GetNumFactions", missing = '{}', raises = '{}', secret = '{}' },
+		{ "C_Reputation.GetFactionDataByIndex", missing = '{}', raises = '{}', secret = '{}' },
+		{ "*", missing = '{}', raises = '{}', secret = '{}' }, },
+	{ "Reputation.Reactions", "base", '{69=4}',
+		{ "C_Reputation.GetNumFactions", missing = '{}', raises = '{}', secret = '{}' },
+		{ "C_Reputation.GetFactionDataByIndex", missing = '{}', raises = '{}', secret = '{}' },
+		{ "*", missing = '{}', raises = '{}', secret = '{}' }, },
+	{ "Reputation.Name", "base", '"A faction"',
+		{ "C_Reputation.GetFactionDataByID", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Map.Best", "base", '9411',
+		{ "C_Map.GetBestMapForUnit", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Map.Position", "open", '0.5, 0.5',
+		{ "C_Map.GetPlayerMapPosition", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Map.WorldSize", "base", '3200, 2133',
+		{ "C_Map.GetMapWorldSize", missing = 'nil', raises = 'nil', secret = 'nil', only = { [1] = 'nil',
+			[2] = 'nil' } }, },
+	{ "Map.ExploredAreas", "base", '{90362=true}',
+		{ "CreateVector2D", missing = '{90362=true}', raises = '{90362=true}', secret = '{90362=true}' },
+		{ "C_MapExplorationInfo.GetExploredAreaIDsAtPosition", missing = 'nil', raises = 'nil', secret = 'nil' },
+		{ "*", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Map.ExploredOverlays", "base", '{1001=true}',
+		{ "C_MapExplorationInfo.GetExploredMapTextures", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Map.Info", "base", '{mapID=9411,mapType=3,name="Vale",parent=9410}',
+		{ "C_Map.GetMapInfo", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Map.Children", "base", '{1={mapID=9411,mapType=3,name="Vale",parent=9410}}, 0',
+		{ "C_Map.GetMapChildrenInfo", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Map.AreaName", "base", '"Mill"',
+		{ "C_Map.GetAreaInfo", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Journal.Tiers", "base", '1',
+		{ "EJ_GetNumTiers", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Journal.SelectTier", "base", 'true',
+		{ "EJ_SelectTier", missing = 'false', raises = 'false', secret = 'true' }, },
+	{ "Journal.Instances", "base", '{1={instanceID=9001,journalID=1,name="Deep"}}, 0',
+		{ "EJ_GetInstanceByIndex", missing = '{}, 0', raises = '{}, 0', secret = '{}, 0', only = { [1] = '{}, 0',
+			[2] = '{1={instanceID=9001,journalID=1}}, 0', [11] = '{}, 1' } }, },
+	{ "Journal.Encounters", "base", '{1={encounterID=90011,name="Boss"}}, 0',
+		{ "EJ_GetEncounterInfoByIndex", missing = '{}, 0', raises = '{}, 0', secret = '{}, 0', only = {
+			[1] = '{}, 0', [7] = '{}, 1' } }, },
+	{ "Taxi.MapID", "base", '9414',
+		{ "GetTaxiMapID", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Taxi.Nodes", "base", '{23=1}',
+		{ "C_TaxiMap.GetAllTaxiNodes", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Taxi.KnownOnMap", "base", '{23=true}',
+		{ "C_TaxiMap.GetTaxiNodesForMap", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Professions.List", "base", '{1={max=300,rank=225,skillLine=9171,slot=1}}',
+		{ "GetProfessions", missing = '{}', raises = '{}', secret = '{}', only = { [1] = '{}' } },
+		{ "GetProfessionInfo", missing = '{}', raises = '{}', secret = '{}', only = { [3] = '{}', [4] = '{}',
+			[7] = '{}' } },
+		{ "*", missing = '{}', raises = '{}', secret = '{}' }, },
+	{ "Professions.Recipes", "base", '{92329={learned=true}}, false',
+		{ "C_TradeSkillUI.GetAllRecipeIDs", missing = 'nil', raises = 'nil', secret = 'nil' },
+		{ "C_TradeSkillUI.GetRecipeInfo", missing = '{}, true', raises = '{}, true', secret = '{}, true' },
+		{ "*", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Professions.RecipeName", "base", '"Recipe 92329"',
+		{ "C_TradeSkillUI.GetRecipeInfo", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Professions.OwnWindow", "base", 'true',
+		{ "C_TradeSkillUI.IsTradeSkillReady", missing = 'true', raises = 'false', secret = 'false' },
+		{ "C_TradeSkillUI.IsTradeSkillLinked", missing = 'true', raises = 'false', secret = 'false' },
+		{ "C_TradeSkillUI.IsTradeSkillGuild", missing = 'true', raises = 'false', secret = 'false' },
+		{ "C_TradeSkillUI.IsTradeSkillGuildMember", missing = 'true', raises = 'false', secret = 'false' },
+		{ "C_TradeSkillUI.IsNPCCrafting", missing = 'true', raises = 'false', secret = 'false' },
+		{ "C_TradeSkillUI.IsDataSourceChanging", missing = 'true', raises = 'false', secret = 'false' },
+		{ "*", missing = 'true', raises = 'false', secret = 'false' }, },
+	{ "Professions.OpenLine", "base", '9171',
+		{ "C_TradeSkillUI.GetBaseProfessionInfo", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Text.Matches", "base", 'true',
+		{ "ERR_ZONE_EXPLORED", missing = 'nil', secret = 'nil' }, },
+	{ "PvP.LifetimeHK", "base", '12',
+		{ "GetPVPLifetimeStats", missing = 'nil', raises = 'nil', secret = 'nil', only = { [1] = 'nil' } }, },
+	{ "Cinematic.Playing", "base", 'false',
+		{ "InCinematic", missing = 'false', raises = 'false', secret = 'false' },
+		{ "IsInCinematicScene", missing = 'false', raises = 'false', secret = 'false' },
+		{ "*", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Time.Server", "base", '1767225600',
+		{ "GetServerTime", missing = '1767225600', raises = '1767225600', secret = '1767225600' }, },
+	{ "Time.Monotonic", "base", '1000',
+		{ "GetTime", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Time.Precise", "base", '1000000',
+		{ "debugprofilestop", missing = '1000000', raises = '1000000', secret = '1000000' },
+		{ "GetTime", missing = '1000000', raises = '1000000', secret = '1000000' },
+		{ "*", missing = '0', raises = '0', secret = '0' }, },
+	{ "Time.RealmDate", "base", '{day=1,month=1,year=2026}',
+		{ "C_DateAndTime.GetCurrentCalendarTime", missing = '{day=1,month=1,year=2026}',
+			raises = '{day=1,month=1,year=2026}', secret = '{day=1,month=1,year=2026}' },
+		{ "GetServerTime", missing = '{day=1,month=1,year=2026}', raises = '{day=1,month=1,year=2026}',
+			secret = '{day=1,month=1,year=2026}' },
+		{ "*", missing = '{day=1,month=1,year=2026}', raises = '{day=1,month=1,year=2026}',
+			secret = '{day=1,month=1,year=2026}' }, },
+	{ "Sound.Play", "base", 'true, 1',
+		{ "PlaySoundFile", missing = 'false', raises = 'false', secret = 'false', only = { [1] = 'false',
+			[2] = 'true, nil' } }, },
+	{ "Sound.Stop", "base", 'true',
+		{ "StopSound", missing = 'false', raises = 'false', secret = 'true' }, },
+	{ "Chat.Line", "base", 'true',
+		{ "DEFAULT_CHAT_FRAME", missing = 'false', secret = 'false' },
+		-- the exception to "blocked answers as raises": AddMessage is not protected, so after a refusal heard during
+		-- the call the line is already in the chat and print() would show it twice
+		{ "DEFAULT_CHAT_FRAME.AddMessage", missing = 'false', raises = 'false', blocked = 'true', secret = 'true' },
+		{ "*", missing = 'false', raises = 'false', blocked = 'true', secret = 'false' }, },
+	{ "Errors.Handler", "base", 'function',
+		{ "geterrorhandler", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Errors.SetHandler", "base", 'true',
+		{ "seterrorhandler", missing = 'false', raises = 'false', secret = 'true' }, },
+	{ "UI.CreateFrame", "base", 'true',
+		{ "CreateFrame", missing = 'false', raises = 'false', secret = 'false' }, },
+	{ "UI.FrameShown", "base", 'true',
+		{ "WorldMapFrame", missing = 'nil', secret = 'nil' },
+		{ "WorldMapFrame.IsShown", missing = 'nil', raises = 'nil', secret = 'nil' },
+		{ "*", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "UI.Panel", "base", '"CharacterFrame"',
+		{ "GetUIPanel", missing = 'nil', raises = 'nil', secret = 'nil' },
+		{ "CharacterFrame.IsShown", missing = 'nil', raises = 'nil', secret = 'nil' },
+		{ "CharacterFrame.GetName", missing = '"?"', raises = '"?"', secret = '"?"' },
+		{ "*", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "UI.Cursor", "base", '10, 20',
+		{ "GetCursorPosition", missing = 'nil', raises = 'nil', secret = 'nil', only = { [1] = 'nil',
+			[2] = 'nil' } }, },
+	{ "UI.AddToCompartment", "base", 'true',
+		{ "AddonCompartmentFrame.RegisterAddon", missing = 'false', raises = 'false', secret = 'true' }, },
+	{ "UI.RegisterSettingsPanel", "base", 'true',
+		{ "Settings.RegisterCanvasLayoutCategory", missing = 'false', raises = 'false', secret = 'true' },
+		{ "Settings.RegisterAddOnCategory", missing = 'false', raises = 'false', secret = 'true' },
+		{ "*", missing = 'false', raises = 'false', secret = 'true' }, },
+	{ "UI.InLockdown", "base", 'false',
+		{ "InCombatLockdown", missing = 'false', raises = 'false', secret = 'false' }, },
+	{ "UI.Parent", "base", 'true',
+		-- the one answer that is not the old one: the old guard did not look for secrets along a path, and handed a
+		-- secret UIParent on (never seen: the client gives addons its UIParent)
+		{ "UIParent", missing = 'false', secret = 'false' }, },
+}
+
+-- How many results the function at `path` gives while fn runs.
+local function resultsOf(fn, path)
+	local holder, key = locate(path)
+	local raw, original = rawget(holder, key), holder[key]
+	if type(original) ~= "function" then return 0 end
+	local most = 0
+	rawset(holder, key, function(...)
+		local n, v = packed(original(...))
+		most = math.max(most, n)
+		return unpack(v, 1, n)
+	end)
+	answer(fn)
+	rawset(holder, key, raw)
+	return most
+end
+
+-- A row of CASES: { accessor, world, answer, cases... }; a case is { path, missing =, raises =, secret =, only = },
+-- and blocked = only where a refused call does not answer as one that raises.
+-- "*" is every path of the row at once, `secret` hides every result, and hiding only the Nth of several gives only[N],
+-- or the normal answer. A value path (a frame, a global string) cannot raise or be refused.
+local function checkRow(row)
+	local id, normal = row[1], row[3]
+	local fn = accessor(id)
+	local every = {}
+	for i = 4, #row do
+		if row[i][1] ~= "*" then every[#every + 1] = row[i][1] end
+	end
+	eq(answer(fn), normal, id)
+	for i = 4, #row do
+		local case = row[i]
+		local path = case[1]
+		local paths = path == "*" and every or { path }
+		local function check(condition, want)
+			eq(under(condition, paths, fn), want, id .. ", " .. path .. " " .. condition)
+		end
+		check("missing", case.missing)
+		check("secret", case.secret)
+		if case.raises then
+			check("raises", case.raises)
+			check("blocked", case.blocked or case.raises)
+		end
+		if path ~= "*" then
+			local n = resultsOf(fn, path)
+			for j = 1, n > 1 and n or 0 do check("secret" .. j, case.only and case.only[j] or normal) end
+		end
+	end
+end
+
+describe("the table of cases (L.4)", function()
+	before_boot(function() end)
+
+	it("has a row for every function of Compat that calls the client", function()
+		local listed = {}
+		for _, row in ipairs(CASES) do listed[row[1]] = true end
+		local pure = { ["Time.Date"] = true, ["Time.DateTime"] = true, ["Text.Pattern"] = true }
+		local missing = {}
+		for group, functions in pairs(NS.Compat) do
+			if type(functions) == "table" and group ~= "API" then
+				for name, fn in pairs(functions) do
+					local id = group .. "." .. name
+					if type(fn) == "function" and not listed[id] and not pure[id] then missing[#missing + 1] = id end
+				end
+			end
+		end
+		table.sort(missing)
+		deepEq(missing, {})
+	end)
+
+	for _, name in ipairs({ "base", "unnormalized", "forever", "open", "raid" }) do
+		it("world " .. name .. ": the same answers, and a refused call answers as one that raises", function()
+			world(name)
+			for _, row in ipairs(CASES) do
+				if row[2] == name then checkRow(row) end
+			end
+		end)
+	end
+end)
+
 describe("the API list", function()
 	it("lists every path the code calls, each with an accessor", function()
 		local listed = {}
@@ -624,7 +1130,7 @@ describe("the API list", function()
 		for _, file in ipairs({ "AzerothPrestige/Core/Compat.lua", "AzerothPrestige/Core/Restrictions.lua" }) do
 			local source = Mock.ReadSource(file)
 			notNil(source, file)
-			for _, helper in ipairs({ "first", "call", "Call", "Resolve", "ask" }) do
+			for _, helper in ipairs({ "first", "call", "Call", "Find", "ask" }) do
 				for path in source:gmatch("[^%w_]" .. helper .. "%(%s*\"([%a_][%w_%.]*)\"") do used[path] = true end
 			end
 		end

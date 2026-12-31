@@ -21,6 +21,7 @@ local Artisan = {}
 ns.Artisan, ns.modules = Artisan, ns.modules or {}
 ns.modules.Artisan = Artisan
 
+local Safe = LibStub("AzerothLib-Safe-1.0")
 local type, pairs, ipairs, next = type, pairs, ipairs, next
 local mathFloor, mathMax, huge = math.floor, math.max, math.huge
 local tsort = table.sort
@@ -42,7 +43,7 @@ local function finite(v) return type(v) == "number" and v == v and v > -huge and
 
 -- A whole number above 0 that the client lets the addon read, else nil (a secret is never compared).
 local function positive(v)
-	if ns.Compat.IsSecret(v) or not finite(v) or v < 1 or v ~= mathFloor(v) then return nil end
+	if Safe.IsSecret(v) or not finite(v) or v < 1 or v ~= mathFloor(v) then return nil end
 	return v
 end
 
@@ -59,7 +60,7 @@ end
 -- The occurrence of a craft in its contextKey (SPEC-04 §10.5): Hash.Short(castGUID, 8), else the milliseconds `ms` of
 -- the client's monotonic clock (GetTime, which a /reload does not reset). nil without either.
 function Artisan.Occurrence(castGUID, ms)
-	if not ns.Compat.IsSecret(castGUID) and type(castGUID) == "string" and castGUID ~= "" then
+	if not Safe.IsSecret(castGUID) and type(castGUID) == "string" and castGUID ~= "" then
 		local hash = ns.Hash.Short(castGUID, 8)
 		if hash then return hash end
 	end
@@ -195,7 +196,7 @@ end
 local function onCast(tracker, castGUID, spellID)
 	local recipeID = positive(spellID)
 	if not recipeID then
-		if ns.Compat.IsSecret(spellID) then tracker:Skip("SECRET") end
+		if Safe.IsSecret(spellID) then tracker:Skip("SECRET") end
 		return
 	end
 	local recipes = tracker:State().recipes

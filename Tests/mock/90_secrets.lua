@@ -18,6 +18,8 @@
 -- Controls:
 --   Mock.SECRET                 one secret string, the same for the whole test (kept across Mock.Reload)
 --   Mock.Secret(value)          a new secret hiding a value of that type
+--   a refused action            no control: a test wraps a function and calls Mock.Fire("ADDON_ACTION_BLOCKED", addon,
+--                               name) inside it, which azeroth-lib's Safe hears while the call runs
 --   Mock.HideReturns(path, on)  every non-nil value the API at `path` ("UnitLevel", "C_ChatInfo.InChatMessagingLockdown")
 --                               returns becomes secret; on = false restores it. Kept across Mock.Reload
 --   Mock.SetCombat(on)          combat lockdown, with its events and the Combat restriction
@@ -90,7 +92,8 @@ function issecrettable(t) return holdsSecret(t) end
 function hasanysecretvalues(...) return anySecret(...) end
 function canaccessvalue(v) return not isSecret(v) end
 function canaccessallvalues(...) return not anySecret(...) end
-function canaccesstable(t) return not holdsSecret(t) end
+-- Only a table that is itself secret is closed: one with a secret field can be read field by field (azeroth-lib ADR 0006).
+function canaccesstable(t) return not isSecret(t) end
 function canaccesssecrets() return false end
 function scrubsecretvalues(...)
 	local n, values = select("#", ...), { ... }

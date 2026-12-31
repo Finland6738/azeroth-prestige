@@ -5,14 +5,16 @@
 --
 -- What the M0 probe has not confirmed yet (🔍 V5): when the chat lockdown starts and ends, whether battlegrounds count
 -- as restricted maps, and ADDON_RESTRICTION_STATE_CHANGED. Until then the chat lockdown is read again every second
--- while anything is restricted, and a lockdown answer that is secret or fails counts as a lockdown (the safe side).
+-- while anything is restricted, and a lockdown answer that is secret, fails or is refused counts as a lockdown (the
+-- safe side).
 local ADDON, ns = ...
 local Restrictions = {}
 ns.Restrictions, ns.modules = Restrictions, ns.modules or {}
 ns.modules.Restrictions = Restrictions
 
-local pairs, ipairs, select, tostring, unpack = pairs, ipairs, select, tostring, unpack
+local pairs, ipairs, tostring = pairs, ipairs, tostring
 local Compat = ns.Compat
+local Safe = LibStub("AzerothLib-Safe-1.0")
 
 Restrictions.KEYS = { "combat", "encounter", "chatLockdown", "restrictedMap", "trial" }
 -- Instance types that make a restricted map; "pvp" (battlegrounds) waits for probe check V5 🔍 (SPEC-01 §9.7.7).
@@ -23,20 +25,6 @@ local POLL_TAG = "Restrictions.chatLockdown"
 local state = { combat = false, encounter = false, chatLockdown = false, restrictedMap = false, instanceType = "none",
 	trial = false }
 local changes, started = 0, false
-
----------------------------------------------------------------------------------------------------------------------
--- SafeGet
----------------------------------------------------------------------------------------------------------------------
-
--- The values of fn(...) under pcall, with every secret value replaced by nil (the count of values is kept). An error,
--- or fn not a function, gives nil. Never raises, whatever the arguments.
-local function pack(...) return select("#", ...), { ... } end
-
-function Restrictions.SafeGet(fn, ...)
-	local n, result = pack(Compat.Run(fn, ...))
-	if result[1] ~= Compat.AVAILABLE and result[1] ~= Compat.RESTRICTED then return nil end
-	return unpack(result, 2, n)
-end
 
 ---------------------------------------------------------------------------------------------------------------------
 -- State
@@ -71,16 +59,16 @@ end
 
 -- A boolean answer of the client, or nil when it did not answer readably.
 local function ask(path)
-	local s, v = Compat.Call(path)
-	if s == Compat.AVAILABLE then return v and true or false end
+	local s, v = Safe.Call(path)
+	if s == "ok" then return v and true or false end
 	return nil, s
 end
 
 local function readLockdown()
 	local v, s = ask("C_ChatInfo.InChatMessagingLockdown")
 	if v ~= nil then return v end
-	if s == Compat.MISSING then return false end   -- nothing to read: the send results decide (M4)
-	return true                                    -- secret or failing: the safe side
+	if s == "missing" then return false end   -- nothing to read: the send results decide (M4)
+	return true                               -- secret, failing or refused: the safe side
 end
 
 local poll

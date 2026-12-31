@@ -84,7 +84,7 @@ Ogni voce va testata sul client live con l'addon di prova `AzPr_Probe` (`tools/p
 | Modulo | Responsabilità |
 | --- | --- |
 | `Core` | Bootstrap, namespace, versioning, EventBus interno (pub/sub), timer (`C_Timer`), logging |
-| `Restrictions` | Stato centralizzato: in combattimento, encounter, chat lockdown, mappa ristretta, trial. Wrapper safe per i secret values (`canaccessvalue`) |
+| `Restrictions` | Stato centralizzato: in combattimento, encounter, chat lockdown, mappa ristretta, trial |
 | `Boost` | Stato BOOSTED (trigger G, A1–A4), finestre di attività, flag per quest ed encounter ([§8.6](SPEC-02-progression-scoring.md)) |
 | `Data` | Ruleset versionati, ladder, encounter/quest/zone tables, segreti, localizzazioni |
 | `Trackers/*` | Un tracker per categoria: ascolta gli eventi di gioco, costruisce i `PrestigeEvent` |
@@ -170,7 +170,7 @@ API\Public.lua
 | ChatThrottleLib | Rispetto del throttle server | Raccomandata dalla wiki |
 | `C_EncodingUtil` **oppure** LibSerialize + LibDeflate | Serializzazione e compressione | 🔍 V14: preferire le API native se presenti |
 | LibDataBroker + LibDBIcon | Pulsante minimappa e broker | — |
-| [azeroth-lib](https://github.com/Finland6738/azeroth-lib) `v0.6.0` (MIT) | Il bus interno (`AzerothLib-Bus-1.0`, L.1) e i timer (`AzerothLib-Timers-1.0`, L.2); altri moduli con i passi di [L](../roadmap/L-azeroth-lib.md) | [ADR 0020](../adr/0020-shared-code-comes-from-azeroth-lib-and-the-kit.md): `embeds.xml` carica solo i moduli in uso; il pacchetto porta l'intera libreria e la sua `LICENSE` |
+| [azeroth-lib](https://github.com/Finland6738/azeroth-lib) `v0.6.0` (MIT) | Il bus interno (`AzerothLib-Bus-1.0`, L.1), i timer (`AzerothLib-Timers-1.0`, L.2) e le chiamate protette (`AzerothLib-Safe-1.0`, L.4); altri moduli con i passi di [L](../roadmap/L-azeroth-lib.md) | [ADR 0020](../adr/0020-shared-code-comes-from-azeroth-lib-and-the-kit.md): `embeds.xml` carica solo i moduli in uso; il pacchetto porta l'intera libreria e la sua `LICENSE` |
 | **Nessuna** libreria per le nameplate | Si aggancia alla nameplate di base | Gli adapter per Plater e simili stanno in §19.1 |
 
 ### 9.6 Regole di codice
@@ -178,7 +178,7 @@ API\Public.lua
 - Namespace privato via `local ADDON, ns = ...`. Unica globale: `AzerothPrestige` (API pubblica).
 - Niente codice offuscato (policy Blizzard).
 - **Taint safety:** non modificare frame protetti in combattimento. Le operazioni sui frame di gruppo vanno rinviate a `PLAYER_REGEN_ENABLED`.
-- Ogni accesso a dati potenzialmente secret passa da `Restrictions.SafeGet(fn, ...)`, che controlla con `issecretvalue` e restituisce `nil` invece di sollevare un errore.
+- Ogni accesso a dati potenzialmente secret passa dal modulo *Safe* di azeroth-lib (§9.7.5), che restituisce `nil` invece di un valore secret o di un errore: il client si legge attraverso `Compat`, e un modulo che deve sapere se può leggere un valore chiede `Safe.IsSecret`. Nessun file dell'addon chiama `issecretvalue`, `canaccessvalue` o `canaccesstable`.
 - Funzioni di dominio (Scoring, Ledger, Codec, Leaderboard) **pure**, senza API WoW, testabili fuori dal gioco.
 
 ### 9.7 Moduli di M1 e interfacce pubbliche
@@ -221,7 +221,7 @@ Domain\Domain.xml         Ruleset, Scoring, Boost, Ledger
 | M1.4 | `Bus` | `Core/EventBus.lua` | Pub/sub interno (§9.8) |
 | M1.4 | `Compat` | `Core/Compat.lua` | Unica porta verso le API del gioco |
 | M1.4 | `Timers` | `Core/Timers.lua` | Timer di azeroth-lib (L.2), mai `OnUpdate` permanenti |
-| M1.4 | `Restrictions` | `Core/Restrictions.lua` | Stato delle restrizioni, `SafeGet` |
+| M1.4 | `Restrictions` | `Core/Restrictions.lua` | Stato delle restrizioni |
 | M1.5 | `Config` | `Core/Config.lua` | SavedVariables, schema 1, migrazioni, sola lettura, `myChars` ([SPEC-04 §10](SPEC-04-data-model.md)) |
 | M1.6 | `Ladder` | `Data/Ladder.lua` | Categorie, 26 rank di materiale × 4 divisioni, famiglie, apex (M2.11) |
 | M1.6 | `Scoring` | `Domain/Scoring.lua` | Funzioni pure di §6.4 e §8.1 |
@@ -294,15 +294,27 @@ Un listener tolto mentre il suo evento viene consegnato non gira più; uno aggiu
 
 #### 9.7.5 `Core/Compat.lua` (M1.4)
 
-L'unica porta verso le API del gioco. Ogni chiamata è protetta: un'API mancante, che va in errore o che restituisce un valore *secret* spegne una funzione, mai l'addon. Le API marcate 🔍 passano da `pcall`. I test controllano che ogni nome della tabella `Compat.API` sia nel dump, a parte quelli segnati come assenti.
+L'unica porta verso le API del gioco. Ogni chiamata è protetta: un'API mancante, che va in errore, che il client rifiuta o che restituisce un valore *secret* spegne una funzione, mai l'addon. I test controllano che ogni nome della tabella `Compat.API` sia nel dump, a parte quelli segnati come assenti.
+
+La protezione è del modulo `AzerothLib-Safe-1.0` di azeroth-lib (L.4, [ADR 0020](../adr/0020-shared-code-comes-from-azeroth-lib-and-the-kit.md); regole nella [sua pagina](https://github.com/Finland6738/azeroth-lib/blob/main/docs/wiki/Safe.md)), chiamato direttamente, con il punto, senza funzioni nostre in mezzo:
 
 ```lua
-Compat.Resolve(path) -> value | nil         -- "C_ChatInfo.InChatMessagingLockdown" → la funzione o nil, senza errori
-Compat.Call(path, ...) -> state, ...        -- state: "available" | "missing" | "error" | "restricted"; ogni valore secret → nil
-Compat.Run(fn, ...) -> state, ...           -- la stessa protezione per una funzione già in mano (Restrictions.SafeGet)
-Compat.IsSecret(v) -> bool                  -- issecretvalue o canaccessvalue falso, letti a ogni chiamata; un loro errore = secret
-Compat.Readable(v) -> bool                  -- non secret (nil compreso)
+local Safe = LibStub("AzerothLib-Safe-1.0")
+Safe.Find(path) -> value | nil              -- "C_ChatInfo.InChatMessagingLockdown" → la funzione o nil, senza errori
+Safe.Call(path o fn, ...) -> state, ...     -- "ok" | "secret" (ogni secret → nil) | "missing" | "error", testo | "blocked", nome
+Safe.Get(path o fn, ...) -> ...             -- tutti i risultati di "ok" e "secret"; un nil negli altri stati
+Safe.Field(t, key)                          -- il campo di una tabella del client, o nil se non si può leggere
+Safe.IsSecret(v) -> bool                    -- true se l'addon non può leggerlo; false per nil
+```
 
+- In `Compat.lua` `first` e `field` sono i nomi brevi di `Safe.Get` e `Safe.Field`, e un `call` locale impacchetta i risultati di `Safe.Call`. `Safe.Get` dà **tutti** i risultati: dove ne può passare uno solo va tra parentesi.
+- Solo `ok` e `secret` danno un risultato. Dopo `error` e `blocked` il secondo valore è un testo, non un dato. `blocked` (durante la chiamata il client annuncia `ADDON_ACTION_BLOCKED` o `FORBIDDEN`, anche per un'azione di un altro addon) vale come `error`, mai come un «no»; unica eccezione `Compat.Chat.Line`: `AddMessage` non è protetta, quindi la riga è già in chat e non si ripete con `print`.
+- Un valore è secret se i controlli del client (`issecretvalue`, `canaccessvalue` e, per le tabelle, `canaccesstable`) non dicono chiaramente che si può leggere: un controllo che va in errore, o che risponde altro da sì o no, vale secret. Una tabella secret lungo un percorso fa risultare mancante la funzione.
+- I cicli sulle tabelle del client leggono con `Safe.Field`, non con `Safe.Copy`, che si ferma a 20 000 voci: le quest completate arrivano a 50 000.
+
+Gli accessori di `Compat`:
+
+```lua
 Compat.Player.Name()  Compat.Player.Realm()   -- realm da GetNormalizedRealmName()
 Compat.Player.CharKey() -> "Nome-Realm" | nil
 Compat.Player.RealmName()                   -- (M1.10) il nome del realm come si mostra: solo per nasconderlo in /azp debug
@@ -339,7 +351,7 @@ Compat.API                                  -- { { id, path, note, absent } }: l
                                             -- di C_Timer restano (§9.7.6): /azp debug dice che cosa manca al client
 ```
 
-Le tabelle del client (aure, calendario, nameplate) si leggono campo per campo: un campo secret diventa `nil` e il resto resta leggibile. `Tests/test_compat.lua` chiama ogni accessore con ogni API di `Compat.API` che restituisce secret, che va in errore o che manca, e controlla che nessuno sollevi un errore né restituisca un valore secret; controlla anche che i file dell'addon fuori da `Compat.lua` e `Init.lua` (caricato prima) non nominino funzioni del client presenti nel dump. `addon:Print` scrive con `Compat.Chat.Line`.
+Le tabelle del client (aure, calendario, nameplate) si leggono campo per campo: un campo secret diventa `nil` e il resto resta leggibile. `Tests/test_compat.lua` chiama ogni accessore con ogni API di `Compat.API` che restituisce secret, che va in errore o che manca, e controlla che nessuno sollevi un errore né restituisca un valore secret; la sua tabella dei casi (L.4) fissa la risposta di ogni accessore per ogni API che chiama, e una chiamata rifiutata risponde come una che va in errore (tranne `Compat.Chat.Line`, §9.7.5); controlla anche che i file dell'addon fuori da `Compat.lua` e `Init.lua` (caricato prima) non nominino funzioni del client presenti nel dump. `addon:Print` scrive con `Compat.Chat.Line`.
 
 #### 9.7.6 `Core/Timers.lua` (M1.4, L.2)
 
@@ -368,19 +380,18 @@ Restrictions.State() -> { combat, encounter, chatLockdown, restrictedMap, instan
 Restrictions.InCombat()  .InEncounter()  .ChatLockdown()  .RestrictedMap()  .IsTrial()
 Restrictions.AnyActive() -> bool            -- combattimento, encounter, mappa ristretta o lockdown
 Restrictions.Refresh()                      -- rilegge tutto dal client (al PLAYER_ENTERING_WORLD e ai cambi di zona)
-Restrictions.SafeGet(fn, ...) -> ...        -- i valori di fn(...) in pcall: ogni valore secret diventa nil, un errore dà nil
 Restrictions:DebugLines()
 ```
 
 - Eventi ascoltati: `PLAYER_REGEN_DISABLED`/`ENABLED`, `ENCOUNTER_START`/`END`, `PLAYER_ENTERING_WORLD`, `ZONE_CHANGED_NEW_AREA`, `ADDON_RESTRICTION_STATE_CHANGED` 🔍 V5.
 - `restrictedMap` è vero in dungeon e raid (`instanceType` `party` o `raid`); se valga anche nei battleground lo dice V5 🔍.
 - Il chat lockdown non ha un evento affidabile 🔍 V5: mentre combattimento, encounter, mappa ristretta o lockdown sono attivi, un ticker di 1 s rilegge `C_ChatInfo.InChatMessagingLockdown()` e si ferma quando tutto torna falso.
-- Il combattimento segue gli eventi (durante `PLAYER_REGEN_DISABLED` `InCombatLockdown()` può ancora dire falso); `Refresh` rilegge `InCombatLockdown()`, `C_InstanceEncounter.IsEncounterInProgress()`, l'istanza e il trial, così dopo un `/reload` in un encounter lo stato è giusto. Una risposta secret o mancante lascia il valore che c'era.
-- Il lockdown che il client non dice in modo leggibile (secret o errore) conta come lockdown, il lato sicuro; un'API mancante conta come nessun lockdown (decideranno i risultati dell'invio, M4) 🔍 V5.
+- Il combattimento segue gli eventi (durante `PLAYER_REGEN_DISABLED` `InCombatLockdown()` può ancora dire falso); `Refresh` rilegge `InCombatLockdown()`, `C_InstanceEncounter.IsEncounterInProgress()`, l'istanza e il trial, così dopo un `/reload` in un encounter lo stato è giusto. Una risposta secret, mancante, in errore o rifiutata lascia il valore che c'era.
+- Il lockdown che il client non dice in modo leggibile (secret, errore o chiamata rifiutata) conta come lockdown, il lato sicuro; un'API mancante conta come nessun lockdown (decideranno i risultati dell'invio, M4) 🔍 V5.
 - Un evento che il client non ha viene saltato con un `Log.Warn` (il client vero solleva un errore alla registrazione).
 - Ogni cambio emette `RESTRICTIONS_CHANGED(key, value)`, una volta per cambio; `instanceType` non è una chiave del bus (lo segue `restrictedMap`).
 - Il lavoro rimandato alla fine del combattimento è di `ns.Timers:AfterCombat` (§9.7.6).
-- `Compat` usa la stessa logica di `SafeGet` per le API che espone: il codice fuori da `Compat` non chiama mai il client direttamente (§9.6). Unica eccezione, da M3.2: i file di `UI/` (e da M3.9 le viste di `Celebrations/`) disegnano con l'API dei widget (`CreateFrame`, `CreateFont`, `UIParent`, `UISpecialFrames`, `GameTooltip`, `GetPhysicalScreenSize`, `Enum`, `RAID_CLASS_COLORS`); i dati di gioco passano sempre da `Compat` e i timer da `ns.Timers` (`Tests/test_compat.lua`, `test_bus.lua`).
+- Le tre domande di questo file passano da `Safe.Call` (§9.7.5). Il codice fuori da `Compat` non chiama mai il client direttamente (§9.6). Unica eccezione, da M3.2: i file di `UI/` (e da M3.9 le viste di `Celebrations/`) disegnano con l'API dei widget (`CreateFrame`, `CreateFont`, `UIParent`, `UISpecialFrames`, `GameTooltip`, `GetPhysicalScreenSize`, `Enum`, `RAID_CLASS_COLORS`); i dati di gioco passano sempre da `Compat` e i timer da `ns.Timers` (`Tests/test_compat.lua`, `test_bus.lua`).
 
 #### 9.7.8 `Core/Config.lua` (M1.5)
 
@@ -699,7 +710,7 @@ Copie indipendenti ([ADR 0013](../adr/0013-reuse-azeroth-accord-and-unspoken-fou
 | `Tests/run_tests.py`, `Tests/lib/assert.lua`, `Tests/lib/harness.lua` | stessi nomi | M1.3 | Nome dell'addon e variabili d'ambiente `AZPRES_*`; niente `csv.lua` finché non serve |
 | `Tests/mock/00_core`, `10_clock`, `20_frames`, `25_frames_more`, `30_timers`, `40_chat`, `60_client`, `65_group`, `66_classes`, `70_encoding` | stessi nomi | M1.3 | `40_chat`: messaggi addon con lockdown e throttle; `60_client`: locale, realm normalizzato, tipo di realm, trial; `65_group`: livelli dei membri (anche `-1` e secret); nuovo `90_secrets.lua` (secret values, `issecretvalue`, `canaccessvalue`, restrizioni forzate). Non si copiano gilda, club, calendario, LFG, professioni, banca, oggetti, borse e community: arrivano con i tracker che li usano (M2, M5) |
 | `Tests/test_addon.lua`, `test_locales.lua`, `test_features.lua`, `test_mock.lua` | stessi nomi | M1.3 | Le regole di §9.10 e gli switch di §9.9 |
-| `Core/Compat.lua` | `Core/Compat.lua` | M1.4 | Restano `Resolve`, `Call`, i secret values, `Player`, il tempo e i timer (tolti in L.2, §9.7.6); si tolgono gilda, club, LFG, professioni, banca di gilda, calendario, BattleTag e canali; le restrizioni della chat passano a `Restrictions.lua`; si aggiungono `Client`, `Group.MemberLevels`, `Unit`, `NamePlates`, `Auras`, `Instance`, poi `Quests` e `Reputation` in M1.9 (§9.7.5) |
+| `Core/Compat.lua` | `Core/Compat.lua` | M1.4 | Restano `Resolve`, `Call`, i secret values (sostituiti in L.4 da *Safe*, §9.7.5), `Player`, il tempo e i timer (tolti in L.2, §9.7.6); si tolgono gilda, club, LFG, professioni, banca di gilda, calendario, BattleTag e canali; le restrizioni della chat passano a `Restrictions.lua`; si aggiungono `Client`, `Group.MemberLevels`, `Unit`, `NamePlates`, `Auras`, `Instance`, poi `Quests` e `Reputation` in M1.9 (§9.7.5) |
 | `Core/Bus.lua` | `Core/EventBus.lua` | M1.4 | Gli eventi di §9.8; la consegna copiata da Accord è sostituita in L.1 da `AzerothLib-Bus-1.0` |
 | — (in Accord stanno dentro `Compat`) | `Core/Log.lua`, `Core/Scheduler.lua`, `Core/Restrictions.lua` | M1.4 | Nuovi, costruiti sulle funzioni di Accord per timer, restrizioni della chat e lockdown; `Core/Scheduler.lua` è sostituito in L.2 da `AzerothLib-Timers-1.0` |
 | `Core/Config.lua` | `Core/Config.lua` | M1.5 | Campo `schema` (non `schemaVersion`); le variabili e i default di SPEC-04 §10; niente token, tabelle per gilda né viste; `myChars` e `charKey`; regole di validazione degli eventi del ledger e tabella `bad`; caricamento, migrazioni, sola lettura e `--@debug@` identici |

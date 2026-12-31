@@ -12,6 +12,7 @@
 	<!-- azeroth-lib (MIT, ADR 0020): only the modules in use; after Ace3, which brings LibStub. -->
 	<Include file="Libs\AzerothLib\AzerothLib-Bus-1.0\AzerothLib-Bus-1.0.xml"/>
 	<Include file="Libs\AzerothLib\AzerothLib-Timers-1.0\AzerothLib-Timers-1.0.xml"/>
+	<Include file="Libs\AzerothLib\AzerothLib-Safe-1.0\AzerothLib-Safe-1.0.xml"/>
 	<Script file="Libs\LibDataBroker-1.1\LibDataBroker-1.1.lua"/>
 	<Include file="Libs\LibDBIcon-1.0\LibDBIcon-1.0\lib.xml"/>
 </Ui>

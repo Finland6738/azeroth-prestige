@@ -23,6 +23,7 @@ local Conditions = {}
 ns.CelebrationConditions, ns.modules = Conditions, ns.modules or {}
 ns.modules.CelebrationConditions = Conditions
 
+local Safe = LibStub("AzerothLib-Safe-1.0")
 local type, pairs, ipairs, tostring, pcall, next = type, pairs, ipairs, tostring, pcall, next
 local mathAbs = math.abs
 local Compat = ns.Compat
@@ -226,7 +227,7 @@ function handlers.PLAY_MOVIE() state.movie = now() end
 function handlers.STOP_MOVIE() state.movie = nil end
 
 local function interactionKey(kind)
-	if Compat.IsSecret(kind) or type(kind) ~= "number" then return nil end
+	if Safe.IsSecret(kind) or type(kind) ~= "number" then return nil end
 	return "type:" .. tostring(kind)
 end
 

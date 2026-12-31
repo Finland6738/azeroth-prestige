@@ -8,6 +8,7 @@ local Log = {}
 ns.Log, ns.modules = Log, ns.modules or {}
 ns.modules.Log = Log
 
+local Safe = LibStub("AzerothLib-Safe-1.0")
 local type, pcall, select, tostring = type, pcall, select, tostring
 local format, concat = string.format, table.concat
 
@@ -23,17 +24,12 @@ Log.echo = nil
 local ring, head, size = {}, 0, 0   -- ring[1..SIZE], head = index of the newest line
 local counts = { 0, 0, 0, 0 }
 
-local function isSecret(v)
-	local Compat = ns.Compat
-	return Compat ~= nil and Compat.IsSecret(v)
-end
-
 -- The arguments as safe text: a secret becomes "<secret>", tables and functions their type.
 local function safeArgs(...)
 	local n, out = select("#", ...), {}
 	for i = 1, n do
 		local v = (select(i, ...))
-		if isSecret(v) then
+		if Safe.IsSecret(v) then
 			out[i] = "<secret>"
 		elseif type(v) == "number" or type(v) == "string" or type(v) == "boolean" or v == nil then
 			out[i] = v
@@ -45,7 +41,7 @@ local function safeArgs(...)
 end
 
 local function text(fmt, ...)
-	if isSecret(fmt) or type(fmt) ~= "string" then fmt = "<bad format>" end
+	if Safe.IsSecret(fmt) or type(fmt) ~= "string" then fmt = "<bad format>" end
 	local n, args = safeArgs(...)
 	if n == 0 then return fmt end
 	local ok, line = pcall(format, fmt, unpack(args, 1, n))
@@ -67,7 +63,7 @@ local function echoOn()
 end
 
 local function write(level, area, fmt, ...)
-	if isSecret(area) or type(area) ~= "string" then area = "?" end
+	if Safe.IsSecret(area) or type(area) ~= "string" then area = "?" end
 	local line = format("%.1f %s %s: %s", now(), TAG[level], area, text(fmt, ...))
 	head = head % Log.SIZE + 1
 	ring[head] = { level = level, line = line }

@@ -21,6 +21,7 @@ local Config = {}
 ns.Config, ns.modules = Config, ns.modules or {}
 ns.modules.Config = Config
 
+local Safe = LibStub("AzerothLib-Safe-1.0")
 local type, pairs, ipairs, pcall, tostring, next, select = type, pairs, ipairs, pcall, tostring, next, select
 local mathFloor, huge, mathMax, mathMin = math.floor, math.huge, math.max, math.min
 local tsort, concat, remove = table.sort, table.concat, table.remove
@@ -669,7 +670,7 @@ function Config:Set(path, value)
 	local rule = Config.rules[concat(parts, ".")]
 	if not rule then return false, "BAD_PATH" end
 	if Config.readOnly[scope] then return false, "READONLY" end
-	if (ns.Compat and ns.Compat.IsSecret(value)) or violation(rule, value) then return false, "BAD_VALUE" end
+	if Safe.IsSecret(value) or violation(rule, value) then return false, "BAD_VALUE" end
 	-- the tables above a nested setting ("cel.wait.map") are made when it is first chosen
 	if value ~= nil then
 		local node = Config.db[scope]
@@ -701,8 +702,7 @@ function Config.CharKey(name, realm, surname)
 	if type(name) ~= "string" or type(realm) ~= "string" then return nil end
 	if surname == "" then surname = nil end
 	if surname ~= nil and type(surname) ~= "string" then return nil end
-	local C = ns.Compat
-	if C and (C.IsSecret(name) or C.IsSecret(realm) or (surname and C.IsSecret(surname))) then return nil end
+	if Safe.IsSecret(name) or Safe.IsSecret(realm) or (surname and Safe.IsSecret(surname)) then return nil end
 	realm = realm:gsub("[%s%-']", "")
 	if name == "" or realm == "" or name:find("[%s%-]") then return nil end
 	if surname and surname:find("[%s%-]") then return nil end
@@ -777,7 +777,7 @@ end
 -- ones included.
 function Config:IsMyChar(x)
 	if type(x) ~= "string" or x == "" then return false end
-	if ns.Compat and ns.Compat.IsSecret(x) then return false end
+	if Safe.IsSecret(x) then return false end
 	local account = Config.db.account
 	local myChars = account and account.myChars
 	if type(myChars) ~= "table" then return false end
