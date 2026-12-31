@@ -11,12 +11,14 @@ This page is the short version and the rules every step follows. **The developme
 | **[M2 – Objective trackers](docs/roadmap/M2-objective-trackers.md)** | `step/m2-…` | Delver, Adventurer, Pathfinder, Artisan, backfill | a dungeon clear, a quest, a flight path, a skill-up counted | ships in `v0.3.0` (no `v0.2.0`) |
 | **[M3 – UI and celebrations](docs/roadmap/M3-ui-celebrations.md)** | `step/m3-…` | The ecosystem look (Prestige, Nebula, Aurora), placeholder badges, window, profile, history, settings, celebration queue | celebrations wait for combat and NPC windows; one combined celebration | `v0.3.0` (with M2) |
 | **[M4 – Network and badges](docs/roadmap/M4-network-badges.md)** | `step/m4-…` | Codec, transport, beacons, profiles, attestations, simulator; badges on tooltip, nameplates, frames, chat, menu | two players see each other's badge; witnessed boss kills | `v0.4.0` (public beta) |
-| **[L – Shared library](docs/roadmap/L-azeroth-lib.md)** | `step/l-…` | **Before M4** ([D-54](docs/specs/SPEC-00-vision-scope.md)). Events, timers, guarded calls and report come from azeroth-lib; then the saved identity is corrected | same points and history as before; a clean `/azp debug` | `v0.3.1` (proposed) |
+| **[L – Shared library](docs/roadmap/L-azeroth-lib.md)** | `step/l-…` | **Before M4** ([D-54](docs/specs/SPEC-00-vision-scope.md)). Events, timers, guarded calls and report come from azeroth-lib; then the saved identity is corrected | same points and history as before; a clean `/azp debug` | none for now |
 | **[M5 – Social trackers](docs/roadmap/M5-social-trackers.md)** | `step/m5-…` | Vanguard, Merchant, commendations, Diplomat, Prestige Events, Steward, Hardcore memorial | an event rewards organiser and participants; no points between alts | `v0.5.0` |
 | **[M6 – Leaderboards and apex](docs/roadmap/M6-leaderboards-apex.md)** | `step/m6-…` | Leaderboards, relays, weekly apex cascade, consensus, reigns, Hall of Prestige, rewards | two clients agree on the apex seats after a reset | `v0.6.0` |
 | **[M7 – Extensions](docs/roadmap/M7-extensions-release.md)** | `step/m7-…` | Public API, Prestige Contracts, adapters, guild and friends lists, final art, translation kit, hardening, full release check | the full release checklist passes | `v1.0.0` |
 
 **Versions** ([ADR 0015](docs/adr/0015-one-version-per-milestone.md)): every milestone N from M1 to M6 is released as `v0.N.0`, except that M2 and M3 are released together as `v0.3.0` and there is no `v0.2.0` (the owner's decision of 2026-11-30, [D-52](docs/specs/SPEC-00-vision-scope.md)); M7 is released as **`v1.0.0`** (the owner's choice, 2026-11-26); fixes raise only the last number. M0 is a probe and is never released.
+
+**The game is tried once, at the end** (the owner's decision of 2027-01-01, [D-56](docs/specs/SPEC-00-vision-scope.md)): after the shared library, the kit, every feature, every open issue and every bug. The exit criteria above are checked then, and no step waits for them.
 
 ## Rules for every step
 

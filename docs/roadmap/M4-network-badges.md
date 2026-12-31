@@ -27,8 +27,8 @@
 ### M4.1 — Specification of the protocol
 - Branch: `step/m4-1-spec`
 - Model: Opus · high
-- Depends on: M3, M0.9
-- Spec: SPEC-05, SPEC-06, ADR 0004, 0005; M0 results V4, V5, V14
+- Depends on: M3. Not M0.9 any more: the probe runs in the one test at the end ([D-56](../specs/SPEC-00-vision-scope.md))
+- Spec: SPEC-05, SPEC-06, ADR 0004, 0005; the assumptions on V4, V5 and V14, marked 🔍, each with what changes if the game says otherwise
 - Scope: in SPEC-06 (Italian): the exact envelope, field encodings and sizes of `HEL`, `PRQ`, `PRF` (with the ledger digest), `ATT`, `ATQ`, `ATA`; rates and priorities; the discovery channel and its fallback if M0 said no; merge, plausibility and eviction rules made precise; switches `network` and `badges`; Q21 applied as proposed.
 - Done when:
   - [ ] Every message has a byte layout and a size bound; every merge rule has a test case listed.

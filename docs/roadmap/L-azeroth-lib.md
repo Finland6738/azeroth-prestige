@@ -4,7 +4,7 @@
 
 **Exit criterion (in game):** the [checklist](../checklists/L.md) passes with one client and one character: same character, same points, same history as before, and a clean `/azp debug`.
 
-**Release:** proposed `v0.3.1` after L.8 ([Q38](../specs/SPEC-11-risks-open-questions.md)). From the merge of L.4 to the merge of L.8 no version of Prestige was released ([why](#the-release-gate)); L.8 removed the hold.
+**Release:** none for now ([Q38](../specs/SPEC-11-risks-open-questions.md)): the checklist runs in the one test at the end ([D-56](../specs/SPEC-00-vision-scope.md)). From the merge of L.4 to the merge of L.8 no version of Prestige was released ([why](#the-release-gate)); L.8 removed the hold.
 
 **When:** **now, before M4**: the owner's decision of 2026-12-31 ([D-54](../specs/SPEC-00-vision-scope.md)), which replaces D-53 (after M4, [Q37](../specs/SPEC-11-risks-open-questions.md)). The same day the owner said that this is only the port: corrections, open issues and new features come afterwards. So L.3, L.3b and L.3c, which are corrections, and L.5 and L.6, which need them, wait for that round of corrections, **still before M4.1**, because M4 sends the character key to other players.
 
@@ -438,4 +438,4 @@ Not asked: a change to `Client.Find`. It does what it says; Prestige has no use 
 
 ## Questions for the owner
 
-[Q37](../specs/SPEC-11-risks-open-questions.md) is answered again: the port comes before M4 (D-54, 2026-12-31). [Q38](../specs/SPEC-11-risks-open-questions.md) is open (one small release at the end, now `v0.3.1`) and blocks nothing before L.8. The form of the key is not a question: the owner approved it on 2026-11-30 (D-50) and the plan keeps it.
+[Q37](../specs/SPEC-11-risks-open-questions.md) is answered again: the port comes before M4 (D-54, 2026-12-31). [Q38](../specs/SPEC-11-risks-open-questions.md) is open (whether a version comes out before the test at the end; proposed: no). The form of the key is not a question: the owner approved it on 2026-11-30 (D-50) and the plan keeps it.

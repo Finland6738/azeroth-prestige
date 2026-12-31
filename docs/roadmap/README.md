@@ -9,7 +9,7 @@ One file per milestone; each file lists the **development steps** of that milest
 | **M2** | [M2-objective-trackers.md](M2-objective-trackers.md) | Delver, Adventurer, Pathfinder, Artisan and the backfill | 10 | `v0.3.0` (with M3, no `v0.2.0`) |
 | **M3** | [M3-ui-celebrations.md](M3-ui-celebrations.md) | The ecosystem look, placeholder badges, main window, profile, history, settings, celebrations | 12 | `v0.3.0` (with M2) |
 | **M4** | [M4-network-badges.md](M4-network-badges.md) | Codec, transport, beacons, profiles, attestations, simulator; badges on tooltip, nameplates, frames, chat, menu | 13 | `v0.4.0` (public beta) |
-| **L** | [L-azeroth-lib.md](L-azeroth-lib.md) | The shared library replaces our own events, timers, guarded calls and report, **before M4** ([D-54](../specs/SPEC-00-vision-scope.md)); then the corrections of the saved identity, with the library's *Client* | 10 (5 the port, 5 the corrections) | `v0.3.1` (proposed, [Q38](../specs/SPEC-11-risks-open-questions.md)) |
+| **L** | [L-azeroth-lib.md](L-azeroth-lib.md) | The shared library replaces our own events, timers, guarded calls and report, **before M4** ([D-54](../specs/SPEC-00-vision-scope.md)); then the corrections of the saved identity, with the library's *Client* | 10 (5 the port, 5 the corrections) | none for now ([Q38](../specs/SPEC-11-risks-open-questions.md)) |
 | **M5** | [M5-social-trackers.md](M5-social-trackers.md) | Vanguard, Merchant, Commendations, Diplomat, Prestige Events, Steward, Hardcore memorial | 11 | `v0.5.0` |
 | **M6** | [M6-leaderboards-apex.md](M6-leaderboards-apex.md) | Leaderboards, relays, weekly apex seats, consensus, reigns, Hall of Prestige, rewards | 12 | `v0.6.0` |
 | **M7** | [M7-extensions-release.md](M7-extensions-release.md) | Public API, Prestige Contracts, adapters, guild and friends lists, final art, translation kit, full release check | 11 | `v1.0.0` |
@@ -22,12 +22,12 @@ flowchart LR
   M3 --> L[L Shared library] --> M4[M4 Network and badges] --> M5[M5 Social trackers] --> M6[M6 Leaderboards and apex] --> M7[M7 Extensions] --> V1[v1.0.0]
 ```
 
-M1 may start on the specification's assumptions while the owner runs the probe: its modules are pure or behind Compat. M0.9 then revises what the results contradict, and M2.1 re-reads the results before any tracker is written.
+**The game is tried once, at the end** (the owner's decision of 2027-01-01, [D-56](../specs/SPEC-00-vision-scope.md)): after the shared library, the kit, every feature, every open issue and every bug. No step waits for the game, the probe of M0 included: the steps go on with the specification's assumptions, marked 🔍, and what the results contradict is corrected after that test. The exit criteria "in game" of the milestones, and M0.9, are checked then, in one run ([M7.9](M7-extensions-release.md)).
 
 ## Rules of every milestone
 
 1. **It opens with a specification step** (`M<N>.1`): the session re-reads the specs of the milestone and the results of earlier milestones, settles what the steps need (module interfaces, message formats, data shapes, the open questions that block them) and writes it into `docs/specs/` (Italian) and, for a new decision, an ADR.
-2. **It closes with its in-game checklist** (`docs/checklists/M<N>.md`): what only the real client can confirm, written so that the owner can run it alone.
+2. **It closes with its in-game checklist** (`docs/checklists/M<N>.md`): what only the real client can confirm, written so that the owner can run it alone, in the one test at the end (D-56). The next milestone does not wait for it.
 3. **A release-preparation step follows the checklist** (from M1): every switch of an unfinished feature is off ([ADR 0017](../adr/0017-feature-switches.md)), the changelog is promoted with `tools/release_notes.py --promote 0.<N>.0`, both READMEs and the wiki state the status, the Release workflow runs as a dry run. Then the coordinator makes the annotated tag with the noreply identity, pushes it, and checks the GitHub Release and its zip ([RELEASING](../RELEASING.md)).
 4. **The first unticked step is always the next one**, and its checkboxes are ticked in its own pull request with a short *Done* note.
 5. **No half-finished feature ships**: a step that lands ahead of its milestone stays behind its switch.

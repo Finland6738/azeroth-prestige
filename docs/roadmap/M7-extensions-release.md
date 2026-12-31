@@ -119,8 +119,8 @@
 ### M7.9 — Full release checklist
 - Branch: `step/m7-9-release-checklist`
 - Model: Sonnet · medium
-- Depends on: M7.8
-- Scope: `docs/checklists/release.md`: every milestone checklist that is still open, merged into one run over a single build, with the acceptance cases A1-A19.
+- Depends on: M7.8, the kit in use, and no issue or bug left open ([D-56](../specs/SPEC-00-vision-scope.md): this is the one test in the game)
+- Scope: `docs/checklists/release.md`: the probe of M0 and every milestone checklist that is still open, merged into one run over a single build, with the acceptance cases A1-A19.
 - Done when:
   - [ ] Every exit criterion of M1-M7 and every acceptance case has a box.
 - Tests: `check_docs.py`.

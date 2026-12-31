@@ -148,7 +148,7 @@ The probe addon `AzPr_Probe` lives in `tools/probe/`, is **never distributed**, 
 ### M0.9 — Results and decisions
 - Branch: `step/m0-9-results`
 - Model: Opus · high
-- Depends on: the owner's run of M0.8
+- Depends on: the owner's run of M0.8, which is part of the one test at the end ([D-56](../specs/SPEC-00-vision-scope.md)): no other step waits for this one
 - Scope: `docs/spike/M0-results.md` (one row per check: result, evidence, consequence); updates to SPEC-01 to SPEC-09 where a result contradicts them (🔍 becomes ✅ or a revised design); new ADRs for changed decisions; SPEC-11 risks closed or revised; ROADMAP and README status.
 - Done when:
   - [ ] Every check V1-V21 has a result and a consequence; go / revise per area written.

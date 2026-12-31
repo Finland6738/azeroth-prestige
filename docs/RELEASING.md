@@ -14,6 +14,8 @@ How a version of Azeroth Prestige is built and published. The workflow is [relea
 | `v0.<N>.<F>` | the F-th fix release of milestone N | the checks the fix touches |
 | `v1.0.0` | after M7, when the full release checklist has passed | `docs/checklists/release.md` (step M7.9) |
 
+**The game is tried once, at the end** ([D-56](specs/SPEC-00-vision-scope.md)), so the checks of the table run together before `v1.0.0`. Whether a version comes out before is the owner's choice ([Q38](specs/SPEC-11-risks-open-questions.md); proposed: none), and its notes must say that it was not tried in the game.
+
 **No half-finished features.** Before each tag, whatever a later milestone left in the addon is hidden behind its switch in `AzerothPrestige/Core/Features.lua` (checked by `Tests/test_features.lua`), and switched on when that milestone is complete ([ADR 0017](adr/0017-feature-switches.md)). A pre-release suffix (`-alpha`, `-beta`, `-rc`) makes the GitHub Release a pre-release.
 
 ## What a tag does
