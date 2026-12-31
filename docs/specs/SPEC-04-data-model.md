@@ -11,7 +11,7 @@ Lo **schema 1** è quello che `Core/Config.lua` scrive da M1.5 ([SPEC-01 §9.7.8
 ```lua
 AzerothPrestigeCharDB = {
   schema = 2,
-  charKey = "Thrall-Forever",               -- Compat.Player.CharKey() al login ("Nome-RealmNormalizzato", §6.1;
+  charKey = "Thrall-Forever",               -- Config:MyCharKey() alla registrazione ("Nome-RealmNormalizzato", §6.1;
                                             -- su WoW Forever "Nome-Cognome-Forever", Q32)
   guid = "Player-0000-00000000",            -- nil finché il client non lo dà
   createdAt = 1764115200,                   -- primo login con l'addon (ora del server, UTC); mai cambiato
@@ -41,7 +41,7 @@ AzerothPrestigeCharDB = {
 | Campo | Tipo | Regola |
 | --- | --- | --- |
 | `schema` | intero | `Config.SCHEMA` (§10.6) |
-| `charKey` | stringa | Al caricamento sono ammesse solo le due forme di `Config.CharKey`, fino a 64 byte: `Nome-Realm` (due parti) e `Nome-Cognome-Forever` (tre parti, l'ultima è `Forever`), nessuna vuota; ogni altro valore torna a nil, con un problema in `Config.issues`. Se al login cambia (rename 🔍), il nuovo valore sostituisce il vecchio e `myChars` tiene entrambi (§10.2). Se il client non dà il realm (WoW Forever), la chiave è `Nome-Cognome-Forever` ([SPEC-02 §6.1](SPEC-02-progression-scoring.md), Q32). Se il client non dà nemmeno il nome, `Config:MyCharKey()` usa quello salvato qui; senza nessuno dei due `RegisterCharacter` non registra nulla (`"NO_CHARKEY"`, un problema in `Config.issues`) |
+| `charKey` | stringa | Al caricamento sono ammesse solo le due forme di `Config.CharKey`, fino a 64 byte: `Nome-Realm` (due parti) e `Nome-Cognome-Forever` (tre parti, l'ultima è `Forever`), nessuna vuota; ogni altro valore torna a nil, con un problema in `Config.issues`. Si scrive quando il client ha detto chi è il giocatore, su WoW Forever da `PLAYER_ENTERING_WORLD`; fino ad allora serve il valore salvato, e uno più povero non lo sostituisce mai ([SPEC-02 §6.1](SPEC-02-progression-scoring.md), [ADR 0021](../adr/0021-the-character-key-keeps-its-form-and-waits-for-the-client.md)). Se cambia (rename 🔍, o una risposta arrivata tardi), il nuovo valore sostituisce il vecchio e `myChars` tiene entrambi (§10.2). Se il client non dà il realm (WoW Forever), la chiave è `Nome-Cognome-Forever` ([SPEC-02 §6.1](SPEC-02-progression-scoring.md), Q32). Se il client non dà nemmeno il nome, `Config:MyCharKey()` usa quello salvato qui; senza nessuno dei due `RegisterCharacter` non registra nulla (`"NO_CHARKEY"`, un problema in `Config.issues`) |
 | `guid` | stringa o nil | Aggiornato a ogni login in cui è leggibile |
 | `createdAt` | intero | Scritto una volta sola; serve ai controlli di plausibilità (§11.5) |
 | `rv` | intero | `Ruleset.Current()` al momento dell'ultimo evento |
@@ -114,7 +114,7 @@ AzerothPrestigeDB = {
 }
 ```
 
-- `Config:RegisterCharacter(now)` aggiorna la voce del personaggio a ogni login (`firstSeen` una volta sola, `lastSeen` ogni volta). Se il GUID è già registrato con un'altra chiave, o il `charKey` del CharDB era un altro, la voce vecchia riceve `renamedTo` e resta: un rename non apre un buco nella regola anti-alt. Le SavedVariables per personaggio seguono il nome, quindi dopo un rename il CharDB è nuovo e il collegamento lo dà il GUID 🔍. La voce della chiave con cui si sta giocando non è mai rinominata: a ogni registrazione perde `renamedTo`, dopo una chiave sbagliata, un rename e ritorno, o quando un nuovo personaggio prende un nome già usato dall'account (in quel caso riceve anche il nuovo `guid`).
+- `Config:RegisterCharacter(now)` aggiorna la voce del personaggio una volta per sessione, quando il client ha detto chi è (L.3b), e di nuovo se la chiave cambia (`firstSeen` una volta sola, `lastSeen` ogni volta). Una chiave sbagliata registrata nella stessa sessione resta, con `renamedTo`, e le voci che puntavano a lei puntano a quella giusta. Se il GUID è già registrato con un'altra chiave, o il `charKey` del CharDB era un altro, la voce vecchia riceve `renamedTo` e resta: un rename non apre un buco nella regola anti-alt. Le SavedVariables per personaggio seguono il nome, quindi dopo un rename il CharDB è nuovo e il collegamento lo dà il GUID 🔍. La voce della chiave con cui si sta giocando non è mai rinominata: a ogni registrazione perde `renamedTo`, dopo una chiave sbagliata, un rename e ritorno, o quando un nuovo personaggio prende un nome già usato dall'account (in quel caso riceve anche il nuovo `guid`).
 - Una voce di `myChars` con chiave stringa non si cancella mai: i campi di tipo sbagliato tornano al default (`firstSeen`/`lastSeen` a `0` se non validi, `publicAlt` a falso). Una chiave che non è una stringa non può essere un personaggio e si toglie, con un problema.
 - `Config:IsMyChar(x)` accetta un `charKey` o un GUID e controlla tutte le voci, anche quelle rinominate.
 - **Solo nelle build di sviluppo** (M2.13, [SPEC-11 Q33, Q34](SPEC-11-risks-open-questions.md)): `AzerothPrestigeDB.dev.observed` tiene i boss osservati per l'export dei contenuti (istanze, encounter, run più lunga; formato in testa a `Core/Export.lua`) e `AzerothPrestigeCharDB.dev.exportID` l'id casuale del personaggio nella riga `C` dell'export. Nessuna regola di `Config` li tocca, nessun pacchetto di rilascio li scrive, e non contengono nomi di personaggi.

@@ -11,7 +11,8 @@
 -- and its private namespace table), the SavedVariables, ADDON_LOADED, PLAYER_LOGIN, PLAYER_ENTERING_WORLD.
 --
 -- SavedVariables live on a fake disk (Mock.world.disk), written as text at logout and read back at the next boot: one
--- slot for the account-wide variables, one per character ("Name-Realm") for the per-character ones, as the client does.
+-- slot for the account-wide variables, one per character for the per-character ones, as the client does: "Name-Realm", or
+-- "Name-Surname" on WoW Forever (seen in game, 2026-12-27).
 --
 -- Tests see the addon's private namespace as `NS` (also Mock.ns): the addon creates no global of its own
 -- (SPEC-01 §9.7). The network simulator of the client-to-client tests arrives with milestone M4.
@@ -108,6 +109,7 @@ end
 
 local function characterKey()
 	local player = Mock.world.player
+	if player.realm == "" then return player.name .. "-" .. (player.surname or "") end
 	return player.name .. "-" .. player.realm
 end
 
@@ -153,6 +155,8 @@ end
 --   opts.carry     keep Mock.world (clock, player, group, chat, errors, disk): true on /reload and relog
 --   opts.setups    functions called with Mock after the mock client is built, before the addon loads
 --   opts.isReload  second argument of PLAYER_ENTERING_WORLD
+-- Mock.world.beforeWorld, a function a test or a setup leaves there, runs once between PLAYER_LOGIN and
+-- PLAYER_ENTERING_WORLD.
 function H.boot(opts)
 	opts = opts or {}
 	local world = opts.carry and Mock.world or {}
@@ -234,6 +238,9 @@ function H.boot(opts)
 	Mock.Fire("ADDON_LOADED", cfg.addonName)
 	Mock.player.loggedIn = true
 	Mock.Fire("PLAYER_LOGIN")
+	local beforeWorld = world.beforeWorld
+	world.beforeWorld = nil
+	if beforeWorld then beforeWorld() end
 	Mock.Fire("PLAYER_ENTERING_WORLD", not opts.isReload, opts.isReload == true)
 end
 

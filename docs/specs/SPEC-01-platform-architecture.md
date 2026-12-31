@@ -209,8 +209,9 @@ Domain\Domain.xml         Ruleset, Scoring, Boost, Ledger
 **Ciclo di vita**
 
 1. `ADDON_LOADED` → `addon:OnInitialize()` → `Config:Load()` (migrazioni, sola lettura) → `CONFIG_LOADED`.
-2. `PLAYER_LOGIN` → `addon:OnEnable()` → controllo Forever (avviso `WARN_NOT_FOREVER` una volta) → `Config:RegisterCharacter(now)` → le funzioni di avvio (`Restrictions:Start`, `Boost:Start`, `Ledger:Start`, …) → `CORE_READY`.
+2. `PLAYER_LOGIN` → `addon:OnEnable()` → controllo Forever (avviso `WARN_NOT_FOREVER` una volta) → `Config:UpdateCharacter(now)` → le funzioni di avvio (`Restrictions:Start`, `Boost:Start`, `Ledger:Start`, …) → `CORE_READY`. Il personaggio si registra qui solo se il client dà il realm; altrimenti (sempre su WoW Forever) serve la chiave salvata, fino al punto 4.
 3. `Ledger:Start` ricostruisce gli indici, ricalcola i punti dal CharDB e rinvia di 10 s la compattazione quando c'è qualcosa da compattare (§17, [SPEC-04 §10.3](SPEC-04-data-model.md)).
+4. `PLAYER_ENTERING_WORLD` → `Compat.Player.EnteredWorld()` → `Config:UpdateCharacter(now)`: da qui un realm o un cognome che mancano mancano davvero, e il personaggio si registra (`CHARACTER_REGISTERED`). Se il client non dà il realm si guarda ancora **1 s dopo** (`addon.LOOK_SOON`); si guarda a ogni fine combattimento (`PLAYER_REGEN_ENABLED`) e a ogni schermata di caricamento; finché il client non dice chi è il giocatore, ogni 5 s (`addon.LOOK_AGAIN`). Se la chiave cambia, il personaggio si registra di nuovo (L.3b, [ADR 0021](../adr/0021-the-character-key-keeps-its-form-and-waits-for-the-client.md)).
 
 | Step | Modulo | File | Responsabilità |
 | --- | --- | --- | --- |
@@ -316,6 +317,10 @@ Gli accessori di `Compat`:
 
 ```lua
 Compat.Player.Name()  Compat.Player.Realm()   -- realm da GetNormalizedRealmName()
+                                            -- Name: nil anche quando il client dice UNKNOWNOBJECT, un nome non ancora caricato (L.3b)
+Compat.Player.Identified() -> bool          -- (L.3b) il client ha detto chi è il giocatore: c'è il nome, e c'è il realm o si è già
+                                            -- nel mondo. Punto unico: L.5 cambia solo questa
+Compat.Player.EnteredWorld()                -- (L.3b) lo dice Init a PLAYER_ENTERING_WORLD
 Compat.Player.CharKey() -> "Nome-Realm" | nil
 Compat.Player.RealmName()                   -- (M1.10) il nome del realm come si mostra: solo per nasconderlo in /azp debug
 Compat.Player.GUID()  .Level()  .MaxLevel()  .ClassID()  .Faction()   -- Faction: "A" | "H"; MaxLevel: 60 se il client non lo dice
@@ -407,9 +412,13 @@ Config:Account()   Config:Char()            -- le tabelle di lavoro (copie, se i
 Config:Get(path)                            -- "char.settings.featuredCategory"
 Config:Set(path, value) -> ok, reason       -- emette CONFIG_CHANGED(path); "READONLY", "BAD_PATH", "BAD_VALUE"
 Config.CharKey(name, realm) -> "Nome-Realm" | nil
-Config:MyCharKey()                          -- quella del client, altrimenti quella salvata nel CharDB, altrimenti nil 🔍
-Config:RegisterCharacter(now) -> ok, reason -- PLAYER_LOGIN: myChars, guid, firstSeen/lastSeen, charKey e createdAt del CharDB;
-                                            -- "NOT_LOADED", "NO_CHARKEY"
+Config:MyCharKey()                          -- quella registrata nella sessione; altrimenti quella del client, solo se
+                                            -- Compat.Player.Identified() e se la salvata non dice di più (ADR 0021, punto 4);
+                                            -- altrimenti quella salvata nel CharDB, altrimenti nil 🔍
+Config:UpdateCharacter(now) -> ok, reason   -- (L.3b) registra il personaggio quando il client dice chi è, e di nuovo se la chiave
+                                            -- cambia; "WAIT" = non l'ha ancora detto, e non si scrive nulla
+Config:RegisterCharacter(now) -> ok, reason -- myChars, guid, firstSeen/lastSeen, charKey e createdAt del CharDB; emette
+                                            -- CHARACTER_REGISTERED(charKey); "NOT_LOADED", "NO_CHARKEY"
 Config:IsMyChar(charKeyOrGuid) -> bool      -- regola anti-alt (§8.5)
 Config:WarnReadOnly() -> bool               -- WARN_READ_ONLY una volta per sessione (al login, con ns.OnEnable)
 Config.ValidateEvent(ev) -> ok, reason      -- un evento di SPEC-04 §10.4: "NOT_TABLE", "BAD_ID", "BAD_RULE", "BAD_TIME", …
@@ -418,7 +427,7 @@ Config.EstimateSize(value) -> byte          -- stima delle dimensioni salvate (/
 Config:DebugLines()
 ```
 
-`Config:Set` scrive solo le impostazioni (`account.settings.*`, `char.settings.*`) che hanno una regola in `Config.rules`: ogni impostazione porta la sua regola con la sua milestone, e M1 non ne ha. I campi di dati appartengono ai loro moduli (`Ledger`, `Boost`), che li scrivono direttamente. `Init` chiama `Config:RegisterCharacter(Compat.Time.Server())` al `PLAYER_LOGIN`, dopo il controllo Forever e prima delle funzioni di avvio. Nelle build di sviluppo (`Config.DEV`, anche nei test offline, che caricano il checkout) il log va anche in chat (§9.7.3).
+`Config:Set` scrive solo le impostazioni (`account.settings.*`, `char.settings.*`) che hanno una regola in `Config.rules`: ogni impostazione porta la sua regola con la sua milestone, e M1 non ne ha. I campi di dati appartengono ai loro moduli (`Ledger`, `Boost`), che li scrivono direttamente. `Init` chiama `Config:UpdateCharacter(Compat.Time.Server())` al `PLAYER_LOGIN`, dopo il controllo Forever e prima delle funzioni di avvio, e poi nei momenti del punto 4 del ciclo di vita (§9.7). Nelle build di sviluppo (`Config.DEV`, anche nei test offline, che caricano il checkout) il log va anche in chat (§9.7.3).
 
 #### 9.7.9 `Data/Ladder.lua` (M1.6)
 
@@ -651,6 +660,7 @@ Regole: nome in `UPPER_SNAKE`, nella forma `<AREA>_<FATTO>` al passato; argoment
 | --- | --- | --- | --- |
 | `CONFIG_LOADED` | `readOnly` (bool) | `Config:Load` | `Ledger` |
 | `CONFIG_CHANGED` | `path` | `Config:Set` | UI (M3) |
+| `CHARACTER_REGISTERED` | `charKey` | `Config:RegisterCharacter`: al login o quando il client dice chi è il giocatore, e di nuovo se la chiave cambia (L.3b) | `Trackers/Base` e `Backfill`, per ciò che aspettava una chiave |
 | `CORE_READY` | — | `Init`, dopo le funzioni di avvio | tracker (M2), rete (M4) |
 | `RESTRICTIONS_CHANGED` | `key`, `value` (`key`: `combat`, `encounter`, `chatLockdown`, `restrictedMap`, `trial`) | `Restrictions` | `Boost`; coda di invio (M4), celebrazioni (M3) |
 | `BOOST_CHANGED` | `boosted`, `trigger` | `Boost` | avviso di [§14.8](SPEC-08-ui-badges.md) (M3) |
@@ -751,7 +761,8 @@ Trackers\Trackers.xml     Base, Delver, Adventurer, Pathfinder, Artisan, Backfil
 
 ```lua
 Trackers.Register(name, def) -> tracker      -- def = { switch, cat, start = function(self) end }; avvio con ns.OnEnable,
-                                             -- dopo Ledger:Start; un nome già registrato → nil, "DUP"
+                                             -- dopo Ledger:Start; un nome già registrato → nil, "DUP"; def.retry(self),
+                                             -- facoltativa (L.3b): gira a CHARACTER_REGISTERED dopo un HasKey che ha detto no
 Trackers.Get(name) -> tracker | nil          Trackers.Names() -> list   -- in ordine di registrazione
 Trackers.IsAlt(charKeyOrGuid) -> bool        -- Config:IsMyChar (§8.5): per i tracker con controparti (M5)
 Trackers.Key(kind, ...) -> k | nil, reason   -- "enc:1234", "qr:812@1764200000", "rc:2329#a1b2c3d4": costruisce e
@@ -774,6 +785,9 @@ tracker:Record(ruleId, k, c, opts) -> ev | nil, reason
                                              -- once non già consumata, poi Ledger:Record(ruleId, k, c, opts);
                                              -- reason in più: "OFF_SWITCH" | "NO_RULE" | "WRONG_CAT" | "BAD_KEY" |
                                              -- "BAD_CONTEXT" | "CONSUMED"
+tracker:HasKey() -> bool                     -- (L.3b) il personaggio ha una chiave; si chiede prima di spostare una baseline o
+                                             -- di consumare uno stato salvato: senza chiave il ledger rifiuta l'evento, e il
+                                             -- guadagno sarebbe perso. Se no: scarto NO_CHARKEY e def.retry più tardi
 tracker:Consumed(ruleId, subject) -> bool    -- Ledger:IsConsumed
 tracker:Skip(reason)                         -- un evento di gioco non eleggibile (SPEC-03 §7.12.1): solo un contatore
 tracker:State() -> table                     -- CharDB.trackers[name], creato se manca (di tipo sbagliato: vuoto, con un
@@ -828,7 +842,8 @@ Backfill.SOURCES = { "quests", "reputation", "skills", "areas", "taxi", "recipes
 Backfill.RETRY = 5   Backfill.QUEST_WAIT = 5   Backfill.LATE_DELAY = 7   Backfill.TL = 2   -- M2.7
 Backfill:Status() -> { started, finished, done = { [source] = t }, events, points, welcomed, hk, late = { [source] = n },
                        running, slices, longest }   -- copia di CharDB.trackers.bf più lo stato della sessione
-Backfill:Run(now)                            -- avvia o riprende (al CORE_READY + DELAY); idempotente
+Backfill:Run(now)                            -- avvia o riprende (al CORE_READY + DELAY); idempotente; senza una chiave del
+                                             -- personaggio aspetta CHARACTER_REGISTERED (L.3b)
 ```
 
 #### 9.12.3 `Compat`: accessori nuovi (M2.2, 🔍 secondo SPEC-03 §7.12.10)

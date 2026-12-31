@@ -180,7 +180,7 @@ So the key must be taken later, which is what L.3b does, with L.3 before it so t
 
 **Going back to the version before** works: same schema, same key. For L.3 and L.3b that version is `v0.3.0`. That version drops `charKey` at the load on Forever and writes it again at login, as it does today.
 
-**Known limit, unchanged:** a surname with a space or a hyphen gives no key, so no points. Nobody has seen one; the [checklist of the corrections](#what-the-corrections-add-to-the-checklist) will ask what the client gives.
+**Known limit, unchanged:** a surname with a space or a hyphen gives no key, so no points. Nobody has seen one; the [checklist](../checklists/L.md) asks what the client gives.
 
 ### The tests that prove it
 
@@ -249,7 +249,7 @@ The issues of the code review ([index](https://github.com/Finland6738/azeroth-pr
 - `Restrictions`: [#75](https://github.com/Finland6738/azeroth-prestige/issues/75). Its fix listens to `RESTRICTIONS_CHANGED`, which L.6 keeps as it is.
 - `EventBus`, `Diagnostics`: [#139](https://github.com/Finland6738/azeroth-prestige/issues/139), [#166](https://github.com/Finland6738/azeroth-prestige/issues/166), [#167](https://github.com/Finland6738/azeroth-prestige/issues/167) are new features. They use the bus or the copy box, whose names stay; the adoption adds no feature.
 
-[#178](https://github.com/Finland6738/azeroth-prestige/issues/178) lists what only the game can say. Its first check has an answer from the library's trial on Forever (above); So has the one about the character's file: seen on Forever on 2026-12-27, each character has a folder of its own, named first name, hyphen, surname ([library checklist M2](https://github.com/Finland6738/azeroth-lib/blob/main/docs/checklists/M2.md), line 3.3), so two characters with the same first name do not share their data. What a character deleted and made again with the same full name finds is still not known. The letters of a surname are among [what the corrections add to the checklist](#what-the-corrections-add-to-the-checklist).
+[#178](https://github.com/Finland6738/azeroth-prestige/issues/178) lists what only the game can say. Its first check has an answer from the library's trial on Forever (above); So has the one about the character's file: seen on Forever on 2026-12-27, each character has a folder of its own, named first name, hyphen, surname ([library checklist M2](https://github.com/Finland6738/azeroth-lib/blob/main/docs/checklists/M2.md), line 3.3), so two characters with the same first name do not share their data. What a character deleted and made again with the same full name finds is still not known. The letters of a surname are among the optional checks of the [checklist](../checklists/L.md).
 
 ## The release gate
 
@@ -261,9 +261,8 @@ So L.4 wrote in [RELEASING](../RELEASING.md) that nothing is released until L.8,
 
 Taken out of the [checklist](../checklists/L.md) by L.8, because the port does not change it. The step named puts it back:
 
-- **L.3b, L.5**, line 10: run it again (L.3 put it back in the checklist, with line 2).
+- **L.3b**, lines 2, 3, 4 and 10: L.3b wrote itself beside them in the checklist, with the optional check on the surname. **L.5**, line 10: run it again.
 - **L.5**, line 4: an event got just before a `/reload` or a logout is there once. **L.6**, line 5: the celebration waits for the end of the fight. Both stay in the checklist for the port: run them again.
-- **L.3b**, optional: does another character with the same first name, or with a space or a hyphen in the surname, get points? Only the form is told, not the name.
 
 ## The steps
 
@@ -321,8 +320,9 @@ The port: L.1, L.2, L.4, L.7, L.8. The round of corrections after it, before M4.
 - Spec: ADR 0021; SPEC-02 §6.1; SPEC-04 §10.1-§10.2; SPEC-01 §9.7 (life cycle, point 2), §9.7.8; [the saved data](#the-saved-data); defect 1
 - Scope: the rules of the saved data with our own code: a missing realm or surname counts only from `PLAYER_ENTERING_WORLD`, a name not loaded yet is no name; `Core/Config.lua` (`MyCharKey`, `RegisterCharacter`), `Core/Init.lua` (register when ready, again if the key changes), the `Player` functions of `Core/Compat.lua`, `Trackers/Adventurer.lua` (no baseline is moved without a key; the same check on the other trackers that keep one). One function tells whether the key is ready, so that L.5 changes only that one.
 - Done when:
-  - [ ] The fifteen tests above pass, and tests 4, 7 and 13 were red on the old code.
-  - [ ] No schema change and no migration; [#70](https://github.com/Finland6738/azeroth-prestige/issues/70) is neither solved nor made harder.
+  - [x] The fifteen tests above pass, and tests 4, 7 and 13 were red on the old code.
+  - [x] No schema change and no migration; [#70](https://github.com/Finland6738/azeroth-prestige/issues/70) is neither solved nor made harder.
+- *Done:* `Compat.Player.Identified()` is the one function that tells whether the key is ready; `Config:UpdateCharacter` registers the character then, and again if the key changes. Until then the saved key serves. `tracker:HasKey()` is asked before a baseline moves, in all four trackers, and the import of the past waits too: without a key it marked its sources as done with nothing imported. The fifteen tests are in `Tests/test_identity.lua`, with data written by `v0.3.0` on the mock client and that version's `Config.lua` as fixtures. Two cases of test 6 that L.3 wrote now take the wrong key from data already saved: they expected a poorer key to replace a good one, which point 4 of the ADR forbids. Targeted tests only, no long ones; the [checklist](../checklists/L.md) is **not run**, so nothing was tried in the game.
 - Tests: the fifteen; long tests.
 - The player sees: nothing.
 - Docs: SPEC-01, SPEC-02 §6.1, SPEC-04, ADR 0021 (accepted), CHANGELOG.

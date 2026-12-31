@@ -75,6 +75,7 @@ local session = {
 	slices = 0,          -- the slices run
 	longest = 0,         -- ms of the longest slice
 	errors = 0,
+	waiting = false,     -- Run found no character key: it runs again once the character is registered
 }
 
 local function serverNow() return ns.Compat.Time.Server() end
@@ -511,10 +512,13 @@ end
 -- Public
 ---------------------------------------------------------------------------------------------------------------------
 -- Starts or resumes the import (CORE_READY + DELAY). Idempotent: nothing when the switch is off, the data is read-only,
--- an import is running, or every source whose category is on is done with the content of this version. Returns true
--- when a run was queued.
+-- an import is running, or every source whose category is on is done with the content of this version. Without a
+-- character key it waits: the ledger would refuse every event, and the sources would be marked done with nothing imported
+-- (ADR 0021). Returns true when a run was queued.
 function Backfill:Run()
 	if not on() then return false end
+	session.waiting = ns.Config:MyCharKey() == nil
+	if session.waiting then return false end
 	local bf = bfState()
 	local todo = false
 	for _, source in ipairs(Backfill.SOURCES) do
@@ -587,7 +591,12 @@ local function start()
 	ns.Timers:After(Backfill.DELAY, function() Backfill:Run() end, TAG .. ".start")
 end
 
-if ns.Bus then ns.Bus:On("CORE_READY", start) end
+if ns.Bus then
+	ns.Bus:On("CORE_READY", start)
+	ns.Bus:On("CHARACTER_REGISTERED", function()
+		if session.waiting then Backfill:Run() end
+	end)
+end
 
 if ns.addon and ns.addon.AddDebugSection then
 	ns.addon:AddDebugSection("Backfill", function() return Backfill:DebugLines() end)

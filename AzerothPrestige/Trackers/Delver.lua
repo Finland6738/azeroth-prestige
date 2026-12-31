@@ -358,6 +358,7 @@ local function checkLost(tracker)
 	end
 	if ns.Compat.Instance.EncounterInProgress() == true then return end
 	if ns.Compat.Instance.LockoutDone(enc.i, enc.e, enc.d) ~= true then return end
+	if not tracker:HasKey() then return end   -- the kill would be refused and the open encounter lost
 	state.enc = nil   -- first, so that a second look never counts it again
 	kill(tracker, state, at, enc, enc.e, t)
 end
@@ -383,7 +384,7 @@ local function start(tracker)
 	tracker:Listen("PLAYER_ENTERING_WORLD", function(...) onEnteringWorld(tracker, ...) end)
 end
 
-Delver.tracker = ns.Trackers.Register("delver", { switch = "delver", cat = "DEL", start = start })
+Delver.tracker = ns.Trackers.Register("delver", { switch = "delver", cat = "DEL", start = start, retry = checkLost })
 
 -- A copy of the open run, nil when there is none.
 function Delver:Run()

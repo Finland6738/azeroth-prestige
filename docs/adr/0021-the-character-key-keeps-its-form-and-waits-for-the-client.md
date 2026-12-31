@@ -1,6 +1,6 @@
 # 0021. The character key keeps its form and waits for the client
 
-- Status: Proposed (with the plan of the [adoption of azeroth-lib](../roadmap/L-azeroth-lib.md); accepted when step L.3b lands)
+- Status: Accepted (2026-12-31, with step L.3b of the [adoption of azeroth-lib](../roadmap/L-azeroth-lib.md), which applies points 1 to 6 in our own code)
 - Date: 2026-12-27
 
 ## Context

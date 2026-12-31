@@ -25,6 +25,7 @@ local floor, min = math.floor, math.min
 -- absent = true: not in the dump (a FrameXML global, or a name to verify in game).
 Compat.API = {
 	{ id = "Player.Name", path = "UnitName" },
+	{ id = "Player.Name", path = "UNKNOWNOBJECT", absent = true, note = "a FrameXML global string: a name not loaded yet" },
 	{ id = "Player.Realm", path = "GetNormalizedRealmName", note = "gives \"\" on Forever (seen in game, 2026-11-29)" },
 	{ id = "Player.ShownName", path = "UnitName", note = "with Player.Surname" },
 	{ id = "Player.Surname", path = "UnitFullName", note = "2nd result: the surname on Forever (Accord, 2026-11-27)" },
@@ -190,9 +191,13 @@ local function shownName(name, surname)
 	return name .. " " .. surname
 end
 
--- The character name without the realm, nil when unknown.
+-- The character name without the realm, nil when unknown: also while the client says "Unknown", its word for a name not
+-- loaded yet.
 function Player.Name()
-	return str(first("UnitName", "player"))
+	local name = str(first("UnitName", "player"))
+	local unknown = Safe.Find("UNKNOWNOBJECT")
+	if name and not Safe.IsSecret(unknown) and name == unknown then return nil end
+	return name
 end
 
 -- The normalized realm name (no spaces), else GetRealmName without spaces and hyphens; nil when the client has none.
@@ -225,6 +230,15 @@ end
 -- Azeroth Accord does (Player.RealmKey), so a character there still has a key (SPEC-11 Q32).
 Player.NO_REALM = "Forever"
 function Player.RealmKey() return Player.Realm() or Player.NO_REALM end
+
+-- Whether the client has said who the player is, so that Name, Realm and Surname make a key: there is a name, and either a
+-- realm or the world. Before PLAYER_ENTERING_WORLD a realm (or a surname) that is missing may only be late, and on WoW
+-- Forever, which has no realm, the answer is no until then. The only place that decides it (ADR 0021).
+local inWorld = false
+function Player.EnteredWorld() inWorld = true end   -- Core/Init.lua, at PLAYER_ENTERING_WORLD
+function Player.Identified()
+	return Player.Name() ~= nil and (inWorld or Player.Realm() ~= nil)
+end
 
 -- The realm's name as it is shown, spaces included (only to hide it in the debug report), or nil.
 function Player.RealmName()

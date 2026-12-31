@@ -23,6 +23,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- L.3b: **the character's key waits for the game** ([ADR 0021](docs/adr/0021-the-character-key-keeps-its-form-and-waits-for-the-client.md), accepted). The addon took the character's name, surname and realm once, at the login; an answer that came later left a wrong key (`Name-Forever`, `Unknown-Forever`) for the whole session. Now it is taken when the game has said who is playing, and again if it changes; until then the key saved by the last session is used, and a poorer key never takes the place of a better saved one. A character without a key yet loses nothing: reputation, profession ranks, recipes, flight paths, a boss kill seen late and the import of the past wait for it. No saved key, event or point changes, and `v0.3.0` still reads the data. Not tried in the game.
 - L.3: **the saved identity survives the load** ([#69](https://github.com/Finland6738/azeroth-prestige/issues/69), [#93](https://github.com/Finland6738/azeroth-prestige/issues/93)). On WoW Forever the saved character key `Name-Surname-Forever` was thrown away at every load (`char.charKey: reset (bad format)` in `/azp debug`); now it is kept, so it is there before the login and a rename is recognised also when the game gives no character id. The character you play is no longer left marked as renamed after a wrong key, or after a rename and back; data already marked so is right after one login. No saved key, event or point changes. Not tried in the game.
 
 ## [0.3.0] - 2026-11-30

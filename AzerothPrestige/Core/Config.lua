@@ -14,8 +14,9 @@
 -- and put back into the same table when every step worked; data from a NEWER schema (or a failed migration) is never
 -- rewritten: the addon works on a copy and refuses writes (Config:IsReadOnly). Missing defaults are added, values of
 -- the wrong type are reset (or set aside in `bad`) and listed in Config.issues; nothing saved is thrown away.
--- RegisterCharacter() runs at PLAYER_LOGIN (Init's OnEnable). Game data is read through ns.Compat only; the issues and
--- the debug lines never hold a character name.
+-- UpdateCharacter() registers the character once the client has said who it is, and again when its key changes (Init asks
+-- at PLAYER_LOGIN, PLAYER_ENTERING_WORLD, a second later and at the end of a fight, ADR 0021). Game data is read through
+-- ns.Compat only; the issues and the debug lines never hold a character name.
 local ADDON, ns = ...
 local Config = {}
 ns.Config, ns.modules = Config, ns.modules or {}
@@ -61,7 +62,7 @@ Config.defaults = {
 	},
 	char = {
 		schema = Config.SCHEMA,
-		-- charKey, guid, createdAt: nil until RegisterCharacter at the first login
+		-- charKey, guid, createdAt: nil until RegisterCharacter in the first session
 		rv = 1,
 		points = categories(0),   -- integers >= 0, a cache of the recompute (Domain/Ledger.lua, M1.8)
 		peak = peakDefault,       -- ladder step 1..104 per category and for the Global, never lower
@@ -630,7 +631,7 @@ end
 -- Returns true when no problem was found; emits CONFIG_LOADED(readOnly).
 function Config:Load()
 	Config.issues, Config.issueCount = {}, 0
-	Config.warned = nil
+	Config.warned, Config.keyIssue = nil, nil
 	local now = serverNow()
 	for _, scope in ipairs(Config.SCOPES) do loadScope(scope, now) end
 	Config.loaded = true
@@ -721,29 +722,46 @@ function Config.CharKey(name, realm, surname)
 	return key
 end
 
--- The key of the character playing: what the client says at login (on WoW Forever, which gives no realm name, with the
--- surname and Compat.Player.NO_REALM), else the one saved in the CharDB, else nil.
-function Config:MyCharKey()
-	if Config.myKey then return Config.myKey end
-	local Player = ns.Compat and ns.Compat.Player
-	local key = Player and Config.CharKey(Player.Name(), Player.RealmKey(), Player.Surname())
-	if key then return key end
-	local char = Config.db.char
-	return char and char.charKey or nil
+-- Whether the saved key says more than what the client gives now (ADR 0021, point 4): the client has no realm and no
+-- surname, and the saved key has the same first name with one of them. A surname that is the saved realm says nothing
+-- new: a client whose realm is late may give it there. Not when both GUIDs can be read and differ: another character.
+local function savedIsBetter(char, name, realm, surname, guid)
+	if realm or type(char.charKey) ~= "string" then return false end
+	local savedName, rest = char.charKey:match("^([^%-]+)%-(.+)$")
+	if savedName ~= name or rest == ns.Compat.Player.NO_REALM then return false end
+	if surname and surname ~= rest then return false end
+	return not (guid and char.guid and guid ~= char.guid)
 end
 
--- PLAYER_LOGIN: writes the character's entry in myChars (guid, firstSeen once, lastSeen) and the CharDB's charKey, guid
--- and createdAt (once). A rename keeps the old entry, marked renamedTo: found by the GUID, or by the charKey the CharDB
--- had. Returns true, or false and "NOT_LOADED" | "NO_CHARKEY". In read-only mode it writes the working copies only,
--- so the anti-alt rule still knows this character during the session.
+-- The key of the character playing: the one registered in this session; else what the client says, once it has said who
+-- the player is (Compat.Player.Identified; on WoW Forever, which gives no realm name, with the surname and
+-- Compat.Player.NO_REALM) and the saved key does not say more; else the one saved in the CharDB, else nil.
+function Config:MyCharKey()
+	if Config.myKey then return Config.myKey end
+	local char = Config.db.char
+	local saved = char and char.charKey or nil
+	local Player = ns.Compat and ns.Compat.Player
+	if not Player or not Player.Identified() then return saved end
+	local name, realm, surname = Player.Name(), Player.Realm(), Player.Surname()
+	if char and savedIsBetter(char, name, realm, surname, Player.GUID()) then return saved end
+	return Config.CharKey(name, Player.RealmKey(), surname) or saved
+end
+
+-- Writes the character's entry in myChars (guid, firstSeen once, lastSeen) and the CharDB's charKey, guid and createdAt
+-- (once), then emits CHARACTER_REGISTERED(charKey). A rename keeps the old entry, marked renamedTo: found by the GUID, or
+-- by the charKey the CharDB had. When this session had registered another key, that one was wrong: its entry is marked
+-- too, and an entry that pointed to it points to the new one. Returns true, or false and "NOT_LOADED" | "NO_CHARKEY". In
+-- read-only mode it writes the working copies only, so the anti-alt rule still knows this character during the session.
 function Config:RegisterCharacter(now)
 	local account, char = Config.db.account, Config.db.char
 	if not account or not char then return false, "NOT_LOADED" end
 	now = isEpoch(now) and now or serverNow()
+	local wrong = Config.myKey   -- of this session; wrong only if the key below is another one
 	Config.myKey = nil
 	local key = Config:MyCharKey()
 	if not key then
-		issue("character key unknown at login: myChars not updated")
+		if not Config.keyIssue then issue("character key unknown at login: myChars not updated") end
+		Config.keyIssue = true   -- once: UpdateCharacter asks again and again
 		return false, "NO_CHARKEY"
 	end
 	local Player = ns.Compat and ns.Compat.Player
@@ -756,6 +774,11 @@ function Config:RegisterCharacter(now)
 	local function renamed(oldKey)
 		local old = myChars[oldKey]
 		if oldKey ~= key and type(old) == "table" and old.renamedTo == nil then old.renamedTo = key end
+	end
+	if wrong and wrong ~= key then
+		for _, entry in pairs(myChars) do
+			if type(entry) == "table" and entry.renamedTo == wrong then entry.renamedTo = key end
+		end
 	end
 	if char.charKey and char.charKey ~= key then renamed(char.charKey) end
 	if guid then
@@ -779,7 +802,22 @@ function Config:RegisterCharacter(now)
 	char.charKey = key
 	if not isEpoch(char.createdAt) then char.createdAt = now end
 	Config.myKey = key
+	if ns.Bus then ns.Bus:Emit("CHARACTER_REGISTERED", key) end
 	return true
+end
+
+-- Registers the character when the client has said who it is, and again when the key is no longer the one registered: a
+-- realm or a surname that came late (ADR 0021, points 2 and 5). Returns true when the character is registered with its
+-- key, or false and "WAIT" (the client has not said it: nothing is written) or a reason of RegisterCharacter.
+function Config:UpdateCharacter(now)
+	local Player = ns.Compat and ns.Compat.Player
+	if not Player or not Player.Identified() then return false, "WAIT" end
+	local registered = Config.myKey
+	Config.myKey = nil
+	local key = Config:MyCharKey()
+	Config.myKey = registered
+	if registered and key == registered then return true end
+	return Config:RegisterCharacter(now)
 end
 
 -- The anti-alt rule (SPEC-02 §8.5): true when `x`, a charKey or a GUID, is one of this account's characters, renamed
@@ -848,7 +886,7 @@ function Config:DebugLines()
 		if type(entry) == "table" and entry.renamedTo then renamed = renamed + 1 end
 	end
 	lines[#lines + 1] = ("Own characters: %d (%d renamed); this one %s"):format(count(account.myChars), renamed,
-		Config.myKey and "registered" or "not registered")
+		Config.myKey and "registered" or "not registered yet")
 	lines[#lines + 1] = ("Character: %d event(s), %d aggregate(s), %d one-time key(s), %d set aside"):format(
 		count(char.ledger), count(char.compact), count(char.oneTime), count(char.bad))
 	lines[#lines + 1] = ("Development build: %s"):format(Config.DEV and "yes" or "no")

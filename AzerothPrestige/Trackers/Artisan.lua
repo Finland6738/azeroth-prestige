@@ -37,6 +37,8 @@ local LOGIN_TAG, SCAN_TAG = "artisan.login", "artisan.scan"
 local session = {
 	baselined = {},   -- recipeID -> when a reading that records nothing listed it
 	lastCast = {},    -- recipeID -> the occurrence of its last craft
+	settled = false,  -- the reading after the login found no character key: the next one counts as it
+	scan = false,     -- so did a reading of the profession window
 }
 
 local function finite(v) return type(v) == "number" and v == v and v > -huge and v < huge end
@@ -95,8 +97,12 @@ end
 
 -- The ranks against their baseline. `settled` is the reading 5 s after the login, which counts as the first reading
 -- even when it lists no profession. A profession seen for the first time only gets its baseline, except one that shows
--- at rank 1 after the first reading: it was just learned, and that point counts.
+-- at rank 1 after the first reading: it was just learned, and that point counts. Without a character key nothing moves.
 local function checkSkills(tracker, settled)
+	if not tracker:HasKey() then
+		session.settled = session.settled or settled == true
+		return
+	end
 	local list = ns.Compat.Professions.List()
 	if #list == 0 and not settled then return end
 	local state = tracker:State()
@@ -135,6 +141,7 @@ end
 local function onLearned(tracker, id)
 	local recipeID = positive(id)
 	if not recipeID then return tracker:Skip("SECRET") end
+	if not tracker:HasKey() then return end   -- left out of the saved recipes: the next reading of the window finds it
 	local recipes = part(tracker:State(), "recipes")
 	local t = serverNow()
 	local listed = session.baselined[recipeID]
@@ -154,6 +161,10 @@ local function scanRecipes(tracker)
 	if not Professions.OwnWindow() then return tracker:Skip("FOREIGN") end
 	local list, partial = Professions.Recipes()
 	if not list or next(list) == nil then return end   -- nothing to read: the window is closed or still empty
+	if not tracker:HasKey() then
+		session.scan = true
+		return
+	end
 	local state = tracker:State()
 	local recipes, scanned = part(state, "recipes"), part(state, "scanned")
 	local line = Professions.OpenLine()
@@ -231,4 +242,12 @@ local function start(tracker)
 	end, LOGIN_TAG)
 end
 
-Artisan.tracker = ns.Trackers.Register("artisan", { switch = "artisan", cat = "ART", start = start })
+-- The character has its key: what was put off is read now.
+local function retry(tracker)
+	local settled, again = session.settled, session.scan
+	session.settled, session.scan = false, false
+	checkSkills(tracker, settled)
+	if again then scheduleScan(tracker) end
+end
+
+Artisan.tracker = ns.Trackers.Register("artisan", { switch = "artisan", cat = "ART", start = start, retry = retry })

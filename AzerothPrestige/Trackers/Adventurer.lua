@@ -239,8 +239,9 @@ end
 -- Reputation
 ---------------------------------------------------------------------------------------------------------------------
 -- One ADV_REP_STANDING for each standing from Friendly up that a faction passed since its baseline. A faction seen for
--- the first time only gets its baseline.
+-- the first time only gets its baseline. Without a character key nothing moves: the gain would be lost.
 local function checkReputation(tracker)
+	if not tracker:HasKey() then return end
 	local current = ns.Compat.Reputation.Reactions()
 	if next(current) == nil then return end
 	local state = tracker:State()
@@ -293,4 +294,5 @@ local function start(tracker)
 	checkReputation(tracker)
 end
 
-Adventurer.tracker = ns.Trackers.Register("adventurer", { switch = "adventurer", cat = "ADV", start = start })
+Adventurer.tracker = ns.Trackers.Register("adventurer", { switch = "adventurer", cat = "ADV", start = start,
+	retry = checkReputation })

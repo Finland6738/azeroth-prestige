@@ -8,6 +8,10 @@
 -- Ledger:Record. The Ledger adds the context fields pl, gmx and dy, gives the anti-boost verdict (Domain/Boost.lua)
 -- and applies the anti-alt rule (SPEC-02 §8.5); Trackers.IsAlt is there for the trackers with counterparties (M5).
 --
+-- A tracker that compares the game with a saved baseline asks tracker:HasKey() before it moves it: without a character
+-- key the ledger refuses the event, and a baseline moved first would lose it for ever (ADR 0021, point 3). The tracker's
+-- def.retry looks again once the character is registered.
+--
 -- With the switch off a tracker registers no game event, runs no handler, writes no state and records nothing
 -- (ADR 0017): the switch is read at the start and again at every event and every Record.
 local _, ns = ...
@@ -133,13 +137,15 @@ Trackers.Tracker = Tracker
 local CATEGORY = {}
 for _, cat in ipairs(ns.Ladder.CATEGORIES) do CATEGORY[cat] = true end
 
--- Adds the tracker `name` (lower case letters) with def = { switch, cat, start = function(self) end }. Returns the
--- tracker, or nil, reason: "DUP" for a name already registered, "BAD_TRACKER" for a bad name or definition.
+-- Adds the tracker `name` (lower case letters) with def = { switch, cat, start = function(self) end,
+-- retry = function(self) end }; retry (optional) runs when the character is registered after a HasKey that said no.
+-- Returns the tracker, or nil, reason: "DUP" for a name already registered, "BAD_TRACKER" for a bad name or definition.
 function Trackers.Register(name, def)
 	if type(name) ~= "string" or not name:find("^%l+$") or type(def) ~= "table" then return nil, "BAD_TRACKER" end
 	if registry[name] then return nil, "DUP" end
 	if type(def.switch) ~= "string" or not CATEGORY[def.cat] then return nil, "BAD_TRACKER" end
 	if def.start ~= nil and type(def.start) ~= "function" then return nil, "BAD_TRACKER" end
+	if def.retry ~= nil and type(def.retry) ~= "function" then return nil, "BAD_TRACKER" end
 	local tracker = setmetatable({
 		name = name, switch = def.switch, cat = def.cat, def = def,
 		events = LibStub("AceEvent-3.0"):Embed({}),
@@ -148,6 +154,7 @@ function Trackers.Register(name, def)
 		counts = { events = 0, recorded = 0, voided = 0, errors = 0 },
 		refused = {},        -- reason -> count: the Records that did not reach the ledger, or that it refused
 		skipped = {},        -- reason -> count: the game events that were not eligible (Skip)
+		waiting = false,     -- HasKey said no: def.retry runs when the character is registered
 		session = nil,       -- the state of the session in read-only mode
 	}, Tracker)
 	registry[name] = tracker
@@ -232,6 +239,27 @@ function Tracker:Dispatch(event, ...)
 	end
 end
 
+-- true when the character has a key, so the ledger can take what is recorded now. When it has none (the client has not
+-- said who the player is, and nothing is saved) the caller leaves its baseline as it is, and def.retry looks again later.
+function Tracker:HasKey()
+	if ns.Config ~= nil and ns.Config:MyCharKey() ~= nil then return true end
+	self.waiting = true
+	self:Skip("NO_CHARKEY")
+	return false
+end
+
+-- What HasKey put off, once the character is registered.
+local function retry(self)
+	if not self.waiting then return end
+	self.waiting = false
+	if not self.def.retry or not self:On() then return end
+	local ok, err = pcall(self.def.retry, self)
+	if not ok then
+		self.counts.errors = self.counts.errors + 1
+		note("Error", "%s: retry failed: %s", self.name, tostring(err))
+	end
+end
+
 local function refuse(self, reason, ruleId)
 	self.refused[reason] = (self.refused[reason] or 0) + 1
 	note("Debug", "%s: %s not recorded: %s", self.name, tostring(ruleId), reason)
@@ -313,6 +341,12 @@ function Tracker:DebugLines()
 		"Not recorded: " .. sortedCounts(self.refused),
 		"Skipped: " .. sortedCounts(self.skipped),
 	}
+end
+
+if ns.Bus then
+	ns.Bus:On("CHARACTER_REGISTERED", function()
+		for _, name in ipairs(order) do retry(registry[name]) end
+	end)
 end
 
 ns.OnEnable(function() Trackers.StartAll() end)

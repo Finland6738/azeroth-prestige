@@ -57,7 +57,7 @@ local function accessors()
 		{ "UI.FrameShown", function() return C.UI.FrameShown("WorldMapFrame") end },
 		-- the rest of the functions, for the table of cases below
 		{ "Player.Surname", C.Player.Surname }, { "Player.RealmKey", C.Player.RealmKey },
-		{ "Player.ShownName", C.Player.ShownName },
+		{ "Player.ShownName", C.Player.ShownName }, { "Player.Identified", C.Player.Identified },
 		{ "Player.Class", C.Player.Class }, { "Player.Race", C.Player.Race }, { "Player.Guild", C.Player.Guild },
 		{ "Unit.Name", function() return C.Unit.Name("party1") end },
 		{ "Instance.DungeonInfo", function() return C.Instance.DungeonInfo(55) end },
@@ -737,7 +737,13 @@ end
 
 local CASES = {
 	{ "Player.Name", "base", '"Testchar"',
-		{ "UnitName", missing = 'nil', raises = 'nil', secret = 'nil', only = { [1] = 'nil' } }, },
+		{ "UnitName", missing = 'nil', raises = 'nil', secret = 'nil', only = { [1] = 'nil' } },
+		{ "UNKNOWNOBJECT", missing = '"Testchar"', secret = '"Testchar"' }, },
+	-- in the world: a realm that does not answer no longer matters, a name always does
+	{ "Player.Identified", "base", 'true',
+		{ "UnitName", missing = 'false', raises = 'false', secret = 'false', only = { [1] = 'false' } },
+		{ "GetNormalizedRealmName", missing = 'true', raises = 'true', secret = 'true' },
+		{ "GetRealmName", missing = 'true', raises = 'true', secret = 'true' }, },
 	{ "Player.Realm", "base", '"TestRealm"',
 		{ "GetNormalizedRealmName", missing = '"TestRealm"', raises = '"TestRealm"', secret = '"TestRealm"' },
 		{ "GetRealmName", missing = '"TestRealm"', raises = '"TestRealm"', secret = '"TestRealm"' },
@@ -1124,7 +1130,8 @@ describe("the table of cases (L.4)", function()
 	it("has a row for every function of Compat that calls the client", function()
 		local listed = {}
 		for _, row in ipairs(CASES) do listed[row[1]] = true end
-		local pure = { ["Time.Date"] = true, ["Time.DateTime"] = true, ["Text.Pattern"] = true }
+		local pure = { ["Time.Date"] = true, ["Time.DateTime"] = true, ["Text.Pattern"] = true,
+			["Player.EnteredWorld"] = true }
 		local missing = {}
 		for group, functions in pairs(NS.Compat) do
 			if type(functions) == "table" and group ~= "API" then

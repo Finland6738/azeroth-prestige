@@ -8,6 +8,8 @@
 -- Events (arguments in order; a step that adds one adds it here, to Bus.EVENTS and to SPEC-01 §9.8):
 --   CONFIG_LOADED(readOnly)               Core/Config.lua; the SavedVariables are loaded and migrated.
 --   CONFIG_CHANGED(path)                  Core/Config.lua; Config:Set stored a value.
+--   CHARACTER_REGISTERED(charKey)         Core/Config.lua; the character has its key: at the login or when the client says
+--                                         it, and again when a late answer changes it (ADR 0021).
 --   CORE_READY()                          Core/Init.lua; after the start functions of PLAYER_LOGIN.
 --   RESTRICTIONS_CHANGED(key, value)      Core/Restrictions.lua; key: combat, encounter, chatLockdown, restrictedMap,
 --                                         trial.
@@ -29,7 +31,8 @@
 local ADDON, ns = ...
 
 local EVENTS = {
-	CONFIG_LOADED = true, CONFIG_CHANGED = true, CORE_READY = true, RESTRICTIONS_CHANGED = true, BOOST_CHANGED = true,
+	CONFIG_LOADED = true, CONFIG_CHANGED = true, CHARACTER_REGISTERED = true, CORE_READY = true,
+	RESTRICTIONS_CHANGED = true, BOOST_CHANGED = true,
 	LEDGER_APPENDED = true, LEDGER_REJECTED = true, POINTS_CHANGED = true, PROMOTION = true, LEDGER_RECOMPUTED = true,
 	LEDGER_COMPACTED = true, BACKFILL_DONE = true, THEME_CHANGED = true,
 	SETTINGS_CHANGED = true,

@@ -130,7 +130,7 @@ end
 -- Records every area explored at the point that was not in the baseline and whose key is free. true when there was one.
 local function discover(tracker, mapID, x, y, t)
 	local areas = ns.Compat.Map.ExploredAreas(mapID, x, y)
-	if not areas then return false end
+	if not areas or not tracker:HasKey() then return false end   -- no key: the signal is read again (seek)
 	local known = knownOn(mapID)
 	local found = false
 	for _, areaID in ipairs(sortedKeys(areas)) do
@@ -180,7 +180,7 @@ local function takeBaseline(tracker)
 	ns.Timers:After(Pathfinder.BASELINE_DELAY, function()
 		if not tracker:On() then return end
 		local areas = ns.Compat.Map.ExploredAreas(mapID, x, y)
-		if not areas then return end
+		if not areas or not tracker:HasKey() then return end
 		local known = knownOn(mapID)
 		for areaID in pairs(areas) do known[areaID] = true end
 	end, BASELINE_TAG)
@@ -201,6 +201,7 @@ local function checkTaxi(tracker)
 		if Pathfinder.KNOWN_STATES[nodes[nodeID]] then known[#known + 1] = nodeID end
 	end
 	if #known == 0 then return end   -- nothing readable yet: an empty baseline would make every node new
+	if not tracker:HasKey() then return end
 	local state = tracker:State()
 	if type(state.taxi) ~= "table" then state.taxi = {} end
 	local baseline = state.taxi[mapID]
@@ -333,4 +334,11 @@ local function start(tracker)
 	onZone(tracker)
 end
 
-Pathfinder.tracker = ns.Trackers.Register("pathfinder", { switch = "pathfinder", cat = "PAT", start = start })
+-- The character has its key: the flight map, if it is still open, and the baseline of the areas are read now.
+local function retry(tracker)
+	checkTaxi(tracker)
+	takeBaseline(tracker)
+end
+
+Pathfinder.tracker = ns.Trackers.Register("pathfinder", { switch = "pathfinder", cat = "PAT", start = start,
+	retry = retry })

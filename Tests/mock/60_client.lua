@@ -16,6 +16,9 @@
 -- Forever, where GetRealmName and GetNormalizedRealmName give "" and UnitFullName gives the surname), surname, faction
 -- ("Horde" or "Alliance"), level, classFile ("WARRIOR"), classId, locale, maxLevel, guid, realmType ("normal", "pvp",
 -- "rp", "rppvp", "hardcore"), trial, veteranTrial, guild (the guild's name, nil = none), loggedIn.
+-- player.late = { name = true, realm = true, surname = true } is what the client has not said yet: a name not loaded is
+-- UNKNOWNOBJECT ("Unknown"; name = "none": no answer at all), a late realm is "" everywhere, a late surname is missing.
+-- The fake disk (Tests/lib/harness.lua) still knows who the character is.
 -- Mock.SetInstance(type) moves the player into an instance ("party", "raid", "pvp", "arena", "scenario") or out (nil).
 local Mock, H = ...
 local W = Mock.world
@@ -40,8 +43,12 @@ local CLASS_NAMES = {
 local function isPlayer(unit) return unit == "player" or unit == nil end
 
 function GetLocale() return player.locale end
-function GetRealmName() return player.realm end
-function GetNormalizedRealmName() return (player.realm:gsub("[%s%-']", "")) end
+UNKNOWNOBJECT = "Unknown"
+local function isLate(what) return player.late ~= nil and player.late[what] end
+
+local function givenRealm() return isLate("realm") and "" or player.realm end
+function GetRealmName() return givenRealm() end
+function GetNormalizedRealmName() return (givenRealm():gsub("[%s%-']", "")) end
 function GetBuildInfo() return "1.60.1", "70170", "Oct  1 2026", 16001, "1.60.1", "Release" end
 function GetCurrentRegion() return 3 end   -- EU
 function GetCurrentRegionName() return "EU" end
@@ -56,13 +63,21 @@ function Ambiguate(fullName, context)
 	return fullName
 end
 
+local function givenName()
+	local late = isLate("name")
+	if late == "none" then return nil end
+	return late and UNKNOWNOBJECT or player.name
+end
 function UnitName(unit)
-	if isPlayer(unit) then return player.name, nil end
+	if isPlayer(unit) then return givenName(), nil end
 end
 function UnitFullName(unit)
 	if not isPlayer(unit) then return end
-	if player.realm == "" then return player.name, player.surname end   -- WoW Forever: the surname, never a realm
-	return player.name, GetNormalizedRealmName()
+	if player.realm == "" then   -- WoW Forever: the surname, never a realm
+		return givenName(), not isLate("surname") and player.surname or nil
+	end
+	if isLate("realm") then return givenName(), nil end
+	return givenName(), GetNormalizedRealmName()
 end
 function UnitGUID(unit) if isPlayer(unit) then return player.guid end end
 function UnitLevel(unit) if isPlayer(unit) then return player.level end return 0 end

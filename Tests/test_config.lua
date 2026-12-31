@@ -684,6 +684,14 @@ describe("the saved identity survives the load (L.3, issues 69 and 93)", functio
 		M.player.realm, M.player.surname = "", "Ashgrove"
 	end
 	local function logForever() Mock.Relog(60, function() forever(Mock) end) end
+	-- Since L.3b a poorer key no longer replaces a better saved one (ADR 0021, point 4; Tests/test_identity.lua): the wrong
+	-- key of test 6 is the one an older version left in the saved data.
+	local function olderVersionWrote(good, wrong)
+		local m, now = AzerothPrestigeDB.myChars, GetServerTime()
+		m[good].renamedTo = wrong
+		m[wrong] = { guid = GUID, firstSeen = now, lastSeen = now, publicAlt = false }
+		AzerothPrestigeCharDB.charKey = wrong
+	end
 
 	it("accepts Name-Realm and Name-Surname-Forever up to 64 characters, and nothing else", function()
 		local rule = C().rules["char.charKey"]
@@ -711,10 +719,7 @@ describe("the saved identity survives the load (L.3, issues 69 and 93)", functio
 
 	it("does not mark the good key as renamed after a wrong one (test 6), on WoW Forever", function()
 		logForever()
-		Mock.player.surname = nil
-		Mock.Reload()
-		eq(AzerothPrestigeDB.myChars[GOOD].renamedTo, POOR)
-		Mock.player.surname = "Ashgrove"
+		olderVersionWrote(GOOD, POOR)
 		Mock.Reload()
 		local m = AzerothPrestigeDB.myChars
 		isNil(m[GOOD].renamedTo)
@@ -724,10 +729,7 @@ describe("the saved identity survives the load (L.3, issues 69 and 93)", functio
 	end)
 
 	it("does not mark the good key as renamed after a wrong one (test 6), with a realm", function()
-		Mock.player.realm = ""
-		truthy(C():RegisterCharacter(GetServerTime()))
-		eq(AzerothPrestigeDB.myChars[KEY].renamedTo, POOR)
-		Mock.player.realm = "Test Realm"
+		olderVersionWrote(KEY, POOR)
 		truthy(C():RegisterCharacter(GetServerTime()))
 		isNil(AzerothPrestigeDB.myChars[KEY].renamedTo)
 		eq(AzerothPrestigeDB.myChars[POOR].renamedTo, KEY)
