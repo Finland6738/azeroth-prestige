@@ -4,10 +4,6 @@
 
 How a version of Azeroth Prestige is built and published. The workflow is [release.yml](../.github/workflows/release.yml); the decisions are in [ADR 0006](adr/0006-embedded-ace3-savedvariables-and-schema-versions.md) and [ADR 0015](adr/0015-one-version-per-milestone.md). The first version is `v0.1.0`.
 
-## On hold until step L.8
-
-**From the merge of step L.4 to the merge of L.8 no version of Prestige is released.** *Safe*, and from L.7 *Report*, of azeroth-lib have never been in a released addon, and in the game the newest copy of a module embedded by any addon serves all of them; one in-game check at the end covers them together ([the release gate](roadmap/L-azeroth-lib.md#the-release-gate)). L.8 removes this section.
-
 ## The versions
 
 | Tag | When | The in-game check |

@@ -4,7 +4,7 @@
 
 **Exit criterion (in game):** the [checklist](../checklists/L.md) passes with one client and one character: same character, same points, same history as before, and a clean `/azp debug`.
 
-**Release:** proposed `v0.3.1` after L.8 ([Q38](../specs/SPEC-11-risks-open-questions.md)). **From the merge of L.4 to the merge of L.8 no version of Prestige is released** ([why](#the-release-gate)).
+**Release:** proposed `v0.3.1` after L.8 ([Q38](../specs/SPEC-11-risks-open-questions.md)). From the merge of L.4 to the merge of L.8 no version of Prestige was released ([why](#the-release-gate)); L.8 removed the hold.
 
 **When:** **now, before M4**: the owner's decision of 2026-12-31 ([D-54](../specs/SPEC-00-vision-scope.md)), which replaces D-53 (after M4, [Q37](../specs/SPEC-11-risks-open-questions.md)). The same day the owner said that this is only the port: corrections, open issues and new features come afterwards. So L.3, L.3b and L.3c, which are corrections, and L.5 and L.6, which need them, wait for that round of corrections, **still before M4.1**, because M4 sends the character key to other players.
 
@@ -180,7 +180,7 @@ So the key must be taken later, which is what L.3b does, with L.3 before it so t
 
 **Going back to the version before** works: same schema, same key. For L.3 and L.3b that version is `v0.3.0`. That version drops `charKey` at the load on Forever and writes it again at login, as it does today.
 
-**Known limit, unchanged:** a surname with a space or a hyphen gives no key, so no points. Nobody has seen one; the checklist asks what the client gives.
+**Known limit, unchanged:** a surname with a space or a hyphen gives no key, so no points. Nobody has seen one; the [checklist of the corrections](#what-the-corrections-add-to-the-checklist) will ask what the client gives.
 
 ### The tests that prove it
 
@@ -249,13 +249,22 @@ The issues of the code review ([index](https://github.com/Finland6738/azeroth-pr
 - `Restrictions`: [#75](https://github.com/Finland6738/azeroth-prestige/issues/75). Its fix listens to `RESTRICTIONS_CHANGED`, which L.6 keeps as it is.
 - `EventBus`, `Diagnostics`: [#139](https://github.com/Finland6738/azeroth-prestige/issues/139), [#166](https://github.com/Finland6738/azeroth-prestige/issues/166), [#167](https://github.com/Finland6738/azeroth-prestige/issues/167) are new features. They use the bus or the copy box, whose names stay; the adoption adds no feature.
 
-[#178](https://github.com/Finland6738/azeroth-prestige/issues/178) lists what only the game can say. Its first check has an answer from the library's trial on Forever (above); So has the one about the character's file: seen on Forever on 2026-12-27, each character has a folder of its own, named first name, hyphen, surname ([library checklist M2](https://github.com/Finland6738/azeroth-lib/blob/main/docs/checklists/M2.md), line 3.3), so two characters with the same first name do not share their data. What a character deleted and made again with the same full name finds is still not known. The letters of a surname are in our [checklist](../checklists/L.md), as far as one character can tell.
+[#178](https://github.com/Finland6738/azeroth-prestige/issues/178) lists what only the game can say. Its first check has an answer from the library's trial on Forever (above); So has the one about the character's file: seen on Forever on 2026-12-27, each character has a folder of its own, named first name, hyphen, surname ([library checklist M2](https://github.com/Finland6738/azeroth-lib/blob/main/docs/checklists/M2.md), line 3.3), so two characters with the same first name do not share their data. What a character deleted and made again with the same full name finds is still not known. The letters of a surname are among [what the corrections add to the checklist](#what-the-corrections-add-to-the-checklist).
 
 ## The release gate
 
 In the game, the newest copy of a module embedded by any addon serves all of them. The gate was written because the names of *Safe*, *Client* and *Report* were not fixed yet. They are since `v0.5.0`, so that reason is gone. The gate stays for another one: *Safe* and *Report* have never been in a released addon, and one in-game check at the end covers them together. L.1 and L.2 alone may be released.
 
-So L.4 writes in [RELEASING](../RELEASING.md) that nothing is released until L.8, which removes the line. Every step embeds `v0.6.0`.
+So L.4 wrote in [RELEASING](../RELEASING.md) that nothing is released until L.8, which removed the line. Every step embeds `v0.6.0`, still the newest tag of the library on 2026-12-31.
+
+## What the corrections add to the checklist
+
+Taken out of the [checklist](../checklists/L.md) by L.8, because the port does not change it. The step named puts it back:
+
+- **L.3**, line 2: after a `/reload` the section *Saved data* of the report shows no `bad format`.
+- **L.3, L.3b, L.5**, line 10: in `["myChars"]` one entry for each character, `Name-Surname-Forever`. An entry `Name-Forever` or `Unknown-Forever` is an old mistake and must have `renamedTo`; the real one must not.
+- **L.5**, line 4: an event got just before a `/reload` or a logout is there once. **L.6**, line 5: the celebration waits for the end of the fight. Both stay in the checklist for the port: run them again.
+- **L.3b**, optional: does another character with the same first name, or with a space or a hyphen in the surname, get points? Only the form is told, not the name.
 
 ## The steps
 
@@ -397,8 +406,9 @@ The port: L.1, L.2, L.4, L.7, L.8. The round of corrections after it, before M4.
 - Depends on: L.1, L.2, L.4, L.7
 - Scope: the gate leaves RELEASING; the [checklist](../checklists/L.md) is corrected where a step changed; if Q38 is yes, the preparation of `v0.3.1` (changelog, READMEs, dry run). The tag of the release is asked to the owner first.
 - Done when:
-  - [ ] The tests of saved data, identity and points pass, and the whole suite if the owner says yes; the dry run is green and the zip holds the modules and the library's `LICENSE`.
-  - [ ] The owner has run the checklist, or it is written as not run.
+  - [x] The tests of saved data, identity and points pass, and the whole suite if the owner says yes; the dry run is green and the zip holds the modules and the library's `LICENSE`.
+  - [x] The owner has run the checklist, or it is written as not run.
+- *Done:* the hold is out of RELEASING; the checklist has only what the port can change, and what belongs to the corrections is [kept above](#what-the-corrections-add-to-the-checklist). The checklist is **not run**, and it says so. The [dry run](https://github.com/Finland6738/azeroth-prestige/actions/runs/53033635896) on `c5413d8` is green and published nothing: one `AzerothPrestige/` folder, 3.6 MB, with the library's modules and its `LICENSE`, without its tests, documents and tools. The full suite was not run (the owner was asked at L.1, no yes). `v0.3.1` waits for the owner's yes: the changelog has its summary under "Unreleased"; on that day one pull request gives the section its number and date (`release_notes.py --promote`) and changes the version in the READMEs and the wiki, so that they never name a version nobody can download.
 - Tests: the whole suite.
 - Docs: CHANGELOG, RELEASING, `docs/third-party.md`, checklists index, READMEs if released.
 - Real client: the checklist.
