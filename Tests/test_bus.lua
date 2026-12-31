@@ -78,7 +78,7 @@ describe("the bus", function()
 		local ready, startedFirst = 0, nil
 		NS.Bus:On("CORE_READY", function()
 			ready = ready + 1
-			startedFirst = NS.Restrictions.registered.PLAYER_REGEN_DISABLED
+			startedFirst = NS.Restrictions.registered.ENCOUNTER_START
 		end)
 		NS.addon:OnEnable()   -- what PLAYER_LOGIN runs; Restrictions:Start does nothing the second time
 		eq(ready, 1)
@@ -151,7 +151,7 @@ describe("the timers", function()
 		isNil(NS.Timers:Every(1, function() end, "b"))
 		falsy(NS.Timers:Waiting("a"))
 		eq(NS.Timers:DebugLines()[1], "Timers: 0 waiting, 0 error(s)")
-		Mock.SetCombat(true)   -- Restrictions cannot poll the lockdown, but nothing breaks
+		Mock.SetCombat(true)   -- the library cannot look again, and the event alone still says it
 		truthy(NS.Restrictions.InCombat())
 	end)
 

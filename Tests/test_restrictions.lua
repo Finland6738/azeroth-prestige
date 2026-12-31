@@ -1,14 +1,24 @@
 -- Core/Restrictions.lua (M1.4, SPEC-01 §3.2, §9.7.7): combat, encounter, chat lockdown, restricted map and trial, each
 -- change published on the bus; a refused call. Work deferred to the end of combat is ns.Timers:AfterCombat (test_bus.lua).
+-- Combat and chat are azeroth-lib's Client (L.6): the addon has no timer of its own here.
 
 -- These tests count the timers of one module, so no tracker and no import of the first start runs beside it.
 before_boot(function(M)
 	M.features = { delver = false, adventurer = false, pathfinder = false, artisan = false, backfill = false }
 end)
 
--- How many calls wait in ns.Timers: the polling of the chat lockdown is the only one here.
+-- How many calls wait in ns.Timers, the addon's own timers (the library's looks are not counted).
 local function waiting()
 	return tonumber(NS.Timers:DebugLines()[1]:match("^Timers: (%d+) waiting"))
+end
+
+-- The same without the work that only waits for the end of a fight (the settings page, the minimap's list): what runs.
+local function running()
+	local n = 0
+	for _, line in ipairs(NS.Timers:DebugLines()) do
+		if line:find(" every ") or line:find(" after %d") then n = n + 1 end
+	end
+	return n
 end
 
 -- Records RESTRICTIONS_CHANGED as "key=value" strings.
@@ -23,7 +33,7 @@ describe("the state at login", function()
 		deepEq(NS.Restrictions.State(), { combat = false, encounter = false, chatLockdown = false, restrictedMap = false,
 			instanceType = "none", trial = false })
 		falsy(NS.Restrictions.AnyActive())
-		eq(waiting(), 0, "no polling while nothing is restricted")
+		eq(waiting(), 0, "no timer of ours")
 	end)
 
 	it("gives a copy of the state, not the live table", function()
@@ -50,7 +60,7 @@ describe("the state at login", function()
 			end
 		end)
 		isNil(NS.Restrictions.registered.ADDON_RESTRICTION_STATE_CHANGED)
-		truthy(NS.Restrictions.registered.PLAYER_REGEN_DISABLED)
+		truthy(NS.Restrictions.registered.ENCOUNTER_START)
 		contains(table.concat(NS.Log.Lines(nil, "warn"), "\n"), "ADDON_RESTRICTION_STATE_CHANGED")
 	end)
 end)
@@ -143,10 +153,10 @@ describe("changes on the bus", function()
 end)
 
 describe("the chat lockdown", function()
-	it("is re-read every second while something is restricted, and the polling stops after", function()
+	it("is looked at by the library while something is restricted, with no timer of ours", function()
 		local seen = recorder()
 		Mock.SetCombat(true)
-		eq(waiting(), 1, "one ticker")
+		eq(waiting(), 0, "no ticker of ours in combat")
 		Mock.chat.lockdown = true
 		Mock.Advance(1.05)
 		truthy(NS.Restrictions.ChatLockdown())
@@ -158,9 +168,9 @@ describe("the chat lockdown", function()
 		Mock.chat.lockdown = false
 		Mock.Advance(1.05)
 		falsy(NS.Restrictions.ChatLockdown())
-		Mock.Advance(1.05)
-		eq(waiting(), 0, "no polling once nothing is restricted")
-		eq(Mock.PendingTimers(), 0)
+		Mock.Advance(2.1)
+		eq(waiting(), 0)
+		eq(Mock.PendingTimers(), 0, "the library stops looking too")
 	end)
 
 	it("is read at once when an encounter ends", function()
@@ -177,7 +187,9 @@ describe("the chat lockdown", function()
 		Mock.chat.lockdown = true
 		Mock.SetRestriction("Map", true)
 		truthy(NS.Restrictions.ChatLockdown())
-		eq(waiting(), 1, "the lockdown alone keeps the polling on")
+		Mock.chat.lockdown = false
+		Mock.Advance(1.05)
+		falsy(NS.Restrictions.ChatLockdown(), "the library looks on while the lockdown is all there is")
 	end)
 
 	it("counts a secret or failing answer as a lockdown", function()
@@ -222,7 +234,106 @@ describe("after a /reload", function()
 		Mock.Reload()
 		truthy(NS.Restrictions.InEncounter())
 		truthy(NS.Restrictions.RestrictedMap())
-		eq(waiting(), 1)
+		eq(waiting(), 0)
+	end)
+
+	it("in a fight knows it at once, and its end once", function()
+		Mock.SetCombat(true)
+		Mock.Reload()
+		truthy(NS.Restrictions.InCombat())
+		local seen = recorder()
+		eq(running(), 0, "no timer of ours in combat")
+		Mock.SetCombat(false)
+		Mock.Advance(2.1)
+		falsy(NS.Restrictions.InCombat())
+		deepEq(seen, { "combat=false" })
+	end)
+end)
+
+describe("one fight", function()
+	it("is published once when it starts and once when it ends, with no timer of ours", function()
+		local seen = recorder()
+		Mock.SetCombat(true)
+		eq(waiting(), 0)
+		Mock.Advance(5)
+		eq(waiting(), 0)
+		Mock.SetCombat(false)
+		Mock.Advance(5)
+		deepEq(seen, { "combat=true", "combat=false" })
+	end)
+
+	it("starts the work kept for its end", function()
+		local runs = 0
+		Mock.SetCombat(true)
+		NS.Timers:AfterCombat(function() runs = runs + 1 end, "l6")
+		Mock.Advance(3)
+		eq(runs, 0)
+		Mock.SetCombat(false)
+		eq(runs, 1)
+	end)
+end)
+
+describe("the encounter and the restricted map, known only to us", function()
+	-- The events alone, with none of the client's restriction states: the library does not look at these two.
+	it("are noticed at their events, with no timer of ours", function()
+		local seen = recorder()
+		Mock.world.encounter = { id = 1 }
+		Mock.Fire("ENCOUNTER_START", 1, "Test Boss", 1, 5)
+		truthy(NS.Restrictions.InEncounter())
+		Mock.world.encounter = nil
+		Mock.Fire("ENCOUNTER_END", 1, "Test Boss", 1, 5, 1)
+		falsy(NS.Restrictions.InEncounter())
+		Mock.SetInstance("raid")
+		Mock.SetInstance(nil)
+		deepEq(seen, { "encounter=true", "encounter=false", "restrictedMap=true", "restrictedMap=false" })
+		eq(waiting(), 0)
+	end)
+
+	it("make the library look at the chat, which then sees the lockdown end", function()
+		Mock.chat.lockdown = true
+		Mock.Fire("ENCOUNTER_START", 1, "Test Boss", 1, 5)
+		truthy(NS.Restrictions.ChatLockdown(), "at once")
+		Mock.chat.lockdown = false
+		Mock.Advance(1.05)
+		falsy(NS.Restrictions.ChatLockdown())
+		eq(waiting(), 0)
+	end)
+end)
+
+describe("a client that is late to say", function()
+	before_boot(function()
+		Mock.HideReturns("InCombatLockdown")
+		Mock.HideReturns("C_ChatInfo.InChatMessagingLockdown")
+	end)
+
+	it("counts as restricted until it says, and then the change is published once", function()
+		truthy(NS.Restrictions.InCombat(), "combat")
+		truthy(NS.Restrictions.ChatLockdown(), "chat")
+		local seen = recorder()
+		Mock.Advance(10)
+		deepEq(seen, {})
+		eq(waiting(), 0)
+		Mock.HideReturns("InCombatLockdown", false)
+		Mock.HideReturns("C_ChatInfo.InChatMessagingLockdown", false)
+		Mock.Advance(2.1)
+		falsy(NS.Restrictions.InCombat())
+		falsy(NS.Restrictions.ChatLockdown())
+		table.sort(seen)
+		deepEq(seen, { "chatLockdown=false", "combat=false" })
+	end)
+end)
+
+describe("a client that does not say whether there is a fight", function()
+	before_boot(function() Mock.HideReturns("InCombatLockdown") end)
+
+	it("counts as in combat, but for the second its events are believed", function()
+		truthy(NS.Restrictions.InCombat())
+		Mock.SetCombat(true)
+		truthy(NS.Restrictions.InCombat())
+		Mock.SetCombat(false)
+		falsy(NS.Restrictions.InCombat(), "the event says the fight is over")
+		Mock.Advance(2.1)
+		truthy(NS.Restrictions.InCombat(), "and then nothing says it any more")
 	end)
 end)
 
@@ -236,20 +347,13 @@ describe("a refused call (ADDON_ACTION_BLOCKED)", function()
 		end
 	end
 
-	it("on the chat lockdown is a lockdown, never a \"no\"", function()
-		refuse(C_ChatInfo, "InChatMessagingLockdown")
-		NS.Restrictions.Refresh()
-		truthy(NS.Restrictions.ChatLockdown())
-	end)
-
-	it("keeps the last known answer of the other states, as a failing one does", function()
-		Mock.SetCombat(true)
-		Mock.world.inCombat = false
-		refuse(_G, "InCombatLockdown")
+	-- Combat and chat are asked by the library, with a plain pcall: a refused call is not seen there (L.6).
+	it("keeps the last known answer of the encounter, as a failing one does", function()
+		Mock.StartEncounter(1)
+		Mock.world.encounter = nil
 		refuse(C_InstanceEncounter, "IsEncounterInProgress")
 		NS.Restrictions.Refresh()
-		truthy(NS.Restrictions.InCombat(), "not the false of a refused call")
-		falsy(NS.Restrictions.InEncounter())
+		truthy(NS.Restrictions.InEncounter(), "not the false of a refused call")
 		eq(#Mock.errors, 0)
 	end)
 end)
@@ -259,7 +363,7 @@ describe("the debug report", function()
 		Mock.SetCombat(true)
 		local text = table.concat(NS.Restrictions:DebugLines(), "\n")
 		contains(text, "combat=true")
-		contains(text, "lockdown polling: on")
+		contains(text, "Changes: ")
 		falsy(text:find("Testchar", 1, true), "no player name")
 		local titles = {}
 		for _, section in ipairs(NS.addon.debugSections) do titles[#titles + 1] = section.title end

@@ -379,8 +379,9 @@ The port: L.1, L.2, L.4, L.7, L.8. The round of corrections after it, before M4.
 - Spec: SPEC-01 §9.7.7; the table of *Client* above
 - Scope: `Core/Restrictions.lua` keeps encounter, map, trial and instance type; combat and chat come from `Client`; the poll goes.
 - Done when:
-  - [ ] `RESTRICTIONS_CHANGED` comes with the same keys and values, once for each change; no timer of ours runs in combat because of it.
-  - [ ] An unknown answer counts as restricted.
+  - [x] `RESTRICTIONS_CHANGED` comes with the same keys and values, once for each change; no timer of ours runs in combat because of it.
+  - [x] An unknown answer counts as restricted.
+- *Done:* `Core/Restrictions.lua` listens to `Client` for combat and chat and turns a `nil` into `true`, so no caller changes; the 1 second poll and the two events of combat are gone. The poll read only the chat: the encounter and the restricted map always came from their events, and still do. At each of those events `Client.Listen(fn, true)` is asked again, which makes the library look at once and go on while something is restricted; no timer of ours was kept. Not covered: a lockdown that begins with no event while only the encounter or the map is restricted is seen at the next event (nobody reads it before M4, which should ask `Client.Restricted("chat")` when it sends). On a client that never says whether there is a fight, celebrations and the import of the past now wait for ever (before, they ran), and the boost scans outside instances and counts a helper's buff at once; `AfterCombat`, so the settings page and the minimap list, is not affected. The library asks with a plain `pcall`, so a refused call is not seen for combat and chat. [Issue 75](https://github.com/Finland6738/azeroth-prestige/issues/75) is not solved by this and stays open. Targeted tests only, no long ones; the [checklist](../checklists/L.md) is **not run**, so nothing was tried in the game.
 - Tests: `test_restrictions.lua` (start and end of a fight, `/reload` in combat, a client that is late, a client that does not say), `test_celebration_queue.lua`, `test_boost.lua`.
 - The player sees: nothing.
 - Docs: SPEC-01, CHANGELOG.

@@ -339,6 +339,24 @@ describe("the states", function()
 	end)
 end)
 
+describe("a client that does not say whether there is a fight (L.6)", function()
+	before_boot(function(M)
+		M.features = { celebrations = true }
+		M.HideReturns("InCombatLockdown")
+	end)
+
+	it("makes the celebration wait, and plays it once the client answers", function()
+		local p = ready()
+		promote("DEL", 4, 5)
+		wait(30)
+		eq(p:Starts(), 0)
+		eq(Q().BlockedBy(), "combat")
+		Mock.HideReturns("InCombatLockdown", false)
+		Mock.Advance(3)
+		eq(p:Starts(), 1)
+	end)
+end)
+
 describe("the acceptance cases", function()
 	on()
 

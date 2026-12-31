@@ -651,6 +651,13 @@ describe("A1 and A2: the nameplate scan", function()
 		end
 	end)
 
+	it("counts a client that does not say whether there is a fight as in a fight (L.6)", function()
+		Mock.HideReturns("InCombatLockdown")
+		NS.Restrictions.Refresh()
+		truthy(NS.Restrictions.InCombat())
+		truthy(NS.Timers:Waiting("boost.scan"))
+	end)
+
 	it("never raises under every restriction (lockdown)", function()
 		scene(50, "target")
 		Mock.ForceRestrictions(true)
