@@ -19,6 +19,7 @@ local Trackers = {}
 ns.Trackers, ns.modules = Trackers, ns.modules or {}
 ns.modules.Trackers = Trackers
 
+local Safe = LibStub("AzerothLib-Safe-1.0")
 local type, pairs, ipairs, tostring, select, setmetatable, pcall = type, pairs, ipairs, tostring, select, setmetatable,
 	pcall
 local mathFloor, huge = math.floor, math.huge
@@ -206,8 +207,8 @@ end
 
 -- Registers the game event `event`; fn(...) gets the event's arguments, only while the switch is on, under pcall (an
 -- error goes to Log.Error, never out). With `unit`, only the events whose first argument is that unit (AceEvent has no
--- RegisterUnitEvent). An event the client does not have: Log.Warn and false. With the switch off: false, nothing
--- registered.
+-- RegisterUnitEvent); a secret unit is left out. An event the client does not have: Log.Warn and false. With the
+-- switch off: false, nothing registered.
 function Tracker:Listen(event, fn, unit)
 	if type(event) ~= "string" or type(fn) ~= "function" then return false end
 	if not self:On() then return false end
@@ -230,7 +231,10 @@ end
 function Tracker:Dispatch(event, ...)
 	local h = self.handlers[event]
 	if not h or not self:On() then return end
-	if h.unit ~= nil and (...) ~= h.unit then return end
+	if h.unit ~= nil then
+		local unit = ...
+		if Safe.IsSecret(unit) or unit ~= h.unit then return end   -- a secret one raises when compared
+	end
 	self.counts.events = self.counts.events + 1
 	local ok, err = pcall(h.fn, ...)
 	if not ok then

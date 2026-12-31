@@ -229,7 +229,7 @@ The issues of the code review ([index](https://github.com/Finland6738/azeroth-pr
 
 | Issue | Why before |
 |---|---|
-| [#67](https://github.com/Finland6738/azeroth-prestige/issues/67), second half: event handlers compare a unit with a text, outside `pcall` | **No module corrects it, and in the game a secret text compared with a text did raise.** Four places: `Tracker:Dispatch` in `Trackers/Base.lua`, and `UNIT_AURA`, `UNIT_QUEST_LOG_CHANGED` and `UNIT_LEVEL` in `Domain/Boost.lua` (the issue names the first two; the last one searches inside the text, which raises too). L.3c corrects them with `Compat.IsSecret`; L.4 later renames the call. Whether these events ever bring a secret is not known |
+| [#67](https://github.com/Finland6738/azeroth-prestige/issues/67), second half: event handlers compare a unit with a text, outside `pcall` | **No module corrects it, and in the game a secret text compared with a text did raise.** Four places: `Tracker:Dispatch` in `Trackers/Base.lua`, and `UNIT_AURA`, `UNIT_QUEST_LOG_CHANGED` and `UNIT_LEVEL` in `Domain/Boost.lua` (the issue names the first two; the last one searches inside the text, which raises too). L.3c corrects them with `Safe.IsSecret` (it ran after L.4). Whether these events ever bring a secret is not known |
 
 **Corrected in Prestige, after the step that changes the same lines**
 
@@ -333,12 +333,13 @@ The port: L.1, L.2, L.4, L.7, L.8. The round of corrections after it, before M4.
 - Model: Sonnet · medium
 - Depends on: nothing; before M4.1
 - Spec: SPEC-01 §9.6; [#67](https://github.com/Finland6738/azeroth-prestige/issues/67), second half
-- Scope: `Tracker:Dispatch` in `Trackers/Base.lua`; `UNIT_AURA`, `UNIT_QUEST_LOG_CHANGED` and `UNIT_LEVEL` in `Domain/Boost.lua`: `Compat.IsSecret` is asked before the unit is compared or searched. An event whose unit is secret is left out. `Compat.IsSecret` itself stays as it is until L.4.
+- Scope: `Tracker:Dispatch` in `Trackers/Base.lua`; `UNIT_AURA`, `UNIT_QUEST_LOG_CHANGED` and `UNIT_LEVEL` in `Domain/Boost.lua`: `Safe.IsSecret` is asked before the unit is compared or searched. An event whose unit is secret is left out.
 - Done when:
-  - [ ] No event argument is compared, searched or used as a key in these two files before it is known to be readable.
+  - [x] No event argument is compared, searched or used as a key in these two files before it is known to be readable.
 - Tests: `test_trackers_base.lua` and `test_boost.lua`: each of the four events with a secret unit runs no handler and raises nothing; with a readable unit nothing changes. The mock cannot make `==` raise, so a spy proves the order.
 - The player sees: nothing.
 - Docs: SPEC-01 if it describes the unit filter, CHANGELOG.
+- *Done:* the four places ask `Safe.IsSecret` first; the other event arguments of the two files are not compared, searched or used as a key (`PLAYER_LEVEL_UP`'s level already goes through `Safe.IsSecret` in `playerLevelOf`). The mock cannot make `==` with a text raise, so for `UNIT_AURA` and `UNIT_QUEST_LOG_CHANGED` the tests only show that a unit the client calls secret is left out. Targeted tests only; nothing tried in the game. The step was written before L.4: the call is *Safe*'s, not `Compat`'s.
 - Real client: whether these events ever bring a secret unit ([#178](https://github.com/Finland6738/azeroth-prestige/issues/178)); not known.
 
 ### L.4 — *Safe* under `Compat`

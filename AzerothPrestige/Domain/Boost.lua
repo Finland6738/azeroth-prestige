@@ -550,10 +550,12 @@ if ns.Bus then
 	end)
 end
 
+-- A unit the client hands over as secret raises when compared or searched: its event is left out.
 local handlers = {}
 function handlers.GROUP_ROSTER_UPDATE() evaluateGroup() end
 function handlers.UNIT_LEVEL(unit)
-	if type(unit) == "string" and (unit:find("^party%d") or unit:find("^raid%d")) then evaluateGroup() end
+	if Safe.IsSecret(unit) or type(unit) ~= "string" then return end
+	if unit:find("^party%d") or unit:find("^raid%d") then evaluateGroup() end
 end
 function handlers.PLAYER_LEVEL_UP(newLevel)
 	live.levelUp = playerLevelOf(newLevel)
@@ -566,13 +568,13 @@ function handlers.PLAYER_ENTERING_WORLD()
 end
 function handlers.ZONE_CHANGED_NEW_AREA() updateScan() end
 function handlers.UNIT_AURA(unit)
-	if unit == "player" then scanAuras(false) end
+	if not Safe.IsSecret(unit) and unit == "player" then scanAuras(false) end
 end
 function handlers.QUEST_LOG_UPDATE()
 	if live.boosted then compareQuests(live.trigger, serverNow()) end
 end
 function handlers.UNIT_QUEST_LOG_CHANGED(unit)
-	if unit == "player" and live.boosted then compareQuests(live.trigger, serverNow()) end
+	if not Safe.IsSecret(unit) and unit == "player" and live.boosted then compareQuests(live.trigger, serverNow()) end
 end
 function handlers.UPDATE_FACTION()
 	if live.boosted then compareReps(live.trigger, serverNow()) end

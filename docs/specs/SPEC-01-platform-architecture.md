@@ -776,7 +776,7 @@ Trackers.StartAll()                          -- ns.OnEnable: avvia i tracker reg
 tracker:On() -> bool                         -- Features.On(def.switch), letto a ogni chiamata
 tracker:Start() -> bool                      -- def.start una volta, solo con lo switch acceso (un errore va nel log); un
                                              -- tracker registrato dopo il login parte subito
-tracker:Listen(event, fn, unit)              -- AceEvent (RegisterUnitEvent con unit); fn gira solo con lo switch acceso,
+tracker:Listen(event, fn, unit)              -- AceEvent (con unit filtra il primo argomento); fn gira solo con lo switch acceso,
                                              -- in pcall (un errore va in Log.Error, mai fuori); un evento che il
                                              -- client non ha: Log.Warn, come in Restrictions
 tracker:Record(ruleId, k, c, opts) -> ev | nil, reason
@@ -796,7 +796,7 @@ tracker:State() -> table                     -- CharDB.trackers[name], creato se
 tracker:DebugLines()                         -- switch, eventi registrati, eventi registrati nel ledger e scarti per motivo
 ```
 
-`Trackers.Register` aggiunge la sezione di debug del tracker (`addon:AddDebugSection`, titolo `Tracker <nome>`). AceEvent non ha `RegisterUnitEvent`: con `unit`, `Listen` registra l'evento e scarta quelli il cui primo argomento è un'altra unità. La regola anti-alt resta di `Ledger:Record` (`why = "ALT"` per una regola `counterpart` con `c.o` tra i personaggi dell'account); `Trackers.IsAlt` serve ai tracker di M5 che devono lasciar fuori gli alt prima ancora di registrare (`DIP_HELP_LOW`). Un tracker non legge mai il client fuori da `Compat` e `Restrictions` (il controllo di `test_compat` vale anche per `Trackers/`). I test di M2.2 provano il percorso completo con un tracker finto: un evento costruito dal framework arriva nel ledger con il suo contesto (`pl`, `gmx`, `l`) ed è annullato quando lo stato è BOOSTED.
+`Trackers.Register` aggiunge la sezione di debug del tracker (`addon:AddDebugSection`, titolo `Tracker <nome>`). AceEvent non ha `RegisterUnitEvent`: con `unit`, `Listen` registra l'evento e scarta quelli il cui primo argomento è un'altra unità, o un'unità *secret*: la domanda (`Safe.IsSecret`) viene prima del confronto, che con un secret solleva un errore. Lo stesso fa `Boost` con `UNIT_LEVEL`, `UNIT_AURA` e `UNIT_QUEST_LOG_CHANGED` (L.3c). La regola anti-alt resta di `Ledger:Record` (`why = "ALT"` per una regola `counterpart` con `c.o` tra i personaggi dell'account); `Trackers.IsAlt` serve ai tracker di M5 che devono lasciar fuori gli alt prima ancora di registrare (`DIP_HELP_LOW`). Un tracker non legge mai il client fuori da `Compat` e `Restrictions` (il controllo di `test_compat` vale anche per `Trackers/`). I test di M2.2 provano il percorso completo con un tracker finto: un evento costruito dal framework arriva nel ledger con il suo contesto (`pl`, `gmx`, `l`) ed è annullato quando lo stato è BOOSTED.
 
 #### 9.12.2 I tracker (M2.3–M2.7)
 

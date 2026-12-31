@@ -884,6 +884,54 @@ describe("the quest and reputation flags", function()
 end)
 
 ---------------------------------------------------------------------------------------------------------------------
+describe("an event whose unit is secret is left out (issue 67)", function()
+	before_boot(level(30))
+
+	-- Runs fn while the client says that `unit`, a readable text here, is secret: the handler must ask before it compares
+	-- or searches it. A real secret follows too.
+	local function hidden(unit, fn)
+		local ask = issecretvalue
+		issecretvalue = function(v) return v == unit or ask(v) end
+		fn()
+		issecretvalue = ask
+	end
+
+	it("UNIT_LEVEL", function()
+		Mock.group.Set{ members = { { level = 39 } } }
+		hidden("party1", function() Mock.group.SetLevel(1, 45) end)
+		Mock.Fire("UNIT_LEVEL", Mock.SECRET)
+		falsy(NS.Boost:Now())
+		eq(#Mock.errors, 0)
+		Mock.Fire("UNIT_LEVEL", "party1")
+		truthy(NS.Boost:Now(), "a readable unit is handled as before")
+	end)
+
+	it("UNIT_AURA", function()
+		Mock.nameplates.Set{ { level = 60, player = true } }
+		Mock.SetCombat(true)
+		hidden("player", function() Mock.auras.Set{ { auraInstanceID = 11, sourceUnit = "nameplate1" } } end)
+		Mock.Fire("UNIT_AURA", Mock.SECRET, { isFullUpdate = true })
+		falsy(NS.Boost:Now())
+		eq(#Mock.errors, 0)
+		Mock.Fire("UNIT_AURA", "player", { isFullUpdate = true })
+		deepEq({ NS.Boost:Now() }, { true, "A3" }, "a readable unit is handled as before")
+	end)
+
+	it("UNIT_QUEST_LOG_CHANGED", function()
+		Mock.quests.Set{ { questID = 812, objectives = { { numRequired = 8 } } } }
+		Mock.group.Set{ members = { { level = 45 } } }
+		truthy(NS.Boost:Now())
+		Mock.quests.list[1].objectives[1].numFulfilled = 3   -- the log changes, no event yet
+		hidden("player", function() Mock.Fire("UNIT_QUEST_LOG_CHANGED", "player") end)
+		Mock.Fire("UNIT_QUEST_LOG_CHANGED", Mock.SECRET)
+		falsy(NS.Boost:QuestTainted(812))
+		eq(#Mock.errors, 0)
+		Mock.Fire("UNIT_QUEST_LOG_CHANGED", "player")
+		truthy(NS.Boost:QuestTainted(812), "a readable unit is handled as before")
+	end)
+end)
+
+---------------------------------------------------------------------------------------------------------------------
 describe("the ledger and the anti-boost verdict", function()
 	before_boot(level(30))
 

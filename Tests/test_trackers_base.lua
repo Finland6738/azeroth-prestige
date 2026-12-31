@@ -230,6 +230,25 @@ describe("a tracker with its switch on", function()
 		eq(t.counts.events, 2)
 	end)
 
+	it("leaves out an event whose unit is secret, before comparing it (issue 67)", function()
+		local t = fake("alpha")
+		local units = {}
+		-- A secret as the expected unit too: comparing the two raises, so this fails when the question comes late.
+		truthy(t:Listen("PLAYER_FLAGS_CHANGED", function(unit) units[#units + 1] = unit end, Mock.Secret("player")))
+		Mock.Fire("PLAYER_FLAGS_CHANGED", Mock.SECRET)
+		truthy(t:Listen("PLAYER_FLAGS_CHANGED", function(unit) units[#units + 1] = unit end, "player"))
+		local ask = issecretvalue
+		issecretvalue = function(v) return v == "player" or ask(v) end   -- the client says this unit is secret
+		Mock.Fire("PLAYER_FLAGS_CHANGED", "player")
+		Mock.Fire("PLAYER_FLAGS_CHANGED", Mock.SECRET)
+		issecretvalue = ask
+		deepEq(units, {})
+		eq(t.counts.events, 0)
+		eq(#Mock.errors, 0)
+		Mock.Fire("PLAYER_FLAGS_CHANGED", "player")
+		deepEq(units, { "player" }, "a readable unit is handled as before")
+	end)
+
 	it("logs an error of a handler and goes on", function()
 		local t = fake("alpha")
 		t:Listen("ENCOUNTER_END", function() error("handler bug") end)
