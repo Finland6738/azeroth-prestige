@@ -77,7 +77,8 @@ Config.defaults = {
 
 -- Rules by path (scope first). type: boolean | number | string | table | timestamp. number: minimum, maximum, integer, and
 -- clamp = true (a finite number out of range or with a fraction is floored and clamped instead of reset: points and
--- peaks are never lowered for a rounding). string: pattern, maxLen, values (the list of the choices). optional: nil is allowed. A value that breaks its
+-- peaks are never lowered for a rounding). string: pattern or patterns (any of the list), maxLen, values (the list of the
+-- choices). optional: nil is allowed. A value that breaks its
 -- rule is reset to its default (nil for optional values); with keepBad = true the old value goes to char.bad first.
 -- timestamp: an integer epoch >= 0; one in the future is clamped to now.
 Config.rules = {
@@ -85,7 +86,9 @@ Config.rules = {
 	["account.myChars"] = { type = "table" },
 	["account.settings"] = { type = "table" },
 	["char.schema"] = { type = "number", minimum = 0, integer = true },
-	["char.charKey"] = { type = "string", optional = true, pattern = "^[^%-]+%-[^%-]+$", maxLen = 64 },
+	-- The two forms of Config.CharKey: "Name-Realm", and "Name-Surname-Forever" of a WoW Forever character
+	["char.charKey"] = { type = "string", optional = true, maxLen = 64,
+		patterns = { "^[^%-]+%-[^%-]+$", "^[^%-]+%-[^%-]+%-Forever$" } },
 	["char.guid"] = { type = "string", optional = true, maxLen = 64 },
 	["char.createdAt"] = { type = "timestamp", optional = true },
 	["char.rv"] = { type = "number", minimum = 1, integer = true },
@@ -286,6 +289,13 @@ local function violation(rule, value)
 	elseif t == "string" then
 		if rule.maxLen and #value > rule.maxLen then return "too long" end
 		if rule.pattern and not value:find(rule.pattern) then return "bad format" end
+		if rule.patterns then
+			local found = false
+			for _, pattern in ipairs(rule.patterns) do
+				if value:find(pattern) then found = true end
+			end
+			if not found then return "bad format" end
+		end
 		if rule.values then
 			for _, allowed in ipairs(rule.values) do
 				if value == allowed then return nil end
@@ -759,10 +769,9 @@ function Config:RegisterCharacter(now)
 		entry = { firstSeen = now, publicAlt = false }
 		myChars[key] = entry
 	end
-	if guid and entry.guid ~= guid then
-		entry.renamedTo = nil   -- a new character took a name this account used before
-		entry.guid = guid
-	end
+	-- The character playing is not renamed: after a wrong key, a rename and back, or a new character that took an old name
+	entry.renamedTo = nil
+	if guid then entry.guid = guid end
 	if not isEpoch(entry.firstSeen) or entry.firstSeen == 0 then entry.firstSeen = now end
 	entry.lastSeen = now
 	if type(entry.publicAlt) ~= "boolean" then entry.publicAlt = false end

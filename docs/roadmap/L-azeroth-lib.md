@@ -261,8 +261,7 @@ So L.4 wrote in [RELEASING](../RELEASING.md) that nothing is released until L.8,
 
 Taken out of the [checklist](../checklists/L.md) by L.8, because the port does not change it. The step named puts it back:
 
-- **L.3**, line 2: after a `/reload` the section *Saved data* of the report shows no `bad format`.
-- **L.3, L.3b, L.5**, line 10: in `["myChars"]` one entry for each character, `Name-Surname-Forever`. An entry `Name-Forever` or `Unknown-Forever` is an old mistake and must have `renamedTo`; the real one must not.
+- **L.3b, L.5**, line 10: run it again (L.3 put it back in the checklist, with line 2).
 - **L.5**, line 4: an event got just before a `/reload` or a logout is there once. **L.6**, line 5: the celebration waits for the end of the fight. Both stay in the checklist for the port: run them again.
 - **L.3b**, optional: does another character with the same first name, or with a space or a hyphen in the surname, get points? Only the form is told, not the name.
 
@@ -307,8 +306,9 @@ The port: L.1, L.2, L.4, L.7, L.8. The round of corrections after it, before M4.
 - Spec: SPEC-04 §10.1-§10.2; defects 2 and 3 (closes issues 69 and 93)
 - Scope: `Core/Config.lua`: the rule of `char.charKey` also accepts `Name-Surname-Forever` (three parts, none empty); `RegisterCharacter` takes `renamedTo` off the entry of the current key whenever it has one.
 - Done when:
-  - [ ] After a `/reload` on Forever there is no "bad format" and the key is there before the login.
-  - [ ] Data already damaged by defect 3 is right after one login.
+  - [x] After a `/reload` on Forever there is no "bad format" and the key is there before the login.
+  - [x] Data already damaged by defect 3 is right after one login.
+- *Done:* the rule of `char.charKey` takes a list of patterns and accepts the two forms `Config.CharKey` builds: the third part of the long one must be `Forever`. `RegisterCharacter` takes `renamedTo` off the entry of the current key every time. Tests 6 and 8 and the refused forms are in `Tests/test_config.lua`; the seven new cases failed on the old code. No schema change, no migration, no saved key rewritten. Both boxes are ticked on the offline tests: the [checklist](../checklists/L.md) got lines 2 and 10 back and **is not run**, so nothing was tried in the game.
 - Tests: tests 6 and 8 of the list, for Forever too; three hyphens, an empty part and 65 characters are still refused.
 - The player sees: nothing.
 - Docs: SPEC-04 (what the field accepts), CHANGELOG.

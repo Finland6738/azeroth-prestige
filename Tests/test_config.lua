@@ -677,6 +677,109 @@ describe("the character key", function()
 	end)
 end)
 
+describe("the saved identity survives the load (L.3, issues 69 and 93)", function()
+	local GOOD, POOR = "Testchar-Ashgrove-Forever", "Testchar-Forever"
+
+	local function forever(M)
+		M.player.realm, M.player.surname = "", "Ashgrove"
+	end
+	local function logForever() Mock.Relog(60, function() forever(Mock) end) end
+
+	it("accepts Name-Realm and Name-Surname-Forever up to 64 characters, and nothing else", function()
+		local rule = C().rules["char.charKey"]
+		local function why(v) return C().Violation(rule, v) end
+		isNil(why(KEY))
+		isNil(why(POOR))
+		isNil(why(GOOD))
+		isNil(why(string.rep("a", 47) .. "-Ashgrove-Forever"), "64 characters")
+		eq(why(string.rep("a", 48) .. "-Ashgrove-Forever"), "too long", "65 characters")
+		for _, bad in ipairs({ "Testchar", "Testchar-Ash-Grove-Forever", "-Ashgrove-Forever", "Testchar--Forever",
+				"Testchar-Ashgrove-", "-Forever", "Testchar-", "Testchar-Ashgrove-TestRealm" }) do
+			eq(why(bad), "bad format", bad)
+		end
+	end)
+
+	it("on WoW Forever keeps the saved key at a /reload, before the login writes it again", function()
+		logForever()
+		Mock.Reload()
+		falsy(issuesText():find("char.charKey", 1, true), issuesText())
+		-- The load alone, without the login that would write the key again
+		C():Load()
+		eq(AzerothPrestigeCharDB.charKey, GOOD)
+		eq(C().issueCount, 0)
+	end)
+
+	it("does not mark the good key as renamed after a wrong one (test 6), on WoW Forever", function()
+		logForever()
+		Mock.player.surname = nil
+		Mock.Reload()
+		eq(AzerothPrestigeDB.myChars[GOOD].renamedTo, POOR)
+		Mock.player.surname = "Ashgrove"
+		Mock.Reload()
+		local m = AzerothPrestigeDB.myChars
+		isNil(m[GOOD].renamedTo)
+		eq(m[POOR].renamedTo, GOOD)
+		eq(AzerothPrestigeCharDB.charKey, GOOD)
+		contains(table.concat(C():DebugLines(), "\n"), "Own characters: 3 (2 renamed)")   -- the wrong key and Testchar-TestRealm of the first boot
+	end)
+
+	it("does not mark the good key as renamed after a wrong one (test 6), with a realm", function()
+		Mock.player.realm = ""
+		truthy(C():RegisterCharacter(GetServerTime()))
+		eq(AzerothPrestigeDB.myChars[KEY].renamedTo, POOR)
+		Mock.player.realm = "Test Realm"
+		truthy(C():RegisterCharacter(GetServerTime()))
+		isNil(AzerothPrestigeDB.myChars[KEY].renamedTo)
+		eq(AzerothPrestigeDB.myChars[POOR].renamedTo, KEY)
+	end)
+
+	it("heals data already damaged, in one login, with or without a GUID", function()
+		for _, guid in ipairs({ GUID, false }) do
+			Mock.Relog(60, function()
+				forever(Mock)
+				Mock.player.guid = guid or nil
+				Mock.SetSavedVariables{
+					AzerothPrestigeDB = { schema = 2, settings = {}, myChars = {
+						[GOOD] = { guid = guid or nil, firstSeen = 1, lastSeen = 2, publicAlt = false, renamedTo = POOR },
+						[POOR] = { guid = guid or nil, firstSeen = 1, lastSeen = 2, publicAlt = false, renamedTo = GOOD },
+					} },
+				}
+			end)
+			isNil(AzerothPrestigeDB.myChars[GOOD].renamedTo, tostring(guid))
+			eq(AzerothPrestigeDB.myChars[POOR].renamedTo, GOOD)
+		end
+	end)
+
+	it("points the old entry to the new one after a real rename, and back (test 8), on WoW Forever", function()
+		local renamed = "Newname-Ashgrove-Forever"
+		logForever()
+		Mock.Relog(60, function() Mock.player.name = "Newname" end)
+		local m = AzerothPrestigeDB.myChars
+		eq(m[GOOD].renamedTo, renamed)
+		isNil(m[renamed].renamedTo)
+		Mock.Relog(60, function() Mock.player.name = "Testchar" end)
+		m = AzerothPrestigeDB.myChars
+		isNil(m[GOOD].renamedTo)
+		eq(m[renamed].renamedTo, GOOD)
+	end)
+
+	it("recognises a rename without a GUID by the saved key (test 8), on WoW Forever", function()
+		local before = "Before-Ashgrove-Forever"
+		Mock.Relog(60, function()
+			forever(Mock)
+			Mock.player.guid = nil
+			Mock.SetSavedVariables{
+				AzerothPrestigeDB = { schema = 2, settings = {}, myChars = {
+					[before] = { firstSeen = 1, lastSeen = 2, publicAlt = false },
+				} },
+				AzerothPrestigeCharDB = { schema = 2, charKey = before },
+			}
+		end)
+		eq(AzerothPrestigeDB.myChars[before].renamedTo, GOOD)
+		eq(AzerothPrestigeCharDB.charKey, GOOD)
+	end)
+end)
+
 describe("myChars", function()
 	it("lists every character of the account that logged in, shared by all of them", function()
 		local first = GetServerTime()
