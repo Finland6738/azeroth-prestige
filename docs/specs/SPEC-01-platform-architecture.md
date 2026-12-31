@@ -107,7 +107,7 @@ azeroth-prestige/
 │  ├─ AzerothPrestige.toc
 │  ├─ embeds.xml
 │  ├─ Libs/                          # LibStub, CallbackHandler, Ace3 (AceAddon, AceEvent, AceConsole,
-│  │                                 # AceLocale, AceComm), ChatThrottleLib, LibDataBroker, LibDBIcon,
+│  │                                 # AceLocale, AceComm), ChatThrottleLib, LibDataBroker, LibDBIcon, AzerothLib,
 │  │                                 # (LibSerialize, LibDeflate)
 │  ├─ Locales/  Locales.xml enUS.lua itIT.lua ...   # una lingua = un file (ADR 0010)
 │  ├─ Core/     Core.xml Init.lua Features.lua Log.lua EventBus.lua Compat.lua Scheduler.lua
@@ -170,6 +170,7 @@ API\Public.lua
 | ChatThrottleLib | Rispetto del throttle server | Raccomandata dalla wiki |
 | `C_EncodingUtil` **oppure** LibSerialize + LibDeflate | Serializzazione e compressione | 🔍 V14: preferire le API native se presenti |
 | LibDataBroker + LibDBIcon | Pulsante minimappa e broker | — |
+| [azeroth-lib](https://github.com/Finland6738/azeroth-lib) `v0.6.0` (MIT) | Il bus interno (`AzerothLib-Bus-1.0`, L.1); altri moduli con i passi di [L](../roadmap/L-azeroth-lib.md) | [ADR 0020](../adr/0020-shared-code-comes-from-azeroth-lib-and-the-kit.md): `embeds.xml` carica solo i moduli in uso; il pacchetto porta l'intera libreria e la sua `LICENSE` |
 | **Nessuna** libreria per le nameplate | Si aggancia alla nameplate di base | Gli adapter per Plater e simili stanno in §19.1 |
 
 ### 9.6 Regole di codice
@@ -197,7 +198,7 @@ Scritto nello step M1.1, prima del codice: ogni step da M1.2 a M1.10 implementa 
 
 ```
 embeds.xml                LibStub, CallbackHandler, AceAddon, AceEvent, AceConsole, AceLocale; da M3.4 LibDataBroker e
-                          LibDBIcon
+                          LibDBIcon; da L.1 AzerothLib-Bus-1.0
 Locales\Locales.xml       enUS.lua, itIT.lua
 Core\Core.xml             Init, Features, Log, EventBus, Compat, Scheduler, Restrictions, Hash, Config,
                           Diagnostics, Commands
@@ -276,18 +277,20 @@ Da M3.7 `Log:DebugLines` elenca le righe dal livello scelto nelle Impostazioni (
 
 `area` è il nome del modulo (`"Ledger"`), `fmt` una stringa inglese per `string.format`. Chi scrive nel log non mette mai nomi di giocatori: solo id, `ruleId`, conteggi. `Log.Error` passa anche il testo a `Diagnostics.Record`. Una riga non solleva mai errori: un formato sbagliato dà il formato seguito dagli argomenti, un argomento secret diventa `<secret>`, una tabella o una funzione il suo tipo.
 
-#### 9.7.4 `Core/EventBus.lua` (M1.4)
+#### 9.7.4 `Core/EventBus.lua` (M1.4, L.1)
+
+La consegna è del modulo `AzerothLib-Bus-1.0` di azeroth-lib ([ADR 0020](../adr/0020-shared-code-comes-from-azeroth-lib-and-the-kit.md); regole nella [sua pagina](https://github.com/Finland6738/azeroth-lib/blob/main/docs/wiki/Bus.md)). Il file tiene l'elenco degli eventi e crea il bus con `New("AzerothPrestige", { events = EVENTS, quietErrors = true, onError = … })`; si chiama direttamente, senza funzioni nostre in mezzo.
 
 ```lua
 ns.Bus:On(event, fn) -> bool          -- la stessa funzione si registra una volta sola per evento
-ns.Bus:Off(event, fn) -> bool         -- fn nil: toglie tutti i listener dell'evento
-ns.Bus:Emit(event, ...) -> n          -- chiama i listener in ordine, ciascuno in pcall; n = quelli senza errore
-ns.Bus:ListenerCount(event) -> n
+ns.Bus:Off(event, fn) -> bool         -- senza fn non toglie nulla (false)
+ns.Bus:Emit(event, ...) -> n          -- chiama i listener in ordine; n = quelli senza errore
+ns.Bus:Count(event) -> n
 ns.Bus:DebugLines()
 ns.Bus.EVENTS                         -- { [nome] = true }: gli eventi di §9.8
 ```
 
-`On` o `Emit` con un nome fuori da `Bus.EVENTS` scrive un `Log.Warn` e mette il nome in `Bus.unknown` (gli ultimi 10); l'harness dei test fa fallire il test che lascia un nome lì, così nei test è un errore. L'errore di un listener non ferma gli altri, va in `Log.Error` e finisce nel report di debug (gli ultimi 10 in `Bus.errors`, il totale in `Bus.errorCount`).
+Un listener tolto mentre il suo evento viene consegnato non gira più; uno aggiunto gira dall'`Emit` seguente. L'errore di un listener non ferma gli altri e non arriva al gestore d'errori del client (`quietErrors`): va in `Log.Error` una volta per ogni fallimento e nel report di debug (gli ultimi 10 in `Bus.errors`, il totale in `Bus.errorCount`). `On` o `Emit` con un nome fuori da `Bus.EVENTS` funzionano, ma contano come errore in `Bus.errors` (`kind = "unknown"`) e scrivono un `Log.Warn`; `Bus.unknownCount` li conta anche quando dieci errori successivi li hanno spinti fuori. L'harness dei test fa fallire il test che ne lascia uno, così nei test è un errore.
 
 #### 9.7.5 `Core/Compat.lua` (M1.4)
 
@@ -680,7 +683,7 @@ Le callback dell'API pubblica di §19.2 (`PROMOTION`, `PROFILE_UPDATED`, `LEGEND
 
 ### 9.11 File presi da Azeroth Accord
 
-Copie indipendenti ([ADR 0013](../adr/0013-reuse-azeroth-accord-and-unspoken-foundations.md)): ogni file copiato dice nell'intestazione da dove viene. Accord si legge e non si modifica mai.
+Copie indipendenti ([ADR 0013](../adr/0013-reuse-azeroth-accord-and-unspoken-foundations.md)): ogni file copiato dice nell'intestazione da dove viene. Accord si legge e non si modifica mai. Da [ADR 0020](../adr/0020-shared-code-comes-from-azeroth-lib-and-the-kit.md) il codice condiviso viene da azeroth-lib, e le copie che la libreria sostituisce si cancellano con i passi di [L](../roadmap/L-azeroth-lib.md).
 
 | File di Accord | File di Prestige | Step | Cosa cambia |
 | --- | --- | --- | --- |
@@ -693,7 +696,7 @@ Copie indipendenti ([ADR 0013](../adr/0013-reuse-azeroth-accord-and-unspoken-fou
 | `Tests/mock/00_core`, `10_clock`, `20_frames`, `25_frames_more`, `30_timers`, `40_chat`, `60_client`, `65_group`, `66_classes`, `70_encoding` | stessi nomi | M1.3 | `40_chat`: messaggi addon con lockdown e throttle; `60_client`: locale, realm normalizzato, tipo di realm, trial; `65_group`: livelli dei membri (anche `-1` e secret); nuovo `90_secrets.lua` (secret values, `issecretvalue`, `canaccessvalue`, restrizioni forzate). Non si copiano gilda, club, calendario, LFG, professioni, banca, oggetti, borse e community: arrivano con i tracker che li usano (M2, M5) |
 | `Tests/test_addon.lua`, `test_locales.lua`, `test_features.lua`, `test_mock.lua` | stessi nomi | M1.3 | Le regole di §9.10 e gli switch di §9.9 |
 | `Core/Compat.lua` | `Core/Compat.lua` | M1.4 | Restano `Resolve`, `Call`, i secret values, `Player`, il tempo e i timer; si tolgono gilda, club, LFG, professioni, banca di gilda, calendario, BattleTag e canali; le restrizioni della chat passano a `Restrictions.lua`; si aggiungono `Client`, `Group.MemberLevels`, `Unit`, `NamePlates`, `Auras`, `Instance`, poi `Quests` e `Reputation` in M1.9 (§9.7.5) |
-| `Core/Bus.lua` | `Core/EventBus.lua` | M1.4 | Gli eventi di §9.8 e il controllo `Bus.EVENTS`; il resto identico |
+| `Core/Bus.lua` | `Core/EventBus.lua` | M1.4 | Gli eventi di §9.8; la consegna copiata da Accord è sostituita in L.1 da `AzerothLib-Bus-1.0` |
 | — (in Accord stanno dentro `Compat`) | `Core/Log.lua`, `Core/Scheduler.lua`, `Core/Restrictions.lua` | M1.4 | Nuovi, costruiti sulle funzioni di Accord per timer, restrizioni della chat e lockdown |
 | `Core/Config.lua` | `Core/Config.lua` | M1.5 | Campo `schema` (non `schemaVersion`); le variabili e i default di SPEC-04 §10; niente token, tabelle per gilda né viste; `myChars` e `charKey`; regole di validazione degli eventi del ledger e tabella `bad`; caricamento, migrazioni, sola lettura e `--@debug@` identici |
 | `Core/Hash.lua` | `Core/Hash.lua` | M1.8 | Restano `SHA256`, `ToHex`, `SHA256Hex`, `Short`, `Fast`; si tolgono HMAC e i byte casuali (nessun segreto in M1) |

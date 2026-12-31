@@ -9,7 +9,7 @@ The character's key is saved in three places: `charKey` of the character's data,
 
 The module *Client* of azeroth-lib ([ADR 0020](0020-shared-code-comes-from-azeroth-lib-and-the-kit.md)) gives a key too. With a realm it is the same; on Forever it is `Name Surname-`. It also knows something Prestige does not: whether the client has already said who the player is. Prestige takes the key once, at `PLAYER_LOGIN`, and a realm that comes later leaves a wrong key for the whole session.
 
-The library is adopted after M4 (D-53), and M4 sends the key to other players. So the rules below are first written in our own code, before M4 (step L.3b), and the library takes its place under them later (L.5).
+M4 sends the key to other players. So the rules below are first written in our own code, before M4 (step L.3b), and the library takes its place under them later (L.5). The rest of the library is adopted before that (D-54, 2026-12-31): the port does not touch the identity.
 
 ## Decision
 

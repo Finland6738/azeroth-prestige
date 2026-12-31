@@ -13,7 +13,7 @@ La pagina **Informazioni** dell'addon (nella finestra: Impostazioni → Informaz
 - Il **codice** è software libero sotto GNU GPL v3.0 o successive.
 - **Logo, badge, emblemi e suoni** sono tutti i diritti riservati: puoi usarli con l'addon e mostrarli in screenshot, video e dirette.
 - Questo **manuale** è sotto CC BY 4.0.
-- I **font** (Orbitron, Outfit, JetBrains Mono) sono sotto SIL Open Font License 1.1, le **icone** (Google Material Symbols) sotto Apache License 2.0, e le librerie (Ace3, LibDataBroker, LibDBIcon) mantengono le proprie licenze: l'[elenco completo](https://github.com/Finland6738/azeroth-prestige/blob/main/docs/third-party.md) (in inglese).
+- I **font** (Orbitron, Outfit, JetBrains Mono) sono sotto SIL Open Font License 1.1, le **icone** (Google Material Symbols) sotto Apache License 2.0, e le librerie (Ace3, LibDataBroker, LibDBIcon, azeroth-lib) mantengono le proprie licenze: l'[elenco completo](https://github.com/Finland6738/azeroth-prestige/blob/main/docs/third-party.md) (in inglese).
 
 I dettagli sono in [LICENSING.md](https://github.com/Finland6738/azeroth-prestige/blob/main/LICENSING.md) (in inglese).
 

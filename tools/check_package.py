@@ -46,6 +46,8 @@ TOC_NAME = NAME + ".toc"
 LICENCE_FILES = ("LICENSE", "LICENSING.md", "LICENSE-CONTENT.md")   # ADR 0012
 MEDIA_NOTICE = "Media/NOTICE.md"   # the one Markdown file that ships besides the licence pages
 LICENSE_FIRST_LINE = "GNU GENERAL PUBLIC LICENSE"
+# An embedded library whose licence asks that its text travels with the code (azeroth-lib is MIT, ADR 0020).
+LIBRARY_LICENCES = {"Libs/AzerothLib": "LICENSE"}
 
 # Never in a package, whatever .pkgmeta says (matched on the path inside the package, folder by folder).
 FORBIDDEN_DIRS = {"Tests", "docs", "tools", "assets", ".github", ".git", ".idea", ".vscode", ".claude", ".gpt-ideas",
@@ -262,6 +264,9 @@ def check_contents(files, texts, problems, zip_mode, tag=None, externals=()):
         for ext in externals:
             if not any(f.startswith(ext + "/") for f in files):
                 problems.append(f"{ext} is not in the package: the externals of .pkgmeta were not embedded")
+            licence = LIBRARY_LICENCES.get(ext)
+            if licence and f"{ext}/{licence}" not in files:
+                problems.append(f"{ext}/{licence} does not ship: the licence of the library must travel with it")
 
     # Development code.
     lua = {p: t for p, t in texts.items() if p.endswith(".lua") and not p.startswith("Libs/")}
@@ -441,6 +446,15 @@ def self_test(problems):
             problems.append(f"tools/check_package.py: {label} was not caught (got {found})")
     if not any("tag" in p for p in run(GOOD, "v2.0.0")):
         problems.append("tools/check_package.py: a TOC version that differs from the tag was not caught")
+    lib = {**GOOD, "AzerothPrestige/Libs/AzerothLib/LICENSE": "MIT\n"}
+    for label, files, wanted in (("a library with its licence", lib, False),
+                                 ("a library without its licence", {**GOOD, "AzerothPrestige/Libs/AzerothLib/a.lua": ""},
+                                  True)):
+        with _zip(files) as zf:
+            found, names, texts = read_zip(zf)
+            check_contents(names, texts, found, zip_mode=True, tag="v1.0.0", externals=["Libs/Ace3", "Libs/AzerothLib"])
+        if any("Libs/AzerothLib/LICENSE does not ship" in p for p in found) != wanted:
+            problems.append(f"tools/check_package.py: {label} gave {found}")
     # Source mode: a library no external provides, and what the .pkgmeta rules leave out.
     probe = []
     loaded_files(["Libs/Other/x.lua"], set(), {}, probe, False, ["Libs/Ace3"])

@@ -13,7 +13,7 @@ The addon's own **About** page (in the window: Settings → About; see [[Interfa
 - The **code** is free software under the GNU GPL v3.0 or later.
 - The **logo, badges, emblems and sounds** are all rights reserved: you may use them with the addon and show them in screenshots, videos and streams.
 - This **manual** is under CC BY 4.0.
-- The **fonts** (Orbitron, Outfit, JetBrains Mono) are under the SIL Open Font License 1.1, the **icons** (Google Material Symbols) under the Apache License 2.0, and the libraries (Ace3, LibDataBroker, LibDBIcon) keep their own licences: the [full list](https://github.com/Finland6738/azeroth-prestige/blob/main/docs/third-party.md).
+- The **fonts** (Orbitron, Outfit, JetBrains Mono) are under the SIL Open Font License 1.1, the **icons** (Google Material Symbols) under the Apache License 2.0, and the libraries (Ace3, LibDataBroker, LibDBIcon, azeroth-lib) keep their own licences: the [full list](https://github.com/Finland6738/azeroth-prestige/blob/main/docs/third-party.md).
 
 The details are in [LICENSING.md](https://github.com/Finland6738/azeroth-prestige/blob/main/LICENSING.md).
 

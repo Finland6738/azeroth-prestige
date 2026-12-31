@@ -59,7 +59,7 @@ This is not legal advice: if the project gains commercial value, a specialist sh
 ## Fonts and third-party libraries
 
 The fonts that ship with the addon are under the SIL Open Font License 1.1, each with its licence
-text. The libraries (Ace3, LibDataBroker, LibDBIcon) keep their own licences and are added by the packager. The list,
+text. The libraries (Ace3, LibDataBroker, LibDBIcon, azeroth-lib) keep their own licences and are added by the packager. The list,
 with the origin and the licence of each file, is [docs/third-party.md](docs/third-party.md). No Blizzard artwork is
 included.
 

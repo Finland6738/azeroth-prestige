@@ -1,8 +1,8 @@
 -- Bus: the internal publish/subscribe (SPEC-01 §9.7.4, events §9.8). No dependency on the client. Lua 5.1.
--- Adapted from Azeroth Accord (Core/Bus.lua), same owner, GPL-3.0 (ADR 0013): On, Off, Emit, ListenerCount and the
--- error record are the same; the events are those of SPEC-01 §9.8, checked against Bus.EVENTS.
+-- The delivery is azeroth-lib's AzerothLib-Bus-1.0 (embeds.xml, ADR 0020); here are our events and the wiring to the log.
 --
--- A listener that raises never stops the others: the error is caught with pcall, logged and kept for /azp debug.
+-- ns.Bus is the library's bus, called directly: On, Off(event, fn), Emit, Count, DebugLines, errors, errorCount.
+-- A listener that raises never stops the others: the error is logged and kept for /azp debug.
 -- Game events never pass through here (the adapters get them with AceEvent).
 --
 -- Events (arguments in order; a step that adds one adds it here, to Bus.EVENTS and to SPEC-01 §9.8):
@@ -27,14 +27,8 @@
 --   CELEBRATION_STARTED(id, level)        Celebrations/Queue.lua; the player was told to show it.
 --   CELEBRATION_ENDED(id, how)            Celebrations/Queue.lua; how: done, skip, expired (into the summary), error.
 local ADDON, ns = ...
-local Bus = {}
-ns.Bus, ns.modules = Bus, ns.modules or {}
-ns.modules.Bus = Bus
 
-local pcall, type, tostring, ipairs, pairs = pcall, type, tostring, ipairs, pairs
-local MAX_ERRORS, MAX_UNKNOWN = 10, 10
-
-Bus.EVENTS = {
+local EVENTS = {
 	CONFIG_LOADED = true, CONFIG_CHANGED = true, CORE_READY = true, RESTRICTIONS_CHANGED = true, BOOST_CHANGED = true,
 	LEDGER_APPENDED = true, LEDGER_REJECTED = true, POINTS_CHANGED = true, PROMOTION = true, LEDGER_RECOMPUTED = true,
 	LEDGER_COMPACTED = true, BACKFILL_DONE = true, THEME_CHANGED = true,
@@ -42,89 +36,28 @@ Bus.EVENTS = {
 	CELEBRATION_QUEUED = true, CELEBRATION_STARTED = true, CELEBRATION_ENDED = true,
 }
 
-local listeners = {}   -- event -> array of functions
-Bus.errors = {}        -- the last MAX_ERRORS: { event = , message = }
-Bus.errorCount = 0
--- Names used with On or Emit that are not in Bus.EVENTS (the last MAX_UNKNOWN). The test harness fails a test that
--- leaves one here, so a typo in an event name is an error in the tests and a warning in the game.
-Bus.unknown = {}
+local bus
 
-local function checkName(event, where)
-	if Bus.EVENTS[event] then return end
-	local list = Bus.unknown
-	list[#list + 1] = tostring(event)
-	if #list > MAX_UNKNOWN then table.remove(list, 1) end
-	if ns.Log then ns.Log.Warn("Bus", "%s of an unknown event %s", where, tostring(event)) end
-end
-
--- Subscribes `fn` to `event`. The same function is registered once per event. Returns true when added.
-function Bus:On(event, fn)
-	if type(event) ~= "string" or type(fn) ~= "function" then return false end
-	checkName(event, "On")
-	local list = listeners[event]
-	if not list then list = {} listeners[event] = list end
-	for _, f in ipairs(list) do if f == fn then return false end end
-	list[#list + 1] = fn
-	return true
-end
-
--- Unsubscribes `fn` (or every listener of `event` when `fn` is nil). Returns true when something was removed.
-function Bus:Off(event, fn)
-	local list = listeners[event]
-	if not list then return false end
-	if fn == nil then listeners[event] = nil return true end
-	for i, f in ipairs(list) do
-		if f == fn then
-			table.remove(list, i)
-			if #list == 0 then listeners[event] = nil end
-			return true
-		end
+-- Runs for a listener that raised and for a name that is not in EVENTS, just after the library kept it: the last
+-- entry of bus.errors is that one, with its message already cut. An unknown name is a typo of ours: a warning in the
+-- game, an error in the tests (the harness reads bus.errors and, after ten later errors pushed it out, the count).
+local function onError(_, event)
+	local entry = bus.errors[#bus.errors]
+	local message = entry.message
+	if entry.kind == "unknown" then
+		bus.unknownCount, bus.lastUnknown = bus.unknownCount + 1, message
+		if ns.Log then ns.Log.Warn("Bus", "%s", message) end
+	elseif ns.Log then
+		ns.Log.Error("Bus", "listener of %s failed: %s", event, message)
 	end
-	return false
 end
 
-local function record(event, message)
-	message = tostring(message):sub(1, 160)
-	Bus.errorCount = Bus.errorCount + 1
-	Bus.errors[#Bus.errors + 1] = { event = event, message = message }
-	if #Bus.errors > MAX_ERRORS then table.remove(Bus.errors, 1) end
-	if ns.Log then ns.Log.Error("Bus", "listener of %s failed: %s", event, message) end
-end
-
--- Calls every listener of `event` in subscription order; returns the number of listeners that ran without error.
--- The list is copied first, so a listener may subscribe or unsubscribe while the event is delivered.
-function Bus:Emit(event, ...)
-	if type(event) ~= "string" then return 0 end
-	checkName(event, "Emit")
-	local list = listeners[event]
-	if not list then return 0 end
-	local copy, ok = {}, 0
-	for i, f in ipairs(list) do copy[i] = f end
-	for _, f in ipairs(copy) do
-		local success, err = pcall(f, ...)
-		if success then ok = ok + 1 else record(event, err) end
-	end
-	return ok
-end
-
-function Bus:ListenerCount(event)
-	local list = listeners[event]
-	return list and #list or 0
-end
-
-function Bus:DebugLines()
-	local lines, events = {}, 0
-	for event, list in pairs(listeners) do
-		events = events + 1
-		lines[#lines + 1] = ("%s: %d listener(s)"):format(event, #list)
-	end
-	table.sort(lines)
-	table.insert(lines, 1, ("Events: %d with listeners, %d listener error(s)"):format(events, Bus.errorCount))
-	for _, e in ipairs(Bus.errors) do lines[#lines + 1] = ("  error in %s: %s"):format(e.event, e.message) end
-	for _, name in ipairs(Bus.unknown) do lines[#lines + 1] = ("  unknown event: %s"):format(name) end
-	return lines
-end
+bus = LibStub("AzerothLib-Bus-1.0"):New("AzerothPrestige", { events = EVENTS, quietErrors = true, onError = onError })
+bus.EVENTS = EVENTS
+bus.unknownCount = 0
+ns.Bus, ns.modules = bus, ns.modules or {}
+ns.modules.Bus = bus
 
 if ns.addon and ns.addon.AddDebugSection then
-	ns.addon:AddDebugSection("Events", function() return Bus:DebugLines() end)
+	ns.addon:AddDebugSection("Events", function() return bus:DebugLines() end)
 end

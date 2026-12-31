@@ -9,7 +9,7 @@ One file per milestone; each file lists the **development steps** of that milest
 | **M2** | [M2-objective-trackers.md](M2-objective-trackers.md) | Delver, Adventurer, Pathfinder, Artisan and the backfill | 10 | `v0.3.0` (with M3, no `v0.2.0`) |
 | **M3** | [M3-ui-celebrations.md](M3-ui-celebrations.md) | The ecosystem look, placeholder badges, main window, profile, history, settings, celebrations | 12 | `v0.3.0` (with M2) |
 | **M4** | [M4-network-badges.md](M4-network-badges.md) | Codec, transport, beacons, profiles, attestations, simulator; badges on tooltip, nameplates, frames, chat, menu | 13 | `v0.4.0` (public beta) |
-| **L** | [L-azeroth-lib.md](L-azeroth-lib.md) | The shared library replaces our own events, timers, guarded calls, identity and report, after M4 ([Q37](../specs/SPEC-11-risks-open-questions.md)) | 10 (3 before M4) | `v0.4.1` (proposed, [Q38](../specs/SPEC-11-risks-open-questions.md)) |
+| **L** | [L-azeroth-lib.md](L-azeroth-lib.md) | The shared library replaces our own events, timers, guarded calls and report, **before M4** ([D-54](../specs/SPEC-00-vision-scope.md)); then the corrections of the saved identity, with the library's *Client* | 10 (5 the port, 5 the corrections) | `v0.3.1` (proposed, [Q38](../specs/SPEC-11-risks-open-questions.md)) |
 | **M5** | [M5-social-trackers.md](M5-social-trackers.md) | Vanguard, Merchant, Commendations, Diplomat, Prestige Events, Steward, Hardcore memorial | 11 | `v0.5.0` |
 | **M6** | [M6-leaderboards-apex.md](M6-leaderboards-apex.md) | Leaderboards, relays, weekly apex seats, consensus, reigns, Hall of Prestige, rewards | 12 | `v0.6.0` |
 | **M7** | [M7-extensions-release.md](M7-extensions-release.md) | Public API, Prestige Contracts, adapters, guild and friends lists, final art, translation kit, full release check | 11 | `v1.0.0` |
@@ -19,7 +19,7 @@ One file per milestone; each file lists the **development steps** of that milest
 ```mermaid
 flowchart LR
   M0[M0 Spike] --> M1[M1 Foundations] --> M2[M2 Objective trackers] --> M3[M3 UI and celebrations]
-  M3 --> M4[M4 Network and badges] --> M5[M5 Social trackers] --> M6[M6 Leaderboards and apex] --> M7[M7 Extensions] --> V1[v1.0.0]
+  M3 --> L[L Shared library] --> M4[M4 Network and badges] --> M5[M5 Social trackers] --> M6[M6 Leaderboards and apex] --> M7[M7 Extensions] --> V1[v1.0.0]
 ```
 
 M1 may start on the specification's assumptions while the owner runs the probe: its modules are pure or behind Compat. M0.9 then revises what the results contradict, and M2.1 re-reads the results before any tracker is written.

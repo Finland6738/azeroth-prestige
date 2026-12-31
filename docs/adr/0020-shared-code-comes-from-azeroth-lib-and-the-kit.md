@@ -1,6 +1,6 @@
 # 0020. Shared code comes from azeroth-lib and the kit, embedded in the package
 
-- Status: Accepted (the owner's decision; nothing is adopted yet and the kit does not exist yet). Amends points 2 and 3 of [ADR 0013](0013-reuse-azeroth-accord-and-unspoken-foundations.md) and point 1 of [ADR 0016](0016-interface-follows-the-ecosystem-style.md)
+- Status: Accepted (the owner's decision; the adoption began on 2026-12-31 with *Bus* in L.1, and the kit does not exist yet). Amends points 2 and 3 of [ADR 0013](0013-reuse-azeroth-accord-and-unspoken-foundations.md) and point 1 of [ADR 0016](0016-interface-follows-the-ecosystem-style.md)
 - Date: 2026-12-26
 
 ## Context
@@ -31,4 +31,12 @@ On 2026-12-26 the owner's six addons were compared. The copies have drifted apar
 - Positive: a fix is written and tested once, and the addons stop drifting apart.
 - Negative: this addon must raise its tag and be released to receive a fix, and moving to the shared code is work spread over many steps.
 - For `azeroth-lib` the newest copy embedded by any addon is the one that runs in the game, so its released functions must keep working.
-- Not verified in the game: nothing has been moved yet. The steps are in the [plan of the adoption](../roadmap/L-azeroth-lib.md) (2026-12-27).
+- Not verified in the game. The steps, and the answer for each module, are in the [plan of the adoption](../roadmap/L-azeroth-lib.md).
+
+## Amendment: before M4, and only the port (2026-12-31)
+
+On 2026-12-27 the owner had put the adoption after M4 (D-53). On 2026-12-31 the owner started it without M4, and only as a port: the same behaviour and the same saved data, with corrections and new features left for afterwards (D-54, [SPEC-00](../specs/SPEC-00-vision-scope.md)).
+
+- *Bus*, *Timers*, *Safe* and *Report* are taken now, from `v0.6.0`.
+- *Client* waits for the corrections of the saved identity ([ADR 0021](0021-the-character-key-keeps-its-form-and-waits-for-the-client.md)): without them it would save every character of WoW Forever under a second key.
+- *Store* and *Jobs* are not needed today; *Comm* is decided by M4.1.

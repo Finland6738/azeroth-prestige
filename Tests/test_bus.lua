@@ -18,79 +18,60 @@ describe("the bus", function()
 			"RESTRICTIONS_CHANGED", "SETTINGS_CHANGED", "THEME_CHANGED" })
 	end)
 
-	it("calls the listeners in order with the arguments", function()
-		local log = {}
-		NS.Bus:On("POINTS_CHANGED", function(cat, old, new) log[#log + 1] = "a:" .. cat .. old .. new end)
-		NS.Bus:On("POINTS_CHANGED", function(cat) log[#log + 1] = "b:" .. cat end)
-		eq(NS.Bus:Emit("POINTS_CHANGED", "DEL", 1, 2), 2)
-		deepEq(log, { "a:DEL12", "b:DEL" })
-		eq(NS.Bus:ListenerCount("POINTS_CHANGED"), 2)
+	it("is the bus of azeroth-lib, told our events, with its errors kept out of the client's handler", function()
+		eq(getmetatable(NS.Bus), LibStub("AzerothLib-Bus-1.0").meta)
+		eq(NS.Bus.events, NS.Bus.EVENTS)
+		truthy(NS.Bus.quietErrors)
+		eq(NS.modules.Bus, NS.Bus)
 	end)
 
-	it("registers the same function once per event", function()
-		local fn = function() end
-		truthy(NS.Bus:On("PROMOTION", fn))
-		falsy(NS.Bus:On("PROMOTION", fn))
-		eq(NS.Bus:ListenerCount("PROMOTION"), 1)
-		falsy(NS.Bus:On("PROMOTION", "not a function"))
-		falsy(NS.Bus:On(nil, fn))
-	end)
-
-	it("removes one listener, or all of an event", function()
-		local a, b = function() end, function() end
-		NS.Bus:On("PROMOTION", a)
-		NS.Bus:On("PROMOTION", b)
-		truthy(NS.Bus:Off("PROMOTION", a))
-		falsy(NS.Bus:Off("PROMOTION", a))
-		eq(NS.Bus:ListenerCount("PROMOTION"), 1)
-		truthy(NS.Bus:Off("PROMOTION"))
-		eq(NS.Bus:ListenerCount("PROMOTION"), 0)
-		falsy(NS.Bus:Off("PROMOTION"))
-		eq(NS.Bus:Emit("PROMOTION"), 0)
-	end)
-
-	it("a failing listener does not stop the others and is reported", function()
+	it("a failing listener is logged once, and stops no other", function()
 		local after = 0
 		NS.Bus:On("LEDGER_REJECTED", function() error("listener broke") end)
 		NS.Bus:On("LEDGER_REJECTED", function() after = after + 1 end)
+		NS.Log.Clear()
 		eq(NS.Bus:Emit("LEDGER_REJECTED", "DUP", "DEL_BOSS"), 1)
 		eq(after, 1)
-		eq(NS.Bus.errorCount, 1)
-		contains(table.concat(NS.Bus:DebugLines(), "\n"), "listener broke")
-		contains(table.concat(NS.Log.Lines(nil, "error"), "\n"), "listener of LEDGER_REJECTED failed")
+		local errors = NS.Log.Lines(nil, "error")
+		eq(#errors, 1)
+		matches(errors[1], "ERROR Bus: listener of LEDGER_REJECTED failed: .*listener broke$")
 		eq(#Mock.errors, 0, "nothing reaches the client's error handler")
+		NS.Bus:Emit("LEDGER_REJECTED")
+		eq(#NS.Log.Lines(nil, "error"), 2, "once for each failure, also of the same text")
 	end)
 
-	it("keeps only the last ten listener errors", function()
+	it("has a debug section named Events", function()
+		NS.Bus:On("LEDGER_REJECTED", function() error("listener broke") end)
+		NS.Bus:Emit("LEDGER_REJECTED")
+		local text = NS.Diagnostics.Report()
+		contains(text, "== Events ==")
+		contains(text, "1 error(s)")
+		contains(text, "error in LEDGER_REJECTED: ")
+	end)
+
+	it("an unknown event is a warning in the log, not an error (an error in the tests)", function()
+		NS.Log.Clear()
+		NS.Bus:On("NOT_AN_EVENT", function() end)
+		eq(NS.Bus:Emit("NOT_AN_EVENT"), 1, "still delivered in the game")
+		eq(#NS.Log.Lines(nil, "error"), 0)
+		contains(table.concat(NS.Log.Lines(nil, "warn"), "\n"), "WARN Bus: Emit of an unknown event: NOT_AN_EVENT")
+		contains(table.concat(NS.Bus:DebugLines(), "\n"), "unknown event: NOT_AN_EVENT")
+		contains(T.unknownEvents(NS.Bus), "Bus.EVENTS (2): On of an unknown event: NOT_AN_EVENT")
+		-- or the harness fails this test
+		for i = #NS.Bus.errors, 1, -1 do NS.Bus.errors[i] = nil end
+		NS.Bus.unknownCount = 0
+		isNil(T.unknownEvents(NS.Bus))
+	end)
+
+	it("still fails a test when later errors push the unknown event out of the kept ones", function()
+		NS.Bus:Emit("NOT_AN_EVENT")
 		NS.Bus:On("LEDGER_REJECTED", function() error("again") end)
 		for _ = 1, 15 do NS.Bus:Emit("LEDGER_REJECTED") end
 		eq(#NS.Bus.errors, 10)
-		eq(NS.Bus.errorCount, 15)
-	end)
-
-	it("lets a listener subscribe and unsubscribe while the event is delivered", function()
-		local log = {}
-		local second = function() log[#log + 1] = "second" end
-		local first
-		first = function()
-			log[#log + 1] = "first"
-			NS.Bus:Off("PROMOTION", first)
-			NS.Bus:On("PROMOTION", second)
-		end
-		NS.Bus:On("PROMOTION", first)
-		NS.Bus:Emit("PROMOTION")
-		deepEq(log, { "first" })
-		NS.Bus:Emit("PROMOTION")
-		deepEq(log, { "first", "second" })
-	end)
-
-	it("warns about an event that is not in Bus.EVENTS (an error in the tests)", function()
-		NS.Bus:On("NOT_AN_EVENT", function() end)
-		eq(NS.Bus:Emit("NOT_AN_EVENT"), 1, "still delivered in the game")
-		deepEq(NS.Bus.unknown, { "NOT_AN_EVENT", "NOT_AN_EVENT" })
-		contains(table.concat(NS.Log.Lines(nil, "warn"), "\n"), "unknown event NOT_AN_EVENT")
-		contains(table.concat(NS.Bus:DebugLines(), "\n"), "unknown event: NOT_AN_EVENT")
-		for i = #NS.Bus.unknown, 1, -1 do NS.Bus.unknown[i] = nil end   -- or the harness fails this test
+		for _, entry in ipairs(NS.Bus.errors) do isNil(entry.kind) end
+		contains(T.unknownEvents(NS.Bus), "Bus.EVENTS (1): Emit of an unknown event: NOT_AN_EVENT")
+		NS.Bus.unknownCount = 0
+		isNil(T.unknownEvents(NS.Bus))
 	end)
 
 	it("is the bus Init emits CORE_READY on, after the start functions", function()

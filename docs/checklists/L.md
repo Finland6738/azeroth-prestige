@@ -1,6 +1,6 @@
 # L in-game check: the shared library
 
-The foundations of Prestige now come from a shared library ([plan](../roadmap/L-azeroth-lib.md)). **Nothing should look different.** This checklist looks for what was lost on the way. Nothing here has been run in the game yet, and it is written before the code: each step corrects it if needed. The library comes after M4; steps 2, 3, 4 and 10 also serve the two corrections made before M4 (L.3 and L.3b).
+The foundations of Prestige now come from a shared library ([plan](../roadmap/L-azeroth-lib.md)). **Nothing should look different.** This checklist looks for what was lost on the way. Nothing here has been run in the game yet, and it is written before the code: each step corrects it if needed. The library comes before M4 (the owner's decision of 2026-12-31) and without the corrections of the saved identity (L.3, L.3b, L.5, L.6), which come later: L.8 takes out of this page what belongs to them.
 
 **You need** a development build (step 5 needs `/azp sim`), one client and one character that already has points. **Time:** about 30 minutes. As in [M3](M3.md#warnings-read-these-first), replace names before you post anything.
 

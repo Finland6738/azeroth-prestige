@@ -341,6 +341,22 @@ T.genContent = function(exportText, sources)
 	return cfg.genContent(exportText, sources)
 end
 
+-- An event name outside Bus.EVENTS is a warning in the game and an error here (SPEC-01 §9.7.4): the message for the
+-- test that used one, or nil. The library keeps it in bus.errors with kind = "unknown", but only the last ten errors:
+-- Core/EventBus.lua also counts them. A test that uses one on purpose empties errors and sets unknownCount to 0.
+T.unknownEvents = function(bus)
+	if not bus then return nil end
+	local found = {}
+	for _, entry in ipairs(bus.errors or {}) do
+		if entry.kind == "unknown" then found[#found + 1] = entry.message end
+	end
+	local count = bus.unknownCount or 0
+	if #found == 0 and count == 0 then return nil end
+	if #found == 0 then found[1] = bus.lastUnknown end
+	return ("the bus was used with an event that is not in Bus.EVENTS (%d): %s"):format(math.max(count, #found),
+		table.concat(found, ", "))
+end
+
 local currentSetups = {}
 T.log = function(...)
 	local parts = { ... }
@@ -375,12 +391,8 @@ local function runTest(fullName, setups, fn, totals)
 			error("Lua error caught by the client's error handler" .. extra .. ": " .. errors[1].message .. "\n"
 				.. errors[1].trace, 0)
 		end
-		-- An event name outside Bus.EVENTS is a warning in the game and an error here (SPEC-01 §9.7.4); a test that
-		-- uses one on purpose empties NS.Bus.unknown.
-		local bus = Mock.ns and Mock.ns.Bus
-		if bus and type(bus.unknown) == "table" and #bus.unknown > 0 then
-			error("the bus was used with an event that is not in Bus.EVENTS: " .. table.concat(bus.unknown, ", "), 0)
-		end
+		local unknown = T.unknownEvents(Mock.ns and Mock.ns.Bus)
+		if unknown then error(unknown, 0) end
 	end, handler)
 	if ok then
 		totals.passed = totals.passed + 1

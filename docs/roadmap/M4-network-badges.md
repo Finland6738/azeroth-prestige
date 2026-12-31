@@ -6,7 +6,7 @@
 
 **Release:** `v0.4.0` after M4.13, the **public beta**.
 
-**Before M4.1** (confirmed by the owner, 2026-12-27): the corrections L.3, L.3b and L.3c of the [azeroth-lib plan](L-azeroth-lib.md), which need no library: from here on the character key travels to other players. The library itself comes after M4 ([D-53](../specs/SPEC-00-vision-scope.md)); M4.1 also settles how M4.3 fits [ADR 0020](../adr/0020-shared-code-comes-from-azeroth-lib-and-the-kit.md) point 4, since the library already has a *Comm* module.
+**Before M4.1:** the [azeroth-lib plan](L-azeroth-lib.md). First its port, which the owner started on 2026-12-31 ([D-54](../specs/SPEC-00-vision-scope.md)); then its corrections L.3, L.3b, L.3c, L.5 and L.6: from here on the character key travels to other players. M4.1 also settles how M4.3 fits [ADR 0020](../adr/0020-shared-code-comes-from-azeroth-lib-and-the-kit.md) point 4, since the library already has a *Comm* module.
 
 | Step | Title | Kind | Model | Effort |
 |---|---|---|---|---|

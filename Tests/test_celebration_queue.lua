@@ -68,7 +68,7 @@ describe("with the switch off", function()
 	before_boot(function(M) M.features = { celebrations = false } end)
 
 	it("listens to no promotion, saves nothing and registers no event", function()
-		eq(NS.Bus:ListenerCount("PROMOTION"), 0)
+		eq(NS.Bus:Count("PROMOTION"), 0)
 		promote("DEL", 1, 2)
 		eq(queue(), nil)
 		local ok, why = Q().AddPromotion("DEL", 1, 2)

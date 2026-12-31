@@ -1,33 +1,50 @@
 # L — The shared library (azeroth-lib)
 
-**Goal:** the foundations Prestige wrote for itself (events, timers, guarded calls, who the player is, the diagnostic report) come from [azeroth-lib](https://github.com/Finland6738/azeroth-lib), as [ADR 0020](../adr/0020-shared-code-comes-from-azeroth-lib-and-the-kit.md) decided, and the old code is deleted. Three defects of the saved identity and one of the report are corrected on the way.
+**Goal:** the foundations Prestige wrote for itself come from [azeroth-lib](https://github.com/Finland6738/azeroth-lib), as [ADR 0020](../adr/0020-shared-code-comes-from-azeroth-lib-and-the-kit.md) decided, and the old code is deleted. **The port** takes events, timers, guarded calls and the diagnostic report, with the same behaviour for the player and the same saved data. Who the player is comes later, together with the corrections of the saved identity.
 
 **Exit criterion (in game):** the [checklist](../checklists/L.md) passes with one client and one character: same character, same points, same history as before, and a clean `/azp debug`.
 
-**Release:** proposed `v0.4.1` after L.8 ([Q38](../specs/SPEC-11-risks-open-questions.md)). **From the merge of L.4 to the merge of L.8 no version of Prestige is released** ([why](#the-release-gate)).
+**Release:** proposed `v0.3.1` after L.8 ([Q38](../specs/SPEC-11-risks-open-questions.md)). **From the merge of L.4 to the merge of L.8 no version of Prestige is released** ([why](#the-release-gate)).
 
-**When:** **after M4**, the owner's decision of 2026-12-27 ([D-53](../specs/SPEC-00-vision-scope.md), [Q37](../specs/SPEC-11-risks-open-questions.md)). Three corrections need no library and are done **before M4.1**, as the owner confirmed the same day, because M4 sends the character key to other players: L.3, L.3b and L.3c.
+**When:** **now, before M4**: the owner's decision of 2026-12-31 ([D-54](../specs/SPEC-00-vision-scope.md)), which replaces D-53 (after M4, [Q37](../specs/SPEC-11-risks-open-questions.md)). The same day the owner said that this is only the port: corrections, open issues and new features come afterwards. So L.3, L.3b and L.3c, which are corrections, and L.5 and L.6, which need them, wait for that round of corrections, **still before M4.1**, because M4 sends the character key to other players.
 
-**M4 will change this page.** It adds the network and the profiles, so new code will call the bus, the timers and `Compat`, and the saved data will have a new schema. L.1 starts by reading the tables again on the code of that day. Read against library tag `v0.1.0` and Prestige `4c7278d`, on 2026-12-27. Nothing here has been tried in the game.
+**Read again on 2026-12-31** against library tag `v0.6.0` and Prestige `7b0be2d`; the first reading (2026-12-27) was against `v0.1.0`, when *Safe*, *Client* and *Report* were not final. Where a line says "tried" it was a local test on the mock client. Nothing here has been tried in the game.
 
 | Step | Title | Kind | Model | Effort | Why |
 |---|---|---|---|---|---|
 | L.1 | Embedding and *Bus* | standard on existing foundations | Sonnet | medium | one file, two functions used, the recipe exists in another addon |
 | L.2 | *Timers* and `AfterCombat` | many call sites | Sonnet | high | about 50 calls in 16 files, and a key means something else than a tag |
-| L.3 | Fix, **before M4**: the saved identity survives the load | small data fix | Sonnet | medium | two corrections named line by line, no library |
-| L.3b | Fix, **before M4**: the key waits for the client | saved data | Opus | high | a mistake costs a player's points or doubles a character |
-| L.3c | Fix, **before M4**: a secret unit in an event raises nothing | small fix | Sonnet | medium | four lines, one check already there |
+| L.3 | *Later.* Fix: the saved identity survives the load | small data fix | Sonnet | medium | two corrections named line by line, no library |
+| L.3b | *Later.* Fix: the key waits for the client | saved data | Opus | high | a mistake costs a player's points or doubles a character |
+| L.3c | *Later.* Fix: a secret unit in an event raises nothing | small fix | Sonnet | medium | four lines, one check already there |
 | L.4 | *Safe* under `Compat` | many call sites | Sonnet | high | about 30 places by hand, and the mock client changes |
-| L.5 | *Client*: who the player is | many edge cases | Sonnet | high | the rules and their tests come with L.3b; only the source of the answers changes |
-| L.6 | *Client*: combat and chat | standard on existing foundations | Sonnet | medium | one file, few callers |
+| L.5 | *Later.* *Client*: who the player is | many edge cases | Sonnet | high | the rules and their tests come with L.3b; only the source of the answers changes |
+| L.6 | *Later.* *Client*: combat and chat | standard on existing foundations | Sonnet | medium | one file, few callers |
 | L.7 | *Report* | many edge cases | Sonnet | high | privacy: nothing that is hidden today may show |
 | L.8 | Final tag, in-game check, release preparation | checklist, release preparation | Sonnet | low | no design left |
 
-L.3, L.3b and L.3c need no library: they come before M4 and ship with `v0.4.0`. After M4, L.1 comes first and L.8 last. L.2 and L.4 need only L.1; L.5 needs L.3b and L.4; L.6 needs L.2 and L.5; L.7 needs L.4 and L.5. Each step can ship without the ones after it.
+**The port is L.1, L.2, L.4, L.7, L.8, in this order.** L.2 and L.4 need only L.1; L.7 needs L.4. The steps marked *later* are the round of corrections, in the order L.3, L.3b, L.3c, L.5, L.6: L.5 needs L.3b and L.4, L.6 needs L.2 and L.5.
+
+## The answer for each module
+
+| Module | Answer | Why |
+|---|---|---|
+| *Bus* | **taken**, L.1 | the same functions as `Core/EventBus.lua` |
+| *Timers* | **taken**, L.2 | the same work as `Core/Scheduler.lua` and `Restrictions.OutOfCombat` |
+| *Safe* | **taken**, L.4 | the lower half of `Core/Compat.lua` |
+| *Report* | **taken**, L.7 | the first half of `Core/Diagnostics.lua`. It does not need *Client*: the names come from `knownNames`, which stays ours |
+| *Client* | **later**, L.5 and L.6 | it cannot give today's key at the moment we take it ([tried](#why-client-waits-for-the-corrections)). For combat and chat alone it would bring 44 KB in the place of about 40 lines, and nobody reads the chat state before M4 |
+| *Store* | **not needed** | `Core/Config.lua` already works on a copy, takes a missing step for a failure, keeps newer data read-only and says why. The module would replace about 60 lines, change nothing for the player and put his saved data at risk. To look at again when a schema changes |
+| *Jobs* | **not now** | one user, the backfill, which runs once for a character, already in slices of 4 ms out of combat and out of instances. The export of development builds is the other one. To look at again when M4 or M6 brings long work |
+| *Comm* | **with M4** | Prestige sends no messages today; M4.1 decides |
+
+**A first real use.** On 2026-12-31 only *Jobs* is inside a released addon (Threatwarden). *Bus* and *Timers* are on the main branch of Finland Dragon Credit Points, in no release. *Safe* and *Report* are in no addon at all: Prestige or Unspoken, whichever comes first, is their first use outside the library's own tests. The owner knows (2026-12-31).
+
+**Weight:** loaded alone, outside the game, *Bus* takes 21 KB, *Timers* 29, *Safe* 18, *Report* about 76.
 
 ## What each module replaces
 
-Rules for every row: the module is called directly, with no wrapper of ours around it; what is replaced is deleted in the same pull request; only the modules in use are listed in `embeds.xml`. Prestige sends no messages today, so *Comm* has no table here. M4 comes first and writes its transport (M4.3) without the library; [ADR 0020](../adr/0020-shared-code-comes-from-azeroth-lib-and-the-kit.md) point 4 says that nothing is copied from another addon when the library already has it, and the library has *Comm*. **M4.1 settles how the two fit**, and whether an L step replaces that transport afterwards.
+Rules for every row: the module is called directly, with no wrapper of ours around it; what is replaced is deleted in the same pull request; only the modules in use are listed in `embeds.xml`. *Comm* has no table here: Prestige sends no messages today. [ADR 0020](../adr/0020-shared-code-comes-from-azeroth-lib-and-the-kit.md) point 4 says that nothing is copied from another addon when the library already has it, so **M4.1 settles how M4.3 uses *Comm***.
 
 ### *Bus* → `Core/EventBus.lua`
 
@@ -40,7 +57,7 @@ Rules for every row: the module is called directly, with no wrapper of ours arou
 Differences:
 - `Off(event)` without a function removes nothing and returns `false`; today it removes every listener.
 - A listener removed while its event is delivered does not run any more; today it still runs that once.
-- An event that is not in the list is recorded in `Bus.errors` ("On of an unknown event: X"); today it is in `Bus.unknown`. The check in `Tests/lib/harness.lua` that fails such a test must read the new place.
+- An event that is not in the list is recorded in `Bus.errors` with `kind = "unknown"` ("On of an unknown event: X"); today it is in `Bus.unknown`. The check in `Tests/lib/harness.lua` that fails such a test must read the new place. It also goes to `onError`, so it would reach the log as an error; today it is a warning.
 - The library calls `xpcall` with arguments. Our mock client already passes them on, so nothing changes there (tried).
 
 **Stays:** the list `EVENTS` and its comments: they are our contract ([SPEC-01 §9.8](../specs/SPEC-01-platform-architecture.md)).
@@ -57,7 +74,9 @@ Differences:
 
 Differences:
 - **One key holds one waiting call.** Today two `After` with one tag both run; with the library only the second does (tried: 11 becomes 10). Two places count on it. `seek` in `Trackers/Pathfinder.lua`: two areas found within 2 seconds would lose the first, **and its points**: no key there. The snackbar in `UI/Widgets/Controls.lua`: the key is the snackbar itself, so two of them do not stop each other.
-- Wrong arguments raise; today they return `nil`.
+- Wrong arguments raise; today they return `nil`. **A negative delay runs at the next frame; today it never runs** (tried). Delays that come from a calculation, such as the expiry in `Domain/Boost.lua`, are looked at one by one.
+- A repetition asks the client for a new timer at each beat; today one ticker serves them all. It matters only for the two fast ones, `Fx.TICK` and the window drag: to watch in the game.
+- `maxFailures` stays unset: a repetition that always fails goes on, as today ([#125](https://github.com/Finland6738/azeroth-prestige/issues/125) is a correction, not the port).
 - `Every` is a chain of single timers that keeps its beat, and a missed beat is not made up. In the mock client (10 frames a second) `Every(0.02)` runs 10 times a second and not 50, so the tests of `Celebrations/Fx.lua` and of the window drag must advance in small steps. In the game a ticker does not run more than once a frame either.
 - `AfterCombat` runs its work at the event of the client, maybe before our `Restrictions` says that combat is over. Neither caller asks it.
 
@@ -76,6 +95,7 @@ Differences:
 
 Differences:
 - The states are `ok`, `secret`, `missing`, `error` and the new `blocked`, for `available`, `restricted`, `missing`, `error`: about 10 comparisons change by hand. A state that is not `ok` or `secret` gives no result; `blocked` must be treated as `error`, never as "no".
+- **`blocked` is new:** when the client announces a refused action during one of our calls, also one of another addon, the call counts as failed. Today its result is used. Rare; the owner was told on 2026-12-31.
 - After `error` comes the text of the error, not a result: code that reads the second value without looking at the state would take it for data.
 - `canaccesstable` is asked too. The mock answers `false` for a table with a single secret field, and *Safe* would then lose the whole table: the mock is corrected in the same step ([library ADR 0006](https://github.com/Finland6738/azeroth-lib/blob/main/docs/adr/0006-safe-calls-with-a-state.md)).
 
@@ -110,15 +130,17 @@ Differences:
 | `Diag.Record(text)` | `ns.Report:Error(text, stack)` | `Core/Log.lua` |
 | `Diag.Redact`, `replaceWord` | the option `names`, a function that returns **a list** | inside the file |
 | `Diag.Collect`, `Diag.Report`, `errorLines` | `ns.Report:Text()`; `addon:AddDebugSection` calls `Report:Add` | `Core/Commands.lua` through `Show` |
-| `Diag.Errors`, `Diag.ClearErrors` | `Report:Errors()`, two numbers; a new report for each test | tests only |
+| `Diag.Errors`, `Diag.ClearErrors` | `Report:Errors()`, the list, and `Report:Count()`, two numbers; a new report for each test | tests only |
 
 Differences the reader of a report sees:
 - the message after a path stays (defect 4 below);
 - names become `<name 1>`, `<name 2>`, the same number for the same name, instead of `<name>` and `<realm>`; they are found in any capitals, and a capitalised word beside a name is hidden too;
 - repeated errors are counted wherever they are in the list, and are shown up to 1000 characters and not 300; paths keep `Interface/AddOns/`.
 
-To take care of:
-- "Forever" is no one's name: our function must take it off the keys, or "WoW Forever" becomes `WoW <name 1>` (tried);
+To take care of (tried again with `v0.6.0`):
+- "Forever" is no one's name: the option `keep = { "Forever" }` says so, and "WoW Forever" stays readable;
+- the header is the library's: `AzerothPrestige <version>` and one `client` line. The `addon:`, `client:` and `locale:` lines that `.github/ISSUE_TEMPLATE/` asks for go in our section "Client", or the templates change with them;
+- no stack is passed to `Report:Error`: today's report has none, and adding it is not the port;
 - a function that returns names one by one and not in a list hides **everything** (`<withheld>`, tried);
 - a `#` and four digits after a word is taken for a BattleTag: `quest#55012` becomes `<battletag>` and `rc:12345#6789abcd` becomes `rc:<battletag>abcd` (tried). The second is the context key of a craft.
 
@@ -134,6 +156,12 @@ To take care of:
 | Forever | `Name-Surname-Forever` | `Name Surname-` |
 | Forever, no surname | `Name-Forever` | `Name-` |
 | not known yet | a wrong key, or none | `nil, "wait"` |
+
+### Why *Client* waits for the corrections
+
+Tried on 2026-12-31: `Player.Name`, `Realm` and `Surname` answered by *Client* at the moment of today, `PLAYER_LOGIN`, without L.3b. A character of WoW Forever that is `Testchar-Ashgrove-Forever` is saved as **`Testchar-Forever`**, at the first login and at each one after it: a second character, with events under another key. The reason is a rule of the library: before `PLAYER_ENTERING_WORLD` it says `"wait"` for the realm and so for the surname. With a realm the key does not change.
+
+So the key must be taken later, which is what L.3b does, with L.3 before it so that the saved key serves in the meantime. Both change how the identity is saved. The owner chose on 2026-12-31 to leave them, and with them L.5 and L.6, to the round of corrections. The port leaves the code of the identity exactly as it is.
 
 **What no step may change.** Players have data of `v0.1.0` and `v0.3.0`, and will have data of `v0.4.0`. The names of the saved variables, the migrations that exist, the character keys and the one-time event keys (`oneTime`) go on working as they are. No step deletes or resets a player's data: that is only the owner's decision.
 
@@ -225,23 +253,24 @@ The issues of the code review ([index](https://github.com/Finland6738/azeroth-pr
 
 ## The release gate
 
-In the game, the newest copy of a module embedded by any addon serves all of them. The names of *Safe*, *Client* and *Report* are fixed only from `v0.2.0` of the library. A Prestige released with their `v0.1.0` form could meet another addon with the `v0.2.0` form, and break on the player's computer. *Bus* and *Timers* are fixed already, so L.1 and L.2 may be released at any time, and L.3, L.3b and L.3c do not use the library.
+In the game, the newest copy of a module embedded by any addon serves all of them. The gate was written because the names of *Safe*, *Client* and *Report* were not fixed yet. They are since `v0.5.0`, so that reason is gone. The gate stays for another one: *Safe* and *Report* have never been in a released addon, and one in-game check at the end covers them together. L.1 and L.2 alone may be released.
 
-So L.4 writes in [RELEASING](../RELEASING.md) that nothing is released until L.8, which removes the line. The best order is: the library decides on [the list below](#what-prestige-asks-of-the-library), publishes a pre-release (for example `v0.2.0-beta.1`), and L.4 to L.7 embed that one. If it changes nothing, `v0.1.0` serves.
+So L.4 writes in [RELEASING](../RELEASING.md) that nothing is released until L.8, which removes the line. Every step embeds `v0.6.0`.
 
 ## The steps
 
-L.3, L.3b and L.3c are done before M4.1, in this order; the others after M4.13.
+The port: L.1, L.2, L.4, L.7, L.8. The round of corrections after it, before M4.1: L.3, L.3b, L.3c, L.5, L.6. The sections are in the order of their numbers.
 
 ### L.1 — Embedding and *Bus*
 - Branch: `step/l-1-bus`
 - Model: Sonnet · medium
-- Depends on: M4 (D-53)
+- Depends on: nothing (D-54)
 - Spec: SPEC-01 §9.7.4, §9.8, §9.11; ADR 0020; the table of *Bus* above
-- Scope: `.pkgmeta` (external `AzerothPrestige/Libs/AzerothLib`, tag `v0.1.0`), `embeds.xml` (only *Bus*, after Ace3), `tools/fetch_libs.py`, `tools/check_package.py` and `tools/check_addon.py` if they list the libraries; `Core/EventBus.lua` keeps the event list and makes the bus; `Tests/lib/harness.lua` (unknown events).
+- Scope: `.pkgmeta` (external `AzerothPrestige/Libs/AzerothLib`, tag `v0.6.0`), `embeds.xml` (only *Bus*, after Ace3), `tools/fetch_libs.py`, `tools/check_package.py` and `tools/check_addon.py` if they list the libraries; `Core/EventBus.lua` keeps the event list and makes the bus; `Tests/lib/harness.lua` (unknown events).
 - Done when:
-  - [ ] `Core/EventBus.lua` holds no delivery code; a listener that raises reaches `Log.Error` once and stops no other; an unknown event still fails a test.
-  - [ ] The package check finds the module and the library's `LICENSE`.
+  - [x] `Core/EventBus.lua` holds no delivery code; a listener that raises reaches `Log.Error` once and stops no other; an unknown event still fails a test.
+  - [x] The package check finds the module and the library's `LICENSE`.
+- *Done:* the library at `v0.6.0`, only *Bus* loaded; `ns.Bus` is the library's bus and `ListenerCount` is now `Count` (tests only). No addon code calls `Off` or removes a listener during a delivery, so the two differences change nothing. The harness also reads a counter of ours, for an unknown name pushed out by ten later errors. `check_package.py` asks for the `LICENSE` in a built zip; no zip was built. Targeted tests only; nothing tried in the game.
 - Tests: `test_bus.lua` keeps only what is ours (the event list, the wiring to the log, the debug section); the whole suite.
 - The player sees: nothing.
 - Docs: `docs/third-party.md` (the library, MIT), CLAUDE.md (shared code comes from the library, no longer from the other addon), SPEC-01, ADR 0020 (status), CHANGELOG.
@@ -305,9 +334,9 @@ L.3, L.3b and L.3c are done before M4.1, in this order; the others after M4.13.
 ### L.4 — *Safe* under `Compat`
 - Branch: `step/l-4-safe`
 - Model: Sonnet · high
-- Depends on: L.1; the library's answer to the list below
+- Depends on: L.1
 - Spec: SPEC-01 §9.6, §9.7.5; the table of *Safe* above
-- Scope: `Core/Compat.lua`, `Restrictions.SafeGet`, the ten files that ask `Compat.IsSecret`, `Tests/mock/90_secrets.lua`; `embeds.xml`; the tag if a pre-release is out.
+- Scope: `Core/Compat.lua`, `Restrictions.SafeGet`, the ten files that ask `Compat.IsSecret`, `Tests/mock/90_secrets.lua`; `embeds.xml`.
 - Done when:
   - [ ] No `issecretvalue`, `canaccessvalue` or `canaccesstable` is left in the addon's own files.
   - [ ] For every function of `Compat`: missing, raising, blocked and secret give the same answer as before (`blocked` as `error`).
@@ -347,7 +376,7 @@ L.3, L.3b and L.3c are done before M4.1, in this order; the others after M4.13.
 ### L.7 — *Report*
 - Branch: `step/l-7-report`
 - Model: Sonnet · high
-- Depends on: L.4, L.5
+- Depends on: L.4
 - Spec: SPEC-01 §9.7.15, SPEC-10 §20.2; the table of *Report* above; defect 4
 - Scope: `Core/Diagnostics.lua` keeps the handler, the names, the "Client" section and the box; `Core/Log.lua`, `Core/Export.lua`, `Core/Init.lua` (`AddDebugSection`).
 - Done when:
@@ -362,10 +391,10 @@ L.3, L.3b and L.3c are done before M4.1, in this order; the others after M4.13.
 ### L.8 — Final tag, in-game check, release preparation
 - Branch: `step/l-8-close`
 - Model: Sonnet · low
-- Depends on: L.1-L.7, library `v0.2.0`
-- Scope: the tag in `.pkgmeta` becomes `v0.2.0`, with the renames its changelog lists; the gate leaves RELEASING; the [checklist](../checklists/L.md) is corrected where a step changed; if Q38 is yes, the preparation of `v0.4.1` (changelog, READMEs, dry run). The tag of the release is asked to the owner first.
+- Depends on: L.1, L.2, L.4, L.7
+- Scope: the gate leaves RELEASING; the [checklist](../checklists/L.md) is corrected where a step changed; if Q38 is yes, the preparation of `v0.3.1` (changelog, READMEs, dry run). The tag of the release is asked to the owner first.
 - Done when:
-  - [ ] The whole suite passes with `v0.2.0`, long tests included; the dry run is green and the zip holds the modules and the library's `LICENSE`.
+  - [ ] The tests of saved data, identity and points pass, and the whole suite if the owner says yes; the dry run is green and the zip holds the modules and the library's `LICENSE`.
   - [ ] The owner has run the checklist, or it is written as not run.
 - Tests: the whole suite.
 - Docs: CHANGELOG, RELEASING, `docs/third-party.md`, checklists index, READMEs if released.
@@ -373,7 +402,7 @@ L.3, L.3b and L.3c are done before M4.1, in this order; the others after M4.13.
 
 ## What Prestige asks of the library
 
-For *Safe*, *Client* and *Report* a change is free until `v0.2.0`. In order of importance to us.
+Written on 2026-12-27 and answered by the library in its [ADR 0009](https://github.com/Finland6738/azeroth-lib/blob/main/docs/adr/0009-what-the-addons-need-before-the-names-are-kept.md): **all met in `v0.6.0`, except number 4**, refused (nothing tells an id from a BattleTag; we write our lines another way). Two names are other ones: `Report:List()` is `Report:Errors()`, `Client.Find` is `Client.SavedKey`. The table stays as the reason of each request.
 
 | # | Module | What I must write today | What I would like to write |
 |---|---|---|---|
@@ -393,4 +422,4 @@ Not asked: a change to `Client.Find`. It does what it says; Prestige has no use 
 
 ## Questions for the owner
 
-[Q37](../specs/SPEC-11-risks-open-questions.md) is answered: the adoption comes after M4. [Q38](../specs/SPEC-11-risks-open-questions.md) is open (one small release at the end) and blocks nothing before L.8. The form of the key is not a question: the owner approved it on 2026-11-30 (D-50) and the plan keeps it.
+[Q37](../specs/SPEC-11-risks-open-questions.md) is answered again: the port comes before M4 (D-54, 2026-12-31). [Q38](../specs/SPEC-11-risks-open-questions.md) is open (one small release at the end, now `v0.3.1`) and blocks nothing before L.8. The form of the key is not a question: the owner approved it on 2026-11-30 (D-50) and the plan keeps it.
