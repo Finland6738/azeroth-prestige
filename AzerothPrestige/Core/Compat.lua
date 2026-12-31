@@ -17,12 +17,14 @@ ns.Compat, ns.modules = Compat, ns.modules or {}
 ns.modules.Compat = Compat
 
 local Safe = LibStub("AzerothLib-Safe-1.0")
+local Who = LibStub("AzerothLib-Client-1.0")   -- not "Client": that is Compat.Client below
 
 local type, pcall, select, ipairs, tostring = type, pcall, select, ipairs, tostring
 local floor, min = math.floor, math.min
 
 -- The APIs this file (and Core/Restrictions.lua through Safe.Call) uses: { id = the accessor, path, note, absent }.
--- absent = true: not in the dump (a FrameXML global, or a name to verify in game).
+-- absent = true: not in the dump (a FrameXML global, or a name to verify in game). Name, surname, realm and guild are read
+-- by azeroth-lib's Client: their rows tell in /azp debug what the client lacks.
 Compat.API = {
 	{ id = "Player.Name", path = "UnitName" },
 	{ id = "Player.Name", path = "UNKNOWNOBJECT", absent = true, note = "a FrameXML global string: a name not loaded yet" },
@@ -37,7 +39,7 @@ Compat.API = {
 	{ id = "Player.Faction", path = "UnitFactionGroup" },
 	{ id = "Player.Class", path = "UnitClass", note = "the profile (M3.5)" },
 	{ id = "Player.Race", path = "UnitRace", note = "the profile (M3.5)" },
-	{ id = "Player.Guild", path = "GetGuildInfo", note = "the profile (M3.5)" },
+	{ id = "Client.Guild", path = "GetGuildInfo", note = "azeroth-lib's Client, the profile (M3.5)" },
 	{ id = "Player.IsTrial", path = "IsTrialAccount" },
 	{ id = "Player.IsTrial", path = "IsVeteranTrialAccount" },
 	{ id = "Client.Locale", path = "GetLocale" },
@@ -191,37 +193,19 @@ local function shownName(name, surname)
 	return name .. " " .. surname
 end
 
--- The character name without the realm, nil when unknown: also while the client says "Unknown", its word for a name not
--- loaded yet.
-function Player.Name()
-	local name = str(first("UnitName", "player"))
-	local unknown = Safe.Find("UNKNOWNOBJECT")
-	if name and not Safe.IsSecret(unknown) and name == unknown then return nil end
-	return name
-end
+-- Who the player is comes from azeroth-lib's Client (L.5, ADR 0021), which also knows whether the client has said it yet.
+-- The first name, nil when unknown: also while the client says "Unknown", its word for a name not loaded yet.
+function Player.Name() return (Who.Name()) end
 
--- The normalized realm name (no spaces), else GetRealmName without spaces and hyphens; nil when the client has none.
--- Accord found on 2026-11-27 that on Forever the second result of UnitFullName is the character's surname, never a
--- realm: it is not used here. Whether GetNormalizedRealmName answers on the Forever mega-realms is to verify 🔍.
-function Player.Realm()
-	local v = str(first("GetNormalizedRealmName"))
-	if v then return v end
-	v = str(first("GetRealmName"))
-	if v then v = str((v:gsub("[%s%-']", ""))) end
-	return v
-end
+-- The realm without spaces, hyphens and apostrophes; nil on a client without realm names (WoW Forever), and while it may
+-- only be late.
+function Player.Realm() return (Who.Realm()) end
 
--- The surname of a WoW Forever character: the second result of UnitFullName on a client without realm names (Accord
--- found it on 2026-11-27, and Prestige in game on 2026-11-29: GetNormalizedRealmName and GetRealmName give ""), else
--- nil. Adapted from Azeroth Accord (Core/Compat.lua, Player.Surname), same owner, GPL-3.0 (ADR 0013).
-function Player.Surname()
-	if Player.Realm() then return nil end
-	local v = call("UnitFullName", "player")
-	return v and str(v[2]) or nil
-end
+-- The surname of a WoW Forever character; nil with a realm, and until the client has said that there is none.
+function Player.Surname() return (Who.Surname()) end
 
 -- The name as the player reads it: "Name Surname" on WoW Forever, else the name alone; nil when unknown. Only to show it:
--- what is saved is Player.CharKey (the owner's rule for all the addons, 2026-12-31).
+-- what is saved is Config.CharKey (the owner's rule for all the addons, 2026-12-31).
 function Player.ShownName()
 	return shownName(Player.Name(), Player.Surname())
 end
@@ -231,27 +215,10 @@ end
 Player.NO_REALM = "Forever"
 function Player.RealmKey() return Player.Realm() or Player.NO_REALM end
 
--- Whether the client has said who the player is, so that Name, Realm and Surname make a key: there is a name, and either a
--- realm or the world. Before PLAYER_ENTERING_WORLD a realm (or a surname) that is missing may only be late, and on WoW
--- Forever, which has no realm, the answer is no until then. The only place that decides it (ADR 0021).
-local inWorld = false
-function Player.EnteredWorld() inWorld = true end   -- Core/Init.lua, at PLAYER_ENTERING_WORLD
-function Player.Identified()
-	return Player.Name() ~= nil and (inWorld or Player.Realm() ~= nil)
-end
-
--- The realm's name as it is shown, spaces included (only to hide it in the debug report), or nil.
-function Player.RealmName()
-	return str(first("GetRealmName"))
-end
-
--- "Name-Realm", or "Name-Surname-Forever" on WoW Forever: the key of the character (SPEC-04 §10, SPEC-11 Q32), or nil
--- when the name is unknown. Config.CharKey checks it; this one serves the debug report, which hides it.
-function Player.CharKey()
-	local name, surname = Player.Name(), Player.Surname()
-	if not name then return nil end
-	return name .. (surname and ("-" .. surname) or "") .. "-" .. Player.RealmKey()
-end
+-- Whether the client has said who the player is, so that Name, Realm and Surname make a key. Without a realm the answer is
+-- no until PLAYER_ENTERING_WORLD: before it a realm or a surname that is missing may only be late. The only place that
+-- decides it (ADR 0021). The library's own key serves only for this: ours is made by Config.CharKey.
+function Player.Identified() return Who.PlayerKey() ~= nil end
 
 function Player.GUID()
 	return str(first("UnitGUID", "player"))
@@ -285,11 +252,6 @@ end
 -- The race name in the client's language, nil when unknown.
 function Player.Race()
 	return str(first("UnitRace", "player"))
-end
-
--- The name of the character's guild, nil without one (or when unknown).
-function Player.Guild()
-	return str(first("GetGuildInfo", "player"))
 end
 
 -- "A" or "H", nil when unknown (or neutral).

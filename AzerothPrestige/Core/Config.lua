@@ -15,7 +15,7 @@
 -- rewritten: the addon works on a copy and refuses writes (Config:IsReadOnly). Missing defaults are added, values of
 -- the wrong type are reset (or set aside in `bad`) and listed in Config.issues; nothing saved is thrown away.
 -- UpdateCharacter() registers the character once the client has said who it is, and again when its key changes (Init asks
--- at PLAYER_LOGIN, PLAYER_ENTERING_WORLD, a second later and at the end of a fight, ADR 0021). Game data is read through
+-- when azeroth-lib's Client tells it, at PLAYER_ENTERING_WORLD and a second later, ADR 0021). Game data is read through
 -- ns.Compat only; the issues and the debug lines never hold a character name.
 local ADDON, ns = ...
 local Config = {}

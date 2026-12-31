@@ -17,6 +17,7 @@ ns.modules.ProfileView = ProfileView
 
 local L, Theme, Widgets, Assets = ns.L, ns.Theme, ns.Widgets, ns.Assets
 local Ladder, MainFrame = ns.Ladder, ns.MainFrame
+local Client = LibStub("AzerothLib-Client-1.0")
 local ipairs, pairs, type = ipairs, pairs, type
 local floor, min, max = math.floor, math.min, math.max
 local tsort = table.sort
@@ -42,7 +43,7 @@ function ProfileView.Character()
 	local Player = ns.Compat.Player
 	local className, classFile = Player.Class()
 	return { name = Player.ShownName(), level = Player.Level(), race = Player.Race(), className = className,
-		classFile = classFile, guild = Player.Guild() }
+		classFile = classFile, guild = (Client.Guild()) }
 end
 
 local function stepLabel(step)

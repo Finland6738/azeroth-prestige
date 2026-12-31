@@ -5,7 +5,7 @@
 local function accessors()
 	local C = NS.Compat
 	return {
-		{ "Player.Name", C.Player.Name }, { "Player.Realm", C.Player.Realm }, { "Player.CharKey", C.Player.CharKey },
+		{ "Player.Name", C.Player.Name }, { "Player.Realm", C.Player.Realm },
 		{ "Player.GUID", C.Player.GUID }, { "Player.Level", C.Player.Level }, { "Player.MaxLevel", C.Player.MaxLevel },
 		{ "Player.ClassID", C.Player.ClassID }, { "Player.Faction", C.Player.Faction },
 		{ "Player.IsTrial", C.Player.IsTrial },
@@ -23,7 +23,7 @@ local function accessors()
 		{ "Quests.Progress", C.Quests.Progress }, { "Reputation.Standings", C.Reputation.Standings },
 		{ "Time.Server", C.Time.Server }, { "Time.Monotonic", C.Time.Monotonic }, { "Time.RealmDate", C.Time.RealmDate },
 		{ "Chat.Line", function() return C.Chat.Line("a line") end },
-		{ "Player.RealmName", C.Player.RealmName }, { "Errors.Handler", C.Errors.Handler },
+		{ "Errors.Handler", C.Errors.Handler },
 		{ "Errors.SetHandler", function() return C.Errors.SetHandler(function() end) end },
 		{ "UI.CreateFrame", function() return C.UI.CreateFrame("Frame") ~= nil end },
 		{ "UI.Parent", function() return C.UI.Parent() ~= nil end },
@@ -58,7 +58,7 @@ local function accessors()
 		-- the rest of the functions, for the table of cases below
 		{ "Player.Surname", C.Player.Surname }, { "Player.RealmKey", C.Player.RealmKey },
 		{ "Player.ShownName", C.Player.ShownName }, { "Player.Identified", C.Player.Identified },
-		{ "Player.Class", C.Player.Class }, { "Player.Race", C.Player.Race }, { "Player.Guild", C.Player.Guild },
+		{ "Player.Class", C.Player.Class }, { "Player.Race", C.Player.Race },
 		{ "Unit.Name", function() return C.Unit.Name("party1") end },
 		{ "Instance.DungeonInfo", function() return C.Instance.DungeonInfo(55) end },
 		{ "Instance.Name", function() return C.Instance.Name(9002) end },
@@ -163,7 +163,6 @@ describe("the accessors", function()
 		local P = NS.Compat.Player
 		eq(P.Name(), "Testchar")
 		eq(P.Realm(), "TestRealm")
-		eq(P.CharKey(), "Testchar-TestRealm")
 		eq(P.GUID(), "Player-1-0000A001")
 		eq(P.Level(), 60)
 		eq(P.MaxLevel(), 60)
@@ -180,9 +179,11 @@ describe("the accessors", function()
 		isNil(NS.Compat.Player.Realm())
 		eq(NS.Compat.Player.RealmKey(), "Forever")
 		UnitFullName = function() return "Testchar", "Ashgrove" end
-		eq(NS.Compat.Player.CharKey(), "Testchar-Ashgrove-Forever")
+		eq(NS.Compat.Player.Surname(), "Ashgrove")
+		truthy(NS.Compat.Player.Identified())
 		UnitName = function() return nil end
-		isNil(NS.Compat.Player.CharKey())
+		isNil(NS.Compat.Player.Name())
+		falsy(NS.Compat.Player.Identified())
 	end)
 
 	it("read the faction of an Alliance character", function()
@@ -568,7 +569,7 @@ describe("a secret value never raises", function()
 		callAll()
 		local C = NS.Compat
 		isNil(C.Player.Name())
-		isNil(C.Player.CharKey())
+		falsy(C.Player.Identified())
 		isNil(C.Player.Level())
 		isNil(C.Player.IsTrial())
 		eq(C.Player.MaxLevel(), 60, "the level cap of Forever when the client does not say")
@@ -619,6 +620,9 @@ end)
 -- raises, gives secret results or answers normally, and when the client announces a refused action during the call
 -- (ADDON_ACTION_BLOCKED). The answers were written down on the code that had its own guard, before azeroth-lib's Safe
 -- took its place: they must stay the same (one exception, marked at its row).
+-- Name, surname and realm come from azeroth-lib's Client since L.5, and differ in two cases: its reading does not look at a
+-- refused action, so the answer of that call counts (`blocked`); and on a client without a realm name a realm function that
+-- raises or hides its answer means "not known yet", so there is no surname and the player is not identified.
 ---------------------------------------------------------------------------------------------------------------------
 
 -- The worlds of the table: a realm with a normalized name, inside a raid instance, one with no normalized name, WoW
@@ -737,69 +741,55 @@ end
 
 local CASES = {
 	{ "Player.Name", "base", '"Testchar"',
-		{ "UnitName", missing = 'nil', raises = 'nil', secret = 'nil', only = { [1] = 'nil' } },
+		{ "UnitName", missing = 'nil', raises = 'nil', secret = 'nil', blocked = '"Testchar"', only = { [1] = 'nil' } },
 		{ "UNKNOWNOBJECT", missing = '"Testchar"', secret = '"Testchar"' }, },
-	-- in the world: a realm that does not answer no longer matters, a name always does
+	-- with a realm one of its two functions is enough; without one both must have been asked
 	{ "Player.Identified", "base", 'true',
-		{ "UnitName", missing = 'false', raises = 'false', secret = 'false', only = { [1] = 'false' } },
+		{ "UnitName", missing = 'false', raises = 'false', secret = 'false', blocked = 'true', only = { [1] = 'false' } },
 		{ "GetNormalizedRealmName", missing = 'true', raises = 'true', secret = 'true' },
-		{ "GetRealmName", missing = 'true', raises = 'true', secret = 'true' }, },
+		{ "GetRealmName", missing = 'true', raises = 'true', secret = 'true' },
+		{ "UnitFullName", missing = 'true', raises = 'true', secret = 'true' }, },
+	{ "Player.Identified", "forever", 'true',
+		{ "UnitName", missing = 'false', raises = 'false', secret = 'false', blocked = 'true', only = { [1] = 'false' } },
+		{ "GetNormalizedRealmName", missing = 'true', raises = 'false', secret = 'false', blocked = 'true' },
+		{ "GetRealmName", missing = 'true', raises = 'false', secret = 'false', blocked = 'true' },
+		{ "UnitFullName", missing = 'false', raises = 'false', secret = 'false', blocked = 'true', only = { [2] = 'false' } }, },
 	{ "Player.Realm", "base", '"TestRealm"',
 		{ "GetNormalizedRealmName", missing = '"TestRealm"', raises = '"TestRealm"', secret = '"TestRealm"' },
 		{ "GetRealmName", missing = '"TestRealm"', raises = '"TestRealm"', secret = '"TestRealm"' },
-		{ "*", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+		{ "*", missing = 'nil', raises = 'nil', secret = 'nil', blocked = '"TestRealm"' }, },
 	{ "Player.Realm", "unnormalized", '"TestRealm"',
 		{ "GetNormalizedRealmName", missing = '"TestRealm"', raises = '"TestRealm"', secret = '"TestRealm"' },
-		{ "GetRealmName", missing = 'nil', raises = 'nil', secret = 'nil' },
-		{ "*", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+		{ "GetRealmName", missing = 'nil', raises = 'nil', secret = 'nil', blocked = '"TestRealm"' },
+		{ "*", missing = 'nil', raises = 'nil', secret = 'nil', blocked = '"TestRealm"' }, },
 	{ "Player.Surname", "base", 'nil',
 		{ "GetNormalizedRealmName", missing = 'nil', raises = 'nil', secret = 'nil' },
 		{ "GetRealmName", missing = 'nil', raises = 'nil', secret = 'nil' },
 		{ "UnitFullName", missing = 'nil', raises = 'nil', secret = 'nil' },
 		{ "*", missing = 'nil', raises = 'nil', secret = 'nil' }, },
 	{ "Player.Surname", "forever", '"Ashgrove"',
-		{ "GetNormalizedRealmName", missing = '"Ashgrove"', raises = '"Ashgrove"', secret = '"Ashgrove"' },
-		{ "GetRealmName", missing = '"Ashgrove"', raises = '"Ashgrove"', secret = '"Ashgrove"' },
-		{ "UnitFullName", missing = 'nil', raises = 'nil', secret = 'nil', only = { [2] = 'nil' } },
-		{ "*", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+		{ "GetNormalizedRealmName", missing = '"Ashgrove"', raises = 'nil', secret = 'nil', blocked = '"Ashgrove"' },
+		{ "GetRealmName", missing = '"Ashgrove"', raises = 'nil', secret = 'nil', blocked = '"Ashgrove"' },
+		{ "UnitFullName", missing = 'nil', raises = 'nil', secret = 'nil', blocked = '"Ashgrove"', only = { [2] = 'nil' } },
+		{ "*", missing = 'nil', raises = 'nil', secret = 'nil', blocked = '"Ashgrove"' }, },
 	{ "Player.ShownName", "base", '"Testchar"',
-		{ "UnitName", missing = 'nil', raises = 'nil', secret = 'nil', only = { [1] = 'nil' } },
+		{ "UnitName", missing = 'nil', raises = 'nil', secret = 'nil', blocked = '"Testchar"', only = { [1] = 'nil' } },
 		{ "GetNormalizedRealmName", missing = '"Testchar"', raises = '"Testchar"', secret = '"Testchar"' },
 		{ "GetRealmName", missing = '"Testchar"', raises = '"Testchar"', secret = '"Testchar"' },
 		{ "UnitFullName", missing = '"Testchar"', raises = '"Testchar"', secret = '"Testchar"' }, },
 	{ "Player.ShownName", "forever", '"Testchar Ashgrove"',
-		{ "UnitName", missing = 'nil', raises = 'nil', secret = 'nil', only = { [1] = 'nil' } },
-		{ "GetNormalizedRealmName", missing = '"Testchar Ashgrove"', raises = '"Testchar Ashgrove"', secret = '"Testchar Ashgrove"' },
-		{ "GetRealmName", missing = '"Testchar Ashgrove"', raises = '"Testchar Ashgrove"', secret = '"Testchar Ashgrove"' },
-		{ "UnitFullName", missing = '"Testchar"', raises = '"Testchar"', secret = '"Testchar"', only = { [2] = '"Testchar"' } }, },
+		{ "UnitName", missing = 'nil', raises = 'nil', secret = 'nil', blocked = '"Testchar Ashgrove"', only = { [1] = 'nil' } },
+		{ "GetNormalizedRealmName", missing = '"Testchar Ashgrove"', raises = '"Testchar"', secret = '"Testchar"', blocked = '"Testchar Ashgrove"' },
+		{ "GetRealmName", missing = '"Testchar Ashgrove"', raises = '"Testchar"', secret = '"Testchar"', blocked = '"Testchar Ashgrove"' },
+		{ "UnitFullName", missing = '"Testchar"', raises = '"Testchar"', secret = '"Testchar"', blocked = '"Testchar Ashgrove"', only = { [2] = '"Testchar"' } }, },
 	{ "Player.RealmKey", "base", '"TestRealm"',
 		{ "GetNormalizedRealmName", missing = '"TestRealm"', raises = '"TestRealm"', secret = '"TestRealm"' },
 		{ "GetRealmName", missing = '"TestRealm"', raises = '"TestRealm"', secret = '"TestRealm"' },
-		{ "*", missing = '"Forever"', raises = '"Forever"', secret = '"Forever"' }, },
+		{ "*", missing = '"Forever"', raises = '"Forever"', secret = '"Forever"', blocked = '"TestRealm"' }, },
 	{ "Player.RealmKey", "forever", '"Forever"',
 		{ "GetNormalizedRealmName", missing = '"Forever"', raises = '"Forever"', secret = '"Forever"' },
 		{ "GetRealmName", missing = '"Forever"', raises = '"Forever"', secret = '"Forever"' },
 		{ "*", missing = '"Forever"', raises = '"Forever"', secret = '"Forever"' }, },
-	{ "Player.RealmName", "base", '"Test Realm"',
-		{ "GetRealmName", missing = 'nil', raises = 'nil', secret = 'nil' }, },
-	{ "Player.CharKey", "base", '"Testchar-TestRealm"',
-		{ "UnitName", missing = 'nil', raises = 'nil', secret = 'nil', only = { [1] = 'nil' } },
-		{ "GetNormalizedRealmName", missing = '"Testchar-TestRealm"', raises = '"Testchar-TestRealm"',
-			secret = '"Testchar-TestRealm"' },
-		{ "GetRealmName", missing = '"Testchar-TestRealm"', raises = '"Testchar-TestRealm"',
-			secret = '"Testchar-TestRealm"' },
-		{ "UnitFullName", missing = '"Testchar-TestRealm"', raises = '"Testchar-TestRealm"',
-			secret = '"Testchar-TestRealm"' },
-		{ "*", missing = 'nil', raises = 'nil', secret = 'nil' }, },
-	{ "Player.CharKey", "forever", '"Testchar-Ashgrove-Forever"',
-		{ "UnitName", missing = 'nil', raises = 'nil', secret = 'nil', only = { [1] = 'nil' } },
-		{ "GetNormalizedRealmName", missing = '"Testchar-Ashgrove-Forever"',
-			raises = '"Testchar-Ashgrove-Forever"', secret = '"Testchar-Ashgrove-Forever"' },
-		{ "GetRealmName", missing = '"Testchar-Ashgrove-Forever"', raises = '"Testchar-Ashgrove-Forever"',
-			secret = '"Testchar-Ashgrove-Forever"' },
-		{ "UnitFullName", missing = '"Testchar-Forever"', raises = '"Testchar-Forever"',
-			secret = '"Testchar-Forever"', only = { [2] = '"Testchar-Forever"' } },
-		{ "*", missing = 'nil', raises = 'nil', secret = 'nil' }, },
 	{ "Player.GUID", "base", '"Player-1-0000A001"',
 		{ "UnitGUID", missing = 'nil', raises = 'nil', secret = 'nil' }, },
 	{ "Player.Level", "base", '60',
@@ -813,8 +803,6 @@ local CASES = {
 			[2] = '"Warrior", nil' } }, },
 	{ "Player.Race", "base", '"Orc"',
 		{ "UnitRace", missing = 'nil', raises = 'nil', secret = 'nil', only = { [1] = 'nil' } }, },
-	{ "Player.Guild", "base", '"The Guild"',
-		{ "GetGuildInfo", missing = 'nil', raises = 'nil', secret = 'nil', only = { [1] = 'nil' } }, },
 	{ "Player.Faction", "base", '"H"',
 		{ "UnitFactionGroup", missing = 'nil', raises = 'nil', secret = 'nil', only = { [1] = 'nil' } }, },
 	{ "Player.IsTrial", "base", 'false',
@@ -1130,8 +1118,7 @@ describe("the table of cases (L.4)", function()
 	it("has a row for every function of Compat that calls the client", function()
 		local listed = {}
 		for _, row in ipairs(CASES) do listed[row[1]] = true end
-		local pure = { ["Time.Date"] = true, ["Time.DateTime"] = true, ["Text.Pattern"] = true,
-			["Player.EnteredWorld"] = true }
+		local pure = { ["Time.Date"] = true, ["Time.DateTime"] = true, ["Text.Pattern"] = true }
 		local missing = {}
 		for group, functions in pairs(NS.Compat) do
 			if type(functions) == "table" and group ~= "API" then

@@ -183,6 +183,24 @@ describe("names", function()
 		eq(NS.Report:Clean("Duskmantle"), "<name 1>")
 	end)
 
+	it("hide the surname also before the world, while it is not sure yet", function()
+		local early
+		T.boot(function(M)
+			forever(M)
+			M.world.beforeWorld = function()
+				isNil(NS.Compat.Player.Surname())
+				early = NS.Report:Clean("Quillon and Duskmantle")
+			end
+		end)
+		eq(early, "<name 1> and <name 2>")
+	end)
+
+	it("hide the guild of the player", function()
+		contains(NS.Report:Clean("in Lamplighters"), "Lamplighters")
+		Mock.player.guild = "Lamplighters"
+		eq(NS.Report:Clean("in Lamplighters"), "in <name 1>")
+	end)
+
 	-- A list that lacks a part would look complete: nothing is shown instead.
 	it("withhold the whole report when the saved data cannot be read", function()
 		local breaks = {
@@ -191,7 +209,7 @@ describe("names", function()
 			function() NS.Config.Char = function() return nil end end,
 			function() NS.Config.db.account.myChars = 5 end,
 			function() NS.Config.db.char.ledger = 5 end,
-			function() NS.Compat.Player.Name = function() error("broken") end end,
+			function() LibStub("AzerothLib-Client-1.0").Names = function() error("broken") end end,
 		}
 		for i, break_ in ipairs(breaks) do
 			T.boot(named)

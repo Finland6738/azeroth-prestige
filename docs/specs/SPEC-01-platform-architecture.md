@@ -170,7 +170,7 @@ API\Public.lua
 | ChatThrottleLib | Rispetto del throttle server | Raccomandata dalla wiki |
 | `C_EncodingUtil` **oppure** LibSerialize + LibDeflate | Serializzazione e compressione | 🔍 V14: preferire le API native se presenti |
 | LibDataBroker + LibDBIcon | Pulsante minimappa e broker | — |
-| [azeroth-lib](https://github.com/Finland6738/azeroth-lib) `v0.6.0` (MIT) | Il bus interno (`AzerothLib-Bus-1.0`, L.1), i timer (`AzerothLib-Timers-1.0`, L.2) e le chiamate protette (`AzerothLib-Safe-1.0`, L.4) e il rapporto diagnostico (`AzerothLib-Report-1.0`, L.7); altri moduli con i passi di [L](../roadmap/L-azeroth-lib.md) | [ADR 0020](../adr/0020-shared-code-comes-from-azeroth-lib-and-the-kit.md): `embeds.xml` carica solo i moduli in uso; il pacchetto porta l'intera libreria e la sua `LICENSE` |
+| [azeroth-lib](https://github.com/Finland6738/azeroth-lib) `v0.6.0` (MIT) | Il bus interno (`AzerothLib-Bus-1.0`, L.1), i timer (`AzerothLib-Timers-1.0`, L.2) e le chiamate protette (`AzerothLib-Safe-1.0`, L.4) e il rapporto diagnostico (`AzerothLib-Report-1.0`, L.7), chi è il giocatore (`AzerothLib-Client-1.0`, L.5); altri moduli con i passi di [L](../roadmap/L-azeroth-lib.md) | [ADR 0020](../adr/0020-shared-code-comes-from-azeroth-lib-and-the-kit.md): `embeds.xml` carica solo i moduli in uso; il pacchetto porta l'intera libreria e la sua `LICENSE` |
 | **Nessuna** libreria per le nameplate | Si aggancia alla nameplate di base | Gli adapter per Plater e simili stanno in §19.1 |
 
 ### 9.6 Regole di codice
@@ -198,7 +198,8 @@ Scritto nello step M1.1, prima del codice: ogni step da M1.2 a M1.10 implementa 
 
 ```
 embeds.xml                LibStub, CallbackHandler, AceAddon, AceEvent, AceConsole, AceLocale; da M3.4 LibDataBroker e
-                          LibDBIcon; da L.1 AzerothLib-Bus-1.0, da L.2 AzerothLib-Timers-1.0
+                          LibDBIcon; da L.1 AzerothLib-Bus-1.0, da L.2 AzerothLib-Timers-1.0, da L.4
+                          AzerothLib-Safe-1.0, da L.5 AzerothLib-Client-1.0, da L.7 AzerothLib-Report-1.0
 Locales\Locales.xml       enUS.lua, itIT.lua
 Core\Core.xml             Init, Features, Log, EventBus, Compat, Timers, Restrictions, Hash, Config,
                           Diagnostics, Commands
@@ -209,9 +210,9 @@ Domain\Domain.xml         Ruleset, Scoring, Boost, Ledger
 **Ciclo di vita**
 
 1. `ADDON_LOADED` → `addon:OnInitialize()` → `Config:Load()` (migrazioni, sola lettura) → `CONFIG_LOADED`.
-2. `PLAYER_LOGIN` → `addon:OnEnable()` → controllo Forever (avviso `WARN_NOT_FOREVER` una volta) → `Config:UpdateCharacter(now)` → le funzioni di avvio (`Restrictions:Start`, `Boost:Start`, `Ledger:Start`, …) → `CORE_READY`. Il personaggio si registra qui solo se il client dà il realm; altrimenti (sempre su WoW Forever) serve la chiave salvata, fino al punto 4.
+2. `PLAYER_LOGIN` → `addon:OnEnable()` → controllo Forever (avviso `WARN_NOT_FOREVER` una volta) → `Client.Listen(fn, true)` di azeroth-lib, che dice subito chi è il giocatore se il client l'ha già detto → `Config:UpdateCharacter(now)` → le funzioni di avvio (`Restrictions:Start`, `Boost:Start`, `Ledger:Start`, …) → `CORE_READY`. Il personaggio si registra qui solo se il client dà il realm; altrimenti (sempre su WoW Forever) serve la chiave salvata, fino al punto 4.
 3. `Ledger:Start` ricostruisce gli indici, ricalcola i punti dal CharDB e rinvia di 10 s la compattazione quando c'è qualcosa da compattare (§17, [SPEC-04 §10.3](SPEC-04-data-model.md)).
-4. `PLAYER_ENTERING_WORLD` → `Compat.Player.EnteredWorld()` → `Config:UpdateCharacter(now)`: da qui un realm o un cognome che mancano mancano davvero, e il personaggio si registra (`CHARACTER_REGISTERED`). Se il client non dà il realm si guarda ancora **1 s dopo** (`addon.LOOK_SOON`); si guarda a ogni fine combattimento (`PLAYER_REGEN_ENABLED`) e a ogni schermata di caricamento; finché il client non dice chi è il giocatore, ogni 5 s (`addon.LOOK_AGAIN`). Se la chiave cambia, il personaggio si registra di nuovo (L.3b, [ADR 0021](../adr/0021-the-character-key-keeps-its-form-and-waits-for-the-client.md)).
+4. `PLAYER_ENTERING_WORLD` → `Config:UpdateCharacter(now)`: da qui un realm o un cognome che mancano mancano davvero, e il personaggio si registra (`CHARACTER_REGISTERED`). Quando la chiave arriva o cambia lo dice l'ascolto di *Client* (L.5): sente da sé le schermate di caricamento e la fine di un combattimento, e finché il client non dice chi è il giocatore continua a guardare. Di nostro resta uno sguardo a ogni schermata di caricamento e, se il client non dà il realm, uno **1 s dopo** (`addon.LOOK_SOON`): quando la chiave è il solo nome, la libreria non promette di dire un cognome che arriva tardi. Se la chiave cambia, il personaggio si registra di nuovo (L.3b, [ADR 0021](../adr/0021-the-character-key-keeps-its-form-and-waits-for-the-client.md)).
 
 | Step | Modulo | File | Responsabilità |
 | --- | --- | --- | --- |
@@ -313,16 +314,16 @@ Safe.IsSecret(v) -> bool                    -- true se l'addon non può leggerlo
 - Un valore è secret se i controlli del client (`issecretvalue`, `canaccessvalue` e, per le tabelle, `canaccesstable`) non dicono chiaramente che si può leggere: un controllo che va in errore, o che risponde altro da sì o no, vale secret. Una tabella secret lungo un percorso fa risultare mancante la funzione.
 - I cicli sulle tabelle del client leggono con `Safe.Field`, non con `Safe.Copy`, che si ferma a 20 000 voci: le quest completate arrivano a 50 000.
 
+**Chi è il giocatore** (L.5) lo dice il modulo `AzerothLib-Client-1.0` ([la sua pagina](https://github.com/Finland6738/azeroth-lib/blob/main/docs/wiki/Client.md)); la lettura nostra di nome, cognome, realm e gilda non c'è più. Un realm o un cognome che il client nasconde, o che dà errore, vale «non ancora detto», non «non c'è»: si aspetta e serve la chiave salvata. La gilda si chiede direttamente a `Client.Guild()` (`UI/ProfileView.lua`). La libreria non guarda se durante la sua lettura il client annuncia un'azione rifiutata: lì `blocked` non esiste.
+
 Gli accessori di `Compat`:
 
 ```lua
-Compat.Player.Name()  Compat.Player.Realm()   -- realm da GetNormalizedRealmName()
-                                            -- Name: nil anche quando il client dice UNKNOWNOBJECT, un nome non ancora caricato (L.3b)
-Compat.Player.Identified() -> bool          -- (L.3b) il client ha detto chi è il giocatore: c'è il nome, e c'è il realm o si è già
-                                            -- nel mondo. Punto unico: L.5 cambia solo questa
-Compat.Player.EnteredWorld()                -- (L.3b) lo dice Init a PLAYER_ENTERING_WORLD
-Compat.Player.CharKey() -> "Nome-Realm" | nil
-Compat.Player.RealmName()                   -- (M1.10) il nome del realm come si mostra: solo per nasconderlo in /azp debug
+Compat.Player.Name()  .Realm()  .Surname()  -- (L.5) il primo risultato di Client.Name, Realm e Surname di azeroth-lib;
+                                            -- nil anche quando il client non l'ha ancora detto
+Compat.Player.RealmKey()                    -- Realm(), o Player.NO_REALM ("Forever") su un client senza realm
+Compat.Player.Identified() -> bool          -- (L.3b) il client ha detto chi è il giocatore: Client.PlayerKey() non è nil (L.5).
+                                            -- Punto unico; quella chiave non si salva: la nostra la fa Config.CharKey
 Compat.Player.GUID()  .Level()  .MaxLevel()  .ClassID()  .Faction()   -- Faction: "A" | "H"; MaxLevel: 60 se il client non lo dice
 Compat.Player.IsTrial() -> bool | nil       -- IsTrialAccount() o IsVeteranTrialAccount(); nil se non si sa
 
@@ -641,7 +642,7 @@ Commands.Stats(args)   Commands.Debug()   Commands.Sim(args)
 
 Il rapporto è del modulo `AzerothLib-Report-1.0` di azeroth-lib (L.7, [ADR 0020](../adr/0020-shared-code-comes-from-azeroth-lib-and-the-kit.md); che cosa nasconde e che cosa no è nella [sua pagina](https://github.com/Finland6738/azeroth-lib/blob/main/docs/wiki/Report.md)). `Core/Diagnostics.lua` lo crea una volta con `New("AzerothPrestige", { version, names, keep = { "Forever" }, maxLines = 0, maxBytes = 30000, maxErrors = 10 })`. L'intestazione (nome, versione, build e Interface del client) è della libreria; seguono gli errori, i più recenti in alto, contati anche se ripetuti non di seguito; poi la sezione **Client** (le righe `addon:`, `client:`, `interface:`, `locale:`, `realm type:`, `switches on:`) e le sezioni di `addon:AddDebugSection`, nell'ordine di registrazione. Testo inglese, non tradotto (ADR 0010 punto 7). `maxLines = 0`: il log del rapporto è la nostra sezione *Log*.
 
-`names` è una funzione nostra che dà **una lista** di testi: la chiave, il nome, il cognome e il realm (nelle due forme) di chi gioca, i personaggi dell'account con `renamedTo`, le controparti e i testimoni del ledger, ciascuno una volta. La libreria taglia le chiavi nelle parti, trova ogni nome con qualsiasi maiuscola e scrive `<name 1>`, `<name 2>`; `keep` dice che `Forever` al posto del realm non è il nome di nessuno, così "WoW Forever" si legge. Se una parte della lista non si può leggere (il client, l'account o il ledger), la funzione dà `nil` e **tutto il rapporto è trattenuto** (`<withheld>`): una lista monca sembrerebbe completa. Lo stesso oltre 20 000 nomi diversi; una voce di più di 500 byte non è un nome e non viene cercata. Il rapporto non contiene chiavi del ledger: un testo come `rc:12345#6789abcd` sarebbe preso per un BattleTag.
+`names` è una funzione nostra che dà **una lista** di testi: la chiave di chi gioca e `Client.Names()` di azeroth-lib (L.5: nome, cognome, realm e gilda in ogni forma che scrive il client, anche ciò che non è ancora sicuro), i personaggi dell'account con `renamedTo`, le controparti e i testimoni del ledger, ciascuno una volta. La libreria taglia le chiavi nelle parti, trova ogni nome con qualsiasi maiuscola e scrive `<name 1>`, `<name 2>`; `keep` dice che `Forever` al posto del realm non è il nome di nessuno, così "WoW Forever" si legge. Se una parte della lista non si può leggere (il client, l'account o il ledger), la funzione dà `nil` e **tutto il rapporto è trattenuto** (`<withheld>`): una lista monca sembrerebbe completa. Lo stesso oltre 20 000 nomi diversi; una voce di più di 500 byte non è un nome e non viene cercata. Il rapporto non contiene chiavi del ledger: un testo come `rc:12345#6789abcd` sarebbe preso per un BattleTag.
 
 | Comando | Cosa fa | Chi |
 | --- | --- | --- |
@@ -942,7 +943,7 @@ ProfileView.RuleName(ruleId)   .Refresh()
 Ledger:Aggregates() -> { { ruleId, cat, n, pp, t1, t2 }, ... }
 ```
 
-`Compat` ha in più `Player.Class`, `Player.Race`, `Player.Guild` e `Time.Date`. Testi: le chiavi `UI_PROFILE_`,
+`Compat` ha in più `Player.Class`, `Player.Race` e `Time.Date`; la gilda è di `Client.Guild()` (L.5). Testi: le chiavi `UI_PROFILE_`,
 `UI_STATS_` e la famiglia `RULE_<ID>`, una per regola del ruleset.
 
 ### 9.16 La Cronologia (M3.6)

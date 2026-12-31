@@ -16,7 +16,7 @@ Pinned in [`.pkgmeta`](../.pkgmeta) and downloaded by `tools/fetch_libs.py` (fro
 | Ace3 (AceAddon, AceEvent, AceComm, AceDB, AceLocale, AceConsole, CallbackHandler, LibStub, ChatThrottleLib) | `Release-r1403` | its own terms (BSD-style; LibStub public domain) | addon structure, events, comms with throttling, saved data, locales, commands |
 | LibDataBroker-1.1 | `v1.1.4` | its own terms | the data broker |
 | LibDBIcon-1.0 | `v8.0.4` | its own terms | the minimap button |
-| [azeroth-lib](https://github.com/Finland6738/azeroth-lib) | `v0.6.0` | MIT, Copyright (c) 2026 Finland6738; its `LICENSE` ships in the package | the internal event bus (`AzerothLib-Bus-1.0`), the timers (`AzerothLib-Timers-1.0`), the guarded calls to the game (`AzerothLib-Safe-1.0`) and the diagnostic report (`AzerothLib-Report-1.0`); the package holds all its modules, `embeds.xml` loads only those in use ([ADR 0020](adr/0020-shared-code-comes-from-azeroth-lib-and-the-kit.md)) |
+| [azeroth-lib](https://github.com/Finland6738/azeroth-lib) | `v0.6.0` | MIT, Copyright (c) 2026 Finland6738; its `LICENSE` ships in the package | the internal event bus (`AzerothLib-Bus-1.0`), the timers (`AzerothLib-Timers-1.0`), the guarded calls to the game (`AzerothLib-Safe-1.0`), who the player is (`AzerothLib-Client-1.0`) and the diagnostic report (`AzerothLib-Report-1.0`); the package holds all its modules, `embeds.xml` loads only those in use ([ADR 0020](adr/0020-shared-code-comes-from-azeroth-lib-and-the-kit.md)) |
 
 LibSerialize and LibDeflate will be added only if the M0 check V14 finds `C_EncodingUtil` missing.
 

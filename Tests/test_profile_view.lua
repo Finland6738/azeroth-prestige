@@ -218,6 +218,8 @@ describe("the model", function()
 		eq(who.race, nil)
 		eq(who.className, nil)
 		eq(who.guild, nil)
+		Mock.player.guild = nil
+		eq(V().Character().guild, nil, "a player without a guild")
 	end)
 end)
 

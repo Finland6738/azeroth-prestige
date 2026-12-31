@@ -6,6 +6,7 @@ ns.modules = ns.modules or {}
 
 local addon = LibStub("AceAddon-3.0"):NewAddon(ADDON, "AceConsole-3.0", "AceEvent-3.0")
 local L = LibStub("AceLocale-3.0"):GetLocale(ADDON)
+local Client = LibStub("AzerothLib-Client-1.0")
 ns.addon, ns.L = addon, L
 ns.modules.Init = addon
 
@@ -130,10 +131,11 @@ function addon:OnInitialize()   -- ADDON_LOADED: the SavedVariables are availabl
 	self:RegisterChatCommand("azp", "OnSlashCommand")
 end
 
--- Who is playing (ADR 0021): asked at the login, at every loading screen and at the end of a fight. A client without a
--- realm (WoW Forever) may still be late with the realm or the surname: it is asked once more after LOOK_SOON seconds.
--- While it does not say who the player is, every LOOK_AGAIN seconds.
-addon.LOOK_SOON, addon.LOOK_AGAIN = 1, 5
+-- Who is playing (ADR 0021): azeroth-lib's Client tells it at once when it is known, and again at each change. It hears
+-- the loading screens and the end of a fight by itself, and goes on looking while the client does not say.
+-- On a client without a realm (WoW Forever) the key may be the name alone, and the library does not promise to tell a
+-- surname that comes later: so after a change and after each loading screen we look once more, LOOK_SOON seconds later.
+addon.LOOK_SOON = 1
 local LOOK_TAG = "character"
 
 local function look(last)
@@ -141,12 +143,13 @@ local function look(last)
 	if not (Config and Config.UpdateCharacter and Compat) then return end
 	local ok, err = pcall(Config.UpdateCharacter, Config, Compat.Time.Server())
 	if not ok and geterrorhandler then geterrorhandler()(err) end
-	if not ns.Timers then return end
-	if not Compat.Player.Identified() then
-		ns.Timers:After(addon.LOOK_AGAIN, function() look() end, LOOK_TAG)
-	elseif not last and not Compat.Player.Realm() then
+	if not last and ns.Timers and Compat.Player.Identified() and not Compat.Player.Realm() then
 		ns.Timers:After(addon.LOOK_SOON, function() look(true) end, LOOK_TAG)
 	end
+end
+
+local function onClient(what)
+	if what == "player" then look() end
 end
 
 function addon:OnEnable()   -- PLAYER_LOGIN
@@ -156,12 +159,8 @@ function addon:OnEnable()   -- PLAYER_LOGIN
 	end
 	-- The character enters myChars before any module starts (SPEC-01 §9.7, life cycle point 2).
 	-- With a realm: without one the client answers only at PLAYER_ENTERING_WORLD, and the saved key serves until then.
-	look()
-	self:RegisterEvent("PLAYER_ENTERING_WORLD", function()
-		if ns.Compat then ns.Compat.Player.EnteredWorld() end
-		look()
-	end)
-	self:RegisterEvent("PLAYER_REGEN_ENABLED", function() look() end)
+	Client.Listen(onClient, true)   -- true: it is told now, before this returns
+	self:RegisterEvent("PLAYER_ENTERING_WORLD", function() look() end)
 	for _, start in ipairs(ns.onEnable or {}) do
 		local ok, err = pcall(start)
 		if not ok and geterrorhandler then geterrorhandler()(err) end

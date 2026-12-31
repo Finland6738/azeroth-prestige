@@ -641,7 +641,6 @@ describe("the character key", function()
 		eq(NS.Compat.Player.Realm(), nil)
 		eq(NS.Compat.Player.Surname(), "Ashgrove")
 		eq(NS.Compat.Player.RealmKey(), "Forever")
-		eq(NS.Compat.Player.CharKey(), "Testchar-Ashgrove-Forever")
 		eq(C():MyCharKey(), "Testchar-Ashgrove-Forever")
 		eq(AzerothPrestigeCharDB.charKey, "Testchar-Ashgrove-Forever")
 		notNil(AzerothPrestigeDB.myChars["Testchar-Ashgrove-Forever"])
@@ -674,6 +673,56 @@ describe("the character key", function()
 		C().db = {}
 		eq(select(2, C():RegisterCharacter(0)), "NOT_LOADED")
 		C().db = db
+	end)
+end)
+
+describe("who the player is comes from azeroth-lib's Client (L.5, ADR 0021)", function()
+	local GOOD = "Testchar-Ashgrove-Forever"
+
+	-- WoW Forever; full: what stands in the place of UnitFullName; char: the saved data of the character
+	local function boot(full, char)
+		T.boot(function(M)
+			M.player.realm, M.player.surname = "", "Ashgrove"
+			M.SetSavedVariables{ AzerothPrestigeCharDB = char }
+			if full then UnitFullName = full end
+		end)
+	end
+	local UNREADABLE = {
+		{ "secret", function() return "Testchar", Mock.SECRET end },
+		{ "an error", function() error("broken") end },
+	}
+
+	for _, case in ipairs(UNREADABLE) do
+		it("a surname that is " .. case[1] .. " is not a missing one: no poor key, and the saved one serves", function()
+			boot(case[2])
+			Mock.Advance(10)
+			isNil(C():MyCharKey())
+			eq(next(AzerothPrestigeDB.myChars), nil)
+			UnitFullName = function() return "Testchar", "Ashgrove" end
+			Mock.Advance(5.2)
+			eq(C().myKey, GOOD)
+
+			boot(case[2], { schema = 2, charKey = GOOD })
+			Mock.Advance(10)
+			eq(C():MyCharKey(), GOOD)
+			eq(next(AzerothPrestigeDB.myChars), nil, "nothing is written while it is not known")
+		end)
+	end
+
+	it("name and surname given in one text make the same key", function()
+		boot(function() return "Testchar Ashgrove", nil end)
+		UnitName = function() return "Testchar Ashgrove", nil end
+		Mock.SetInstance(nil)
+		eq(C().myKey, GOOD)
+		eq(NS.Compat.Player.ShownName(), "Testchar Ashgrove")
+	end)
+
+	it("the library's own key is never saved", function()
+		boot()
+		eq(LibStub("AzerothLib-Client-1.0").PlayerKey(), "Testchar Ashgrove-")
+		eq(AzerothPrestigeCharDB.charKey, GOOD)
+		deepEq({ next(AzerothPrestigeDB.myChars) }, { GOOD, AzerothPrestigeDB.myChars[GOOD] })
+		isNil(next(AzerothPrestigeDB.myChars, GOOD))
 	end)
 end)
 

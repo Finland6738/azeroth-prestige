@@ -22,6 +22,7 @@ describe("loading", function()
 			"AzerothPrestige/Libs/Ace3/AceLocale-3.0/AceLocale-3.0.lua",
 			"AzerothPrestige/Libs/AzerothLib/AzerothLib-Bus-1.0/AzerothLib-Bus-1.0.lua",
 			"AzerothPrestige/Libs/AzerothLib/AzerothLib-Timers-1.0/AzerothLib-Timers-1.0.lua",
+			"AzerothPrestige/Libs/AzerothLib/AzerothLib-Client-1.0/AzerothLib-Client-1.0.lua",
 			"AzerothPrestige/Locales/enUS.lua",
 			"AzerothPrestige/Locales/itIT.lua",
 			"AzerothPrestige/Core/Init.lua",

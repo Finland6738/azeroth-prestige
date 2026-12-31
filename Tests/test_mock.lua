@@ -68,6 +68,7 @@ describe("clock and timers", function()
 
 	it("a ticker repeats, stops after its iterations and can be cancelled", function()
 		local n, m = 0, 0
+		Mock.Advance(2)   -- azeroth-lib's Client looks again for a second after the loading screen
 		local own = Mock.PendingTimers()
 		C_Timer.NewTicker(1, function() n = n + 1 end, 3)
 		local ticker = C_Timer.NewTicker(1, function() m = m + 1 end)
@@ -120,9 +121,10 @@ describe("clock and timers", function()
 
 	it("a reload forgets the timers", function()
 		local ran = false
+		local own = Mock.PendingTimers()   -- of a client that has just started (azeroth-lib's Client)
 		C_Timer.After(1, function() ran = true end)
 		Mock.Reload()
-		eq(Mock.PendingTimers(), 0)
+		eq(Mock.PendingTimers(), own)
 		Mock.Advance(2)
 		falsy(ran)
 	end)

@@ -13,6 +13,7 @@
 	<Include file="Libs\AzerothLib\AzerothLib-Bus-1.0\AzerothLib-Bus-1.0.xml"/>
 	<Include file="Libs\AzerothLib\AzerothLib-Timers-1.0\AzerothLib-Timers-1.0.xml"/>
 	<Include file="Libs\AzerothLib\AzerothLib-Safe-1.0\AzerothLib-Safe-1.0.xml"/>
+	<Include file="Libs\AzerothLib\AzerothLib-Client-1.0\AzerothLib-Client-1.0.xml"/>
 	<Include file="Libs\AzerothLib\AzerothLib-Report-1.0\AzerothLib-Report-1.0.xml"/>
 	<Script file="Libs\LibDataBroker-1.1\LibDataBroker-1.1.lua"/>
 	<Include file="Libs\LibDBIcon-1.0\LibDBIcon-1.0\lib.xml"/>

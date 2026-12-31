@@ -38,5 +38,5 @@ On 2026-12-26 the owner's six addons were compared. The copies have drifted apar
 On 2026-12-27 the owner had put the adoption after M4 (D-53). On 2026-12-31 the owner started it without M4, and only as a port: the same behaviour and the same saved data, with corrections and new features left for afterwards (D-54, [SPEC-00](../specs/SPEC-00-vision-scope.md)).
 
 - *Bus*, *Timers*, *Safe* and *Report* are taken now, from `v0.6.0`.
-- *Client* waits for the corrections of the saved identity ([ADR 0021](0021-the-character-key-keeps-its-form-and-waits-for-the-client.md)): without them it would save every character of WoW Forever under a second key.
+- *Client* waits for the corrections of the saved identity ([ADR 0021](0021-the-character-key-keeps-its-form-and-waits-for-the-client.md)): without them it would save every character of WoW Forever under a second key. Taken with step L.5 on 2027-01-01 for who the player is; combat and chat follow with L.6.
 - *Store* and *Jobs* are not needed today; *Comm* is decided by M4.1.

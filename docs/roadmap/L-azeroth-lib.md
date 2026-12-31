@@ -18,7 +18,7 @@
 | L.3b | *Later.* Fix: the key waits for the client | saved data | Opus | high | a mistake costs a player's points or doubles a character |
 | L.3c | *Later.* Fix: a secret unit in an event raises nothing | small fix | Sonnet | medium | four lines, one check already there |
 | L.4 | *Safe* under `Compat` | many call sites | Sonnet | high | about 30 places by hand, and the mock client changes |
-| L.5 | *Later.* *Client*: who the player is | many edge cases | Sonnet | high | the rules and their tests come with L.3b; only the source of the answers changes |
+| L.5 | *Later.* *Client*: who the player is | many edge cases | Opus | high | the rules and their tests come with L.3b; only the source of the answers changes |
 | L.6 | *Later.* *Client*: combat and chat | standard on existing foundations | Sonnet | medium | one file, few callers |
 | L.7 | *Report* | many edge cases | Sonnet | high | privacy: nothing that is hidden today may show |
 | L.8 | Final tag, in-game check, release preparation | checklist, release preparation | Sonnet | low | no design left |
@@ -261,8 +261,8 @@ So L.4 wrote in [RELEASING](../RELEASING.md) that nothing is released until L.8,
 
 Taken out of the [checklist](../checklists/L.md) by L.8, because the port does not change it. The step named puts it back:
 
-- **L.3b**, lines 2, 3, 4 and 10: L.3b wrote itself beside them in the checklist, with the optional check on the surname. **L.5**, line 10: run it again.
-- **L.5**, line 4: an event got just before a `/reload` or a logout is there once. **L.6**, line 5: the celebration waits for the end of the fight. Both stay in the checklist for the port: run them again.
+- **L.3b**, lines 2, 3, 4 and 10: L.3b wrote itself beside them in the checklist, with the optional check on the surname.
+- **L.5**, the same four lines: L.5 wrote itself beside them (line 3 for the guild, line 4 for an event got just before a `/reload` or a logout). **L.6**, line 5: the celebration waits for the end of the fight; it stays in the checklist for the port: run it again.
 
 ## The steps
 
@@ -364,12 +364,13 @@ The port: L.1, L.2, L.4, L.7, L.8. The round of corrections after it, before M4.
 - Spec: ADR 0021; SPEC-02 §6.1; SPEC-04 §10.1-§10.2; SPEC-01 §9.7 (life cycle, point 2), §9.7.8; [the saved data](#the-saved-data)
 - Scope: the answers come from `Client` and not from our own reading: `Core/Init.lua` (listen for `"player"`), the `Player` functions of `Core/Compat.lua`, `Core/Diagnostics.lua` (where it asks the key), `UI/ProfileView.lua` (guild); `Tests/test_mock.lua` (the library's timers).
 - Done when:
-  - [ ] The fifteen tests pass without being changed.
-  - [ ] No schema change and no migration; our own reading of name, surname and realm is deleted.
+  - [x] The fifteen tests pass without being changed.
+  - [x] No schema change and no migration; our own reading of name, surname and realm is deleted.
+- *Done:* `Compat.Player.Name`, `Realm`, `Surname` and `Identified` (`Client.PlayerKey()` is not `nil`) are one line each on *Client*: they stay because the fifteen tests ask them. `Player.CharKey`, `RealmName`, `Guild` and `EnteredWorld` are deleted, the Profile page asks `Client.Guild()`, and the report hides `Client.Names()`, so also the guild. `Client.Listen` replaces the look at the login, the one at the end of a fight and the one every 5 seconds. **Two looks stay ours**: at each loading screen, and one second later on a client without realms, because the library does not promise to tell a surname that comes after a key made of the name alone. `Tests/test_identity.lua` is unchanged, all 37 cases. Three answers differ: a realm or surname that is secret or raises now means "not known yet" and the saved key serves, where a poorer key was made; a call the client announces as refused counts; name and surname given in one text make a key. The old report code that L.7 left unused in `Core/Diagnostics.lua` was the last caller of the deleted functions and is gone. Test 10 has no `v0.4.0` to load: that version does not exist, and `Core/Config.lua` changes only in a comment. Targeted tests only, no long ones; the [checklist](../checklists/L.md) is **not run**, so nothing was tried in the game.
 - Tests: the fifteen; long tests.
 - The player sees: nothing.
 - Docs: SPEC-01, CHANGELOG.
-- Real client: checklist 2, 3, 4.
+- Real client: checklist 2, 3, 4, 10.
 
 ### L.6 — *Client*: combat and chat
 - Branch: `step/l-6-restrictions`
