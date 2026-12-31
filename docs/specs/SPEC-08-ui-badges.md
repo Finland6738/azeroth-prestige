@@ -21,7 +21,7 @@ Accesso anche da pulsante minimappa (LibDBIcon), broker LDB e menu contestuale d
 
 ### 14.2 Profilo a 3 livelli (🟡, proposto in 5.10)
 
-1. **Overview**: nome, livello, classe, razza, gilda; badge Global grande con rank e PP; griglia 8 categorie (badge, rank, PP, barra verso la divisione successiva); `vr`; apex attuali e sigilli storici.
+1. **Overview**: nome (con il cognome su WoW Forever), livello, classe, razza, gilda; badge Global grande con rank e PP; griglia 8 categorie (badge, rank, PP, barra verso la divisione successiva); `vr`; apex attuali e sigilli storici.
 2. **Category Details** (clic su una categoria): rank, divisione, PP, PP mancanti, data di raggiungimento di ogni tier (timeline), posizione in classifica, PP mancanti per la soglia apex successiva e posizione nella sua fascia.
 2b. **Albo dei titoli**: tutti i regni apex del personaggio (titolo, categoria, data di inizio, data di fine o "in corso", durata), ordinati dal titolo più alto.
 3. **Statistics**: contatori per regola (boss uccisi, flight path, ricette…), migliori settimane, distribuzione delle attività.

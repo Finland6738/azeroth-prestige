@@ -906,7 +906,7 @@ BoostIndicator.State() -> boosted, trigger   .OnChange(fn)   .ReasonText(reason?
 MinimapButton.Click(button)   .Button()   .Broker()
 ```
 
-`Compat` ha in più `Unit.Name`, `UI.Cursor` e `UI.AddToCompartment`. Nuove regole di `Config`:
+`Compat` ha in più `Unit.Name`, `UI.Cursor` e `UI.AddToCompartment`. **Nomi** (regola del proprietario per tutti gli addon, 2026-12-31): a schermo `Nome Cognome` (`Player.ShownName`, `Unit.Name`), nei file `Nome-Cognome-Reame` (`Config.CharKey`), con `Forever` dove il client non dà il reame. Per gli altri giocatori il cognome come secondo risultato di `UnitName` è da verificare 🔍. Nuove regole di `Config`:
 `account.settings.minimap`, `char.settings.window`, `char.settings.lastView`.
 
 ### 9.15 Il Profilo (M3.5)

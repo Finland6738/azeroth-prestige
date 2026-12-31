@@ -221,6 +221,18 @@ describe("the model", function()
 	end)
 end)
 
+describe("the name of a WoW Forever character", function()
+	on()
+	before_boot(function(M) M.player.realm, M.player.surname = "", "Ashgrove" end)
+
+	it("is shown as Name Surname, and saved as Name-Surname-Forever", function()
+		eq(V().Character().name, "Testchar Ashgrove")
+		contains(texts(open().profile.me), "Testchar Ashgrove · 60")
+		eq(AzerothPrestigeCharDB.charKey, "Testchar-Ashgrove-Forever")
+		truthy(AzerothPrestigeDB.myChars["Testchar-Ashgrove-Forever"])
+	end)
+end)
+
 describe("the Overview", function()
 	on()
 

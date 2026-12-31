@@ -57,6 +57,7 @@ local function accessors()
 		{ "UI.FrameShown", function() return C.UI.FrameShown("WorldMapFrame") end },
 		-- the rest of the functions, for the table of cases below
 		{ "Player.Surname", C.Player.Surname }, { "Player.RealmKey", C.Player.RealmKey },
+		{ "Player.ShownName", C.Player.ShownName },
 		{ "Player.Class", C.Player.Class }, { "Player.Race", C.Player.Race }, { "Player.Guild", C.Player.Guild },
 		{ "Unit.Name", function() return C.Unit.Name("party1") end },
 		{ "Instance.DungeonInfo", function() return C.Instance.DungeonInfo(55) end },
@@ -356,6 +357,25 @@ describe("the accessors", function()
 		truthy(taken)
 		deepEq(Mock.PlainOutput(), { "once" })
 		eq(printed, 0, "print() is not called")
+	end)
+end)
+
+describe("the names shown to the player", function()
+	it("are Name Surname without realms, and never hold a realm", function()
+		local C, answer = NS.Compat, { "Jaina", "Silverleaf" }
+		UnitName = function() return answer[1], answer[2] end
+		eq(C.Unit.Name("party1"), "Jaina", "with realms the second result is a realm")
+		GetNormalizedRealmName = function() return "" end
+		GetRealmName = function() return "" end
+		eq(C.Unit.Name("party1"), "Jaina Silverleaf")
+		answer = { "Jaina Silverleaf", "Silverleaf" }
+		eq(C.Unit.Name("party1"), "Jaina Silverleaf", "the client gave the two together")
+		answer = { "Jaina", "" }
+		eq(C.Unit.Name("party1"), "Jaina")
+		answer = { "Jaina", Mock.SECRET }
+		eq(C.Unit.Name("party1"), "Jaina")
+		answer = { Mock.SECRET, "Silverleaf" }
+		isNil(C.Unit.Name("party1"))
 	end)
 end)
 
@@ -736,6 +756,16 @@ local CASES = {
 		{ "GetRealmName", missing = '"Ashgrove"', raises = '"Ashgrove"', secret = '"Ashgrove"' },
 		{ "UnitFullName", missing = 'nil', raises = 'nil', secret = 'nil', only = { [2] = 'nil' } },
 		{ "*", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Player.ShownName", "base", '"Testchar"',
+		{ "UnitName", missing = 'nil', raises = 'nil', secret = 'nil', only = { [1] = 'nil' } },
+		{ "GetNormalizedRealmName", missing = '"Testchar"', raises = '"Testchar"', secret = '"Testchar"' },
+		{ "GetRealmName", missing = '"Testchar"', raises = '"Testchar"', secret = '"Testchar"' },
+		{ "UnitFullName", missing = '"Testchar"', raises = '"Testchar"', secret = '"Testchar"' }, },
+	{ "Player.ShownName", "forever", '"Testchar Ashgrove"',
+		{ "UnitName", missing = 'nil', raises = 'nil', secret = 'nil', only = { [1] = 'nil' } },
+		{ "GetNormalizedRealmName", missing = '"Testchar Ashgrove"', raises = '"Testchar Ashgrove"', secret = '"Testchar Ashgrove"' },
+		{ "GetRealmName", missing = '"Testchar Ashgrove"', raises = '"Testchar Ashgrove"', secret = '"Testchar Ashgrove"' },
+		{ "UnitFullName", missing = '"Testchar"', raises = '"Testchar"', secret = '"Testchar"', only = { [2] = '"Testchar"' } }, },
 	{ "Player.RealmKey", "base", '"TestRealm"',
 		{ "GetNormalizedRealmName", missing = '"TestRealm"', raises = '"TestRealm"', secret = '"TestRealm"' },
 		{ "GetRealmName", missing = '"TestRealm"', raises = '"TestRealm"', secret = '"TestRealm"' },

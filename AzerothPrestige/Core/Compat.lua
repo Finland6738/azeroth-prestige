@@ -26,6 +26,7 @@ local floor, min = math.floor, math.min
 Compat.API = {
 	{ id = "Player.Name", path = "UnitName" },
 	{ id = "Player.Realm", path = "GetNormalizedRealmName", note = "gives \"\" on Forever (seen in game, 2026-11-29)" },
+	{ id = "Player.ShownName", path = "UnitName", note = "with Player.Surname" },
 	{ id = "Player.Surname", path = "UnitFullName", note = "2nd result: the surname on Forever (Accord, 2026-11-27)" },
 	{ id = "Player.Realm", path = "GetRealmName" },
 	{ id = "Player.GUID", path = "UnitGUID" },
@@ -183,6 +184,12 @@ end
 local Player = {}
 Compat.Player = Player
 
+-- "Name Surname". A name that already holds a space has its surname: the client may give the two together.
+local function shownName(name, surname)
+	if not name or not surname or name:find(" ", 1, true) then return name end
+	return name .. " " .. surname
+end
+
 -- The character name without the realm, nil when unknown.
 function Player.Name()
 	return str(first("UnitName", "player"))
@@ -206,6 +213,12 @@ function Player.Surname()
 	if Player.Realm() then return nil end
 	local v = call("UnitFullName", "player")
 	return v and str(v[2]) or nil
+end
+
+-- The name as the player reads it: "Name Surname" on WoW Forever, else the name alone; nil when unknown. Only to show it:
+-- what is saved is Player.CharKey (the owner's rule for all the addons, 2026-12-31).
+function Player.ShownName()
+	return shownName(Player.Name(), Player.Surname())
 end
 
 -- The realm part of the keys: Player.Realm, else Player.NO_REALM on a client without realm names (WoW Forever), as
@@ -363,9 +376,13 @@ function Unit.Level(unit)
 	return nil
 end
 
--- The name of a unit, nil when secret or unknown.
+-- The name of a unit as the player reads it, nil when secret or unknown. The second result of UnitName is a realm, left
+-- out, or the surname on a client without realm names (seen in game for the player only; for the others to verify 🔍).
 function Unit.Name(unit)
-	return str(first("UnitName", unit))
+	local v = call("UnitName", unit)
+	local name, second = v and str(v[1]), v and str(v[2])
+	if second and Player.Realm() then second = nil end
+	return shownName(name, second)
 end
 
 function Unit.IsPlayer(unit)

@@ -188,6 +188,7 @@ Le decisioni 5.1–5.6, 5.11–5.20, 5.23–5.31, 5.34–5.40 e 5.44–5.50 non 
 | D-52 | **`v0.2.0` non esce**: M2 e M3 escono insieme come **`v0.3.0`**, con note di rilascio che dicono che cosa non dà ancora punti; la preparazione di `v0.2.0` (M2.14), in attesa dell'export dei contenuti dal gioco, è assorbita da M3.12 ([ADR 0015](../adr/0015-one-version-per-milestone.md)) | ✅ | Proprietario, 2026-11-30 |
 | D-53 | Q37: la **libreria condivisa** azeroth-lib si adotta **dopo M4**; le tre correzioni che non la usano (chiave del personaggio, valori segreti negli eventi) si fanno prima ([piano](../roadmap/L-azeroth-lib.md), [ADR 0020](../adr/0020-shared-code-comes-from-azeroth-lib-and-the-kit.md)) | ❌ sostituita da D-54 | Proprietario, 2026-12-27 |
 | D-54 | Il **passaggio alla libreria condivisa** azeroth-lib si fa **subito, prima di M4** (sostituisce D-53), e per ora è **solo il porting**: stesso comportamento e stessi dati salvati; correzioni, issue e novità dopo. *Bus*, *Timers*, *Safe* e *Report* ora; *Client*, che ha bisogno delle correzioni della chiave (L.3, L.3b), con quelle; *Store* e *Jobs* non servono; *Comm* con M4 ([piano](../roadmap/L-azeroth-lib.md)) | ✅ | Proprietario, 2026-12-31 |
+| D-55 | **Nomi dei personaggi**, regola per tutti gli addon: a schermo `Nome Cognome`, nei file `Nome-Cognome-Reame` (`Forever` dove il client non dà il reame). La chiave salvata era già così e non cambia | ✅ | Proprietario, 2026-12-31 |
 
 ## 24. Fonti
 

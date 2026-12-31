@@ -101,6 +101,19 @@ describe("the tooltip", function()
 		Mock.group.secretGUIDs = false
 	end)
 
+	it("names a WoW Forever helper by name and surname, in the group and outside", function()
+		Mock.player.realm = ""
+		Mock.group.Set{ members = { { name = "Thrall", realm = "Stonewall", level = 60 } } }
+		eq(I().ReasonText(), "In your group: Thrall Stonewall (60), you are 32")
+		Mock.group.Leave()
+		Mock.nameplates.Set{ { level = 33, target = "player" },
+			{ level = 58, player = true, target = "target", name = "Jaina", surname = "Silverleaf" } }
+		Mock.nameplates.SetTarget(1)
+		Mock.SetCombat(true)
+		Mock.Advance(0.6)
+		contains(I().ReasonText(), "Help from outside your group: Jaina Silverleaf (58)")
+	end)
+
 	it("counts down the seconds of an outside helper while open", function()
 		assist()
 		deepEq({ I().State() }, { true, "A1" })

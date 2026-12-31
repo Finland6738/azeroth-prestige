@@ -17,7 +17,7 @@ Then install as in [M1, Install](M1.md#install), with `fetch_libs.py`: there is 
 |---|---|---|---|---|
 | ☐ | 1 | Log in; `/azp debug` | No Lua error. The sections *Events* and *Timers* say 0 errors | L.1, L.2 |
 | ☐ | 2 | Compare `/azp stats` and the History tab with your screenshot. `/reload`; compare again | The same points, ranks and events, both times. In the report, the section *Saved data* shows no `bad format` | L.3, L.5 |
-| ☐ | 3 | Look at the Profile page | Your name, level, class and guild are right | L.4, L.5 |
+| ☐ | 3 | Look at the Profile page | Your name **and surname**, level, class and guild are right, and the level is not cut | L.4, D-55 |
 | ☐ | 4 | Do something that gives points (a quest, a flight path, a skill-up), `/reload` at once, look at History. Log out to the character list, log in, look again | The event is there once, every time | L.5 |
 | ☐ | 5 | With a character you do not care about, or followed by `/azp sim clear`: `/azp celebrate test material`, then fight an easy enemy; during the fight type `/azp sim DEL_BOSS_RAID 5` | The preview plays smoothly. The celebration of the second command waits, and starts after the fight | L.2, L.6 |
 | ☐ | 6 | Open the window, drag it around for some seconds, resize it, close it | It follows the pointer without jumps | L.2 |
@@ -25,6 +25,8 @@ Then install as in [M1, Install](M1.md#install), with `fetch_libs.py`: there is 
 | ☐ | 8 | `/azp debug` again, and read the whole report | No name of yours, of your guild or of your account is in it; names are `<name 1>`, `<name 2>`. "WoW Forever" can be read | L.4, L.7 |
 | ☐ | 9 | `/run error("AzerothPrestige: cannot open D:/Games/file.lua because it is locked")`, then `/azp debug` | The error in the report ends with `cannot open <path> because it is locked` | L.7 |
 | ☐ | 10 | Close the game; look in the account's `AzerothPrestige.lua` at `["myChars"]` | One entry for each of your characters, `Name-Surname-Forever`. An entry `Name-Forever` or `Unknown-Forever` is an old mistake and must have `renamedTo`; your real one must not | L.3, L.5 |
+
+*Optional.* If you group with a player 10 or more levels above you: point at the orange dot of the minimap button. It names that player with the surname (D-55).
 
 *Optional.* Another character that has the same first name, or a surname with a space or a hyphen: does it get points? Tell us only the form (for example "surname with a hyphen"), not the name.
 

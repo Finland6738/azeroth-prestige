@@ -14,7 +14,7 @@ The **Profile** tab of the window (see [[Interface Tour|Interface-Tour]]) shows 
 
 On the left:
 
-- your name, level, race, class and guild;
+- your name (with the surname on WoW Forever), level, race, class and guild;
 - your **Global** badge with its rank and division, your Global Prestige points (**GP**) and the bar to the next division;
 - the **verified share** (vr) and your **apex ranks and seals**: they show "—" until the features that fill them exist.
 

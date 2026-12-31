@@ -14,7 +14,7 @@ La scheda **Profilo** della finestra (vedi [[Giro dell'interfaccia|Interface-Tou
 
 A sinistra:
 
-- il tuo nome, livello, razza, classe e gilda;
+- il tuo nome (con il cognome su WoW Forever), livello, razza, classe e gilda;
 - il tuo badge **Global** con rank e divisione, i punti di Global Prestige (**GP**) e la barra verso la divisione successiva;
 - la **quota verificata** (vr) e i tuoi **rank apex e sigilli**: mostrano "—" finché non esistono le funzioni che li riempiono.
 

@@ -41,7 +41,7 @@ local function number(n) return MainFrame.Number(n) end
 function ProfileView.Character()
 	local Player = ns.Compat.Player
 	local className, classFile = Player.Class()
-	return { name = Player.Name(), level = Player.Level(), race = Player.Race(), className = className,
+	return { name = Player.ShownName(), level = Player.Level(), race = Player.Race(), className = className,
 		classFile = classFile, guild = Player.Guild() }
 end
 
