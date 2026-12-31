@@ -16,18 +16,19 @@ For every milestone step or fix:
 
 1. Branch from an up-to-date `main`: `step/m<N>-<k>-<name>` (or `fix/…`, `docs/…`, `chore/…`). Never commit to `main`.
 2. Do the work, **with tests** (no change without a test). In the same branch update `CHANGELOG.md` ("Unreleased"), the affected specs and ADRs (and the ADR index), `README.md` + `README.it.md` when features or status change, `docs/wiki/` in both languages for anything user-visible, and the step's checkbox in its milestone file.
-3. Run `python -I -X utf8 tools/check_docs.py` and the whole offline suite `python -X utf8 Tests/run_tests.py` (from M1.3), with `--long` when the step changes `AzerothPrestige/Network/`, `AzerothPrestige/Domain/`, `AzerothPrestige/Core/Compat.lua`, `Tests/sim/`, `Tests/lib/` or `Tests/run_tests.py` (`ship_step.py` adds it by itself). Both must pass.
-4. Write the pull request body (what and why, what was **not** verified in the real client) and ship **without asking**:
-   `python -I -X utf8 tools/ship_step.py --title "M<N>: <summary>" --body-file <file> --commit "<message>"`
-   It squashes the step into one noreply commit, pushes, opens the PR, waits for its *Docs rule* check and fast-forwards `main`. No GitHub workflow runs the tests (owner, 2026-12-26, ADR 0009): the local run is the only one. If it stops, leave the PR open and report why.
-5. **Never** `gh pr merge` and never merge from the GitHub web interface: GitHub would author the commit with the owner's personal email.
-6. The wiki is published by the `Wiki sync` workflow after the merge: never edit the wiki on GitHub, and **never run `tools/sync_wiki.py`** (not even with `--help`: it publishes).
+3. Run `python -I -X utf8 tools/check_docs.py` and the test files your change touches (`python -X utf8 Tests/run_tests.py <filter>`, from M1.3). Both must pass.
+4. **Ask the owner whether to run the full test suite** before shipping: one short question, in Italian. It is their choice every time (owner, 2026-12-31, ADR 0007): never run the whole suite (`Tests/run_tests.py` with no filter, or `--long`) without their yes. With a yes it runs with `--long` when the step changes `AzerothPrestige/Network/`, `AzerothPrestige/Domain/`, `AzerothPrestige/Core/Compat.lua`, `Tests/sim/`, `Tests/lib/` or `Tests/run_tests.py` (`ship_step.py` adds it by itself).
+5. Write the pull request body (what and why, what was **not** verified in the real client, which tests ran and whether the full suite did) and ship **without asking anything else**:
+   `python -I -X utf8 tools/ship_step.py --title "M<N>: <summary>" --body-file <file> --commit "<message>" --no-suite`
+   (`--suite` when they said yes). It squashes the step into one noreply commit, pushes, opens the PR, waits for its *Docs rule* check and fast-forwards `main`. No GitHub workflow runs the tests (owner, 2026-12-26, ADR 0009): a local run is the only one. If it stops, leave the PR open and report why.
+6. **Never** `gh pr merge` and never merge from the GitHub web interface: GitHub would author the commit with the owner's personal email.
+7. The wiki is published by the `Wiki sync` workflow after the merge: never edit the wiki on GitHub, and **never run `tools/sync_wiki.py`** (not even with `--help`: it publishes).
 
 Do not decide alone what belongs to the owner (licence, names, scope, deleting their data): ask, or open an issue with the options, and add the question to SPEC-11 with a proposed answer.
 
 ## Step sessions (ADR 0018)
 
-Each step runs in its own fresh session started by a coordinating session, one at a time. A step session does **only its step**, follows this file, reads the step's section in its milestone file and the specs it lists, respects the feature switches, and ends with a report **in Italian**: the pull request, the commit on `main`, the number of tests, and what was not verified in the game. The model and effort of each step are in its milestone file.
+Each step runs in its own fresh session started by a coordinating session, one at a time. A step session does **only its step**, follows this file, reads the step's section in its milestone file and the specs it lists, respects the feature switches, and ends with a report **in Italian**: the pull request, the commit on `main`, which tests ran and whether the full suite did, and what was not verified in the game. The model and effort of each step are in its milestone file.
 
 ## Privacy
 

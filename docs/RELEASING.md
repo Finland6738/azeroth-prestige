@@ -33,7 +33,7 @@ Pushing a tag `vMAJOR.MINOR.PATCH` (optionally `-alpha`, `-beta` or `-rc`, with 
 
 ## Releasing a version
 
-1. The release-preparation step of the milestone is on `main` (the whole offline suite green on the computer, switches checked, changelog promoted with `python -I -X utf8 tools/release_notes.py --promote 0.<N>.0`, READMEs and wiki updated, dry run inspected).
+1. The release-preparation step of the milestone is on `main` (the owner asked whether to run the full suite first and, if they said yes, the suite green on the computer, switches checked, changelog promoted with `python -I -X utf8 tools/release_notes.py --promote 0.<N>.0`, READMEs and wiki updated, dry run inspected).
 2. **Check your git identity first**: an annotated tag records the tagger's name and email, and this repository's rule is the GitHub noreply address. `git config user.email` must print an `@users.noreply.github.com` address; then:
 
    ```bash

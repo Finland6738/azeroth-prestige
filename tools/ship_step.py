@@ -2,9 +2,8 @@
 
 The owner authorised this automation: a milestone step (or a fix) reaches main without waiting for a manual review,
 but ONLY when the local checks and the checks of the pull request are green. No GitHub workflow runs the tests since
-2026-12-26 (ADR 0009, amendment): the whole suite runs here, on this computer, and the checks of the pull request are
-"Docs rule" and the DCO warning. On any failure the script stops and leaves the pull request open, with the reason
-printed.
+2026-12-26 (ADR 0009, amendment): the checks of the pull request are "Docs rule" and the DCO
+warning. On any failure the script stops and leaves the pull request open, with the reason printed.
 
 Why a fast-forward and not GitHub's squash merge: GitHub writes the squash commit itself and authors it with the
 account's primary email, which is personal, and it refuses the noreply address as --author-email ("Invalid email
@@ -12,15 +11,19 @@ address"). So the script squashes the step locally into ONE commit authored and 
 lets GitHub check exactly that commit in the pull request, and then pushes the same commit to main as a fast-forward.
 GitHub marks the pull request as merged because its head commit is now on main.
 
+The full test suite is the owner's choice, made for each shipping (2026-12-31, ADR 0007): a session asks them first and
+passes their answer as --suite or --no-suite. With neither, the script asks in a terminal and stops anywhere else.
+
 Usage, from the repository root, on the step branch (never on main):
-  python -I -X utf8 tools/ship_step.py --title "M1: transport and codec" --body-file pr.md [--commit "message"]
+  python -I -X utf8 tools/ship_step.py --title "M1: transport and codec" --body-file pr.md --no-suite [--commit "message"]
   --commit "message"   commit every pending change first (git add -A) with this message
   --no-merge           stop after the pull request is open and its checks are green
+  --suite | --no-suite run, or do not run, the full test suite (Tests/run_tests.py): the owner's answer
   --dry-run            print what would happen, change nothing
 
 Steps:
   1. refuses to run on main or with a dirty tree (unless --commit);
-  2. runs the local checks: tools/check_docs.py and, when it exists, Tests/run_tests.py, with --long when the branch
+  2. runs the local checks: tools/check_docs.py and, with --suite, Tests/run_tests.py, with --long when the branch
      changes one of LONG_PATHS;
   3. merges origin/main into the branch if main moved (a conflict stops the script);
   4. squashes the branch into one commit on top of origin/main, message = --title, noreply author and committer;
@@ -70,12 +73,13 @@ def needs_long():
     return any(path.startswith(LONG_PATHS) for path in changed)
 
 
-def local_checks(dry):
-    # Azeroth Prestige runs the whole suite on every step (owner, 2026-11-26, ADR 0007): there is no option to leave the
-    # tests out, and since 2026-12-26 this is the only place that runs them (ADR 0009, amendment).
+def local_checks(dry, suite):
+    # The whole suite runs only when the owner said yes (2026-12-31, ADR 0007, point 10). No workflow runs it either.
     run([sys.executable, "-I", "-X", "utf8", "tools/check_docs.py"], capture=False, dry=dry)
     tests = os.path.join(ROOT, "Tests", "run_tests.py")
-    if os.path.isfile(tests):
+    if not suite:
+        print("The full test suite is not run (--no-suite).")
+    elif os.path.isfile(tests):
         # No -I here: lupa may live in the user's site-packages, which isolated mode ignores. The tests fetch the libraries themselves when they are missing.
         long_runs = ["--long"] if needs_long() else []
         run([sys.executable, "-X", "utf8", tests, *long_runs], capture=False, dry=dry)
@@ -132,6 +136,19 @@ def fast_forward_main(branch, number, sha):
                  "address. Tell the owner; do not ship anything else until it is fixed.")
 
 
+def choose_suite(choice):
+    """The owner's choice about the full test suite: the flag, or their answer in a terminal; never a default."""
+    if choice is not None:
+        return choice
+    if sys.stdin is not None and sys.stdin.isatty():
+        try:
+            return input("Run the full test suite before shipping? [y/N] ").strip().lower() in ("y", "yes", "s", "si")
+        except EOFError:   # on Windows an empty input (NUL) says it is a terminal
+            print()
+    sys.exit("Stopped: ask the owner whether to run the full test suite, then run again with --suite (they said yes) "
+             "or --no-suite (they said no). Nothing was changed.")
+
+
 def main(argv):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--title", required=True)
@@ -139,6 +156,9 @@ def main(argv):
     ap.add_argument("--commit")
     ap.add_argument("--no-merge", action="store_true")
     ap.add_argument("--dry-run", action="store_true")
+    choice = ap.add_mutually_exclusive_group()
+    choice.add_argument("--suite", dest="suite", action="store_true", default=None)
+    choice.add_argument("--no-suite", dest="suite", action="store_false")
     a = ap.parse_args(argv)
     dry = a.dry_run
 
@@ -148,14 +168,16 @@ def main(argv):
     if not os.path.isfile(os.path.join(ROOT, a.body_file)) and not os.path.isfile(a.body_file):
         sys.exit(f"Stopped: {a.body_file} not found.")
 
-    if out(["git", "status", "--porcelain"]):
-        if not a.commit:
-            sys.exit("Stopped: there are uncommitted changes. Commit them or pass --commit \"message\".")
-        local_checks(dry)
+    dirty = out(["git", "status", "--porcelain"])
+    if dirty and not a.commit:
+        sys.exit("Stopped: there are uncommitted changes. Commit them or pass --commit \"message\".")
+    suite = choose_suite(a.suite)
+    if dirty:
+        local_checks(dry, suite)
         run(["git", "add", "-A"], dry=dry)
         run(["git", *IDENTITY, "commit", "-m", a.commit + "\n\n" + CO_AUTHOR], dry=dry)
     else:
-        local_checks(dry)
+        local_checks(dry, suite)
 
     run(["git", "fetch", "origin", "main"], dry=dry)
     if out(["git", "rev-list", "--count", "HEAD..origin/main"]) not in ("", "0"):
@@ -163,7 +185,7 @@ def main(argv):
         if merge.returncode != 0:
             run(["git", "merge", "--abort"], check=False, dry=dry)
             sys.exit("Stopped: merging origin/main gives conflicts. Resolve them by hand, run the checks, ship again.")
-        local_checks(dry)
+        local_checks(dry, suite)
     squash(a.title, dry)
 
     run(["git", "push", "--force-with-lease", "-u", "origin", branch], dry=dry)
