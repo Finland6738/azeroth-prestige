@@ -1,6 +1,6 @@
 # S — The structure of the code
 
-> **Planned, not started: the owner opens it** ([Q46](../specs/SPEC-11-risks-open-questions.md)). Asked by the owner on 2027-01-01 ([D-64](../specs/SPEC-00-vision-scope.md)). No step here is "the next step" until then.
+> **Opened by the owner on 2027-01-02, all ten steps** ([Q46](../specs/SPEC-11-risks-open-questions.md), [D-64](../specs/SPEC-00-vision-scope.md)). Until the kit's turn comes, the first unticked step here is the next one; S.9 waits for K.8.
 
 **Goal:** the code that stays ours is in parts of one job each, each part uses only what is under it, and a check says so when it is no longer true. A design pattern is used where it answers a problem named here, not for its own sake.
 
@@ -110,7 +110,7 @@ S.1 is first, always. S.2 to S.4 are small and independent. S.6 comes after S.2 
 ### S.1 — The safety net: layers checked, behaviour compared
 - Branch: `step/s-1-net`
 - Model: Opus · high
-- Depends on: the owner opens the plan
+- Depends on: nothing; the owner opened the plan on 2027-01-02
 - Spec: SPEC-01 §9.2 and §9.6
 - Scope: no file of the addon changes. (a) A check beside `tools/check_addon.py`: who names whom by the layers above, and a function of the game that should go through `Compat` called elsewhere; making a frame stays free. What breaks the rule today goes in a list with its reason, and the list can only become shorter. (b) A tool that plays the same recorded sequence, with the same clock, on two versions of the code and compares the points, the saved data, the messages sent and the answers of `/azp`: a character from nothing, one with a long history, one with data of each older schema, a boost, two players who meet. (c) The ADR of the layers.
 - Done when:

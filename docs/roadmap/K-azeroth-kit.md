@@ -45,7 +45,7 @@ The order depends on when the refactor of Prestige starts:
 | M4.11 | no | the owner brought it forward ([D-63](../specs/SPEC-00-vision-scope.md)): the wait may be long, and much of it is not drawing. Its controls in Settings move to the kit in K.5, the page of another player in K.6 |
 | M4.12 and M4.13 | **yes, after K.9** | the checklist is written on the final interface, and the release closes the milestone |
 | Bugs and issues that are not about the interface | no | they fill the wait |
-| [The structure of the code](S-code-structure.md), S.1 to S.8 | no | no interface in them; they start only if the owner opens them. S.9 comes after K.8 |
+| [The structure of the code](S-code-structure.md), S.1 to S.8 | no | no interface in them; the owner opened them on 2027-01-02. S.9 comes after K.8 |
 | Interface issues | yes, after K.8 | the kit may have closed some of them already |
 | M5 | **yes** | D-59 |
 
