@@ -1038,9 +1038,10 @@ Scritto prima del codice di M4; formati, limiti e controlli sono in [SPEC-06](SP
 | M4.6 | `Attestation` | `Domain/Attestation.lua` | `ATT`, testimoni, `vr`, `ATQ`, `ATA` |
 
 ```lua
-Codec.Encode(type, seq, data) -> text | nil, reason   -- "RANGE" | "TEXT" | "SIZE" | "TYPE"
-Codec.Decode(text) -> { ver, type, seq, data } | nil, reason    -- in più "VERSION" | "SHORT" | "SUM"
-Codec.HeadHash(data) -> h                             -- da rv alla fine della testata
+Codec.Encode(type, seq, data) -> text | nil, reason, field   -- "RANGE" | "TEXT" | "SIZE" | "TYPE"
+Codec.Decode(text, now) -> { ver, type, seq, data } | nil, reason, field   -- in più "VERSION" | "SHORT" | "SUM" | "TIME"
+Codec.HeadHash(data) -> h | nil, reason, field        -- da rv alla fine della testata
+Codec.LIMITS[type]   Codec.MAX_BYTES                  -- il più lungo che si legge; MAX_BYTES per Comm
 Net:Send(type, data, dist, target) -> ok, reason      -- mette in coda; "OFF" | "TRIAL" | "NO_TARGET" | quelli di Encode
 Net:Ask(type, data, sender, timeout, done) -> ok      -- PRQ e ATQ: dà il seq, tiene aperta la domanda
 Router.KeyOf(sender) -> charKey | nil, reason         -- l'unico posto che traduce un mittente (SPEC-06 §12.6)
@@ -1054,6 +1055,8 @@ Sync:Want(key, level) -> ok, reason                   -- 1 per i badge, 2 per il
 Attestation.Level(ev) -> 0..3   Attestation:Ratio() -> { total, [cat] }   :Verify(key)
 ```
 
+- **`data` del `Codec`** (M4.2): i campi con le sigle di [SPEC-06 §12.2](SPEC-06-network-protocol.md). `pts`, `peak` e `vrc` sono tabelle per categoria (`peak` anche `GP`), `av` è `{ maggiore, minore, correzione }`, `k` di `ATT` una lista. In `PRF` i campi della testata stanno direttamente in `data`, e `data.sections` tiene le sezioni arrivate (vuota se nessuna): `S` righe `{ r, n, pp, pv }`, `E` `{ s, dy, pp, pl, gmx, tl }` (`s` = riga di `S`), `K` `{ wk, pp }`, `W` `{ k, t, w }`, `A` una lista di chiavi. `seq` è `nil` o 0 per `HEL` e `ATT`.
+- **Ragioni**: `RANGE` un numero, `TEXT` un testo, `SIZE` troppo lungo o troppe righe, `TYPE` tipo o sezione che non si scrive, `SHORT` il testo finisce prima, `SUM` la somma, `TIME` un'ora o una versione impossibile adesso (o `now` mancante). `field` è il campo, o la sigla della sezione. `Encode` fa gli stessi controlli di `Decode`, tranne `TIME`.
 - **Caricamento**: `Network\Network.xml` dopo `Domain\Domain.xml`, nell'ordine Codec, Comm, Router, Discovery, Sync. In `embeds.xml`, con M4.3, `ChatThrottleLib.lua` di Ace3 prima di `AzerothLib-Comm-1.0`.
 - `Network/` e `Domain/` non si chiamano in cerchio: `Domain` non sa dei messaggi, e `Sync` e `Router` chiamano `Domain`. `Attestation` riceve e manda attraverso funzioni che `Sync` le dà.
 - **Nuovi eventi del bus**, che ogni step aggiunge a §9.8: `PROFILE_CHANGED(charKey)`, al più uno per profilo al secondo, per badge e pagine (M4.4); `LEDGER_WITNESSED(id, tl)` quando un evento sale a livello 3 (M4.6).

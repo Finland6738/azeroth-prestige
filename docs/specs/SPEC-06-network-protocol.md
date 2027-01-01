@@ -27,7 +27,7 @@ In breve: ogni client manda ogni tanto un messaggio corto che basta a mostrare i
 | `type` | 3 | Tre lettere maiuscole. Un tipo sconosciuto si ignora e si conta |
 | `seq` | 2 | `N2`. In una domanda (`PRQ`, `ATQ`) è un numero che il mittente fa avanzare, partendo da un valore casuale a ogni sessione. In una risposta (`PRF`, `ATA`) è quello della domanda. Negli altri tipi vale 0 e non si legge |
 
-**Come cresce il formato.** Campi nuovi si aggiungono solo **in coda** a un messaggio, o in una sezione nuova di `PRF`: chi legge ignora ciò che avanza, quindi le versioni vecchie e nuove si parlano. `ver` sale solo se cambia un campo che esiste già.
+**Come cresce il formato.** Campi nuovi si aggiungono solo **in coda** a un messaggio; in `PRF`, dove dopo la testata tutto è sezioni, solo in una **sezione nuova**. Chi legge ignora ciò che avanza, senza nemmeno controllarlo, quindi le versioni vecchie e nuove si parlano. `ver` sale solo se cambia un campo che esiste già.
 
 #### 12.1.2 Come si scrivono i valori
 
@@ -42,8 +42,8 @@ Il payload è una riga di testo a **campi fissi, in Lua puro**: niente CBOR, com
 | `X16` | 16 | 16 cifre esadecimali minuscole |
 | `F` | 1 | `N1` letto come bit |
 
-- Una **chiave di personaggio** è `S(64)` nella nostra forma, `Nome-Reame` o `Nome-Cognome-Forever` ([ADR 0021](../adr/0021-the-character-key-keeps-its-form-and-waits-for-the-client.md)).
-- Un **contextKey** è `S(64)`, la parte prima di `#` ([SPEC-04 §10.5](SPEC-04-data-model.md)).
+- Una **chiave di personaggio** è `S(64)` nella nostra forma, `Nome-Reame` o `Nome-Cognome-Forever` ([ADR 0021](../adr/0021-the-character-key-keeps-its-form-and-waits-for-the-client.md)); un testo che non ha una delle due forme si rifiuta, ovunque arrivi (`key`, `who`, alt, testimoni).
+- Un **contextKey** è `S(64)`, la parte prima di `#` ([SPEC-04 §10.5](SPEC-04-data-model.md)): con un `#` si rifiuta.
 - Le categorie vanno sempre nell'ordine di `Ladder.CATEGORIES` (VAN, DEL, PAT, ADV, DIP, ART, MER, STE); nei `peak` il nono è il Global.
 - Un numero troppo grande per il suo campo è un errore di chi scrive: il messaggio non parte e si conta. Nessuno viene tagliato in silenzio.
 - **Nessun testo ricevuto può contenere** `|`, caratteri di controllo (byte sotto 32, 127) o UTF-8 non valido: finirebbe in un tooltip o in chat come colore, immagine o link.
@@ -95,7 +95,7 @@ Le dimensioni comprendono l'envelope. Chi riceve rifiuta un messaggio più lungo
 | `fc` | `N1` | Categoria in evidenza, 1…8; 0 = la più alta | 0…8 |
 | `vr` | `N2` | Verified ratio in percento ([§11.4](SPEC-05-ledger-trust.md)) | 0…100 |
 | `h` | `N6` | Hash del profilo: `Hash.Fast` della testata da `rv` in poi | ≤ 2³² − 1 |
-| `fl` | `F` | 1 = riservato, si scrive 0 e non si legge · 2 = il dettaglio è condiviso · 4 = punti non coperti dal ledger · gli altri bit sono riservati | i bit sconosciuti si ignorano |
+| `fl` | `F` | 1 = riservato, si scrive 0 e non si legge · 2 = il dettaglio è condiviso · 4 = punti non coperti dal ledger · gli altri bit sono riservati | i bit riservati si ignorano, ma restano nel numero letto: `h` li copre |
 | `av` | 3 × `N1` | Versione dell'addon (maggiore, minore, correzione); `000` = build di sviluppo | — |
 
 Totale 42 + 6 = **48 byte**. Con `HEL` un client sa già tutto per il badge di §14.3: rank Global e categoria in evidenza. `av` serve alla diagnostica e all'avviso di versione nuova ([#176](https://github.com/Finland6738/azeroth-prestige/issues/176)), che M4 non mostra.
@@ -140,16 +140,17 @@ Totale **7 byte**. La versione già nota non viaggia: chi chiede sa già da `HEL
 | 18 | `dn` | `N4` | Digest del ledger: quante voci | — |
 | 19 | `dh` | `X16` | Digest del ledger: l'hash ([SPEC-04 §10.8](SPEC-04-data-model.md)) | 16 cifre |
 
-**Sezioni**: `<sigla:1><lunghezza:N3><corpo>`, una volta ciascuna, in qualsiasi ordine. Una sigla sconosciuta si salta: così M5 e M6 aggiungono Hardcore, regni apex e titolo senza cambiare `ver`. Una sezione conosciuta ma malformata fa scartare tutto il messaggio.
+**Sezioni**: `<sigla:1><lunghezza:N3><corpo>`, una volta ciascuna, in qualsiasi ordine, anche senza righe. Una sigla sconosciuta si salta: così M5 e M6 aggiungono Hardcore, regni apex e titolo senza cambiare `ver`. Una sezione conosciuta ma malformata (ripetuta, con troppe righe o con una riga a metà) fa scartare tutto il messaggio.
 
 | Sigla | Contenuto | Una riga | Righe | Corpo massimo |
 | --- | --- | --- | --- | --- |
 | `S` | Totali per regola, dai PP più alti | `ruleId S(24)`, quante volte `N4`, PP `N5`, PP verificati `N5` | 64 | 2 560 |
-| `E` | Ultimi eventi contati, dal più recente | riga di `S` (`N2`, da 1), giorno `D`, PP `N4`, livello `N2`, livello più alto nel gruppo `N2` (0 = non letto, 4 095 = "teschio"), fiducia `N1` | 40 | 560 |
+| `E` | Ultimi eventi contati, dal più recente | riga di `S` (`N2`, da 1), giorno `D`, PP `N4`, livello `N2`, livello più alto nel gruppo `N2` (0 = non letto, 4 095 = "teschio"), fiducia `N1` (0…3) | 40 | 560 |
 | `K` | Settimane migliori | settimana `N3` ([Q23](SPEC-11-risks-open-questions.md)), PP `N5` | 5 | 40 |
 | `A` | Alt pubblici | chiave `S(64)` | 10 | 660 |
 | `W` | Conferme da verificare | contextKey `S(64)`, ora `T`, testimone `S(64)` | 10 | 1 380 |
 
+- La riga di `S` che `E` nomina deve esserci **nello stesso messaggio**, altrimenti `E` è malformata. Chi scrive lascia fuori gli eventi di una regola che non sta tra le 64.
 - `E` porta il **giorno**, non l'ora, e mai il contextKey: dice quanto e che cosa si gioca, non quando si è in linea. Gli eventi importati portano lo stesso livello nei due campi, come nel ledger.
 - In `A` va solo un alt con `publicAlt` acceso e **mai una voce con `renamedTo`**: un nome vecchio non si pubblica come attuale.
 - In `W` vanno gli eventi confermati più recenti, uno per testimone finché si può.
@@ -179,7 +180,7 @@ Totale massimo **144 byte**.
 
 | Campo | Byte | Contenuto |
 | --- | --- | --- |
-| `a` | `N1` | 1 = sì, l'ho confermato · 0 = non lo so |
+| `a` | `N1` | 1 = sì, l'ho confermato · 0 = non lo so. Altri valori si rifiutano |
 
 Totale **7 byte**. Lo 0 non è un'accusa: il registro dura 90 giorni, e chi ha reinstallato non ricorda più nulla.
 
@@ -259,7 +260,7 @@ Ogni passo che fallisce scarta il messaggio, lo conta per motivo in `/azp debug`
 4. **Bilancio per mittente**: 30 messaggi e 16 KB al minuto, in tutto; `ATT` 20 al minuto, `ATQ` 6. Al più 200 mittenti diversi seguiti, poi esce il più vecchio.
 5. **Envelope**: lunghezza, versione, tipo, canale ammesso per quel tipo (§12.2). Un `ATT` che arriva per whisper non prova che si era in gruppo: si scarta.
 6. **Una risposta serve solo se c'è la domanda**: `PRF` e `ATA` devono avere lo stesso giocatore e lo stesso `seq` di una richiesta ancora aperta. Un profilo mandato senza chiederlo si scarta.
-7. **I campi**: ognuno con il controllo della sua tabella; numeri solo nell'alfabeto, lunghezze dentro il messaggio, somma giusta.
+7. **I campi**: ognuno con il controllo della sua tabella; numeri solo nell'alfabeto, lunghezze dentro il messaggio, somma giusta. Lo fa tutto `Codec.Decode(text, now)`, a cui chi riceve dà l'ora del server: senza un'ora i messaggi con un controllo su "adesso" (`v`, `cr`, la `t` di `ATT`) si rifiutano.
 8. **La plausibilità** ([§11.5](SPEC-05-ledger-trust.md)): qui non si scarta più, si segna `flagged`.
 
 *Comm* si registra con `maxBytes = 6144`, `timeout = 120`, `maxStreams = 64`: al peggio 384 KB di messaggi a metà.

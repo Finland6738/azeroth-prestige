@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 **The same addon on new foundations.** Its events, timers, guarded calls to the game, diagnostic report and the answer to who is playing now come from the owner's shared library, azeroth-lib, which is inside the package: there is nothing to install. Points, ranks, history and settings stay as they are. What you can see: characters are shown by **name and surname**, the logo is clearer when small, and the `/azp debug` report is arranged in another way and still hides names and folders. Nothing of this has been tried in the game yet.
 
+### Added
+
+- M4.2: **the addon can write and read the messages between players** (`Network/Codec.lua`, [SPEC-06 §12.2](docs/specs/SPEC-06-network-protocol.md)), but sends and receives nothing yet: nothing changes for the player, and the switches `network` and `badges` stay off. A message that is cut, too long, altered or holds forbidden characters is refused without an error, and what a later version adds is skipped.
+
 ### Changed
 
 - **A player's badge cannot be hidden from the others** (documents only, nothing changes in the addon; the owner's decision, [D-58](docs/specs/SPEC-00-vision-scope.md)): ranks are like a licence. The planned setting and its hidden message are gone. The owner also approved that the details of a profile are shared unless switched off, and what counts as verified ([Q39, Q41](docs/specs/SPEC-11-risks-open-questions.md)). The realm channel can still be switched off ([Q42](docs/specs/SPEC-11-risks-open-questions.md)): then only guild and group see the badge.

@@ -42,6 +42,7 @@ describe("loading", function()
 			"AzerothPrestige/Domain/Scoring.lua",
 			"AzerothPrestige/Domain/Boost.lua",
 			"AzerothPrestige/Domain/Ledger.lua",
+			"AzerothPrestige/Network/Codec.lua",
 		}
 		local last = 0
 		for _, name in ipairs(files) do

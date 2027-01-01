@@ -46,8 +46,9 @@
 - Spec: SPEC-06 §12.1.1-§12.1.2, §12.2; SPEC-01 §9.19
 - Scope: `Network/Codec.lua`, pure and ours: the envelope with version, type and sequence, the fixed fields of every M4 message, the checks of each field, the checksum of `PRF`, unknown sections and trailing fields skipped. Nothing from Accord's codec (another format), no `C_EncodingUtil`, no LibSerialize or LibDeflate. Splitting long messages is the library's work (M4.3).
 - Done when:
-  - [ ] Roundtrip of every message type; malformed, truncated and oversized input is rejected without errors.
-  - [ ] Each type at its longest has exactly the size written in SPEC-06; `|` and control characters are refused in every text.
+  - [x] Roundtrip of every message type; malformed, truncated and oversized input is rejected without errors.
+  - [x] Each type at its longest has exactly the size written in SPEC-06; `|` and control characters are refused in every text.
+- *Done:* `Codec.Encode`, `Codec.Decode(text, now)` and `Codec.HeadHash`, loaded and called by nobody yet. The sizes are those of SPEC-06. SPEC-06 and SPEC-01 §9.19 made precise: `Decode` takes the time, because three checks need it, and refuses with `TIME`; the name of the field comes with the reason; `PRF` grows only by sections; an event of `E` names a row of `S` that must be there; character keys must have one of our two forms, wherever they are. The expected texts of the tests were written by a separate script from the tables. Nothing tried in the game.
 - Tests: `test_codec.lua` (fuzzed inputs).
 - Docs: CHANGELOG.
 - Real client: nothing.

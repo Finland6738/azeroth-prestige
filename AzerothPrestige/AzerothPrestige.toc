@@ -20,6 +20,7 @@ Locales\Locales.xml
 Core\Core.xml
 Data\Data.xml
 Domain\Domain.xml
+Network\Network.xml
 Trackers\Trackers.xml
 Celebrations\Celebrations.xml
 Badges\Badges.xml
