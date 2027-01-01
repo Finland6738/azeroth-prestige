@@ -1,13 +1,14 @@
 -- Sync: the player's own profile, the beacons that announce it, and the questions and answers that carry it (SPEC-06 §12.2,
 -- §12.3, §12.7, M4.5), and the messages of the witnesses (M4.6). Lua 5.1. New in Azeroth Prestige.
 --
--- A beacon (HEL) is enough for a badge. Who sees in it a hash that is not the one of the profile they have asks for the head
--- (PRQ 1), and for the whole only when the player opens that profile (PRQ 2); the answer is a PRF. What arrives goes to
--- Domain/ProfileStore.lua, which judges it. The confirmations (ATT, ATQ, ATA) are decided in Domain/Attestation.lua: here they
--- only leave and arrive.
+-- A beacon (HEL) is enough for a badge, and one of the guild or of the channel never starts a question (D-61). The head
+-- (PRQ 1) is asked of who is in our group, once, when their beacon there has a hash that is not the one of the head we have;
+-- the whole (PRQ 2) when the player opens that profile. The answer is a PRF. What arrives goes to Domain/ProfileStore.lua,
+-- which judges it. The confirmations (ATT, ATQ, ATA) are decided in Domain/Attestation.lua: here they only leave and arrive.
 --
---   Sync:Want(key, level) -> true | false, reason   asks a player for the head (1: a badge shows them) or for the whole (2:
---       their profile was opened, and only then). true: the question waits its turn; what comes is told by PROFILE_CHANGED.
+--   Sync:Want(key, level) -> true | false, reason   asks a player for the head (1: a page shows them in a list; never for a
+--       badge, which needs only the beacon) or for the whole (2: their profile was opened, and only then). true: the question
+--       waits its turn; what comes is told by PROFILE_CHANGED.
 --       reasons: OFF, LEVEL, KEY (not a key), MINE (a character of this account), UNHEARD (not heard lately, so nobody we may
 --       write to), FRESH (we have it), SILENT (did not answer a short while ago)
 --   Sync.Stats()   Sync:DebugLines()
@@ -39,12 +40,13 @@ Sync.RATES = {
 	AGAIN = 60,                     -- between two beacons for a promotion, and between two for a group
 	RETRY = 5, RETRY_MOST = 300,    -- a beacon that could not leave: then twice as long each time
 	ASK = 2,                        -- between two questions
-	ASK_CHANNEL = 10,               -- and between two that only a beacon of the channel made us ask
-	OPEN = 15, QUEUE = 200,         -- questions without an answer yet, and players who wait to be asked
+	OPEN = 15,                      -- questions without an answer yet
 	WAIT = { 30, 120 },             -- for an answer: the head, the whole
 	SILENT = 600,                   -- who did not answer is not asked again
+	SECOND = { 30, 90 },            -- but one of the group once more, after this: a message was lost, or they were busy
 	HEARD = 4 / 3,                  -- of the interval of the channel: who was heard longer ago may be gone
 	ANSWER = { 30, 120 },           -- between two answers to one player: the head, the whole
+	KEPT = 200,                     -- players remembered for the two lines above, before those that are over are forgotten
 	PIECES = 50, PIECES_IN = 60,    -- pieces of answers in all, in this time
 	CONFIRM = 30, CONFIRM_IN = 60,  -- answers to an ATQ in all, in this time. The pace of ATT and ATQ: Attestation.LIMITS
 }
@@ -55,8 +57,7 @@ local BEACON, ASK, BUILD = "net.beacon", "net.ask", "net.profile"
 local CATEGORIES = Ladder.CATEGORIES
 local PIECE = { 249, 248 }             -- bytes of a message in one piece, and of each piece of a longer one (§12.1)
 local MOST = { S = 64, E = 40, K = 5, A = 10 }
-local OPENED, BADGE, NEAR, FAR = 1, 2, 3, 4   -- whose question goes first: a profile opened, a badge, a beacon of the guild or
-                                              -- the group, one of the channel
+local OPENED, SHOWN, MEMBER = 1, 2, 3   -- whose question goes first: a profile opened, a row of a page, one of the group
 
 local started, loginAt = false, 0
 local stats = { built = 0, beacons = {}, asked = 0, answers = 0, failed = {}, sent = 0, ignored = {},
@@ -249,6 +250,7 @@ local due, tries = {}, {}              -- a place, or "PROMOTION" -> when; how o
 local sentAt, sentV = {}, {}           -- place -> when the last one went, and the version in it
 local promotedAt                       -- when the last beacon for a promotion was due
 local groupSize = 0
+local member = {}                      -- key -> true: of the group, asked for the head since we are in it
 
 local tick
 local function arm()
@@ -351,6 +353,9 @@ local function onGroup()
 	local grew = size > groupSize
 	groupSize = size
 	if size == 0 then
+		-- Only now: in a battleground or an open raid players come and go all the time, and who comes back was asked already. A
+		-- party that becomes a raid is the same stay.
+		member = {}
 		due.GROUP, sentV.GROUP = nil, nil
 		arm()
 	elseif grew then
@@ -362,9 +367,9 @@ end
 ---------------------------------------------------------------------------------------------------------------------
 -- The questions
 ---------------------------------------------------------------------------------------------------------------------
-local wanted, wantedCount, order = {}, 0, 0   -- key -> { level, rank, order }
+local wanted, order = {}, 0                   -- key -> { level, rank, order, from = not before, second }
 local asking, open = {}, 0                    -- key -> true while its question is open
-local nextAsk, nextFar = 0, 0                 -- when a question, and one for the channel alone, may leave
+local nextAsk = 0                             -- when a question may leave
 local rest, restCount = {}, 0                 -- key -> { [level] = not again before, silent = the same for both }
 local pumping = false
 
@@ -372,13 +377,9 @@ local function isHeard(at)
 	return at ~= nil and Compat.Time.Server() - at <= Discovery.Interval(Compat.Time.Server()) * 60 * RATES.HEARD
 end
 
-local function forget(key)
-	if wanted[key] then wanted[key], wantedCount = nil, wantedCount - 1 end
-end
-
 local function restOf(key, now)
 	if not rest[key] then
-		if restCount >= 2 * RATES.QUEUE then   -- those that are over; at our pace the others are few
+		if restCount >= RATES.KEPT then   -- those that are over; at our pace the others are few
 			for other, r in pairs(rest) do
 				if max(r[1] or 0, r[2] or 0, r.silent or 0) <= now then rest[other], restCount = nil, restCount - 1 end
 			end
@@ -388,14 +389,14 @@ local function restOf(key, now)
 	return rest[key]
 end
 
--- The one to ask now, and when the next one can be asked if nobody can. The last who was wanted goes first: who was seen
--- long ago may be out of sight.
+-- The one to ask now, and when the next one can be asked if nobody can. Of those the player looks at, the last goes first: who
+-- was seen long ago may be out of sight.
 local function pick(now)
 	local best, soonest
 	for key, want in pairs(wanted) do
 		if not asking[key] then
 			local r = rest[key]
-			local from = max(r and r[want.level] or 0, want.rank == FAR and nextFar or 0)
+			local from = max(r and r[want.level] or 0, want.from or 0)
 			if from > now then
 				soonest = min(soonest or huge, from)
 			elseif not best or want.rank < wanted[best].rank
@@ -410,9 +411,9 @@ end
 local pump
 
 -- The end of a question, always once: the answer, or nil and why there is none.
-local function ended(key, asked, data, why)
+local function ended(key, want, data, why)
 	asking[key], open = nil, open - 1
-	local now = clock()
+	local now, asked = clock(), want.level
 	if data then
 		stats.answers = stats.answers + 1
 		restOf(key, now)[asked] = now + RATES.ANSWER[asked]   -- it would not answer before
@@ -422,7 +423,15 @@ local function ended(key, asked, data, why)
 		end
 	else
 		count(stats.failed, why)
-		if why == "TIMEOUT" or why == "REFUSED" then restOf(key, now).silent = now + RATES.SILENT end
+		if want.rank == MEMBER and why == "EXPIRED" then   -- our own lockdown kept it: back in line
+			wanted[key] = wanted[key] or want
+		elseif want.rank == MEMBER and why == "TIMEOUT" and not want.second then
+			want.second, want.from = true, now + between(RATES.SECOND)
+			wanted[key] = wanted[key] or want
+		else
+			if why == "TIMEOUT" or why == "REFUSED" then restOf(key, now).silent = now + RATES.SILENT end
+			if why ~= "TIMEOUT" then member[key] = nil end   -- it never left: their next beacon in the group asks again
+		end
 	end
 	pump()
 end
@@ -430,13 +439,17 @@ end
 -- Asks; false when there was no need or no way.
 local function ask(key, want)
 	local sender, at = Router.SenderOf(key)
-	if not sender or not isHeard(at) then return false end
+	if not sender or not isHeard(at) then
+		member[key] = nil   -- a long lockdown: their next beacon in the group asks again
+		return false
+	end
 	if want.level == 1 and ns.ProfileStore:State(key) == false then return false end   -- it came meanwhile
+	if want.rank == MEMBER and not Compat.Group.Channel() then return false end         -- we left the group
 	asking[key], open = true, open + 1
 	local ok, why = Net:Ask("PRQ", { want = want.level }, sender, RATES.WAIT[want.level],
-		function(data, info) ended(key, want.level, data, info) end)
+		function(data, info) ended(key, want, data, info) end)
 	if not ok then
-		asking[key], open = nil, open - 1
+		asking[key], open, member[key] = nil, open - 1, nil
 		count(stats.failed, why)
 		return false
 	end
@@ -459,11 +472,8 @@ function pump()
 			break
 		end
 		local want = wanted[key]
-		forget(key)
-		if ask(key, want) then
-			nextAsk = now + RATES.ASK
-			if want.rank == FAR then nextFar = now + RATES.ASK_CHANNEL end
-		end
+		wanted[key] = nil
+		if ask(key, want) then nextAsk = now + RATES.ASK end
 	end
 	pumping = false
 	-- With every question open, or nobody but those asked already, the end of a question comes back here.
@@ -482,16 +492,10 @@ local function want(key, asked, rank)
 	local had = wanted[key]
 	if had then
 		had.level, had.rank, had.order = max(had.level, asked), min(had.rank, rank), order
+		if rank ~= MEMBER then had.from = nil end   -- the player looks at them: now
 	else
-		if wantedCount >= RATES.QUEUE then
-			local last
-			for other, w in pairs(wanted) do
-				if not last or w.rank > wanted[last].rank
-					or w.rank == wanted[last].rank and w.order < wanted[last].order then last = other end
-			end
-			forget(last)
-		end
-		wanted[key], wantedCount = { level = asked, rank = rank, order = order }, wantedCount + 1
+		-- Who enters a group hears the same beacons as all the others: in the same order, they would all ask the same player.
+		wanted[key] = { level = asked, rank = rank, order = rank == MEMBER and math.random() or order }
 	end
 	pump()
 	return true
@@ -502,12 +506,17 @@ function Sync:Want(key, asked)
 	if asked ~= 1 and asked ~= 2 then return false, "LEVEL" end
 	if not Config.IsCharKey(key) then return false, "KEY" end
 	if Config:IsMyChar(key) then return false, "MINE" end
-	return want(key, asked, asked == 2 and OPENED or BADGE)
+	return want(key, asked, asked == 2 and OPENED or SHOWN)
 end
 
+-- Data is asked only when it is needed (D-61): the beacons of the guild and of the channel only tell us something. Of those
+-- in our group we want the head, once while we are in it.
 local function onBeacon(data, from, info)
 	if not ns.ProfileStore:Beacon(from, data, Compat.Time.Server()) then return end
-	if ns.ProfileStore:State(from) then want(from, 1, info.dist == "CHANNEL" and FAR or NEAR) end
+	if info.dist == "GUILD" or info.dist == "CHANNEL" or member[from] then return end
+	if not ns.ProfileStore:State(from) then return end
+	member[from] = true   -- first: the question may leave, and fail, at once
+	if not want(from, 1, MEMBER) then member[from] = nil end
 end
 
 ---------------------------------------------------------------------------------------------------------------------
@@ -554,7 +563,7 @@ local function onQuestion(data, from, info)
 		return count(stats.ignored, "OFTEN")
 	end
 	if not last then
-		if answeredCount >= RATES.QUEUE then
+		if answeredCount >= RATES.KEPT then
 			for key, times in pairs(answered) do
 				if now - max(times[1] or 0, times[2] or 0) >= RATES.ANSWER[2] then
 					answered[key], answeredCount = nil, answeredCount - 1
@@ -654,8 +663,9 @@ end
 -- A copy of the numbers of this session: { built, beacons, asked, answers, failed, sent, ignored, confirmed, version, wanted,
 -- open }.
 function Sync.Stats()
-	local copy = Config.Copy(stats)
-	copy.version, copy.wanted, copy.open = mine and mine.v, wantedCount, open
+	local copy, waits = Config.Copy(stats), 0
+	for _ in pairs(wanted) do waits = waits + 1 end
+	copy.version, copy.wanted, copy.open = mine and mine.v, waits, open
 	return copy
 end
 
@@ -672,7 +682,7 @@ function Sync:DebugLines()
 			stats.built),
 		("beacons: %s; next: %s"):format(Net.Counts(stats.beacons), parts[1] and table.concat(parts, ", ") or "none"),
 		("questions: %d asked, %d answered, %d open, %d waiting; without an answer: %s"):format(stats.asked, stats.answers, open,
-			wantedCount, Net.Counts(stats.failed)),
+			Sync.Stats().wanted, Net.Counts(stats.failed)),
 		("answers: %d sent, %d for a witness, ignored: %s"):format(stats.sent, stats.confirmed, Net.Counts(stats.ignored)),
 	}
 end

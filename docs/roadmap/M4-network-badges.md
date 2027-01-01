@@ -19,6 +19,7 @@
 | M4.5 | Beacons and profile fetch (`HEL`, `PRQ`, `PRF`) | network protocol | Opus | high |
 | M4.6 | Attestations (`ATT`, `ATQ`, `ATA`) and the verified ratio | security | Opus | high |
 | M4.7 | Network simulator and long tests | heavy tests | Sonnet | high |
+| M4.7b | Correction: data asked only when needed, answers let the short messages go by | network protocol | Opus | high |
 | M4.8 | Badges on the tooltip and the unit menu | UI on existing foundations | Sonnet | medium |
 | M4.9 | Badges on nameplates, target, focus and group frames | taint-sensitive | Opus | high |
 | M4.10 | Badges in chat | secret values, many edge cases | Sonnet | high |
@@ -138,6 +139,22 @@
 - Tests: `test_sync_sim.lua`, the long scenario.
 - Docs: SPEC-06 (measured numbers), SPEC-11 R3, CHANGELOG.
 - Real client: nothing.
+
+### M4.7b — Correction: data asked only when needed, answers let the short messages go by
+- Branch: `step/m4-7b-spread-questions`
+- Model: Opus · high
+- Depends on: M4.7
+- Spec: [D-61](../specs/SPEC-00-vision-scope.md); SPEC-06 §12.10 (the two open points of M4.7), §12.1.3, §12.2.8, §12.3; SPEC-01 §17
+- Scope: the two problems the simulator found, with the owner's rule of 2027-01-01. A beacon of the guild or of the channel starts no question; the head of who is in our group is asked once for each stay of ours; a profile opened as before (`Network/Sync.lua`). SPEC-01 §17 gets the limits that exist in place of "at most 5 in a burst", and long answers no longer stand before the short messages (`Network/Comm.lua`). No change to the form of the messages, to the saved data or to what leaves the computer.
+- Done when:
+  - [x] No beacon of the guild or of the channel starts a question, and a test says so.
+  - [x] 40 players who enter together have nearly every head in a few minutes, as a raid and in an instance, and a test in the normal file fails if their questions concentrate again.
+  - [x] The average stays under 1 message a second and the rates of §12.2.8 hold.
+  - [x] A beacon, a question, the answer of a witness and a message of another addon leave while long answers are leaving.
+- *Done:* the rank of the questions of the channel, their slower pace and the queue of 200 are gone. Of the group the order is random, because all its members hear the same beacons; and who does not answer is asked a second and last time. With both, in an instance (where whispers are slow too) 99.6% of the 1 560 heads of a raid of 40 are there after 90 s, and all after 3 minutes; without either, 63% and 72%. A random wait before asking added nothing and is not kept. An hour of play of 50 players goes from 0.173 to 0.014 messages a second for each. Answers are `BULK`: a beacon that waited 5 s behind them (33 s in an instance) waits 0.3 s (1.6). In the group "the newest head" is the one of when they met: a promotion later changes the badge, and the head only when the profile is opened or they meet again in another stay. Who leaves the group and comes back is not asked again: in a battleground players come and go all the time, and everybody would ask everybody at each entry. The confirmations of M4.6 do not depend on the questions that are gone. Everything is measured in the simulator, nothing in the game.
+- Tests: `test_sync_sim.lua` with its long scenario, `test_sync.lua`, `test_comm.lua`, `test_attestation.lua`, `test_router.lua`.
+- Docs: SPEC-06 §12.1, §12.1.3, §12.2.8, §12.3, §12.10, SPEC-01 §9.19 and §17, SPEC-11 R3, CHANGELOG.
+- Real client: nothing now. For the one test at the end: a raid or a battleground with several players who have the addon, and whether a whisper to who has just left writes a line in the chat.
 
 ### M4.8 — Badges on the tooltip and the unit menu
 - Branch: `step/m4-8-tooltip-menu`

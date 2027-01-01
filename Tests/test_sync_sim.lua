@@ -23,28 +23,58 @@ end
 -- A promotion: the others have to see the new rank.
 local function promote(c, n) c.ns.Ledger:Record("DEL_PROGRESS", "raid:" .. n, { g = 40 }) end
 
--- Which of the clients in `list` do not have the newest head of which: the head they hold is the one the other saved last,
--- and its points are the ones of the other's ledger. Returns how many pairs are missing, and one of them.
-local function behind(list)
+-- Data is asked only when it is needed (D-61), so "everybody has everything" means two things: in the guild and in the channel
+-- the newest beacon of everybody (`unheard`), in a group and of a profile opened the newest head too (`behind`).
+-- Which of the clients in `list` do not have the newest beacon of which: its hash is the one of the head the other saved
+-- last, and its rank is the one of the other's ledger. Returns how many pairs are missing, and one of them.
+local function unheard(list)
 	local missing, first = 0, nil
-	local points = {}
-	for _, b in ipairs(list) do points[b] = b.ns.Ledger:Points() end
-	for _, a in ipairs(list) do
-		for _, b in ipairs(list) do
+	for _, b in ipairs(list) do
+		local gp, hash = b.ns.Ledger:GP(), char(b).profileHash
+		for _, a in ipairs(list) do
 			if a ~= b then
 				local p = a.ns.ProfileStore:Get(b.key)
-				local same = p and p.head and not p.stale and p.h == char(b).profileHash
-				if same then
-					for _, cat in ipairs(CATS) do same = same and p.head.pts[cat] == points[b][cat] end
-				end
-				if not same then
+				if not (p and p.h == hash and p.gp == gp) then
 					missing = missing + 1
-					first = first or ("%s has no newest head of %s"):format(a.name, b.name)
+					first = first or ("%s has not heard the newest beacon of %s"):format(a.name, b.name)
 				end
 			end
 		end
 	end
 	return missing, first
+end
+
+-- How many pairs of `list` have the head, and it is not older than the last beacon heard.
+local function withHead(list)
+	local n = 0
+	for _, a in ipairs(list) do
+		for _, b in ipairs(list) do
+			local p = a ~= b and a.ns.ProfileStore:Get(b.key)
+			if p and p.head and not p.stale then n = n + 1 end
+		end
+	end
+	return n
+end
+
+-- Whether `a` does not have the newest head of `b`: the head it holds is not the one `b` saved last, or its points are not the
+-- ones of the ledger of `b`.
+local function lacks(a, b)
+	local p = a.ns.ProfileStore:Get(b.key)
+	if not (p and p.head) or p.stale or p.h ~= char(b).profileHash then return true end
+	local points = b.ns.Ledger:Points()
+	for _, cat in ipairs(CATS) do if p.head.pts[cat] ~= points[cat] then return true end end
+	return false
+end
+
+-- The pairs of `list` where the first does not have the newest head of the second.
+local function behind(list)
+	local missing = {}
+	for _, a in ipairs(list) do
+		for _, b in ipairs(list) do
+			if a ~= b and lacks(a, b) then missing[#missing + 1] = { a, b } end
+		end
+	end
+	return missing
 end
 
 -- What the clients counted of their own, added up.
@@ -78,7 +108,7 @@ local function window(wire, kind, dist, seconds)
 end
 
 -- The rates of §12.2.8 that the wire shows, in the worst window of 60 s of any client, and the limit they are held to.
--- Sync and Attestation count what they hand to the queue (a question every 2 s and 10 s, 50 pieces of answers a minute),
+-- Sync and Attestation count what they hand to the queue (a question every 2 s, 50 pieces of answers a minute),
 -- but what waits in the queue behind long answers leaves together: on the wire a window may then hold a few more, as
 -- many as were waiting (SPEC-06 §12.10).
 local RATES = {
@@ -174,12 +204,18 @@ end)
 -- Convergence
 ---------------------------------------------------------------------------------------------------------------------
 describe("50 players in two guilds, ten groups and the realm channel", function()
-	it("have each other's newest head with loss, a lockdown in the middle and players who come and go", function()
+	it("know each other's newest rank with loss, a lockdown in the middle and players who come and go", function()
 		local s = new({ clients = 50, seed = 11, loss = 0.05,
 			guild = function(i) if i <= 20 then return "Dawn" elseif i <= 40 then return "Dusk" end end })
-		for g = 0, 9 do s:group({ 2 * g + 1, 2 * g + 2, 21 + 2 * g, 22 + 2 * g, 41 + g }) end
 		for _, c in ipairs(s.clients) do history(c) end
 		s:advance(900)
+		isNil(s:traffic().byType.PRQ, "no beacon of the guild or of the channel asks for anything (D-61)")
+		local parties, groups = {}, {}
+		for g = 0, 9 do
+			local members = { 2 * g + 1, 2 * g + 2, 21 + 2 * g, 22 + 2 * g, 41 + g }
+			parties[g], groups[g] = {}, s:group(members)
+			for m, i in ipairs(members) do parties[g][m] = s:client(i) end
+		end
 
 		for i = 1, 20 do s:client(i):lockdown(true) end
 		for i = 31, 38 do s:client(i):logout() end
@@ -191,26 +227,115 @@ describe("50 players in two guilds, ten groups and the realm channel", function(
 		promote(s:client(31), 2)
 
 		local start = s.time
-		local ok, took = s:advanceUntil(function() return behind(s.clients) == 0 end, 4 * 3600, 300)
-		local missing, first = behind(s.clients)
+		local ok, took = s:advanceUntil(function() return unheard(s.clients) == 0 end, 4 * 3600, 300)
+		local missing, first = unheard(s.clients)
 		truthy(ok, ("%d pairs behind: %s"):format(missing, tostring(first)))
+		T.log(("the newest beacon of everybody %d s after the lockdown (at %d s of the run), %d pairs"):format(took, start + took,
+			50 * 49))
+
+		-- the groups part and meet again: who has an old head of another, or none, asks for it
+		for g = 0, 9 do s:ungroup(groups[g]) end
+		s:advance(60)
+		for g = 0, 9 do s:group(groups[g].members) end
+		s:advance(300)
+		local open = {}
+		for g = 0, 9 do
+			for _, pair in ipairs(behind(parties[g])) do open[#open + 1] = pair end
+		end
+		T.log(("five minutes after the groups met again %d pairs of 200 have no newest head"):format(#open))
+		truthy(#open <= 20, #open)   -- one beacon in 20 is lost, or both questions
+
+		-- a profile opened has everything: those who were missed, and somebody of no group of theirs
+		for i = 46, 50 do open[#open + 1] = { s:client(i), s:client(1) } end
+		for _ = 1, 4 do   -- a question or an answer may be lost: the player opens it again after the silence
+			for _, pair in ipairs(open) do pair[1].ns.Sync:Want(pair[2].key, 2) end
+			s:advance(700)
+		end
+		for _, pair in ipairs(open) do
+			falsy(lacks(pair[1], pair[2]), pair[1].name .. " opened " .. pair[2].name)
+		end
+		for g = 0, 9 do eq(#behind(parties[g]), 0) end
 		local sum = stats(s.clients)
-		T.log(("converged %d s after the lockdown (at %d s of the run), %d pairs; %d questions, %d answers, %d without "
-			.. "an answer"):format(took, start + took, 50 * 49, sum.asked, sum.answers, sum.timeout))
+		T.log(("%d questions, %d answers, %d without an answer"):format(sum.asked, sum.answers, sum.timeout))
 		logTraffic(s, "the whole run, with its start:")
 
-		-- nothing is asked again once everybody has everything, also of who logs in again with nothing new
+		-- nobody asks by themself, also when somebody logs in again or gets a rank
 		s:resetTraffic()
 		for i = 45, 50 do s:client(i):logout() end
 		s:advance(600)
 		for i = 45, 50 do s:client(i):login() end
+		promote(s:client(45), 3)
 		s:advance(1800)
 		local t = s:traffic()
-		isNil(t.byType.PRQ, "a beacon with a newer version and the same hash asks for nothing")
-		isNil(t.byType.PRF)
+		-- but for who met 45 and lost the beacon of then: for them it is the first one in the group
+		truthy(not t.byType.PRQ or t.byType.PRQ.WHISPER.pieces <= 4, "one for each of the group at most")
 		truthy(t.byType.HEL.CHANNEL.pieces >= 50)
-		eq(behind(s.clients), 0)
 		s:check()
+	end)
+end)
+
+---------------------------------------------------------------------------------------------------------------------
+-- A group that forms at once
+---------------------------------------------------------------------------------------------------------------------
+-- 40 players who have never met enter a raid in the same second, in the world or in an instance, where whispers have the
+-- rate limit too; `locked`: and the chat is locked for that long, as in a fight. Returns the share of the 1 560 heads that
+-- arrived after each of the times, and the simulator.
+local function enter(where, times)
+	local s = new({ clients = 40, seed = 29, lean = true, times = true, guild = function() return nil end })
+	local all = {}
+	for i, c in ipairs(s.clients) do
+		history(c)
+		all[i] = i
+	end
+	s:advance(60)
+	isNil(s:traffic().byType.PRQ)
+	s:resetTraffic()
+	s:group(all, true)
+	for _, c in ipairs(s.clients) do
+		if where.instance then
+			c.Mock.EnterInstance({ instanceID = 9001, difficultyID = 1, maxPlayers = 40, type = where.instance })
+		end
+		if where.locked then c:lockdown(true) end
+	end
+	if where.locked then
+		s:advance(where.locked)
+		eq(withHead(s.clients), 0)
+		for _, c in ipairs(s.clients) do c:lockdown(false) end
+	end
+	local got, from = {}, s.time
+	for i, at in ipairs(times) do
+		s:advance(from + at - s.time)
+		got[i] = withHead(s.clients) / (40 * 39)
+	end
+	local sum, t = stats(s.clients), withinBudget(s)
+	withinRates(s)
+	T.log(("  heads after %s s: %.1f%%, %.1f%%; %d questions, %d without an answer, %d ignored as too many; pieces/s of a "
+		.. "client %.3f, peak %d, in 10 s %d"):format(table.concat(times, " and "), 100 * got[1], 100 * got[2], sum.asked, sum.timeout,
+		sum.many, t.perClient.avg, t.perClient.peak, t.perClient.peak10))
+	s:check()
+	return got, sum
+end
+
+-- If everybody asked the same player first, in an instance 28% of the questions would have no answer in time, and after 90 s
+-- only 65% of the heads would be there (SPEC-06 §12.10).
+local function spread(got, sum)
+	truthy(got[1] >= 0.97, got[1])
+	eq(got[2], 1)
+	truthy(sum.timeout <= 0.05 * sum.asked, ("%d of %d questions without an answer"):format(sum.timeout, sum.asked))
+	eq(sum.many, 0)
+end
+
+describe("40 players who enter a group together have every head in a few minutes", function()
+	it("as a raid in the world", function()
+		local got, sum = enter({}, { 90, 180 })
+		spread(got, sum)
+		eq(sum.asked, 40 * 39, "each once")
+	end)
+
+	it("in an instance, where whispers are slow too", function() spread(enter({ instance = "raid" }, { 90, 240 })) end)
+
+	it("in a battleground with the chat locked for three minutes", function()
+		spread(enter({ instance = "pvp", locked = 180 }, { 150, 300 }))
 	end)
 end)
 
@@ -256,8 +381,8 @@ describe("the traffic of an hour of play", function()
 		local t = withinBudget(s)
 		withinRates(s)
 		truthy(t.byType.ATT and t.byType.ATQ and t.byType.ATA and t.byType.PRF)
-		-- the spec also says "at most 5 in a burst": answers to many askers leave together, so this is only measured, here and
-		-- in SPEC-06 §12.10. What holds is the limit of the answers of a minute.
+		-- no limit of ours counts the messages of a moment: ChatThrottleLib decides, in bytes (SPEC-01 §17). What holds is the
+		-- limit of the answers of a minute.
 		truthy(t.perClient.peak <= 50, t.perClient.peak)
 		local sum = stats(s.clients)
 		T.log(("questions %d, answered %d, without an answer %d, ignored as too many %d, as too often %d"):format(sum.asked,
@@ -277,8 +402,10 @@ describe("a player who uninstalled the addon (A7)", function()
 		promote(gone, 1)
 		s:advance(900)
 		truthy(s:client(1).ns.Sync:Want(gone.key, 2))
+		for i = 2, 4 do truthy(s:client(i).ns.Sync:Want(gone.key, 1)) end   -- a row of a page; the others have only the beacon
 		s:advance(120)
-		eq(behind(s.clients), 0)
+		eq(unheard(s.clients), 0)
+		for i = 1, 4 do falsy(s:client(i).ns.ProfileStore:Get(gone.key).stale) end
 		notNil(s:client(1).ns.ProfileStore:Get(gone.key).sections, "somebody had opened it")
 		local known = {}
 		for i = 1, 7 do known[i] = s:client(i).ns.ProfileStore:Get(gone.key) end
@@ -301,7 +428,8 @@ describe("a player who uninstalled the addon (A7)", function()
 			eq(p.gp, known[i].gp)
 			eq(p.src, 1)
 			eq(p.seen, known[i].seen, "nothing has heard them since")
-			falsy(p.stale)
+			eq(p.head ~= nil, i <= 4)
+			eq(p.stale, known[i].stale)
 			falsy(p.flagged)
 			isNil(p.sections, "the detail is of the session")
 			deepEq({ c.ns.Sync:Want(gone.key, 2) }, { false, "UNHEARD" }, "nobody to write to")
@@ -415,6 +543,10 @@ describe("trial accounts, which cannot send", function()
 		for g = 0, 1 do s:group({ 6 * g + 1, 6 * g + 2, 6 * g + 3, 6 * g + 4, 6 * g + 5 }) end   -- a trial in each
 		for _, c in ipairs(s.clients) do history(c) end
 		s:advance(900)
+		for _, members in ipairs({ { 1, 2, 3, 5 }, { 7, 9, 10, 11 } }) do   -- 4 and 8 are trials
+			for m, i in ipairs(members) do members[m] = s:client(i) end
+			eq(#behind(members), 0)
+		end
 		for _, i in ipairs({ 1, 2, 3, 4, 5 }) do s:client(i).ns.Ledger:Record("DEL_BOSS", "enc:7", { l = 60 }) end
 		s:advance(1800)
 
@@ -424,7 +556,7 @@ describe("trial accounts, which cannot send", function()
 			list[#list + 1] = c
 		end
 		eq(#trials, 3)
-		eq(behind(others), 0)
+		eq(unheard(others), 0)
 		for _, c in ipairs(trials) do
 			eq(c.attempts, 0, "not even tried")
 			deepEq(c.sent, {})
@@ -492,14 +624,26 @@ describe("a mega-realm", function()
 			.. "to be asked %d"):format(sum.asked, sum.answers, sum.timeout, 100 * sum.timeout / math.max(sum.asked, 1),
 			sum.many, sum.waiting))
 
-		-- Who shares a guild has most of the newest heads: their questions go first. The rest of the realm is known only in
-		-- part, at one question of the channel every 10 s.
+		-- Nobody asks by themself, so the questions are those of the groups and of the profiles opened. Who logged in later than
+		-- another hears them only at their next beacon, up to 18 minutes after the one before.
 		local guild = {}
 		for i = 1, 50 do guild[i] = s:client(i) end
-		local missing = behind(guild)
-		local heads = 0
-		for _, c in ipairs(s.clients) do heads = heads + c.ns.ProfileStore:Count() end
-		T.log(("a guild of 50: %d of %d pairs behind; profiles known per client: %.0f of %d"):format(missing, 50 * 49,
-			heads / n, n - 1))
+		local missing = unheard(guild)
+		local known, met = 0, 0
+		for _, c in ipairs(s.clients) do known = known + c.ns.ProfileStore:Count() end
+		for g = 0, 39 do
+			local party = {}
+			for m = 0, 4 do party[m + 1] = s:client(firstOf(g) + m) end
+			for _, a in ipairs(party) do
+				for _, b in ipairs(party) do
+					local p = a ~= b and a.ns.ProfileStore:Get(b.key)
+					if p and p.head then met = met + 1 end
+				end
+			end
+		end
+		T.log(("a guild of 50: %d of %d pairs without the newest beacon; players known per client: %.0f of %d; heads in the groups: "
+			.. "%d of 800"):format(missing, 50 * 49, known / n, n - 1, met))
+		truthy(met >= 780, met)
+		truthy(sum.asked <= 800 + 400 + 40, sum.asked)
 	end)
 end)

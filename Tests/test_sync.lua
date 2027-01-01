@@ -88,6 +88,15 @@ local function meet(alice)
 	both[2] = { client = bob, sender = BOB, told = 0 }
 	T.switchTo(both[1].client)
 end
+-- The two enter the same group.
+local function party()
+	local here = T.client()
+	for i, one in ipairs(both) do
+		T.switchTo(one.client)
+		Mock.group.Set{ members = { { name = both[3 - i].sender } } }
+	end
+	T.switchTo(here)
+end
 local function as(who, fn)
 	local here = T.client()
 	T.switchTo(both[who == ALICE and 1 or 2].client)
@@ -173,10 +182,19 @@ end)
 describe("two clients", function()
 	before_boot(config())
 
-	it("see each other's badge, ask for the head alone, and for the whole when a profile is opened", function()
+	it("see each other's badge, ask for the head alone in a group, and for the whole when a profile is opened", function()
 		meet()
 		NS.Ledger:Record("DEL_PROGRESS", "raid:1", { g = 40 })
 		run(50)
+		as(BOB, function()
+			local p = NS.ProfileStore:Get(A)
+			eq(p.gp, 5000)
+			eq(p.peak.DEL, NS.Ladder.StepOf(5000), "the beacon of the guild is enough for the badge")
+			isNil(p.head)
+			eq(#sent("PRQ"), 0, "and starts no question (D-61)")
+		end)
+		party()
+		run(20)
 		for who, key in pairs({ [ALICE] = B, [BOB] = A }) do
 			as(who, function()
 				local p = NS.ProfileStore:Get(key)
@@ -212,16 +230,25 @@ describe("two clients", function()
 		end)
 	end)
 
-	it("a new rank is seen after seconds, and the head follows", function()
+	it("a new rank is seen after seconds, and the head follows when the profile is opened", function()
 		meet()
+		party()
 		run(50)
 		NS.Ledger:Record("DEL_PROGRESS", "raid:1", { g = 40 })
 		run(75)
 		as(BOB, function()
 			local p = NS.ProfileStore:Get(A)
+			eq(p.peak.DEL, NS.Ladder.StepOf(5000))
+			eq(p.gp, 5000)
+			truthy(p.stale, "the head is the one of when they met")
+			eq(#sent("PRQ"), 1)
+			truthy(NS.Sync:Want(A, 2))
+		end)
+		run(6)
+		as(BOB, function()
+			local p = NS.ProfileStore:Get(A)
 			eq(p.head.pts.DEL, 5000)
 			falsy(p.stale)
-			eq(p.peak.DEL, NS.Ladder.StepOf(5000))
 		end)
 	end)
 end)
@@ -806,55 +833,211 @@ describe("the questions", function()
 		return best
 	end
 
-	it("200 hashes at once: one every 2 s, 15 open at most", function()
+	local function key(i) return name(i) .. "-Forever" end
+	-- In a raid with the players 1 to n (and Bob, when he is one), who are only messages.
+	local function enter(n, bob)
+		local members = bob and { { name = BOB } } or {}
+		for i = 1, n do members[#members + 1] = { name = name(i) } end
+		Mock.group.Set{ raid = true, members = members }
+	end
+	local function level(e) return NS.Codec.Decode(e.text, now()).data.want end
+
+	it("no beacon of the guild or of the channel starts one: it is enough for the badge (D-61)", function()
 		Mock.Advance(60)
-		for i = 1, 200 do hear(name(i), i) end
+		for i = 1, 100 do hear(name(i), i, i % 2 == 0 and "GUILD" or "CHANNEL", { peak = each(7, true) }) end
+		Mock.Advance(300, 1)
+		for i = 1, 100 do hear(name(i), 1000 + i, i % 2 == 0 and "GUILD" or "CHANNEL", { peak = each(8, true) }) end
+		Mock.Advance(300, 1)
+		eq(#sent("PRQ"), 0)
+		eq(NS.Sync.Stats().wanted, 0)
+		for i = 1, 100 do eq(NS.ProfileStore:Get(key(i)).peak.DEL, 8) end
+	end)
+
+	it("a raid of 40 at once: one every 2 s, 15 open at most, each once and once more when they do not answer", function()
+		Mock.Advance(60)
+		enter(39)
+		for i = 1, 39 do hear(name(i), i, "RAID") end
 		local highest = 0
-		for _ = 1, 120 do
+		for _ = 1, 400 do
 			Mock.Advance(1, 0.5)
 			highest = math.max(highest, NS.Sync.Stats().open)
 		end
 		local list = sent("PRQ")
-		truthy(#list >= 45 and #list <= 61, #list)
+		eq(#list, 78)
+		for i = 1, 39 do eq(sentTo(name(i), "PRQ"), 2) end
 		eq(most(list, 2), 1)
 		truthy(most(list, 60) <= 30)
 		eq(highest, 15)
-		eq(list[1].target, name(1))
-		eq(list[2].target, name(200), "the last one heard goes first")
-		-- each player once, as nobody answers
-		Mock.Advance(700, 1)
-		for i = 1, 200 do truthy(sentTo(name(i), "PRQ") <= 1) end
-		eq(NS.Sync.Stats().failed.TIMEOUT, #sent("PRQ") - NS.Sync.Stats().open)
+		for _, e in ipairs(list) do eq(level(e), 1) end
+		for i = 1, 39 do hear(name(i), 100 + i, "RAID") end
+		Mock.Advance(900, 1)
+		eq(#sent("PRQ"), 78, "nobody is asked a third time")
 	end)
 
-	it("200 hashes of the channel: one every 10 s, and a badge or a profile goes before", function()
+	it("a raid is asked in an order of our own, or everybody in it would ask the same player at once", function()
 		Mock.Advance(60)
-		for i = 1, 200 do hear(name(i), i, "CHANNEL") end
-		Mock.Advance(31, 0.5)
+		enter(39)
+		for i = 1, 39 do hear(name(i), i, "RAID") end
+		local answers = 0
+		for _ = 1, 100 do   -- everybody answers, so that the order is the one of the first questions
+			Mock.Advance(1, 0.5)
+			local list = sent("PRQ")
+			for i = answers + 1, #list do answer(list[i].target) end
+			answers = #list
+		end
+		local number, up, down = {}, 0, 0
+		for i = 1, 39 do number[name(i)] = i end
+		local list = sent("PRQ")
+		eq(#list, 39)
+		for i = 3, #list do   -- the first left alone, when nobody else was known
+			if number[list[i].target] > number[list[i - 1].target] then up = up + 1 else down = down + 1 end
+		end
+		truthy(up >= 8 and down >= 8, ("%d after one heard before, %d after one heard later"):format(up, down))
+	end)
+
+	it("of the group once for each stay of ours: a new hash asks nothing, nor does who comes back", function()
+		Mock.Advance(60)
+		enter(1, true)
+		hear(BOB, 5, "RAID")
+		hear(name(1), 5, "RAID")
+		Mock.Advance(5)
+		answer(BOB)
+		answer(name(1))
+		eq(#sent("PRQ"), 2)
+		Mock.Advance(300, 1)
+		hear(BOB, 6, "RAID")
+		Mock.Advance(60)
+		eq(sentTo(BOB, "PRQ"), 1, "the badge is new, the head is the one of when we met")
+		truthy(NS.ProfileStore:Get(B).stale)
+		enter(1)
+		Mock.Advance(5)
+		enter(1, true)
+		hear(BOB, 6, "RAID")
+		Mock.Advance(60)
+		eq(sentTo(BOB, "PRQ"), 1, "they came back: the same stay of ours")
+		Mock.group.Leave()
+		Mock.Advance(5)
+		enter(1, true)
+		hear(BOB, 6, "RAID")
+		hear(name(1), NS.ProfileStore:Get(key(1)).h, "RAID")
+		Mock.Advance(5)
+		eq(sentTo(BOB, "PRQ"), 2, "we met again")
+		eq(sentTo(name(1), "PRQ"), 1, "with nothing new")
+	end)
+
+	it("a raid where players come and go, with points that change, asks only who is new", function()
+		Mock.Advance(60)
+		enter(20)
+		for i = 1, 20 do hear(name(i), i, "RAID") end
+		for _ = 1, 60 do
+			Mock.Advance(1, 0.5)
+			for i = 1, 20 do
+				if sentTo(name(i), "PRQ") == 1 and not (NS.ProfileStore:Get(key(i)) or {}).head then answer(name(i)) end
+			end
+		end
+		eq(#sent("PRQ"), 20)
+		for round = 1, 5 do   -- one leaves, another enters, and everybody says their new points again
+			enter(19)
+			Mock.Advance(10)
+			Mock.group.Set{ raid = true, members = (function()
+				local list = {}
+				for i = 1, 19 do list[i] = { name = name(i) } end
+				list[20] = { name = name(30 + round) }
+				return list
+			end)() }
+			for i = 1, 19 do hear(name(i), 1000 * round + i, "RAID") end
+			hear(name(30 + round), 1, "RAID")
+			Mock.Advance(20)
+			answer(name(30 + round))
+			Mock.Advance(60)
+			eq(#sent("PRQ"), 20 + round)
+		end
+		for i = 1, 20 do eq(sentTo(name(i), "PRQ"), 1) end
+	end)
+
+	it("a party that becomes a raid is the same stay, and in another group only those we have not met are asked", function()
+		Mock.Advance(60)
+		Mock.group.Set{ members = { { name = BOB } } }
+		hear(BOB, 5, "PARTY")
+		Mock.Advance(3)
+		answer(BOB)
+		enter(3, true)
+		hear(BOB, 6, "RAID")
+		for i = 1, 3 do hear(name(i), i, "RAID") end
+		Mock.Advance(10)
+		for i = 1, 3 do answer(name(i)) end
+		eq(sentTo(BOB, "PRQ"), 1)
 		eq(#sent("PRQ"), 4)
-		truthy(NS.Sync:Want(name(7) .. "-Forever", 1))
-		truthy(NS.Sync:Want(name(8) .. "-Forever", 2))
+		Mock.EnterInstance{ instanceID = 9001, type = "pvp" }   -- straight into a battleground, where the others are not
+		Mock.group.instance = true
+		Mock.group.Set{ raid = true, members = { { name = name(11) }, { name = name(12) } } }
+		for i = 11, 12 do hear(name(i), i, "INSTANCE_CHAT") end
+		Mock.Advance(10)
+		eq(#sent("PRQ"), 6)
+		for i = 11, 12 do eq(sentTo(name(i), "PRQ"), 1) end
+	end)
+
+	it("of the group also when the guild told us the same before, and none to who left it with us", function()
+		Mock.Advance(60)
+		hear(BOB, 5, "GUILD")
+		enter(20, true)
+		hear(BOB, 5, "RAID")
+		Mock.Advance(1)
+		eq(sentTo(BOB, "PRQ"), 1)
+		for i = 1, 20 do hear(name(i), i, "RAID") end
+		Mock.Advance(7)
+		local n = #sent("PRQ")
+		truthy(n >= 4 and n <= 5, n)
+		Mock.group.Leave()
+		Mock.Advance(200, 1)
+		eq(#sent("PRQ"), n)
+		eq(NS.Sync.Stats().wanted, 0)
+	end)
+
+	it("a profile opened goes before a row of a page, and both before the group", function()
+		Mock.Advance(60)
+		enter(39)
+		for i = 1, 39 do hear(name(i), i, "RAID") end
+		hear("Row-Stormrage", 1)
+		hear("Opened-Stormrage", 1)
+		Mock.Advance(5, 0.5)
+		local n = #sent("PRQ")
+		truthy(NS.Sync:Want("Row-Stormrage-Forever", 1))
+		truthy(NS.Sync:Want("Opened-Stormrage-Forever", 2))
 		Mock.Advance(4, 0.5)
 		local list = sent("PRQ")
-		eq(#list, 6)
-		eq(list[6].target == name(7) or list[5].target == name(7), true)
-		eq(sentTo(name(8), "PRQ"), 1)
-		Mock.Advance(60, 0.5)
-		eq(most(sent("PRQ"), 2), 1)
+		eq(list[n + 1].target, "Opened-Stormrage")
+		eq(level(list[n + 1]), 2)
+		eq(list[n + 2].target, "Row-Stormrage")
+		eq(level(list[n + 2]), 1)
 	end)
 
-	it("the same hash again asks nothing, a new one asks", function()
+	it("one of the group who did not answer is asked at once when their profile is opened", function()
+		Mock.Advance(60)
+		enter(0, true)
+		hear(BOB, 5, "RAID")
+		Mock.Advance(33)
+		eq(NS.Sync.Stats().failed.TIMEOUT, 1)
+		eq(NS.Sync.Stats().wanted, 1, "waits for its second question")
+		deepEq({ NS.Sync:Want(B, 2) }, { true })
+		Mock.Advance(3)
+		eq(sentTo(BOB, "PRQ"), 2)
+		eq(level(sent("PRQ")[2]), 2)
+	end)
+
+	it("the same hash again asks nothing of a row, a new one asks", function()
 		Mock.Advance(60)
 		hear(BOB, 5)
+		truthy(NS.Sync:Want(B, 1))
 		eq(#sent("PRQ"), 1)
 		local data = answer(BOB)
 		falsy(NS.ProfileStore:Get(B).stale)
 		local hash = NS.Codec.HeadHash(data)
 		Mock.Advance(600, 1)
 		hear(BOB, hash)
-		Mock.Advance(60)
-		eq(sentTo(BOB, "PRQ"), 1)
+		deepEq({ NS.Sync:Want(B, 1) }, { false, "FRESH" })
 		hear(BOB, hash + 1)
+		deepEq({ NS.Sync:Want(B, 1) }, { true })
 		Mock.Advance(5)
 		eq(sentTo(BOB, "PRQ"), 2)
 	end)
@@ -862,8 +1045,10 @@ describe("the questions", function()
 	it("who answered is not asked again before they would answer: 30 s the head, 2 minutes the whole", function()
 		Mock.Advance(60)
 		hear(BOB, 5)
+		NS.Sync:Want(B, 1)
 		answer(BOB)
 		hear(BOB, 6, nil, { v = minutes(now()) + 1 })
+		truthy(NS.Sync:Want(B, 1))
 		Mock.Advance(25)
 		eq(sentTo(BOB, "PRQ"), 1)
 		Mock.Advance(10)
@@ -874,32 +1059,50 @@ describe("the questions", function()
 		answer(BOB)
 		Mock.Advance(5)
 		eq(sentTo(BOB, "PRQ"), 3)
-		eq(NS.Codec.Decode(sent("PRQ")[3].text, now()).data.want, 2)
+		eq(level(sent("PRQ")[3]), 2)
 	end)
 
-	it("who does not answer is left alone for 10 minutes", function()
+	it("who does not answer a page is left alone for 10 minutes", function()
 		Mock.Advance(60)
 		hear(BOB, 5)
+		NS.Sync:Want(B, 1)
 		Mock.Advance(40)
 		deepEq({ NS.Sync:Want(B, 2) }, { false, "SILENT" })
-		hear(BOB, 6)
 		Mock.Advance(500, 1)
-		eq(sentTo(BOB, "PRQ"), 1)
+		eq(sentTo(BOB, "PRQ"), 1, "the second question is only for the group")
 		Mock.Advance(120, 1)
-		hear(BOB, 7)
+		deepEq({ NS.Sync:Want(B, 2) }, { true })
 		Mock.Advance(5)
 		eq(sentTo(BOB, "PRQ"), 2)
 	end)
 
-	it("a question that our own lockdown kept is not their fault", function()
+	it("a question that our own lockdown kept is not their fault, and the group is asked after it", function()
 		Mock.Advance(60)
+		enter(1, true)
 		Mock.chat.lockdown = true
 		hear(BOB, 5)
+		hear(name(1), 5, "RAID")
+		NS.Sync:Want(B, 1)
 		Mock.Advance(130)
-		eq(NS.Sync.Stats().failed.EXPIRED, 1)
+		eq(NS.Sync.Stats().failed.EXPIRED, 2)
 		Mock.chat.lockdown = false
 		deepEq({ NS.Sync:Want(B, 1) }, { true })
-		Mock.Advance(6)
+		Mock.Advance(130)
+		truthy(sentTo(BOB, "PRQ") >= 1)
+		truthy(sentTo(name(1), "PRQ") >= 1)
+	end)
+
+	it("one of the group not heard for long, in a long lockdown, is asked at their next beacon there", function()
+		Mock.Advance(60)
+		enter(0, true)
+		Mock.chat.lockdown = true
+		hear(BOB, 5, "RAID")
+		Mock.Advance(25 * 60, 2)
+		Mock.chat.lockdown = false
+		Mock.Advance(300, 1)
+		eq(sentTo(BOB, "PRQ"), 0)
+		hear(BOB, 5, "RAID")
+		Mock.Advance(5)
 		eq(sentTo(BOB, "PRQ"), 1)
 	end)
 
@@ -908,13 +1111,12 @@ describe("the questions", function()
 		deepEq({ NS.Sync:Want(B, 2) }, { false, "UNHEARD" })
 		deepEq({ NS.Sync:Want(A, 2) }, { false, "MINE" })
 		deepEq({ NS.Sync:Want("Bob", 2) }, { false, "KEY" })
-		for _, level in ipairs({ 0, 3, "1", false }) do deepEq({ NS.Sync:Want(B, level) }, { false, "LEVEL" }) end
+		for _, wrong in ipairs({ 0, 3, "1", false }) do deepEq({ NS.Sync:Want(B, wrong) }, { false, "LEVEL" }) end
 		hear(BOB, 5)
-		answer(BOB)
 		Mock.Advance(19 * 60, 2)
 		truthy(NS.Sync:Want(B, 2))
 		Mock.Advance(3)
-		eq(sentTo(BOB, "PRQ"), 2)
+		eq(sentTo(BOB, "PRQ"), 1)
 		answer(BOB)
 		Mock.Advance(21 * 60, 2)
 		deepEq({ NS.Sync:Want(B, 2) }, { false, "UNHEARD" })
@@ -925,20 +1127,8 @@ describe("the questions", function()
 		hear(BOB, 5, "CHANNEL", { fl = 0 })
 		NS.Sync:Want(B, 2)
 		Mock.Advance(5)
-		for _, e in ipairs(sent("PRQ")) do eq(NS.Codec.Decode(e.text, now()).data.want, 1) end
-	end)
-
-	it("keeps 200 players at most, and those who matter stay", function()
-		Mock.Advance(60)
-		Mock.chat.lockdown = true
-		for i = 1, 30 do hear(name(i), i) end
-		for i = 31, 400 do hear(name(i), i, "CHANNEL") end
-		eq(NS.Sync.Stats().wanted, 200)
-		Mock.chat.lockdown = false
-		Mock.Advance(150, 1)
-		local near = 0
-		for i = 1, 30 do near = near + sentTo(name(i), "PRQ") end
-		eq(near, 30)
+		eq(#sent("PRQ"), 1)
+		eq(level(sent("PRQ")[1]), 1)
 	end)
 end)
 
@@ -1013,6 +1203,7 @@ describe("the answers", function()
 	it("the report has numbers and no name", function()
 		Mock.Advance(60)
 		hear(BOB, 5)
+		NS.Sync:Want(B, 1)
 		asks("Zed-Stormrage", 2)
 		Mock.Advance(5)
 		local text = table.concat(NS.Net:DebugLines(), "\n")

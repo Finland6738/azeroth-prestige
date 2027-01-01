@@ -40,7 +40,8 @@ Net.PREFIX = "AZPRES"
 Net.OPTIONS = { maxBytes = Codec.MAX_BYTES, timeout = 120, maxStreams = 64 }   -- SPEC-06 §12.6
 
 -- The queue (SPEC-06 §12.1.3). The numbers of V4 and V5, which only the game can confirm, are all here.
-Net.PRIORITY = { ATT = "ALERT", HEL = "NORMAL", PRQ = "NORMAL", PRF = "NORMAL", ATQ = "NORMAL", ATA = "NORMAL" }
+-- An answer with a profile is up to 23 pieces, and a minute has up to 50: as BULK it lets the short messages go by (M4.7b).
+Net.PRIORITY = { ATT = "ALERT", HEL = "NORMAL", PRQ = "NORMAL", PRF = "BULK", ATQ = "NORMAL", ATA = "NORMAL" }
 Net.LIFE = { ATT = 1800, HEL = 300, PRQ = 120, PRF = 120, ATQ = 120, ATA = 120 }   -- seconds in the queue
 Net.LIMIT = 100
 Net.RETRY = 5                                      -- seconds to the next try

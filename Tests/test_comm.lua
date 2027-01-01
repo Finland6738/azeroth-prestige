@@ -467,7 +467,7 @@ describe("the queue", function()
 		truthy(attempts() <= 25)
 	end)
 
-	it("one message at a time for each priority: an attestation does not wait for a long profile", function()
+	it("one message at a time for each priority: an attestation and a beacon do not wait for a long profile", function()
 		ready()
 		Mock.group.Set{ members = { { name = "Ally" } } }
 		Mock.EnterInstance{ instanceID = 9001, type = "party" }   -- there the whispers are slowed too
@@ -475,14 +475,71 @@ describe("the queue", function()
 		truthy(Net:Send("PRF", prf("Testchar-Ashgrove-Forever"), "WHISPER", JAINA, 9))
 		truthy(Net:Send("HEL", hel(), "GUILD"))
 		truthy(Net:Send("ATT", att(), "PARTY"))
-		eq(Net.Stats().flying, 2)
-		eq(Net.Stats().waiting, 1)
+		truthy(Net:Send("HEL", hel(), "CHANNEL"))
+		eq(Net.Stats().flying, 3)
+		eq(Net.Stats().waiting, 1, "the second beacon: the same priority")
 		Mock.Advance(60, 0.1)
-		eq(Net.Stats().sent, 3)
+		eq(Net.Stats().sent, 4)
 		local order = {}
 		for i, m in ipairs(Chat.sent) do order[m.chatType] = i end
 		truthy(order.PARTY < order.WHISPER, "before the end of the profile")
-		truthy(order.WHISPER < order.GUILD, "the beacon after it: the same priority")
+		truthy(order.GUILD < order.WHISPER and order.CHANNEL < order.WHISPER, "and so do the beacons")
+	end)
+
+	-- The answers of a whole minute leave together, alone or beside another addon that sends all it can. The bandwidth is
+	-- ChatThrottleLib's, for all the addons.
+	it("the answers of a minute let the short messages go by, and still arrive in time", function()
+		for _, busy in ipairs({ false, "NORMAL", "BULK" }) do
+			T.boot()
+			ready()
+			local names = {}
+			for i = 1, 7 do
+				names[i] = ("P%s-Stormrage"):format(string.char(96 + i))
+				hear(names[i])
+			end
+			for _ = 1, busy and 300 or 0 do
+				ChatThrottleLib:SendAddonMessage(busy, "BUSY", ("x"):rep(240), "WHISPER", "Somebody")
+			end
+			local start, late = GetTime(), {}
+			for i = 1, 4 do
+				truthy(Net:Send("PRF", prf("Testchar-Ashgrove-Forever"), "WHISPER", names[i], i, function(how)
+					isNil(how)
+					late["answer " .. i] = GetTime() - start
+				end))
+			end
+			Mock.Advance(5, 0.1)
+			local label = "another addon: " .. tostring(busy)
+			isNil(late["answer 4"], "the answers are still leaving")
+			local from = GetTime()
+			local function told(what) return function() late[what] = GetTime() - from end end
+			truthy(Net:Send("HEL", hel(), "GUILD", nil, nil, told("beacon")))
+			truthy(Net:Send("ATA", { a = 1 }, "WHISPER", names[5], 3, told("witness")))
+			truthy(Net:Ask("PRQ", { want = 1 }, names[6], 30, function() end))
+			ChatThrottleLib:SendAddonMessage("NORMAL", "OTHER", "hello", "GUILD", nil, nil, told("other"))
+			Mock.Advance(60, 0.1)
+			for _, e in ipairs(Chat.sent) do
+				if e.target == names[6] and e.message:find("^1PRQ") then late.question = e.time - from end
+			end
+			truthy(late.beacon and late.beacon <= 2, label .. ", beacon " .. tostring(late.beacon))
+			truthy(late.other and late.other <= 2, label .. ", other " .. tostring(late.other))
+			for _, what in ipairs({ "witness", "question" }) do
+				truthy(late[what] and late[what] <= 5, ("%s, %s %s"):format(label, what, tostring(late[what])))
+			end
+			truthy(late["answer 4"] and late["answer 4"] <= 40, "a whole profile is waited for 120 s")
+		end
+	end)
+
+	it("a full queue loses its answers first, and no question or beacon for them", function()
+		locked()
+		truthy(Net:Send("HEL", hel(), "GUILD"))
+		for i = 1, 98 do truthy(Net:Send("ATT", att(i), "PARTY")) end
+		truthy(Net:Send("PRF", head("Testchar-Ashgrove-Forever"), "WHISPER", JAINA, 1))
+		truthy(Net:Send("ATA", { a = 1 }, "WHISPER", JAINA, 1))
+		eq(dropped("FULL"), 1)
+		unlock()
+		eq(Net.Stats().types.PRF, nil)
+		eq(Net.Stats().types.HEL, 1)
+		eq(Net.Stats().types.ATA, 1)
 	end)
 
 	it("a beacon for a channel we have left is dropped", function()

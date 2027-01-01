@@ -1082,7 +1082,7 @@ ProfileStore:Count()   :Evict(now)   .Stats()   :DebugLines()   .LIMITS
 Codec.WriteFields(type, data) -> text | nil, reason, field   -- i campi senza envelope, sezioni e somma (M4.4)
 Codec.ReadFields(type, text, at, last) -> data, dopo | nil, reason, field
 Codec.WriteNumber(n, k) -> text | nil   Codec.ReadNumber(text, at, k) -> n | nil
-Sync:Want(key, level) -> ok, reason                   -- 1 per i badge, 2 per il profilo aperto
+Sync:Want(key, level) -> ok, reason                   -- 1 per una riga di una pagina, 2 per il profilo aperto; mai per un badge
 Sync.RATES   Sync.Stats()   Sync:DebugLines()
 Attestation.Level(ev) -> 0..3   Attestation.IsCorroborated(ruleId) -> bool
 Attestation.RatioOf(summary) -> { total, [cat] }      -- percentuali intere, da Ledger:Summary()
@@ -1120,7 +1120,9 @@ Ledger:Near(t, seconds) -> iteratore di eventi   Ledger:Confirm(ev, witness, tl)
 | CPU media in idle | < 0.1 ms/frame. Nessun `OnUpdate` permanente: solo eventi e `C_Timer` |
 | CPU in città affollata (50 nameplate) | < 0.5 ms/frame. Lookup O(1) per `charKey`, badge riusati via pool |
 | Memoria | < 8 MB con 10 000 profili, < 15 MB al limite |
-| Rete in uscita | ≤ 1 msg/s medio, burst ≤ 5 |
+| Rete in uscita, in media | ≤ 1 messaggio al secondo, anche per il client più attivo |
+| Rete in uscita, in un minuto | ≤ 50 pezzi di risposte (`PRF`) e ≤ 30 domande (`PRQ`); gli altri tipi in [SPEC-06 §12.2.8](SPEC-06-network-protocol.md) |
+| Rete in uscita, in un momento | Nessun limite nostro in messaggi: decide ChatThrottleLib, in byte e per tutti gli addon insieme (800 byte al secondo, fino a 4 000 dopo una pausa, 40 in più contati per ogni pezzo). Un profilo completo arriva a 23 pezzi. Le risposte vanno in `BULK` e lasciano passare i messaggi corti |
 | Tempo di login | < 150 ms per caricare l'addon. Compattazione e sync differiti di 10 s |
 | Polling posizione (segreti) | 1 Hz, solo fuori dalle istanze e solo se un segreto non consumato è entro 500 yard; il controllo largo che lo decide gira ai cambi di zona e ogni 10 s, solo su una mappa con segreti non consumati ([SPEC-03 §7.12.4](SPEC-03-activity-catalog.md)) |
 | Scansione anti-boost (A1, A2) | 2 Hz, solo in combattimento, fuori dalle istanze e con livello del giocatore ≤ 50 |

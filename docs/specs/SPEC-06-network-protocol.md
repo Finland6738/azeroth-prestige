@@ -12,7 +12,7 @@ In breve: ogni client manda ogni tanto un messaggio corto che basta a mostrare i
 - **Invio e ricezione: il modulo *Comm* di azeroth-lib** (`AzerothLib-Comm-1.0`, [ADR 0020](../adr/0020-shared-code-comes-from-azeroth-lib-and-the-kit.md)). Registra il prefisso, divide i messaggi lunghi e li ricompone, passa da **ChatThrottleLib** con le sue priorità, dice per ogni messaggio com'è finito. AceComm non si carica: di Ace3 serve in più solo `ChatThrottleLib.lua`.
 - **Resta nostro**, perché la libreria non lo fa: il formato dei messaggi (`Network/Codec.lua`), la coda che aspetta la fine del lockdown (`Network/Comm.lua`), i limiti per mittente, lo smistamento per tipo (`Network/Router.lua`), il canale (`Network/Discovery.lua`). La coda segue la pagina *Send-Queue* della libreria; un modulo già pronto è stato chiesto ([L, richiesta 12](../roadmap/L-azeroth-lib.md#what-prestige-asks-of-the-library)).
 - Un messaggio fino a **249 byte** parte in un pezzo solo; più lungo, in pezzi da 248 byte di testo.
-- Priorità: `ALERT` per `ATT`; `NORMAL` per `HEL`, `PRQ`, `PRF`, `ATQ` e `ATA`; `BULK` è riservata alla sincronizzazione di M6 (`RLY`, `LBD`).
+- Priorità: `ALERT` per `ATT`; `NORMAL` per `HEL`, `PRQ`, `ATQ` e `ATA`; `BULK` per le risposte `PRF` (M4.7b: sono lunghe, e prima facevano aspettare i messaggi corti) e, da M6, per la sincronizzazione (`RLY`, `LBD`). M6.1 decide come le due cose convivono: in una stessa priorità parte un messaggio alla volta.
 - **Account trial:** non si invia nulla, si riceve tutto. Conta come trial solo un sì del client; se il client non risponde si prova, e decide il server. Un sì che arriva tardi svuota anche la coda.
 - **Prefisso rifiutato:** il client accetta un numero limitato di prefissi. Quando lo rifiuta, `Comm:Register` risponde `false, "refused"` con il codice del client (da `v0.7.1`): la rete resta spenta, canale compreso, e `/azp debug` lo dice con il codice.
 
@@ -56,9 +56,9 @@ Ogni messaggio passa dalla coda, che lo consegna a *Comm* solo quando può parti
 1. **Il lockdown si chiede al momento di inviare**: si parte solo se `Client.Restricted("chat") == false`. Un `nil` (il client non risponde) conta come chiuso. Si chiede prima di **ogni** messaggio. Non basta ascoltare gli eventi: un lockdown che comincia senza eventi si vedrebbe tardi ([SPEC-01 §9.7.7](SPEC-01-platform-architecture.md)). Un client senza quella funzione non ha un lockdown da chiedere: lì conta solo l'esito 11.
 2. Con qualcosa in coda si riprova a `RESTRICTIONS_CHANGED` e ogni 5 s. Con la coda vuota non gira nessun timer.
 3. Se l'invio torna con 3 (throttle), 8 (throttle del canale) o 11 (lockdown) il messaggio rientra in coda, davanti, e si riprova dopo 5 s; il 3 di solito non arriva qui, perché ChatThrottleLib riprova da sé. Dopo un 11 aspettano tutti; dopo un 3 o un 8 solo i messaggi per la stessa destinazione, e gli altri passano. Se intanto ne è arrivato uno più nuovo con la stessa chiave, parte quello. La vita in coda ferma anche i tentativi. Con ogni altro esito (non in gruppo, senza gilda, destinatario offline, errore) si scarta e si conta.
-4. Un messaggio alla volta per ogni priorità è in mano a *Comm*: così un `ATT` non aspetta un profilo lungo.
+4. Un messaggio alla volta per ogni priorità è in mano a *Comm*: così un `ATT`, un `HEL`, una domanda o un `ATA` non aspettano un profilo lungo (misure in §12.10).
 5. Un messaggio nuovo con la stessa **chiave** sostituisce quello che aspetta, e ne prende il posto: due `HEL` per la gilda non si accumulano.
-6. Al massimo 100 messaggi; oltre, esce il più vecchio della priorità più bassa.
+6. Al massimo 100 messaggi; oltre, esce il più vecchio della priorità più bassa: per prime le risposte `PRF`, che chi ha chiesto può richiedere.
 7. La coda vive in memoria: un logout o un `/reload` la perde (limite dichiarato).
 8. Il **numero del canale** si chiede al momento di inviare, perché cambia; se nel frattempo il canale non c'è più, il messaggio si scarta.
 
@@ -213,13 +213,14 @@ Stanno tutte in `Sync.RATES` (`Network/Sync.lua`), tranne quelle di `ATT` e `ATQ
 | `HEL` per una promozione | 5 s dopo l'ultima, mai due entro 60 s, e non prima che il profilo si possa rifare (60 s dal precedente): altrimenti direbbe il rank di prima. Se non è cambiato nulla che gli altri vedano (una promozione simulata) non parte |
 | `HEL` che non può partire (canale non ancora unito, lockdown più lungo della vita in coda, rifiuto del client) | si riprova dopo 5 s, poi 10, 20… fino a 300 |
 | `HEL` per un gruppo | una volta per gruppo, a caso tra 3 e 10 s dopo l'ingresso, e quando entra qualcuno, mai due entro 60 s |
-| `PRQ` | 1 ogni 2 s, 30 al minuto, una sola in attesa per giocatore e 15 in tutto. Quelli nati **solo da un `HEL` del canale**: 1 ogni 10 s. Senza risposta in 30 s (testata) o 120 s (completo), o con un rifiuto del client, il giocatore non si richiede per 10 min; una domanda rimasta ferma per il nostro lockdown non conta. Dopo una risposta si aspettano i tempi della riga sotto. In fila al più 200 giocatori |
-| `PRF` in risposta | 50 pezzi al minuto in tutto; per lo stesso giocatore una testata ogni 30 s e un completo ogni 2 min. Oltre, la domanda si ignora. Il limite totale si guarda per primo: così chi chiede in massa non riempie nemmeno la memoria |
+| `PRQ` | Solo quando i dati servono (§12.3). 1 ogni 2 s, 30 al minuto, una sola in attesa per giocatore e 15 in tutto. Senza risposta in 30 s (testata) o 120 s (completo), o con un rifiuto del client, il giocatore non si richiede per 10 min; una domanda rimasta ferma per il nostro lockdown non conta. Dopo una risposta si aspettano i tempi della riga sotto |
+| `PRQ` per chi è nel gruppo | una volta per giocatore finché restiamo in un gruppo, con `want = 1`. Se scade il tempo, **una seconda e ultima volta** dopo 30–90 s a caso (`Sync.RATES.SECOND`, M4.7b): il messaggio può essersi perso, o chi risponde era occupato. Se è rimasta ferma per il nostro lockdown, torna in fila |
+| `PRF` in risposta | 50 pezzi al minuto in tutto; per lo stesso giocatore una testata ogni 30 s e un completo ogni 2 min. Oltre, la domanda si ignora. Partono con la priorità `BULK`. Il limite totale si guarda per primo: così chi chiede in massa non riempie nemmeno la memoria |
 | `ATQ` | al più 3 per profilo aperto, a 3 testimoni diversi, 1 ogni 10 s, con 30 s per rispondere. Mai al proprietario né a un nostro personaggio: se il testimone siamo noi si guarda nel proprio `witnessLog`. Un sì già avuto non si chiede di nuovo nella sessione. In fila al più 30, prima quelle del profilo aperto per ultimo |
 | `ATA` in risposta | 6 al minuto per giocatore (le domande oltre le scarta `Router`), 30 in tutto. Con il dettaglio spento nessuna risposta, che per chi chiede vale come un "non lo so" |
 | `ATT` | 2 s dopo l'ultimo evento della stessa kill |
 
-La media resta sotto 1 messaggio al secondo ([§17](SPEC-01-platform-architecture.md)); le misure di M4.7 sono in §12.10. Con il traffico "Basso" ([§14.6](SPEC-08-ui-badges.md)) gli intervalli di `HEL` raddoppiano e i `PRQ` partono solo aprendo un profilo.
+La media resta sotto 1 messaggio al secondo ([§17](SPEC-01-platform-architecture.md)); le misure sono in §12.10. Con il traffico "Basso" ([§14.6](SPEC-08-ui-badges.md)) gli intervalli di `HEL` raddoppiano e i `PRQ` partono solo aprendo un profilo.
 
 ### 12.3 Discovery su un mega-realm
 
@@ -227,8 +228,12 @@ La media resta sotto 1 messaggio al secondo ([§17](SPEC-01-platform-architectur
 - **Budget di traffico:** con 10 000 utenti attivi e un `HEL` ogni 15 min arrivano circa 11 messaggi al secondo, 530 byte al secondo.
 - **Intervallo adattivo:** ogni client misura i messaggi del canale negli ultimi 5 minuti. Sopra 20 al secondo l'intervallo del canale passa da 15 a 30 min, poi a 60; torna indietro quando, con l'intervallo più corto, starebbe sotto 16. Un passo alla volta, e mai due in 5 minuti: cambiano anche gli altri, e l'effetto si vede solo dopo. Nei primi 5 minuti si divide per il tempo misurato, almeno 60 s. Nessun timer: si guarda quando arriva un messaggio e quando si chiede l'intervallo. Gilda e gruppo restano a 15.
 - **Sharding** (`AzPrestige1..4` per hash del nome): resta una **riserva**, con una costante di build (`Discovery.SHARDS = 1`). Aiuta solo se il canale ha un tetto di membri: chi vuole vedere tutti dovrebbe ascoltare tutti i canali, quindi il traffico in arrivo non scende; e se ogni client decidesse da solo, il reame si dividerebbe. La scelta viene dai numeri di M4.7 e da V4.
-- **Lazy fetch:** quando la testata salvata di un giocatore manca, o ha un hash diverso da quello del suo `HEL`, parte un `PRQ` con `want = 1`. Lo fa partire il `HEL` stesso (M4.5), e un tooltip o una nameplate lo porta avanti (M4.8). In fila passa prima il profilo aperto, poi il badge mostrato, poi chi si è sentito in gilda o in gruppo, per ultimo chi si è sentito solo sul canale; a parità, chi è arrivato più tardi. Il profilo completo (`want = 2`) si chiede solo **aprendo** il profilo di quel giocatore, e diventa `want = 1` se il suo `HEL` dice che il dettaglio non è condiviso.
-- **Perché il canale è più lento:** con 10 000 giocatori quasi ogni `HEL` ha un hash nuovo, e 30 domande al minuto con altrettante risposte passerebbero il budget di 1 messaggio al secondo. Chi sta sul canale senza essere in vista può aspettare.
+- **I dati si chiedono solo quando servono** ([D-61](SPEC-00-vision-scope.md), M4.7b). Un `HEL` della gilda o del canale **non fa mai partire una domanda**: aggiorna ciò che si sa di quel giocatore, e al badge basta. Nessun badge chiede nulla. Un `PRQ` parte in tre casi:
+  - **Profilo aperto:** `want = 2`, subito. Diventa `want = 1` se il suo `HEL` dice che il dettaglio non è condiviso.
+  - **Riga di una pagina** (classifiche e statistiche, M6): `want = 1`, per le righe che la pagina chiede con `Sync:Want`. Oggi nessuna pagina lo fa.
+  - **Gruppo, raid, istanza, campo di battaglia:** `want = 1`, quando si sente **nel gruppo** il `HEL` di un membro e la sua testata manca o ha un hash diverso. Una volta per membro, finché **noi** restiamo in un gruppo: una promozione intanto aggiorna il badge, non la testata, e chi esce e torna non si richiede. In un campo di battaglia o in un raid aperto si entra e si esce di continuo, e a ogni ingresso tutti rimandano il `HEL`: altrimenti tutti richiederebbero a tutti. L'elenco si svuota solo quando usciamo dal gruppo. Un party che diventa raid è la stessa permanenza; passando direttamente in un altro gruppo si chiede solo a chi non si era ancora incontrato.
+- **Chi passa prima:** il profilo aperto, poi la riga di una pagina, poi i membri del gruppo. A parità, per i primi due chi è arrivato più tardi; tra i membri del gruppo **uno a caso**: chi entra insieme sente gli stessi `HEL`, e nello stesso ordine chiederebbero tutti allo stesso giocatore (§12.10).
+- **Uscendo dal gruppo** le domande ancora in fila per i suoi membri si lasciano cadere.
 - **Solo chi si è sentito da poco:** negli ultimi 4/3 dell'intervallo del canale (20 minuti con quello normale). Chi tace da più tempo può essere uscito.
 - **Mai un whisper a chi non si è mai sentito**, e mai a un nome costruito da noi: il destinatario è il testo del mittente dell'ultimo messaggio ricevuto in questa sessione. Un whisper a chi è uscito può far scrivere al gioco una riga gialla in chat 🔍.
 
@@ -340,29 +345,50 @@ Il probe di M0 non è stato eseguito e nessuno step lo aspetta: il gioco si prov
 
 `badges` accende anche `network` (`Features.IMPLIES`, confermato per M4): un badge altrui esiste solo se qualcuno lo ha mandato. I due switch restano spenti fino a M4.13. La specifica della rete non dipende dal kit dell'interfaccia; i passi da M4.8 a M4.11 sì.
 
-### 12.10 Misure nel simulatore (M4.7)
+### 12.10 Misure nel simulatore (M4.7, M4.7b)
 
-`Tests/sim/sim.lua`, adattato da quello di Azeroth Accord, fa girare **N client completi** dell'addon, ognuno con il suo ambiente: orologio proprio, semi fissi (ogni esecuzione dà gli stessi numeri), latenza tra 0,05 e 0,4 s, messaggi persi, lockdown della chat, login e logout, account trial, e il limite del gioco assunto in V4-b (§12.8). Gli scenari sono in `Tests/test_sync_sim.lua`; quello con 1 000 client gira solo con `--long` (circa 8 minuti; senza, il file ne impiega poco più di uno). Lui e l'ora di gioco usano client **leggeri** (senza pagine, celebrazioni e badge), che in una prova a parte mandano e ricevono gli stessi pezzi di quelli completi. Un **pezzo** è un messaggio sul filo: un `PRF` lungo ne è più di uno. I byte sono quelli del testo dei messaggi. Nulla di questo è il gioco: throttle del server, canale e nomi restano le assunzioni di §12.8.
+`Tests/sim/sim.lua`, adattato da quello di Azeroth Accord, fa girare **N client completi** dell'addon, ognuno con il suo ambiente: orologio proprio, semi fissi (ogni esecuzione dà gli stessi numeri), latenza tra 0,05 e 0,4 s, messaggi persi, lockdown della chat, login e logout, account trial, e il limite del gioco assunto in V4-b (§12.8). Gli scenari sono in `Tests/test_sync_sim.lua`; quello con 1 000 client gira solo con `--long`. Lui, l'ora di gioco e il raid da 40 usano client **leggeri** (senza pagine, celebrazioni e badge), che in una prova a parte mandano e ricevono gli stessi pezzi di quelli completi. Un **pezzo** è un messaggio sul filo: un `PRF` lungo ne è più di uno. I byte sono quelli del testo dei messaggi. Nulla di questo è il gioco: throttle del server, canale e nomi restano le assunzioni di §12.8.
 
-**Traffico in uscita per client**
+**Traffico in uscita per client**, prima (M4.7, quando ogni `HEL` faceva partire una domanda) e con D-61 (M4.7b)
 
-| Scenario | Client | Pezzi al secondo (medio / più attivo) | Byte al secondo (medio / più attivo) | Picco in 1 s / in 10 s |
-| --- | --- | --- | --- | --- |
-| Convergenza: 5 700 s, 5% dei messaggi persi, lockdown di 20 client per 20 min, 8 che escono e rientrano | 50 | 0,028 / 0,038 | 2,2 / 3,7 | 23 / 49 |
-| I primi 20 minuti, tutti entrano insieme | 50 | 0,087 / 0,087 | 7,2 / 7,3 | 23 / 39 |
-| Un'ora di gioco: un boss ogni 10 min per gruppo, promozioni, ognuno apre 3 profili | 50 | 0,173 / 0,185 | 14,5 / 16,5 | 24 / 57 |
-| Mega-reame: 15 minuti, ingressi in 10, 16 gilde di 50 e 200 senza, 40 gruppi; al minuto 12 un boss per gruppo, al 13 in 200 aprono due profili | 1 000 | 0,145 / 0,277 | 8,6 / 28,5 | 24 / 57 |
+| Scenario | Client | Pezzi al secondo, medio / più attivo: prima → ora | Picco in 1 s / in 10 s: prima → ora |
+| --- | --- | --- | --- |
+| I primi 20 minuti, tutti entrano insieme | 50 | 0,087 / 0,087 → 0,012 / 0,013 | 23 / 39 → 5 / 11 |
+| Un'ora di gioco: un boss ogni 10 min per gruppo, promozioni, ognuno apre 3 profili | 50 | 0,173 / 0,185 → 0,014 / 0,016 | 24 / 57 → 5 / 9 |
+| Mega-reame: 15 minuti, ingressi in 10, 16 gilde di 50 e 200 senza, 40 gruppi; al minuto 12 un boss per gruppo, al 13 in 200 aprono due profili | 1 000 | 0,145 / 0,277 → 0,006 / 0,021 | 24 / 57 → 5 / 8 |
 
 - **Media:** sta sotto 1 messaggio al secondo ([§17](SPEC-01-platform-architecture.md)) con largo margine, anche per il client più attivo.
-- **Frequenze di §12.2.8, peggior minuto di un client** (ora di gioco, 50 client): 30 `PRQ`, 50 pezzi di `PRF`, 7 `ATQ`, 3 `ATA`, 1 `ATT`, un `HEL` per gilda, canale e gruppo. I ritmi e i limiti si contano quando un messaggio passa alla coda: ciò che aspetta dietro a risposte lunghe esce insieme, e in un minuto sul filo può uscire qualcosa in più (7 `ATQ` invece di 6, a testimoni diversi; in una corsa di 30 minuti con 1 000 client, 52 pezzi di `PRF` invece di 50). Nessuna costante cambia.
-- **Convergenza:** con 50 client, dopo il lockdown tutte le 2 450 coppie hanno la testata più nuova entro 3 600 s (si guarda ogni 5 minuti). Chi rientra senza novità non fa partire né `PRQ` né `PRF`.
+- **Convergenza.** Ora vuol dire due cose: in gilda e sul canale tutti hanno il `HEL` più nuovo di tutti; in un gruppo, e per un profilo aperto, anche la testata più nuova. Con 50 client, 5% dei messaggi persi, un lockdown di 20 minuti e chi esce e rientra: il `HEL` più nuovo per tutte le 2 450 coppie entro 1 800 s dal lockdown (si guarda ogni 5 minuti), e 5 minuti dopo che i gruppi si riformano la testata per 199 coppie su 200. Da soli, senza gruppi né profili aperti, nessun `PRQ`.
+- **Frequenze di §12.2.8:** si contano quando un messaggio passa alla coda; ciò che aspetta dietro ad altri esce insieme, e in un minuto sul filo può uscire qualcosa in più (31 `PRQ` invece di 30 nel raid da 40, 7 `ATQ` invece di 6 nell'ora di gioco).
 - **Conferme:** senza perdite ogni evento di un gruppo di cinque ha i 4 testimoni; con il 20% dei messaggi persi ne arriva l'80% (320 su 400), perché si dice una volta sola; con la chat chiusa per 35 minuti non ne arriva nessuna (l'`ATT` vive 30 minuti, V5-a).
 - **A7:** un client che non torna più resta per gli altri con gli ultimi dati, anche un mese dopo, e nessuno gli scrive. **Trial:** non mandano nulla, imparano gli altri, nessuno li aspetta.
+- **Mega-reame:** 1 040 domande, tutte con risposta (prima il 49% restava senza), e nei 40 gruppi tutte le 800 testate. Chi entra dopo sente gli altri solo al loro prossimo `HEL`, entro 18 minuti: dopo 15, con ingressi sparsi su 10, in una gilda di 50 manca ancora il `HEL` più nuovo in 988 coppie su 2 450.
 - **Canale a 1 000 client:** si resta lontani dai 20 messaggi al secondo dell'intervallo adattivo (§12.3), che quindi qui non si allunga mai (lo prova `test_discovery.lua`); nulla chiede lo sharding, `Discovery.SHARDS` resta 1.
 
-**Due cose che non tornano, e non si correggono qui: sono scelte di progetto.**
+**Quaranta giocatori che entrano insieme** (M4.7b): nessuno ha i dati di nessuno, quindi servono 1 560 testate. Quota arrivata, secondi dopo l'ingresso. In un'istanza anche i whisper hanno il limite di 1 al secondo (V4-b): è il caso peggiore.
 
-1. **Tutti chiedono allo stesso.** Chi sente gli stessi `HEL` li mette in fila nello stesso ordine (§12.3: "a parità, chi è arrivato più tardi"), quindi molti chiedono allo stesso giocatore insieme. Chi risponde ha 50 pezzi al minuto: le domande in più restano senza risposta, e chi le ha fatte tace con lui per 10 minuti. Con 200 client entrati in 10 minuti, in 30 minuti il 37% delle domande resta senza risposta e si conosce il 61% delle testate. Con 1 000, dopo 15 minuti: 49% senza risposta, la fila dei giocatori da chiedere (200) è piena, ognuno conosce in media 650 profili su 999, e in una gilda di 50 manca ancora la testata più nuova in 1 032 coppie su 2 450.
-   - **Proposta:** a parità di precedenza, **a caso** tra chi si è sentito in gilda, in gruppo o sul canale (per il profilo aperto e il badge mostrato resta "ultimo arrivato"). Provata per un momento nel simulatore, nella stessa corsa e non nel codice consegnato: 5% senza risposta e 90% delle testate note, stesso picco, media per client 0,208 pezzi al secondo invece di 0,177.
-2. **Il picco di §17 ("burst ≤ 5") non si tiene:** 23–24 pezzi in un secondo, fino a 57 in 10. Sono risposte a più giocatori e profili lunghi, frenati solo dal bilancio a byte di ChatThrottleLib (800 byte al secondo, 4 000 di burst) e dai 50 pezzi al minuto. Nessuna costante lo risolve: un solo profilo completo può superare i 20 pezzi. Sono whisper, che secondo V4-b il gioco non limita fuori dalle istanze.
-   - **Proposta:** o si far uscire i `PRF` a non più di 5 pezzi al secondo (un profilo completo arriva in circa 5 s in più, molto sotto i 120 s di attesa), o §17 si riscrive con il limite che c'è davvero (50 pezzi di risposta al minuto).
+| Come si chiede | Raid nel mondo, 90 s | Istanza, 90 s | Istanza, 180 s | Domande senza risposta in istanza |
+| --- | --- | --- | --- | --- |
+| Prima l'ultimo sentito, una domanda sola | 100% | 63,2% | 71,7% | 442 su 1 560 |
+| Prima l'ultimo sentito, con la seconda domanda | 100% | 64,7% | 99,3% | 458 su 2 018 |
+| A caso, una domanda sola | 100% | 99,0% | 99,0% | 16 su 1 560 |
+| **A caso, con la seconda domanda** (scelta) | 100% | 99,6% | 100% | 16 su 1 576 |
+| Attesa a caso fino a 30 s, con la seconda domanda | 100% | 86,0% | 99,7% | 51 su 1 611 |
+
+- Con la chat chiusa per 3 minuti all'ingresso, le stesse quote arrivano dopo la fine del lockdown: 99,9% in 2 minuti, tutte in 4.
+- Con il 5% dei messaggi persi, in istanza, dopo 5 minuti è arrivato circa il 93% con la scelta fatta e l'82–85% con una domanda sola. Ciò che manca è soprattutto chi non ha sentito il `HEL` del gruppo: lo sente al prossimo, entro 18 minuti.
+- L'attesa a caso non si tiene: non migliora nulla. La fila di 200 giocatori, il ritmo più lento per il canale e la sua precedenza non servono più e sono tolti.
+
+**Le risposte in `BULK`** (M4.7b). Mentre escono 47 pezzi di risposte, secondi prima che parta un messaggio corto, prima → ora:
+
+| Messaggio | Da solo | Con un altro addon che riempie la banda | In un'istanza |
+| --- | --- | --- | --- |
+| `HEL` | 5,0 → 0,3 | 25,6 → 0,8 | 33,0 → 1,6 |
+| `PRQ` | 5,1 → 1,4 | 26,4 → 2,8 | 35,0 → 1,7 |
+| `ATA` | 5,0 → 1,3 | 26,0 → 2,4 | 34,2 → 1,6 |
+| L'ultimo di 4 profili completi | 9,9 → 10,0 | 30,2 → 30,0 | 37,2 → 40,0 |
+
+**Le due cose che M4.7 aveva lasciato aperte sono chiuse.**
+
+1. **Tutti chiedevano allo stesso.** Con 1 000 client che chiedevano da soli, dopo 15 minuti il 49% delle domande restava senza risposta. Con D-61 nessuno chiede più da solo, e la questione non c'è più; nel gruppo la risolve l'ordine a caso. Se M6 dovrà chiedere a molti ([Q45](SPEC-11-risks-open-questions.md)), M4.7b ha misurato che un'attesa a caso di 2 s per ogni giocatore sentito (al più 60 s in gilda, 15 min sul canale), l'ordine a caso e una seconda domanda portano quel 49% al 4%; l'ordine a caso da solo non basta in un reame tranquillo, dove una promozione fa chiedere a tutti la stessa testata insieme.
+2. **"Al più 5 in un momento" non si teneva**, e nessuna costante lo può dare: un profilo completo arriva a 23 pezzi. [§17](SPEC-01-platform-architecture.md) dice ora i limiti che ci sono, e con `BULK` le risposte lunghe non fanno più aspettare i messaggi corti.
