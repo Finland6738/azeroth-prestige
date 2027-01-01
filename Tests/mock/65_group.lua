@@ -10,6 +10,7 @@
 -- secret in instances (V2, V19).
 --
 -- Configure (kept across Mock.Reload):
+--   Mock.group.instance = true    the group is one of the group finder
 --   Mock.group.Set{ raid = false, members = { { name = "Ally", guid = "Player-1-...", inGuild = true, class = "MAGE",
 --                   level = 60, subgroup = 1, connected = true, combat = false }, ... } }
 --                   the OTHER members; level may be -1 ("??") or Mock.SECRET; fires GROUP_ROSTER_UPDATE
@@ -54,7 +55,10 @@ end
 
 local function inGroup() return #group.members > 0 end
 
-function IsInGroup() return inGroup() end
+-- category: 1 a group made by the players, 2 one of the group finder (Mock.group.instance = true); without it, any.
+function IsInGroup(category)
+	return inGroup() and (category == nil or (category == 2) == (group.instance == true))
+end
 function IsInRaid() return inGroup() and group.raid end
 function GetNumGroupMembers() return inGroup() and (#group.members + 1) or 0 end
 -- The other members of the player's own party (subgroup 1 in a raid).

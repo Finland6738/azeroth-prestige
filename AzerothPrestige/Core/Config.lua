@@ -140,6 +140,7 @@ Config.SETTING_DEFAULTS = {
 	highContrast = false, reduceEffects = false, logLevel = "warn",
 	["cel.duration"] = 7.5, ["cel.skip"] = true,
 	["sound.on"] = true, ["sound.channel"] = "SFX", ["sound.set"] = "discreet", ["sound.apex"] = true,
+	["net.channel"] = true,   -- M4.3: the channel of the realm (Q42); its control comes with M4.11
 }
 do
 	local function rule(key, def)
@@ -162,6 +163,8 @@ do
 	rule("sound.channel", { type = "string", values = Config.SOUND_CHANNELS })
 	rule("sound.set", { type = "string", values = Config.SOUND_SETS })
 	rule("sound.apex", { type = "boolean" })
+	rule("net", { type = "table" })
+	rule("net.channel", { type = "boolean" })
 end
 
 for _, cat in ipairs(Config.CATEGORIES) do

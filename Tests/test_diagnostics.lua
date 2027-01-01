@@ -356,8 +356,8 @@ describe("the report", function()
 		contains(text, "== Errors: 1 different, 2 in all ==\nx2 from 0 s to 0 s: boom\n")
 		local all = titles(text)
 		deepEq(all, { "Errors: 1 different, 2 in all", "Client", "Log", "Events", "Timers", "Restrictions",
-			"Saved data", "Boost", "Ledger", "Tracker delver", "Tracker adventurer", "Tracker pathfinder",
-			"Tracker artisan", "Backfill", "Celebrations", "Celebration player", "Theme" })
+			"Saved data", "Boost", "Ledger", "Network", "Tracker delver", "Tracker adventurer",
+			"Tracker pathfinder", "Tracker artisan", "Backfill", "Celebrations", "Celebration player", "Theme" })
 		eq(#NS.addon.debugSections, #all - 2, "each one registered is there")
 		contains(text, "schema found 2, current 2, about ")
 		contains(text, "combat=false")

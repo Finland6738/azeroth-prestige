@@ -23,6 +23,8 @@ describe("loading", function()
 			"AzerothPrestige/Libs/AzerothLib/AzerothLib-Bus-1.0/AzerothLib-Bus-1.0.lua",
 			"AzerothPrestige/Libs/AzerothLib/AzerothLib-Timers-1.0/AzerothLib-Timers-1.0.lua",
 			"AzerothPrestige/Libs/AzerothLib/AzerothLib-Client-1.0/AzerothLib-Client-1.0.lua",
+			"AzerothPrestige/Libs/Ace3/AceComm-3.0/ChatThrottleLib.lua",
+			"AzerothPrestige/Libs/AzerothLib/AzerothLib-Comm-1.0/AzerothLib-Comm-1.0.lua",
 			"AzerothPrestige/Locales/enUS.lua",
 			"AzerothPrestige/Locales/itIT.lua",
 			"AzerothPrestige/Core/Init.lua",
@@ -43,7 +45,11 @@ describe("loading", function()
 			"AzerothPrestige/Domain/Boost.lua",
 			"AzerothPrestige/Domain/Ledger.lua",
 			"AzerothPrestige/Network/Codec.lua",
+			"AzerothPrestige/Network/Comm.lua",
+			"AzerothPrestige/Network/Router.lua",
+			"AzerothPrestige/Network/Discovery.lua",
 		}
+		for name in pairs(order) do falsy(name:find("AceComm%-3%.0%.lua$"), "AceComm is not loaded (ADR 0020)") end
 		local last = 0
 		for _, name in ipairs(files) do
 			notNil(order[name], name .. " was loaded")

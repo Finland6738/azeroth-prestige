@@ -8,6 +8,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
+- M4.3: **the road for the messages between players** (`Network/Comm.lua`, `Network/Router.lua`, `Network/Discovery.lua`, [SPEC-06 §12.1, §12.3 and §12.6](docs/specs/SPEC-06-network-protocol.md)): a queue that waits while the game locks the chat, the checks on everything that arrives, and the hidden channel of the realm, which the player can switch off ([Q42](docs/specs/SPEC-11-risks-open-questions.md); the switch in the settings comes later). Still nothing is sent or received and no channel is joined: the switches `network` and `badges` stay off. azeroth-lib's *Comm* and Ace3's ChatThrottleLib are now loaded ([ADR 0020](docs/adr/0020-shared-code-comes-from-azeroth-lib-and-the-kit.md)), and `/azp debug` has a section *Network* that says `off`. Not tried in the game.
 - M4.2: **the addon can write and read the messages between players** (`Network/Codec.lua`, [SPEC-06 §12.2](docs/specs/SPEC-06-network-protocol.md)), but sends and receives nothing yet: nothing changes for the player, and the switches `network` and `badges` stay off. A message that is cut, too long, altered or holds forbidden characters is refused without an error, and what a later version adds is skipped.
 
 ### Changed

@@ -72,6 +72,7 @@ perché un valore assente vale il predefinito ([SPEC-04 §10.6](SPEC-04-data-mod
 | `account.settings.sound.channel` | `Master`, `SFX`, `Dialog` | `SFX` (🟡 Q5) | Suoni | `celebrations` |
 | `account.settings.sound.set` | `discreet`, `epic` | `discreet` (🟡 Q5) | Suoni | `celebrations` |
 | `account.settings.sound.apex` | booleano: il suono lungo degli apex | `true` | Suoni | `celebrations` |
+| `account.settings.net.channel` | booleano: il canale del reame (✅ Q42, [SPEC-06 §12.3](SPEC-06-network-protocol.md)); chiave di M4.3, controllo di M4.11 | `true` | Rete (M4.11) | `network` |
 | `account.settings.minimap` | tabella di LibDBIcon (`hide`, `minimapPos`) | visibile | Generali | `ui` |
 | `account.settings.logLevel` | `debug`, `info`, `warn`, `error` | `warn` | Debug | `ui` |
 | `char.settings.window` | `{ x, y, w, h }` dal centro, come Accord | 820 × 560 al centro | — | `ui` |

@@ -3,15 +3,18 @@
 --
 -- Imitates: C_ChatInfo.RegisterAddonMessagePrefix, IsAddonMessagePrefixRegistered, SendAddonMessage(Logged),
 -- InChatMessagingLockdown, AreOutgoingAddonChatMessagesRestricted, SendChatMessage, C_BattleNet.SendGameData,
--- GetChannelName; the CHAT_MSG_ADDON event.
--- Dump file: ../WoW-Addons/docs/api/Guild-Social-Chat/C_ChatInfo.md. GetChannelName is not in the dump (to verify); the
+-- GetChannelName, JoinTemporaryChannel, LeaveChannelByName, ChatFrame_RemoveChannel, RemoveChatWindowChannel; the
+-- CHAT_MSG_ADDON and CHAT_MSG_CHANNEL_NOTICE events.
+-- Dump file: ../WoW-Addons/docs/api/Guild-Social-Chat/C_ChatInfo.md; the channel functions are api.json globals. The
 -- result codes of SendAddonMessage are the retail values (see 00_core.lua).
 --
 -- The throttle is the one of SPEC-01 §3.1: per prefix, a burst of 10 messages and one more each second; whispers are
 -- exempt outside instances. A trial account cannot send addon messages. The result a trial or throttled send returns
 -- on Forever is not confirmed (probe checks V4 and V5).
 --
--- Joining and leaving channels and delivery to other clients arrive with the network milestone (M4).
+-- A join is answered a moment later, with the number and a CHAT_MSG_CHANNEL_NOTICE, and the client shows the new channel
+-- in the first chat window: the worst case for an addon that wants it hidden (to verify, V4). Delivery between two
+-- clients arrives with M4.7.
 --
 -- Controls (all in Mock.chat, kept across Mock.Reload):
 --   lockdown        InChatMessagingLockdown() result; while true, sends return AddOnMessageLockdown
@@ -21,6 +24,9 @@
 --   forceResult     every send returns this code (and is not recorded as sent) until set back to nil
 --   QueueResults(...)  the next sends return these codes, one each
 --   AddChannel(name)   a channel the player is in; returns its number
+--   joinIgnored     true: a join does nothing, as on a client with too many channels
+--   joins           every name JoinTemporaryChannel was called with, in order
+--   Showing(name)   true while the first chat window shows the channel
 --   channelsRejectAddon  sends to a CHANNEL return InvalidChannel
 --   sent            list of {prefix, message, chatType, target, time, result} of accepted sends; attempts: every send
 local Mock, H = ...
@@ -31,6 +37,7 @@ W.chat = W.chat or {
 	lockdown = false, restricted = false, forceResult = nil, queued = {}, channelsRejectAddon = false,
 	throttle = true, burst = 10, refill = 1, buckets = {},
 	sent = {}, attempts = {}, messages = {}, bnetSent = {}, channels = {}, maxPrefixes = 64,
+	joinIgnored = false, joins = {}, shown = {},
 }
 local chat = W.chat
 Mock.chat = chat
@@ -84,6 +91,40 @@ function GetChannelName(nameOrId)
 	end
 	return 0, nil, 0
 end
+
+-- Channels, after Azeroth Accord's mock: one chat window (ChatFrame1) is enough here.
+local function notice(kind, id, name)
+	Mock.Fire("CHAT_MSG_CHANNEL_NOTICE", kind, "", "", id .. ". " .. name, "", 0, 0, id, name, 0, 0)
+end
+
+function JoinTemporaryChannel(name)
+	chat.joins[#chat.joins + 1] = name
+	if chat.joinIgnored or GetChannelName(name) ~= 0 then return end
+	C_Timer.After(0.5, function()
+		local id = chat.AddChannel(name)
+		chat.shown[name:lower()] = true
+		notice("YOU_JOINED", id, name)
+	end)
+end
+
+function LeaveChannelByName(name)
+	local id = GetChannelName(name)
+	if id == 0 then return end
+	chat.channels[id], chat.shown[name:lower()] = nil, nil
+	notice("YOU_LEFT", id, name)
+end
+
+function ChatFrame_RemoveChannel(frame, name)
+	if frame ~= ChatFrame1 then error("ChatFrame_RemoveChannel: bad chat frame", 2) end
+	chat.shown[tostring(name):lower()] = nil
+	return name
+end
+
+function RemoveChatWindowChannel(window, name)
+	if window == 1 then chat.shown[tostring(name):lower()] = nil end
+end
+
+function chat.Showing(name) return chat.shown[name:lower()] == true end
 
 -- The client's checks, in a plausible order: argument shape, lockdown, then the destination.
 local function sendResult(prefix, message, chatType, target)

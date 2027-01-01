@@ -172,7 +172,12 @@ describe("the timers", function()
 				falsy(code:find("OnUpdate", 1, true), name)
 			end
 		end
-		for _, frame in ipairs(Mock.frames) do isNil(frame._scripts.OnUpdate) end
+		-- ChatThrottleLib (embedded, M4.3) has one on its own frame, which is shown, and so runs, only while messages wait
+		local throttle = ChatThrottleLib.Frame
+		falsy(throttle:IsShown())
+		for _, frame in ipairs(Mock.frames) do
+			if frame ~= throttle then isNil(frame._scripts.OnUpdate) end
+		end
 	end)
 end)
 

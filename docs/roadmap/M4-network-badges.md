@@ -60,11 +60,18 @@
 - Spec: SPEC-06 §12.1, §12.3, §12.6, §12.8; SPEC-01 §3.2, §9.19; ADR 0020
 - Scope: embed *Comm* of azeroth-lib and, from Ace3, only `ChatThrottleLib.lua` (no AceComm; correct the comments of `embeds.xml` and `.pkgmeta`). `Network/Comm.lua`: prefix `AZPRES` on `AzerothLib-Comm-1.0`, and our queue, after the library's page *Send-Queue*: `Client.Restricted("chat")` asked at the moment of sending and anything but `false` counts as locked, the lives and keys of SPEC-06 §12.1.3, one message at a time for each priority, trial accounts receive only. If the library has made the queue a module by then, use it and write none. `Network/Router.lua`: the key of the sender in one function, the budgets per sender, the allowed channels, dispatch by type, unknown types and higher versions ignored. `Network/Discovery.lua`: hidden channel, removed from chat frames, adaptive interval; channel and sharding are build constants.
 - Done when:
-  - [ ] Nothing is sent in lockdown, while the client does not say whether there is one, or from a trial account; the queue drains when lockdown ends, also with no event.
-  - [ ] With the switch `network` off no prefix, channel, event or timer exists.
+  - [x] Nothing is sent in lockdown, while the client does not say whether there is one, or from a trial account; the queue drains when lockdown ends, also with no event.
+  - [x] With the switch `network` off no prefix, channel, event or timer exists.
+- *Done:* `ns.Net` (queue and questions), `ns.Router`, `ns.Discovery`, six accessors of `Compat`, the setting `net.channel` (on when installed; its control is M4.11) and the section "Network" of `/azp debug`. The library has no queue module at `v0.7.0`, so the queue is ours. Nothing is sent yet: nobody calls `Net:Send` before M4.5. SPEC-06 made precise: what waits after each result, when the time of a question begins, one change of the interval in five minutes, who can be answered (the 200 senders of the budget were too few for that), a refused prefix. Two signatures of SPEC-01 §9.19 changed: an answer gives its `seq` to `Net:Send`, and answers go to the `done` of `Net:Ask`, not to `Router:On`. Nothing tried in the game.
 - Tests: `test_comm.lua`, `test_router.lua`, `test_discovery.lua`.
 - Docs: CHANGELOG.
-- Real client: channel join and lockdown (checklist).
+- Real client, for the checklist of M4.12:
+  - the channel `AzPrestige1` is joined 10 s after the login, no line of it is ever seen in a chat window, the numbers of the other channels do not move; the same after a `/reload` and after a loading screen;
+  - `/azp debug`, section *Network*: `channel: joined`, and the results of the messages are `0`; no `prefix refused`;
+  - a message in the channel, in the guild and in a whisper reaches another player, also of the other faction, and the refusals have no `NAME` (the client writes the senders in a form we know);
+  - during a boss the queue fills, after it the queue empties; which results come back (3, 8 or 11), and whether the lockdown lasts the whole instance;
+  - in a group of the group finder the messages go to `INSTANCE_CHAT`;
+  - the channel left by hand, and the setting off and on.
 
 ### M4.4 — ProfileStore: merge, plausibility, eviction
 - Branch: `step/m4-4-profile-store`
@@ -167,7 +174,7 @@
 - Branch: `step/m4-12-checklist`
 - Model: Sonnet · medium
 - Depends on: M4.11
-- Scope: `docs/checklists/M4.md`: two or more clients, every badge surface in and out of instances, attestations, lockdown queue, trial, traffic seen in `/azp debug`.
+- Scope: `docs/checklists/M4.md`, with the points listed by the steps above under *Real client*: two or more clients, every badge surface in and out of instances, attestations, lockdown queue, trial, traffic seen in `/azp debug`.
 - Done when:
   - [ ] The checklist covers the exit criterion and A1, A7, A8, A9.
 - Tests: `check_docs.py`.

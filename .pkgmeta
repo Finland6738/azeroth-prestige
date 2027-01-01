@@ -3,7 +3,8 @@ package-as: AzerothPrestige
 
 # One source of truth for library versions: tools/fetch_libs.py (step M1.2) reads this block for local development;
 # the BigWigs packager reads it for releases. Each entry is a whole repository at a tag (ADR 0006).
-# LibSerialize and LibDeflate are added only if the M0 check V14 finds C_EncodingUtil missing (SPEC-01 §9.5).
+# LibSerialize and LibDeflate are not needed: the messages are plain text (SPEC-06 §12.1.2). Of Ace3's AceComm only
+# ChatThrottleLib.lua is loaded, for azeroth-lib's Comm (embeds.xml).
 externals:
   AzerothPrestige/Libs/Ace3:
     url: https://github.com/WoWUIDev/Ace3

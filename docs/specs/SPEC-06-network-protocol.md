@@ -13,7 +13,8 @@ In breve: ogni client manda ogni tanto un messaggio corto che basta a mostrare i
 - **Resta nostro**, perché la libreria non lo fa: il formato dei messaggi (`Network/Codec.lua`), la coda che aspetta la fine del lockdown (`Network/Comm.lua`), i limiti per mittente, lo smistamento per tipo (`Network/Router.lua`), il canale (`Network/Discovery.lua`). La coda segue la pagina *Send-Queue* della libreria; un modulo già pronto è stato chiesto ([L, richiesta 12](../roadmap/L-azeroth-lib.md#what-prestige-asks-of-the-library)).
 - Un messaggio fino a **249 byte** parte in un pezzo solo; più lungo, in pezzi da 248 byte di testo.
 - Priorità: `ALERT` per `ATT`; `NORMAL` per `HEL`, `PRQ`, `PRF`, `ATQ` e `ATA`; `BULK` è riservata alla sincronizzazione di M6 (`RLY`, `LBD`).
-- **Account trial:** non si invia nulla, si riceve tutto. Conta come trial solo un sì del client; se il client non risponde si prova, e decide il server.
+- **Account trial:** non si invia nulla, si riceve tutto. Conta come trial solo un sì del client; se il client non risponde si prova, e decide il server. Un sì che arriva tardi svuota anche la coda.
+- **Prefisso rifiutato:** il client accetta un numero limitato di prefissi, e *Comm* non guarda la sua risposta. Dopo la registrazione si chiede quindi al client se il prefisso c'è: a un no la rete resta spenta, canale compreso, e `/azp debug` lo dice.
 
 #### 12.1.1 Envelope
 
@@ -52,19 +53,24 @@ Il payload è una riga di testo a **campi fissi, in Lua puro**: niente CBOR, com
 
 Ogni messaggio passa dalla coda, che lo consegna a *Comm* solo quando può partire.
 
-1. **Il lockdown si chiede al momento di inviare**: si parte solo se `Client.Restricted("chat") == false`. Un `nil` (il client non risponde) conta come chiuso. Non basta ascoltare gli eventi: un lockdown che comincia senza eventi si vedrebbe tardi ([SPEC-01 §9.7.7](SPEC-01-platform-architecture.md)).
+1. **Il lockdown si chiede al momento di inviare**: si parte solo se `Client.Restricted("chat") == false`. Un `nil` (il client non risponde) conta come chiuso. Si chiede prima di **ogni** messaggio. Non basta ascoltare gli eventi: un lockdown che comincia senza eventi si vedrebbe tardi ([SPEC-01 §9.7.7](SPEC-01-platform-architecture.md)). Un client senza quella funzione non ha un lockdown da chiedere: lì conta solo l'esito 11.
 2. Con qualcosa in coda si riprova a `RESTRICTIONS_CHANGED` e ogni 5 s. Con la coda vuota non gira nessun timer.
-3. Se l'invio torna con 3 (throttle), 8 (throttle del canale) o 11 (lockdown) il messaggio rientra in coda e si riprova dopo 5 s. Con ogni altro esito (non in gruppo, senza gilda, destinatario offline, errore) si scarta e si conta.
+3. Se l'invio torna con 3 (throttle), 8 (throttle del canale) o 11 (lockdown) il messaggio rientra in coda, davanti, e si riprova dopo 5 s; il 3 di solito non arriva qui, perché ChatThrottleLib riprova da sé. Dopo un 11 aspettano tutti; dopo un 3 o un 8 solo i messaggi per la stessa destinazione, e gli altri passano. Se intanto ne è arrivato uno più nuovo con la stessa chiave, parte quello. La vita in coda ferma anche i tentativi. Con ogni altro esito (non in gruppo, senza gilda, destinatario offline, errore) si scarta e si conta.
 4. Un messaggio alla volta per ogni priorità è in mano a *Comm*: così un `ATT` non aspetta un profilo lungo.
-5. Un messaggio nuovo con la stessa **chiave** sostituisce quello che aspetta: due `HEL` per la gilda non si accumulano.
+5. Un messaggio nuovo con la stessa **chiave** sostituisce quello che aspetta, e ne prende il posto: due `HEL` per la gilda non si accumulano.
 6. Al massimo 100 messaggi; oltre, esce il più vecchio della priorità più bassa.
 7. La coda vive in memoria: un logout o un `/reload` la perde (limite dichiarato).
+8. Il **numero del canale** si chiede al momento di inviare, perché cambia; se nel frattempo il canale non c'è più, il messaggio si scarta.
 
 | Messaggio | Vita in coda | Chiave |
 | --- | --- | --- |
 | `ATT` | 30 minuti | una per evento |
 | `HEL` | 5 minuti | una per canale di invio |
 | `PRQ`, `PRF`, `ATQ`, `ATA` | 2 minuti | una per destinatario e tipo |
+
+L'evento di un `ATT` è il suo testo (ora e contextKey).
+
+**Le domande** (`PRQ`, `ATQ`): una sola aperta per giocatore e tipo, al più 50 in tutto. Il tempo di §12.2.8 parte quando la domanda è **uscita**, non quando entra in coda: durante un lockdown scadrebbe prima di partire. Chi ha chiesto riceve sempre una risposta, una volta: i dati, oppure il motivo (tempo scaduto, non partita).
 
 ### 12.2 Tipi di messaggio
 
@@ -208,9 +214,9 @@ La media resta sotto 1 messaggio al secondo ([§17](SPEC-01-platform-architectur
 
 ### 12.3 Discovery su un mega-realm
 
-- **Canale custom nascosto** `AzPrestige1`: unito con `JoinTemporaryChannel` 10 s dopo il login, fuori dal combattimento, e tolto dai riquadri della chat. Raggiunge chi è fuori da gilda e gruppo. Ci passano solo `HEL` e, da M6, `RLY` e `LBD`. 🔍 V4: limiti del canale, cross-faction e numero di membri.
+- **Canale custom nascosto** `AzPrestige1`: unito con `JoinTemporaryChannel` 10 s dopo il login, fuori dal combattimento, e tolto dai riquadri della chat, al momento e 3 s dopo. Se l'unione non riesce si riprova due volte, ogni 30 s, poi basta fino al login dopo. Chi esce a mano dal canale resta fuori fino al login dopo. Raggiunge chi è fuori da gilda e gruppo. Ci passano solo `HEL` e, da M6, `RLY` e `LBD`. 🔍 V4: limiti del canale, cross-faction e numero di membri.
 - **Budget di traffico:** con 10 000 utenti attivi e un `HEL` ogni 15 min arrivano circa 11 messaggi al secondo, 530 byte al secondo.
-- **Intervallo adattivo:** ogni client misura i messaggi del canale negli ultimi 5 minuti. Sopra 20 al secondo l'intervallo del canale passa da 15 a 30 min, poi a 60; torna indietro quando, con l'intervallo più corto, starebbe sotto 16. Gilda e gruppo restano a 15.
+- **Intervallo adattivo:** ogni client misura i messaggi del canale negli ultimi 5 minuti. Sopra 20 al secondo l'intervallo del canale passa da 15 a 30 min, poi a 60; torna indietro quando, con l'intervallo più corto, starebbe sotto 16. Un passo alla volta, e mai due in 5 minuti: cambiano anche gli altri, e l'effetto si vede solo dopo. Nei primi 5 minuti si divide per il tempo misurato, almeno 60 s. Nessun timer: si guarda quando arriva un messaggio e quando si chiede l'intervallo. Gilda e gruppo restano a 15.
 - **Sharding** (`AzPrestige1..4` per hash del nome): resta una **riserva**, con una costante di build (`Discovery.SHARDS = 1`). Aiuta solo se il canale ha un tetto di membri: chi vuole vedere tutti dovrebbe ascoltare tutti i canali, quindi il traffico in arrivo non scende; e se ogni client decidesse da solo, il reame si dividerebbe. La scelta viene dai numeri di M4.7 e da V4.
 - **Lazy fetch:** se un tooltip o una nameplate mostra un giocatore sentito negli ultimi 20 minuti, e la testata salvata manca o ha un hash diverso da quello del suo `HEL`, parte un `PRQ` con `want = 1`. Il tooltip passa davanti alle nameplate. Il profilo completo (`want = 2`) si chiede solo **aprendo** il profilo di quel giocatore.
 - **Mai un whisper a chi non si è mai sentito**, e mai a un nome costruito da noi: il destinatario è il testo del mittente dell'ultimo messaggio ricevuto in questa sessione. Un whisper a chi è uscito può far scrivere al gioco una riga gialla in chat 🔍.
@@ -255,13 +261,15 @@ G8–G11 si scrivono e si provano già in M4.4, sulla funzione che M6.3 userà; 
 Ogni passo che fallisce scarta il messaggio, lo conta per motivo in `/azp debug` e non solleva mai un errore.
 
 1. **Valori secret**: *Comm* non li consegna. Il resto si legge comunque solo dopo `Safe.IsSecret`.
-2. **Chi manda.** La chiave del mittente viene da **una sola funzione**, `Router.KeyOf(sender)`: `Client.SavedName(sender)` della libreria, accettata solo se ha una delle due forme di `Config.CharKey` ed è lunga al più 64 byte. Un nome senza cognome (`"name only"`) o ambiguo non è una chiave: si scarta. Su un client con reami, un nome senza reame è del nostro reame.
-3. **Il nostro eco** (`KeyOf(sender)` = la nostra chiave) si ignora.
-4. **Bilancio per mittente**: 30 messaggi e 16 KB al minuto, in tutto; `ATT` 20 al minuto, `ATQ` 6. Al più 200 mittenti diversi seguiti, poi esce il più vecchio.
-5. **Envelope**: lunghezza, versione, tipo, canale ammesso per quel tipo (§12.2). Un `ATT` che arriva per whisper non prova che si era in gruppo: si scarta.
-6. **Una risposta serve solo se c'è la domanda**: `PRF` e `ATA` devono avere lo stesso giocatore e lo stesso `seq` di una richiesta ancora aperta. Un profilo mandato senza chiederlo si scarta.
+2. **Chi manda.** La chiave del mittente viene da **una sola funzione**, `Router.KeyOf(sender)`: `Client.SavedName(sender)` della libreria, accettata solo se ha una delle due forme di `Config.CharKey`, è lunga al più 64 byte e non ha `|` né caratteri di controllo. Un nome senza cognome (`"name only"`) o ambiguo non è una chiave: si scarta. Su un client con reami, un nome senza reame è del nostro reame (*Comm* toglie il nostro dal nome, e `SavedName` da sola non lo rimette).
+3. **Il nostro eco** (`KeyOf(sender)` = la nostra chiave, oppure `Client.IsPlayer(sender)` dice sì) si ignora, e si conta a parte.
+4. **Bilancio per mittente**: 30 messaggi e 16 KB al minuto, in tutto; `ATT` 20 al minuto, `ATQ` 6. Il minuto parte dal primo messaggio; ciò che va oltre si scarta e non prolunga l'attesa. Al più 200 mittenti diversi seguiti, poi esce quello sentito da più tempo: chi inonda resta seguito.
+5. **Envelope**: lunghezza, versione, tipo, canale ammesso per quel tipo (§12.2). Un `ATT` che arriva per whisper non prova che si era in gruppo: si scarta. Con il canale del reame spento dal giocatore si scarta anche ciò che arriva da un canale.
+6. **Una risposta serve solo se c'è la domanda**: `PRF` e `ATA` devono avere lo stesso giocatore e lo stesso `seq` di una richiesta ancora aperta. Un profilo mandato senza chiederlo si scarta, e senza una domanda aperta per quel giocatore non si legge nemmeno. In un `PRF` la `key` deve essere quella del mittente (G17).
 7. **I campi**: ognuno con il controllo della sua tabella; numeri solo nell'alfabeto, lunghezze dentro il messaggio, somma giusta. Lo fa tutto `Codec.Decode(text, now)`, a cui chi riceve dà l'ora del server: senza un'ora i messaggi con un controllo su "adesso" (`v`, `cr`, la `t` di `ATT`) si rifiutano.
 8. **La plausibilità** ([§11.5](SPEC-05-ledger-trust.md)): qui non si scarta più, si segna `flagged`.
+
+**A chi si può rispondere.** Il testo del mittente si ricorda, per il whisper, solo dopo un messaggio che ha passato tutti i controlli. Il limite è più largo dei 200 del bilancio, perché sul canale passano migliaia di giocatori e un `PRQ` può partire 20 minuti dopo il loro `HEL`: si ricordano almeno gli ultimi 5 000, al più 10 000, e solo nella sessione.
 
 *Comm* si registra con `maxBytes = 6144`, `timeout = 120`, `maxStreams = 64`: al peggio 384 KB di messaggi a metà.
 
@@ -307,7 +315,7 @@ Il probe di M0 non è stato eseguito e nessuno step lo aspetta: il gioco si prov
 
 | Switch | Copre | Spento |
 | --- | --- | --- |
-| `network` | `Network/*`, `Domain/ProfileStore.lua`, `Domain/Attestation.lua` | Il prefisso non si registra, il canale non si unisce, nessun evento si ascolta, nulla parte e nulla si salva; `vr` resta "—" |
+| `network` | `Network/*`, `Domain/ProfileStore.lua`, `Domain/Attestation.lua` | Il prefisso non si registra, il canale non si unisce, nessun evento si ascolta, nessun timer gira, nulla parte e nulla si salva; `vr` resta "—". Le librerie *Comm* e ChatThrottleLib si caricano comunque, ciascuna con il suo frame: senza un prefisso non mandano e non tengono nulla di nostro |
 | `badges` | `Badges/*` (tranne il fornitore di icone di M3) e le impostazioni Badge | Nessun aggancio a tooltip, nameplate, frame, chat e menu |
 
 `badges` accende anche `network` (`Features.IMPLIES`, confermato per M4): un badge altrui esiste solo se qualcuno lo ha mandato. I due switch restano spenti fino a M4.13. La specifica della rete non dipende dal kit dell'interfaccia; i passi da M4.8 a M4.11 sì.

@@ -76,6 +76,13 @@ local function accessors()
 		{ "UI.Cursor", C.UI.Cursor }, { "UI.InLockdown", C.UI.InLockdown },
 		{ "UI.AddToCompartment", function() return C.UI.AddToCompartment({ text = "x" }) end },
 		{ "UI.RegisterSettingsPanel", function() return C.UI.RegisterSettingsPanel({}, "x") end },
+		-- M4.3
+		{ "Group.Channel", C.Group.Channel },
+		{ "Chat.HasPrefix", function() return C.Chat.HasPrefix("NOBODYS") end },
+		{ "Channel.Join", function() return C.Channel.Join("Hidden") end },
+		{ "Channel.Number", function() return C.Channel.Number("Known") end },
+		{ "Channel.Hide", function() return C.Channel.Hide("Known") end },
+		{ "Channel.Leave", function() return C.Channel.Leave("Hidden") end },
 	}
 end
 
@@ -641,6 +648,8 @@ local function world(name)
 	Mock.SetPanel("left", "CharacterFrame")
 	Mock.ShowFrame("WorldMapFrame")
 	Mock.cursor = { 10, 20 }
+	Mock.chat.AddChannel("General")
+	Mock.chat.AddChannel("Known")
 	if name == "forever" then
 		GetNormalizedRealmName = function() return "" end
 		GetRealmName = function() return "" end
@@ -1032,6 +1041,28 @@ local CASES = {
 		-- the call the line is already in the chat and print() would show it twice
 		{ "DEFAULT_CHAT_FRAME.AddMessage", missing = 'false', raises = 'false', blocked = 'true', secret = 'true' },
 		{ "*", missing = 'false', raises = 'false', blocked = 'true', secret = 'false' }, },
+	-- M4.3
+	{ "Group.Channel", "base", '"PARTY"',
+		{ "IsInGroup", missing = 'nil', raises = 'nil', secret = 'nil' },
+		{ "IsInRaid", missing = '"PARTY"', raises = '"PARTY"', secret = '"PARTY"' },
+		{ "*", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Group.Channel", "raid", '"RAID"',
+		{ "IsInGroup", missing = '"RAID"', raises = '"RAID"', secret = '"RAID"' },
+		{ "IsInRaid", missing = '"PARTY"', raises = '"PARTY"', secret = '"PARTY"' },
+		{ "*", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Chat.HasPrefix", "base", 'false',
+		{ "C_ChatInfo.IsAddonMessagePrefixRegistered", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Channel.Join", "base", 'true',
+		{ "JoinTemporaryChannel", missing = 'false', raises = 'false', secret = 'true' }, },
+	{ "Channel.Leave", "base", 'true',
+		{ "LeaveChannelByName", missing = 'false', raises = 'false', secret = 'true' }, },
+	{ "Channel.Number", "base", '2',
+		{ "GetChannelName", missing = 'nil', raises = 'nil', secret = 'nil', only = { [1] = 'nil' } }, },
+	{ "Channel.Hide", "base", 'true',
+		{ "ChatFrame_RemoveChannel", missing = 'true', raises = 'true', secret = 'true' },
+		{ "RemoveChatWindowChannel", missing = 'true', raises = 'true', secret = 'true' },
+		{ "ChatFrame1", missing = 'true', secret = 'true' },
+		{ "*", missing = 'false', raises = 'false', secret = 'true' }, },
 	{ "Errors.Handler", "base", 'function',
 		{ "geterrorhandler", missing = 'nil', raises = 'nil', secret = 'nil' }, },
 	{ "Errors.SetHandler", "base", 'true',

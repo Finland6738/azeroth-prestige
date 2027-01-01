@@ -165,7 +165,7 @@ Ogni asset generato va controllato prima dell'uso: originalità (nessuna somigli
 | Badge | Modalità (§14.3), superfici attive, dimensione, posizione, opacità. Il proprio badge **non si può nascondere** agli altri (✅ D-58) |
 | Celebrazioni | Durata (3–15 s, default 7.5), skip abilitato, condizioni di rinvio ([§15.3](SPEC-09-celebrations.md)), anteprima |
 | Suoni | On/off, canale audio (Master/SFX/Dialog), set suoni (Discreto/Epico), suono per apex on/off |
-| Rete | Partecipa al canale realm on/off (default on, ✅ Q42), rilancio profili on/off, livello traffico (Basso/Normale) |
+| Rete | Partecipa al canale realm on/off (`account.settings.net.channel`, default on, ✅ Q42), rilancio profili on/off, livello traffico (Basso/Normale) |
 | Privacy | Condividi il profilo dettagliato (livello 3) on/off (default on, ✅ Q39), accetta Commendations on/off, accetta inviti a eventi, **mostra pubblicamente i miei alt** (opt-in per personaggio, default off) |
 | Debug | Log level, `/azp stats`, export diagnostico |
 

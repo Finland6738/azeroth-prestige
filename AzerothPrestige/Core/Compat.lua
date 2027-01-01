@@ -6,7 +6,8 @@
 -- come from there; guild, club, LFG, professions, guild bank, calendar, BattleTag and
 -- channels are left out; the chat restrictions moved to Core/Restrictions.lua; Client, Group.MemberLevels, Unit,
 -- NamePlates, Auras, Instance, Quests and Reputation are new, and so are Map, Taxi, Professions, Text and PvP (M2.2)
--- and Journal (M2.10), and Cinematic, Unit.Speed and the frames of the blocking conditions (M3.8).
+-- and Journal (M2.10), and Cinematic, Unit.Speed and the frames of the blocking conditions (M3.8), and Group.Channel and
+-- Channel (M4.3).
 --
 -- Every API used is listed in Compat.API, and Tests/test_compat.lua checks each path against the WoW Forever API dump
 -- (../WoW-Addons/docs/api.json, read only, ADR 0002); the paths the dump lacks are marked `absent`. The M0 probe results
@@ -151,6 +152,16 @@ Compat.API = {
 	{ id = "UI.FrameShown", path = "WorldMapFrame", absent = true, note = "a FrameXML frame 🔍" },
 	{ id = "UI.FrameShown", path = "CinematicFrame", absent = true, note = "a FrameXML frame 🔍" },
 	{ id = "UI.FrameShown", path = "MovieFrame", absent = true, note = "a FrameXML frame 🔍" },
+	-- M4.3: the channel of the realm and the chat of the group (Network/Discovery.lua), 🔍 V4
+	{ id = "Group.Channel", path = "IsInGroup", note = "with 2, the group of the group finder 🔍" },
+	{ id = "Group.Channel", path = "IsInRaid" },
+	{ id = "Chat.HasPrefix", path = "C_ChatInfo.IsAddonMessagePrefixRegistered" },
+	{ id = "Channel.Join", path = "JoinTemporaryChannel", note = "🔍 V4" },
+	{ id = "Channel.Leave", path = "LeaveChannelByName", note = "🔍 V4" },
+	{ id = "Channel.Number", path = "GetChannelName", note = "🔍 V4" },
+	{ id = "Channel.Hide", path = "ChatFrame_RemoveChannel", note = "🔍 V4" },
+	{ id = "Channel.Hide", path = "RemoveChatWindowChannel", note = "where the first is not there 🔍 V4" },
+	{ id = "Channel.Hide", path = "ChatFrame1", absent = true, note = "a FrameXML frame, and ChatFrame2 to ChatFrame10" },
 }
 
 ---------------------------------------------------------------------------------------------------------------------
@@ -313,6 +324,15 @@ end
 
 function Group.InRaid()
 	return first("IsInRaid") == true
+end
+
+-- Where a message for the whole group goes: "INSTANCE_CHAT" in a group of the group finder, else "RAID" or "PARTY"; nil
+-- out of a group.
+function Group.Channel()
+	if first("IsInGroup", 2) == true then return "INSTANCE_CHAT" end   -- LE_PARTY_CATEGORY_INSTANCE, a FrameXML constant
+	if first("IsInRaid") == true then return "RAID" end
+	if first("IsInGroup") == true then return "PARTY" end
+	return nil
 end
 
 -- The unit tokens of the other members: "party1".."party4", or "raid1".."raid40" without the player.
@@ -1071,6 +1091,41 @@ function Chat.Line(text)
 	if state ~= "missing" and state ~= "error" then return true end
 	print(text)
 	return false
+end
+
+-- Whether the client delivers the addon messages of a prefix: it takes only so many of them, and azeroth-lib's Comm does
+-- not look at its answer. nil when it does not say.
+function Chat.HasPrefix(prefix)
+	return bool((first("C_ChatInfo.IsAddonMessagePrefixRegistered", prefix)))
+end
+
+---------------------------------------------------------------------------------------------------------------------
+-- Custom channels (M4.3, Network/Discovery.lua) 🔍 V4
+---------------------------------------------------------------------------------------------------------------------
+local Channel = {}
+Compat.Channel = Channel
+
+local WINDOWS, WINDOW = 10, "ChatFrame%d"   -- NUM_CHAT_WINDOWS, a FrameXML constant
+
+-- Asks the client to join the channel until the logout. true when the client took the request: whether the player is in
+-- it, Channel.Number says, a moment later.
+function Channel.Join(name) return call("JoinTemporaryChannel", name) ~= nil end
+
+-- true when the client took the request.
+function Channel.Leave(name) return call("LeaveChannelByName", name) ~= nil end
+
+-- The number of a channel the player is in, nil in no such channel. It changes when another channel is left.
+function Channel.Number(name) return id((first("GetChannelName", name))) end
+
+-- Takes the channel out of every chat window, so that nothing of it is ever shown. true when a window took the request.
+function Channel.Hide(name)
+	local taken = false
+	for i = 1, WINDOWS do
+		local frame = Safe.Find(WINDOW:format(i))
+		local done = frame ~= nil and call("ChatFrame_RemoveChannel", frame, name) or call("RemoveChatWindowChannel", i, name)
+		taken = taken or done ~= nil
+	end
+	return taken
 end
 
 ---------------------------------------------------------------------------------------------------------------------

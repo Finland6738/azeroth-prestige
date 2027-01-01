@@ -466,13 +466,14 @@ Written on 2026-12-27 and answered by the library in its [ADR 0009](https://gith
 | 10 | *Bus* (names fixed: only additions) | An unknown event name is among the errors of the listeners, and my test harness must recognise it by its text | a field on the entry, `kind = "unknown"` |
 | 11 | *Timers* (names fixed: only additions) | A repetition that always raises goes on for ever and calls `onError` at every beat; to stop it I count the failures myself, and I am not told when it works again ([#125](https://github.com/Finland6738/azeroth-prestige/issues/125)) | `Timers:New(name, { maxFailures = 5 })`: after that many in a row it stops, and `onError` is told once |
 
-Added on 2027-01-01 by M4.1, not answered yet. No step waits for them.
+Added on 2027-01-01 by M4.1, and number 15 by M4.3, not answered yet. No step waits for them.
 
 | # | Module | What I must write today | What I would like to write |
 |---|---|---|---|
 | 12 | *Comm*, or a new one | The whole page *Send-Queue*, about 130 lines: hold while the chat is locked, a life and a key for each message, try again after 3, 8 and 11. Azeroth Accord and Finland Dragon Credit Points have the same rules | `Outbox:New(comm, { retry = 5, max = 100, unknown = "hold" })` and `outbox:Send(prefix, text, dist, target, prio, { ttl = 1800, key = "…" })`, with one message at a time **for each priority**, a check of mine (the trial account), and its counters |
 | 13 | *Comm* | Nothing: I accept that a whisper to somebody who has just left may print "No player named …" in the chat, and that a name that worked may stop working after a loading screen. Accord solved both in its own transport | whispers that hide that line when the message was ours, and that try the other spellings of the same character; `done("offline")` when none works |
 | 14 | *Client* | `SavedName(sender)`, and for a client with realms a line of mine: a sender without a realm is of my realm, but `SavedName` says `"name only"` | `Client.SenderKey(sender)`: the key of who sent an addon message, in the form for files, or `nil` and why |
+| 15 | *Comm* | `Comm:Register` says `true` also when the client refused the prefix, as it has room for a limited number of them: I ask the client myself, then `Unregister` | `Register` gives `false, "client"` when `RegisterAddonMessagePrefix` refuses, but for a prefix already there |
 
 Not asked: a change to `Client.Find`. It does what it says; Prestige has no use for it.
 
