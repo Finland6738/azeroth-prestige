@@ -213,6 +213,7 @@ So the code that could wait, the window and the celebrations, is about 335 KB; t
 | Leaderboards | M6.7 | module |
 | Hall of Prestige | M6.8 | module |
 | Events | M5.8 | module |
+| Later features, named by the owner on 2027-01-01: loading screen, overlay, metrics and others | not planned yet ([Q44](../specs/SPEC-11-risks-open-questions.md)) | modules: the split must let one be added without touching the core |
 | Celebrations (not an entry of the menu) | there | to evaluate: 109 KB, and they have a switch of their own |
 
 What K.9 has to answer about it:
