@@ -78,7 +78,6 @@ local function accessors()
 		{ "UI.RegisterSettingsPanel", function() return C.UI.RegisterSettingsPanel({}, "x") end },
 		-- M4.3
 		{ "Group.Channel", C.Group.Channel },
-		{ "Chat.HasPrefix", function() return C.Chat.HasPrefix("NOBODYS") end },
 		{ "Channel.Join", function() return C.Channel.Join("Hidden") end },
 		{ "Channel.Number", function() return C.Channel.Number("Known") end },
 		{ "Channel.Hide", function() return C.Channel.Hide("Known") end },
@@ -1050,8 +1049,6 @@ local CASES = {
 		{ "IsInGroup", missing = '"RAID"', raises = '"RAID"', secret = '"RAID"' },
 		{ "IsInRaid", missing = '"PARTY"', raises = '"PARTY"', secret = '"PARTY"' },
 		{ "*", missing = 'nil', raises = 'nil', secret = 'nil' }, },
-	{ "Chat.HasPrefix", "base", 'false',
-		{ "C_ChatInfo.IsAddonMessagePrefixRegistered", missing = 'nil', raises = 'nil', secret = 'nil' }, },
 	{ "Channel.Join", "base", 'true',
 		{ "JoinTemporaryChannel", missing = 'false', raises = 'false', secret = 'true' }, },
 	{ "Channel.Leave", "base", 'true',

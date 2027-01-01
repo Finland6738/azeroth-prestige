@@ -14,7 +14,7 @@ In breve: ogni client manda ogni tanto un messaggio corto che basta a mostrare i
 - Un messaggio fino a **249 byte** parte in un pezzo solo; più lungo, in pezzi da 248 byte di testo.
 - Priorità: `ALERT` per `ATT`; `NORMAL` per `HEL`, `PRQ`, `PRF`, `ATQ` e `ATA`; `BULK` è riservata alla sincronizzazione di M6 (`RLY`, `LBD`).
 - **Account trial:** non si invia nulla, si riceve tutto. Conta come trial solo un sì del client; se il client non risponde si prova, e decide il server. Un sì che arriva tardi svuota anche la coda.
-- **Prefisso rifiutato:** il client accetta un numero limitato di prefissi, e *Comm* non guarda la sua risposta. Dopo la registrazione si chiede quindi al client se il prefisso c'è: a un no la rete resta spenta, canale compreso, e `/azp debug` lo dice.
+- **Prefisso rifiutato:** il client accetta un numero limitato di prefissi. Quando lo rifiuta, `Comm:Register` risponde `false, "refused"` con il codice del client (da `v0.7.1`): la rete resta spenta, canale compreso, e `/azp debug` lo dice con il codice.
 
 #### 12.1.1 Envelope
 

@@ -362,14 +362,10 @@ end
 -- Registers the prefix and listens to the restrictions (ns.OnEnable, at PLAYER_LOGIN, only with the switch on).
 function Net:Start()
 	if started then return end
-	local ok, why = Comm:Register(Net.PREFIX, function(text, dist, sender) ns.Router.Receive(text, dist, sender) end,
+	local ok, why, answer = Comm:Register(Net.PREFIX, function(text, dist, sender) ns.Router.Receive(text, dist, sender) end,
 		Net.OPTIONS)
-	if ok and Compat.Chat.HasPrefix(Net.PREFIX) == false then   -- the client has too many prefixes already
-		Comm:Unregister(Net.PREFIX)
-		ok, why = false, "client"
-	end
-	if not ok then
-		refused = tostring(why)
+	if not ok then   -- "refused" comes with the client's answer: 3 when it has too many prefixes already
+		refused = answer == nil and tostring(why) or ("%s (%s)"):format(tostring(why), tostring(answer))
 		ns.Log.Warn("Net", "the prefix was refused: %s", refused)
 		return
 	end

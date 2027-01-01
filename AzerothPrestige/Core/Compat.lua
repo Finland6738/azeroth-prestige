@@ -155,7 +155,6 @@ Compat.API = {
 	-- M4.3: the channel of the realm and the chat of the group (Network/Discovery.lua), 🔍 V4
 	{ id = "Group.Channel", path = "IsInGroup", note = "with 2, the group of the group finder 🔍" },
 	{ id = "Group.Channel", path = "IsInRaid" },
-	{ id = "Chat.HasPrefix", path = "C_ChatInfo.IsAddonMessagePrefixRegistered" },
 	{ id = "Channel.Join", path = "JoinTemporaryChannel", note = "🔍 V4" },
 	{ id = "Channel.Leave", path = "LeaveChannelByName", note = "🔍 V4" },
 	{ id = "Channel.Number", path = "GetChannelName", note = "🔍 V4" },
@@ -1091,12 +1090,6 @@ function Chat.Line(text)
 	if state ~= "missing" and state ~= "error" then return true end
 	print(text)
 	return false
-end
-
--- Whether the client delivers the addon messages of a prefix: it takes only so many of them, and azeroth-lib's Comm does
--- not look at its answer. nil when it does not say.
-function Chat.HasPrefix(prefix)
-	return bool((first("C_ChatInfo.IsAddonMessagePrefixRegistered", prefix)))
 end
 
 ---------------------------------------------------------------------------------------------------------------------

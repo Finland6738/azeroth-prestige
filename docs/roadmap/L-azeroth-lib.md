@@ -255,7 +255,7 @@ The issues of the code review ([index](https://github.com/Finland6738/azeroth-pr
 
 In the game, the newest copy of a module embedded by any addon serves all of them. The gate was written because the names of *Safe*, *Client* and *Report* were not fixed yet. They are since `v0.5.0`, so that reason is gone. The gate stays for another one: *Safe* and *Report* have never been in a released addon, and one in-game check at the end covers them together. L.1 and L.2 alone may be released.
 
-So L.4 wrote in [RELEASING](../RELEASING.md) that nothing is released until L.8, which removed the line. Every step embedded `v0.6.0`, the newest tag of the library on 2026-12-31; [since 2027-01-01 it is `v0.7.0`](#after-the-steps-the-library-at-v070).
+So L.4 wrote in [RELEASING](../RELEASING.md) that nothing is released until L.8, which removed the line. Every step embedded `v0.6.0`, the newest tag of the library on 2026-12-31; since 2027-01-01 it was [`v0.7.0`](#after-the-steps-the-library-at-v070) and then [`v0.7.1`](#the-library-at-v071).
 
 ## After the steps: the library at `v0.7.0`
 
@@ -273,6 +273,12 @@ The version brings `Client.SavedName` and `Client.ShownName`, the owner's rule f
 | On the screen, another player whose surname the client does not give | the first name | `nil` |
 
 `SavedName` also knows nothing of point 4 of [ADR 0021](../adr/0021-the-character-key-keeps-its-form-and-waits-for-the-client.md) (a poorer key never replaces a better saved one), so our function would stay around it. To look at again when surnames with a space or a hyphen are decided.
+
+## The library at `v0.7.1`
+
+Taken on 2027-01-01: every release of the library goes into the addons that embed it (the owner's rule, the same day). Only *Comm* changed since `v0.7.0`: `Register` answers `false, "refused"` and the client's code when the client refuses the prefix, as Prestige had asked (line 15 of the table of M4.1, at the end of this page).
+
+**Our own protection is gone**, with `Compat.Chat.HasPrefix`, which only it used: `Net:Start` registered, asked the client whether the prefix was there, and took it back at a no. It did the same as the library for every refusal the client is known to give (`2`, `3`, `false`). One case is lost: an unknown code, a hidden answer or none at all, with a prefix that is not there, now counts as registered. Then no message arrives, and `/azp debug` shows *Network* on. The codes on WoW Forever are still to be seen in the game (V4).
 
 ## What the corrections add to the checklist
 
@@ -473,7 +479,7 @@ Added on 2027-01-01 by M4.1, and number 15 by M4.3, not answered yet. No step wa
 | 12 | *Comm*, or a new one | The whole page *Send-Queue*, about 130 lines: hold while the chat is locked, a life and a key for each message, try again after 3, 8 and 11. Azeroth Accord and Finland Dragon Credit Points have the same rules | `Outbox:New(comm, { retry = 5, max = 100, unknown = "hold" })` and `outbox:Send(prefix, text, dist, target, prio, { ttl = 1800, key = "…" })`, with one message at a time **for each priority**, a check of mine (the trial account), and its counters |
 | 13 | *Comm* | Nothing: I accept that a whisper to somebody who has just left may print "No player named …" in the chat, and that a name that worked may stop working after a loading screen. Accord solved both in its own transport | whispers that hide that line when the message was ours, and that try the other spellings of the same character; `done("offline")` when none works |
 | 14 | *Client* | `SavedName(sender)`, and for a client with realms a line of mine: a sender without a realm is of my realm, but `SavedName` says `"name only"` | `Client.SenderKey(sender)`: the key of who sent an addon message, in the form for files, or `nil` and why |
-| 15 | *Comm* | `Comm:Register` says `true` also when the client refused the prefix, as it has room for a limited number of them: I ask the client myself, then `Unregister` | `Register` gives `false, "client"` when `RegisterAddonMessagePrefix` refuses, but for a prefix already there |
+| 15 | *Comm* | *(done in `v0.7.1`, as `"refused"`)* `Comm:Register` says `true` also when the client refused the prefix, as it has room for a limited number of them: I ask the client myself, then `Unregister` | `Register` gives `false, "client"` when `RegisterAddonMessagePrefix` refuses, but for a prefix already there |
 
 Not asked: a change to `Client.Find`. It does what it says; Prestige has no use for it.
 

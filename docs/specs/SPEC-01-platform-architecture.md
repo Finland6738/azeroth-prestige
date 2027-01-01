@@ -168,7 +168,7 @@ API\Public.lua
 | Ace3 (AceAddon, AceEvent, AceConsole, AceLocale) | Struttura, eventi, comandi, localizzazione | Standard de facto. **AceDB non viene caricato**: `Core/Config.lua` gestisce direttamente le due tabelle salvate, come in Accord ([ADR 0006](../adr/0006-embedded-ace3-savedvariables-and-schema-versions.md), aggiornamento M1.1) |
 | ChatThrottleLib | Rispetto del throttle server | Da M4.3, il file che sta dentro Ace3 (`AceComm-3.0/ChatThrottleLib.lua`), senza AceComm: lo usa *Comm* di azeroth-lib |
 | LibDataBroker + LibDBIcon | Pulsante minimappa e broker | — |
-| [azeroth-lib](https://github.com/Finland6738/azeroth-lib) `v0.7.0` (MIT) | Il bus interno (`AzerothLib-Bus-1.0`, L.1), i timer (`AzerothLib-Timers-1.0`, L.2) e le chiamate protette (`AzerothLib-Safe-1.0`, L.4) e il rapporto diagnostico (`AzerothLib-Report-1.0`, L.7), chi è il giocatore (`AzerothLib-Client-1.0`, L.5), da M4.3 i messaggi (`AzerothLib-Comm-1.0`, [SPEC-06 §12.1](SPEC-06-network-protocol.md)); altri moduli con i passi di [L](../roadmap/L-azeroth-lib.md) | [ADR 0020](../adr/0020-shared-code-comes-from-azeroth-lib-and-the-kit.md): `embeds.xml` carica solo i moduli in uso; il pacchetto porta l'intera libreria e la sua `LICENSE` |
+| [azeroth-lib](https://github.com/Finland6738/azeroth-lib) `v0.7.1` (MIT) | Il bus interno (`AzerothLib-Bus-1.0`, L.1), i timer (`AzerothLib-Timers-1.0`, L.2) e le chiamate protette (`AzerothLib-Safe-1.0`, L.4) e il rapporto diagnostico (`AzerothLib-Report-1.0`, L.7), chi è il giocatore (`AzerothLib-Client-1.0`, L.5), da M4.3 i messaggi (`AzerothLib-Comm-1.0`, [SPEC-06 §12.1](SPEC-06-network-protocol.md)); altri moduli con i passi di [L](../roadmap/L-azeroth-lib.md) | [ADR 0020](../adr/0020-shared-code-comes-from-azeroth-lib-and-the-kit.md): `embeds.xml` carica solo i moduli in uso; il pacchetto porta l'intera libreria e la sua `LICENSE` |
 | **Nessuna** libreria per le nameplate | Si aggancia alla nameplate di base | Gli adapter per Plater e simili stanno in §19.1 |
 
 ### 9.6 Regole di codice
@@ -349,7 +349,6 @@ Compat.Time.Monotonic() -> secondi          -- GetTime()
 Compat.Time.RealmDate() -> { year, month, day }   -- calendario del realm (C_DateAndTime.GetCurrentCalendarTime 🔍),
                                             -- altrimenti la data UTC di Time.Server()
 Compat.Chat.Line(text)                      -- una riga nella chat frame di default
-Compat.Chat.HasPrefix(prefix) -> bool | nil -- (M4.3) il client consegna i messaggi addon di quel prefisso?
 Compat.Channel.Join(name)  .Leave(name) -> bool       -- (M4.3) true se il client ha preso la richiesta 🔍 V4
 Compat.Channel.Number(name) -> n | nil      -- (M4.3) il numero del canale in cui siamo; cambia 🔍 V4
 Compat.Channel.Hide(name) -> bool           -- (M4.3) lo toglie da tutti i riquadri della chat 🔍 V4
@@ -1075,7 +1074,7 @@ Attestation.Level(ev) -> 0..3   Attestation:Ratio() -> { total, [cat] }   :Verif
 - **Caricamento**: `Network\Network.xml` dopo `Domain\Domain.xml`, nell'ordine Codec, Comm, Router, Discovery, Sync. In `embeds.xml`, con M4.3, `ChatThrottleLib.lua` di Ace3 prima di `AzerothLib-Comm-1.0`.
 - `Network/` e `Domain/` non si chiamano in cerchio: `Domain` non sa dei messaggi, e `Sync` e `Router` chiamano `Domain`. `Attestation` riceve e manda attraverso funzioni che `Sync` le dà.
 - **Nuovi eventi del bus**, che ogni step aggiunge a §9.8: `PROFILE_CHANGED(charKey)`, al più uno per profilo al secondo, per badge e pagine (M4.4); `LEDGER_WITNESSED(id, tl)` quando un evento sale a livello 3 (M4.6).
-- **Nuovi accessori di `Compat`**: `Channel.Join`, `.Leave`, `.Number`, `.Hide`, `Group.Channel` e `Chat.HasPrefix` (M4.3, §9.7.5); con gli step che li usano gli amici (M4.4) e gli id di classe e razza (M4.5).
+- **Nuovi accessori di `Compat`**: `Channel.Join`, `.Leave`, `.Number`, `.Hide` e `Group.Channel` (M4.3, §9.7.5); con gli step che li usano gli amici (M4.4) e gli id di classe e razza (M4.5).
 - **Testi**: aree `NET_`, `PRIV_` e `BADGE_`, in entrambe le lingue. Comando nuovo: `/azp privacy` (M4.11).
 - `/azp debug`: le sezioni "Network" (coda, esiti, scarti per motivo, messaggi al minuto per canale) e "Profiles" (quanti, per `src`, `flagged` per controllo). Mai un nome.
 
