@@ -405,7 +405,7 @@ describe("what leaves this computer", function()
 		end
 		eq(data.sections.E[2].dy, NOW / DAY - 3)
 		isNil(data.sections.A, "this character is not public: its link stays hidden")
-		isNil(data.sections.W, "the attestations are M4.6")
+		isNil(data.sections.W, "a name in an event that did not rise is not told")
 		asks("Yan-Stormrage", 2)
 		NS.Ledger:Record("DEL_PROGRESS", "raid:31", { g = 40 })
 		Mock.Advance(1200, 1)
@@ -1019,7 +1019,7 @@ describe("the answers", function()
 		contains(text, "my profile: version ")
 		contains(text, "beacons: CHANNEL 1, GUILD 1; next: GUILD in ")
 		contains(text, "questions: 1 asked, 0 answered, 1 open, 0 waiting")
-		contains(text, "answers: 1 sent, ignored: none")
+		contains(text, "answers: 1 sent, 0 for a witness, ignored: none")
 		for _, word in ipairs({ "Bob", "Zed", "Stormrage", "Testchar" }) do falsy(text:find(word, 1, true), word) end
 		for _, line in ipairs(NS.Timers:DebugLines()) do falsy(line:find("Bob", 1, true)) end
 	end)

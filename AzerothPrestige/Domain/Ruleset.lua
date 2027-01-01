@@ -30,7 +30,7 @@ Ruleset.FAMILIES = {
 local FIELDS = {
 	cat = "string", points = "function", boost = "string", once = "boolean", lowLevel = "boolean",
 	family = "string", window = "string", cap = "number", perKey = "number", maxCount = "number",
-	counterpart = "boolean", status = "string", backfill = "boolean", sample = "table", commend = "table",
+	counterpart = "boolean", status = "string", backfill = "boolean", witness = "boolean", sample = "table", commend = "table",
 }
 local REQUIRED = { "cat", "points", "boost" }
 local WINDOWED = { "window", "cap", "perKey", "maxCount" }   -- only with a family

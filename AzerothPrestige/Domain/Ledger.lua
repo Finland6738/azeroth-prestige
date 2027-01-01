@@ -15,7 +15,8 @@
 --   watermark  the time of the newest compacted event: an event at or before it could be a compacted duplicate,
 --              so it is refused ("STALE"), and the recompute keeps the stored pp of the events up to KEEP after it,
 --              whose windows may have lost events to the compaction
---   days, aggregates, digest, summary   what the network reads, kept until it changes (M4.5); `revision` says when
+--   days, aggregates, digest, summary   what the network reads, kept until it changes (M4.5); `revision` says when,
+--              `levels` when only a trust level or a witness did (M4.6): the digest has neither
 --
 -- Points never go down (SPEC-04 §10.6 point 6): a recompute that finds less than the saved value keeps the saved
 -- value and logs it. The only exception is Ledger:ClearSim (/azp sim clear, development builds only, SPEC-11 Q22). The
@@ -136,7 +137,7 @@ end
 ---------------------------------------------------------------------------------------------------------------------
 -- The chain of SPEC-04 §10.7 with the windows
 ---------------------------------------------------------------------------------------------------------------------
-local state = { db = nil, ids = {}, counters = {}, watermark = nil, revision = 0, days = {} }
+local state = { db = nil, ids = {}, counters = {}, watermark = nil, revision = 0, levels = 0, days = {} }
 Ledger.rejected = {}     -- reason -> count, this session
 Ledger.lowered = {}      -- the categories the last recompute found lower than saved (kept)
 Ledger.lastCompact = nil -- { at, moved }
@@ -397,6 +398,7 @@ local function append(ev, now)
 		-- Added before later events of its window: their DR and caps change, so the whole chain runs again.
 		Ledger:Recompute({ t = e.t })
 	end
+	touch()   -- a listener of these events may have read a summary with the event and without its points or its rank
 	return e
 end
 
@@ -554,6 +556,7 @@ function Ledger:Recompute(opts)
 	end
 	for _, change in ipairs(changes) do emit("POINTS_CHANGED", change[1], change[2], change[3]) end
 	local rose = promote(db, epoch(opts.t) and opts.t or now)
+	touch()   -- as in `append`
 	local points = copy(db.points)
 	-- Only when something changed: a login with nothing to fix stays quiet.
 	if removed > 0 or rewritten > 0 or #changes > 0 or rose or opts.allowLower then
@@ -704,6 +707,40 @@ function Ledger:Iterate(filter)
 	end
 end
 
+-- The first event at or after the time t.
+local function firstFrom(ledger, t)
+	local lo, hi = 1, #ledger + 1
+	while lo < hi do
+		local mid = mathFloor((lo + hi) / 2)
+		if ledger[mid].t < t then lo = mid + 1 else hi = mid end
+	end
+	return lo
+end
+
+-- The events within `seconds` of the time t, the oldest first. They are the saved ones: read them, never change them.
+function Ledger:Near(t, seconds)
+	local db = charDB()
+	local ledger = db and db.ledger or {}
+	if db then ensureIndex(db) end
+	local i = firstFrom(ledger, t - seconds) - 1
+	return function()
+		i = i + 1
+		local ev = ledger[i]
+		if ev and ev.t <= t + seconds then return ev end
+	end
+end
+
+-- Writes a witness in a saved event, one of Near, and the trust level `tl` it rises to (nil: it stays where it is). Points,
+-- ids and digest are the same; who decides is Domain/Attestation.lua (M4.6). Returns false when nothing can be written.
+function Ledger:Confirm(ev, witness, tl)
+	if not charDB() or readOnly() then return false end
+	if type(ev.w) ~= "table" then ev.w = {} end
+	ev.w[#ev.w + 1] = witness
+	if tl then ev.tl = tl end
+	state.levels, state.summary = state.levels + 1, nil
+	return true
+end
+
 local function size(t)
 	local n = 0
 	if type(t) == "table" then for _ in pairs(t) do n = n + 1 end end
@@ -722,6 +759,7 @@ end
 -- call it between two pieces of work, and start again when the ledger changed meanwhile; what was finished stays.
 Ledger.PIECE = 100       -- lines hashed, or events looked at, in one piece of work
 Ledger.RECENT = 40       -- events of Summary().recent
+Ledger.CONFIRMED = 100   -- and of Summary().confirmed
 
 -- A function that gives way, and true when the ledger has changed since it was made.
 local function pauseOf(yield)
@@ -753,16 +791,6 @@ local function newBlock()
 		return { n = block.n, b = ("%04x%04x"):format(mathFloor(h / 65536), h % 65536) }
 	end
 	return block
-end
-
--- The first event at or after the time t.
-local function firstFrom(ledger, t)
-	local lo, hi = 1, #ledger + 1
-	while lo < hi do
-		local mid = mathFloor((lo + hi) / 2)
-		if ledger[mid].t < t then lo = mid + 1 else hi = mid end
-	end
-	return lo
 end
 
 -- The keys of compact, in one go: a table that may get new keys cannot be walked in pieces.
@@ -867,17 +895,17 @@ end
 local function whole(v) return finite(v) and v > 0 and mathFloor(v) or 0 end
 
 local function summaryOf(db, pause)
-	local out = { rules = {}, covered = {}, weeks = {}, recent = {}, points = {} }
-	local sim = {}
-	for _, cat in ipairs(ns.Ladder.CATEGORIES) do out.covered[cat], sim[cat] = 0, 0 end
-	local function add(ruleId, cat, n, pp)
+	local out = { rules = {}, covered = {}, verified = {}, weeks = {}, recent = {}, confirmed = {}, points = {} }
+	local sim, Attestation = {}, ns.Attestation
+	for _, cat in ipairs(ns.Ladder.CATEGORIES) do out.covered[cat], out.verified[cat], sim[cat] = 0, 0, 0 end
+	local function add(ruleId, cat, n, pp, pv)
 		local r = out.rules[ruleId]
 		if not r then
-			r = { n = 0, pp = 0 }
+			r = { n = 0, pp = 0, pv = 0 }
 			out.rules[ruleId] = r
 		end
-		r.n, r.pp = r.n + n, r.pp + pp
-		out.covered[cat] = out.covered[cat] + pp
+		r.n, r.pp, r.pv = r.n + n, r.pp + pp, r.pv + pv
+		out.covered[cat], out.verified[cat] = out.covered[cat] + pp, out.verified[cat] + pv
 	end
 	local ledger = db.ledger
 	for i = #ledger, 1, -1 do
@@ -886,14 +914,18 @@ local function summaryOf(db, pause)
 		if cat and ev.src == "SIM" then
 			sim[cat] = sim[cat] + pp
 		elseif cat and pp > 0 then
-			add(ev.r, cat, 1, pp)
+			local tl = Attestation.Level(ev)
+			add(ev.r, cat, 1, pp, tl >= 2 and pp or 0)
 			local c = type(ev.c) == "table" and ev.c or {}
 			if ev.src ~= "BF" then
 				local week = Ledger.WeekIndex(epoch(c.dy) and c.dy or dayOf(ev))
 				out.weeks[week] = (out.weeks[week] or 0) + pp
 			end
 			if #out.recent < Ledger.RECENT then
-				out.recent[#out.recent + 1] = { r = ev.r, dy = dayOf(ev), pp = pp, pl = c.pl, gmx = c.gmx, tl = ev.tl or 1 }
+				out.recent[#out.recent + 1] = { r = ev.r, dy = dayOf(ev), pp = pp, pl = c.pl, gmx = c.gmx, tl = tl }
+			end
+			if tl == 3 and type(ev.w) == "table" and #out.confirmed < Ledger.CONFIRMED then
+				out.confirmed[#out.confirmed + 1] = ev
 			end
 		end
 		if i % Ledger.PIECE == 0 and pause() then return nil end
@@ -904,7 +936,9 @@ local function summaryOf(db, pause)
 		local key, agg = keys[i], db.compact[keys[i]]
 		local ruleId = type(key) == "string" and key:match("^([^:]+)")
 		local cat, pp = categoryOf(ruleId), type(agg) == "table" and whole(agg.pp) or 0
-		if cat and pp > 0 then add(ruleId, cat, whole(agg.n), pp) end
+		if cat and pp > 0 then
+			add(ruleId, cat, whole(agg.n), pp, Attestation.IsCorroborated(ruleId) and pp or mathMin(whole(agg.pv), pp))
+		end
 		if i % Ledger.PIECE == 0 and pause() then return nil end
 	end
 	for _, cat in ipairs(ns.Ladder.CATEGORIES) do out.points[cat] = mathMax(whole(db.points[cat]) - sim[cat], 0) end
@@ -918,17 +952,20 @@ end
 -- What the network tells of the ledger, always without the SIM events (Q22):
 --   points, gp, peak   those the player sees, less what the SIM events gave; simulated = true when they gave something
 --   covered            the PP that events and aggregates explain, per category
---   rules              ruleId -> { n, pp }: the events that gave points, those of compact too
+--   verified           the part of it with trust level 2 or more (SPEC-05 §11.2)
+--   rules              ruleId -> { n, pp, pv }: the events that gave points, those of compact too; pv is the verified part
 --   weeks              week -> PP, of the events not imported and not compacted yet
 --   recent             the newest RECENT events that gave points: { r, dy (UTC day), pp, pl, gmx, tl }
+--   confirmed          the newest CONFIRMED events that gave points and have trust level 3: the saved ones, with their names
 -- The tables are kept: read them, never change them.
 function Ledger:Summary(yield)
 	local db = charDB()
 	if not db then return nil end
 	while true do
 		ensureIndex(db)
+		local levels = state.levels
 		local summary = state.summary or summaryOf(db, pauseOf(yield))
-		if summary then
+		if summary and state.levels == levels then
 			state.summary = summary
 			return summary
 		end

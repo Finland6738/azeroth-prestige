@@ -20,7 +20,9 @@ Senza un server, **chiunque può modificare i propri SavedVariables** e il codic
 | 1 | **Self-reported** | Nessuna prova esterna (boss da soli, segreti, craft) |
 | 0 | **Flagged** | Fallisce un controllo di plausibilità (§11.5) |
 
-**Quali eventi sono `Corroborated`** (✅ [Q41](SPEC-11-risks-open-questions.md)). Il backfill salva `tl = 2` per ciò che il server conferma (§7.9). Lo stesso fatto registrato dal vivo vale uguale: conta come livello 2 ogni evento di una regola con `backfill = true` nel ruleset (quest, reputazioni, aree, zone, flight path, skill, ricette, HK lifetime). Lo decide `Attestation.Level(ev)` dalla **regola**, al momento del calcolo: gli eventi già salvati, che hanno `tl = 1`, non si riscrivono e non serve nessuna migrazione.
+**Quali eventi sono `Corroborated`** (✅ [Q41](SPEC-11-risks-open-questions.md)). Il backfill salva `tl = 2` per ciò che il server conferma (§7.9). Lo stesso fatto registrato dal vivo vale uguale: conta come livello 2 ogni evento di una regola con `backfill = true` nel ruleset (quest, reputazioni, aree, zone, flight path, skill, ricette, HK lifetime). Lo decide `Attestation.Level(ev)` dalla **regola**, al momento del calcolo: gli eventi già salvati, che hanno `tl = 1`, non si riscrivono e non serve nessuna migrazione. La regola si legge nel **ruleset più nuovo** anche per un evento di uno più vecchio, perché un aggregato di `compact` non ricorda la sua `rv`: così la compattazione non cambia mai il `vr`. Un evento `SIM` vale sempre 0, uno a `tl = 3` sempre 3.
+
+**Un testimone non cambia né i punti né l'evento.** Il nome in `w` e il `tl` non entrano nell'`id`, nei punti, nei `peak` e nemmeno nel digest (righe `id:pp`, [SPEC-04 §10.8](SPEC-04-data-model.md)). Cambiano solo `vr`, `vrc`, i PP verificati di `S` e la sezione `W`, quindi l'hash e la versione del profilo. Nessuno dei controlli C1–C10 guarda `vr` da solo: un profilo onesto che riceve una conferma più tardi passa, con gli stessi punti e lo stesso digest (provato su un altro client simulato, anche dopo una compattazione).
 
 ### 11.3 Attestazioni
 
@@ -29,9 +31,9 @@ Precisate da M4.1; il formato dei messaggi è in [SPEC-06 §12.2.4–§12.2.6](S
 1. Si verifica un evento di gruppo, ad esempio `ENCOUNTER_END` con success. Sono di gruppo gli eventi delle regole con `witness = true` nel ruleset: in M4 tutte le `DEL_*`; M5.1 dice quali altre.
 2. Ogni client del gruppo crea il proprio evento **in autonomia** (stesso `contextKey`). Chi non ha un evento (era AFK, è entrato a metà) non conferma niente agli altri.
 3. Due secondi dopo l'ultimo evento della stessa kill, e finito il lockdown, ogni client manda al gruppo **un** `ATT` con l'ora dell'evento e i suoi contextKey.
-4. Chi riceve un `ATT` cerca i propri eventi con lo stesso contextKey (la parte prima di `#`) e un'ora a **120 secondi** o meno. Se l'`ATT` arriva prima dell'evento, aspetta in memoria 5 minuti (al più 50).
+4. Chi riceve un `ATT` cerca i propri eventi con lo stesso contextKey (la parte prima di `#`) e un'ora a **120 secondi** o meno. Se l'`ATT` arriva prima dell'evento, aspetta in memoria 5 minuti (al più 50, e **al più 5 per mittente**, altrimenti uno solo occuperebbe tutti i posti).
 5. Il mittente diventa un testimone: entra in `w` (al più 5 nomi per evento). Non vale se è un personaggio del proprio account (`Config:IsMyChar`, anche con un nome vecchio), né se l'`ATT` non è arrivato da gruppo, raid o istanza: solo lì il server garantisce che si era insieme.
-6. Ogni client scrive nel proprio `witnessLog` l'`ATT` che ha mandato, con i nomi di chi ha mandato il suo per lo stesso evento. Non legge la lista del gruppo, che in istanza può essere secret.
+6. Ogni client scrive nel proprio `witnessLog` l'`ATT` che ha mandato, con i nomi di chi ha mandato il suo per lo stesso evento, prima o dopo. Lo scrive **quando il messaggio è partito**: se il lockdown dura più della sua vita in coda, o il gioco si chiude prima, il gruppo non ha saputo nulla e non c'è nulla da confermare. Si perde quella conferma, e basta. Non legge la lista del gruppo, che in istanza può essere secret.
 7. Un terzo che apre un profilo completo può chiedere ai testimoni in `W`, via whisper (`ATQ`), "hai attestato `contextKey` per X?". Risponde sì solo chi ha X nel suo `witnessLog` per quell'evento. La risposta arriva dal testimone in persona, quindi non è falsificabile da X. Si chiede solo a testimoni sentiti in questa sessione, e solo il sì conta: un "non lo so" o un silenzio **non** segnano nulla.
 
 Un `ATT` prova **la presenza e il fatto**, non i punti: chi conferma `inst:36` conferma sia il clear sia il full clear di quella run (limite dichiarato).
@@ -41,6 +43,7 @@ Un `ATT` prova **la presenza e il fatto**, non i punti: chi conferma `inst:36` c
 - `n` = eventi con almeno un testimone, questo compreso, **anche quelli che non sono saliti** (contando solo i saliti il conto si fermerebbe ai primi), `by[testimone]` = quanti ne ha fatti salire lui (salvati in `witness`, [SPEC-04 §10.1](SPEC-04-data-model.md));
 - tra i testimoni dell'evento si prende quello con `by` più basso (a parità, la chiave che viene prima);
 - se `by < max(5, floor(0,2 × n))` l'evento sale a `tl = 3` e `by` avanza; altrimenti resta al suo livello, con il nome in `w`. Un nome che arriva dopo riprova.
+- **un evento a 0 PP** (boost, limite) riceve il nome e basta: non conta in `n`, non sale e non consuma `by` (M4.6). Non porterebbe nulla al `vr`, e toglierebbe al testimone uno dei suoi posti.
 
 Quindi un compagno fisso da solo copre circa un quinto degli eventi, quattro compagni fissi circa quattro quinti. I primi 5 eventi per testimone passano sempre. Il 60% degli apex chiede, in Delver, almeno 3 compagni diversi con l'addon.
 
@@ -63,8 +66,9 @@ Quindi un compagno fisso da solo copre circa un quinto degli eventi, quattro com
 vr = PP(livello ≥ 2) / PP_totali          -- in percento, arrotondato per difetto; 0 senza punti
 ```
 
+- `PP_totali` sono i punti che il giocatore vede, meno quelli simulati. Se i punti salvati superano ciò che il ledger spiega, la parte in più conta come non verificata.
 - Si calcola in totale e per categoria. Negli aggregati di `compact` vale tutto il `pp` se la regola è `Corroborated`, altrimenti `pv`, che la compattazione ha sommato dagli eventi a livello 3.
-- È mostrato nel profilo come percentuale e icona (🛡️ ≥ 70%, ◐ 40–70%, ○ < 40%).
+- È mostrato nel profilo come percentuale (M4.6, solo con lo switch `network` acceso; spento, resta "—") e icona (🛡️ ≥ 70%, ◐ 40–70%, ○ < 40%: arriva con il profilo degli altri, M4.11). La pagina mostra l'ultimo valore noto e si aggiorna appena un lavoro ha riletto il ledger: non legge mai migliaia di eventi mentre si disegna.
 - **Requisito apex** (tutti e 9): `vr ≥ 0.6` nella categoria.
 - I rank a soglia **non** richiedono un `vr` minimo, per non penalizzare chi gioca da solo.
 

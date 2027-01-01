@@ -413,6 +413,7 @@ function Net:DebugLines()
 	for _, line in ipairs(ns.Router:DebugLines()) do lines[#lines + 1] = line end
 	for _, line in ipairs(ns.Discovery:DebugLines()) do lines[#lines + 1] = line end
 	for _, line in ipairs(ns.Sync:DebugLines()) do lines[#lines + 1] = line end
+	for _, line in ipairs(ns.Attestation:DebugLines()) do lines[#lines + 1] = line end
 	return lines
 end
 

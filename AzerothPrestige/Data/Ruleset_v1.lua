@@ -96,22 +96,23 @@ R.VAN_DUEL_NEWOPP = { cat = "VAN", boost = "instant", counterpart = true, once =
 R.VAN_MIL_OBJ = { cat = "VAN", boost = "instant", status = "off", points = fixed(0), sample = {} }
 
 -- §7.2 Delver. Only boss encounters and the completion of the instance give points, never trash (Q9). Every rule
--- based on L takes the low-level divisor (§8.7).
-R.DEL_BOSS = { cat = "DEL", boost = "encounter", lowLevel = true,
+-- based on L takes the low-level divisor (§8.7). `witness`: the others of the group can confirm the event (SPEC-05 §11.3);
+-- it was added in M4.6 and changes no points, so v1 stays v1.
+R.DEL_BOSS = { cat = "DEL", witness = true, boost = "encounter", lowLevel = true,
 	points = function(c) return num(c.l) * 1.0 end, sample = { l = 55, d = 1, g = 5 } }
-R.DEL_BOSS_RAID = { cat = "DEL", boost = "encounter", lowLevel = true,
+R.DEL_BOSS_RAID = { cat = "DEL", witness = true, boost = "encounter", lowLevel = true,
 	points = function(c) return num(c.l) * raidFactor(c.g) end, sample = { l = 60, g = 40, r = 1 } }
-R.DEL_FIRST_KILL = { cat = "DEL", boost = "encounter", lowLevel = true, once = true,
+R.DEL_FIRST_KILL = { cat = "DEL", witness = true, boost = "encounter", lowLevel = true, once = true,
 	points = function(c) return num(c.l) * (c.r == 1 and 10 or 3) end, sample = { l = 55, g = 5 } }
-R.DEL_CLEAR = { cat = "DEL", boost = "run", lowLevel = true,
+R.DEL_CLEAR = { cat = "DEL", witness = true, boost = "run", lowLevel = true,
 	points = function(c) return num(c.l) * 2 end, sample = { l = 55, g = 5 } }
-R.DEL_FULL_CLEAR = { cat = "DEL", boost = "run", lowLevel = true,
+R.DEL_FULL_CLEAR = { cat = "DEL", witness = true, boost = "run", lowLevel = true,
 	points = function(c) return num(c.l) * 3 end, sample = { l = 55, g = 5 } }
-R.DEL_FIRST_FULL_CLEAR = { cat = "DEL", boost = "run", lowLevel = true, once = true,
+R.DEL_FIRST_FULL_CLEAR = { cat = "DEL", witness = true, boost = "run", lowLevel = true, once = true,
 	points = function(c) return num(c.l) * 6 end, sample = { l = 55, g = 5 } }
-R.DEL_PROGRESS = { cat = "DEL", boost = "run", once = true,
+R.DEL_PROGRESS = { cat = "DEL", witness = true, boost = "run", once = true,
 	points = function(c) return progressPoints(c.g) end, sample = { l = 60, g = 40, r = 1 } }
-R.DEL_WIPE_LEARN = { cat = "DEL", boost = "encounter", lowLevel = true, once = true,   -- 🟡 Q16
+R.DEL_WIPE_LEARN = { cat = "DEL", witness = true, boost = "encounter", lowLevel = true, once = true,   -- 🟡 Q16
 	points = function(c) return num(c.l) * 1 end, sample = { l = 55, g = 5 } }
 
 -- §7.3 Pathfinder: everything is one-time, so running back and forth over a border gives nothing.

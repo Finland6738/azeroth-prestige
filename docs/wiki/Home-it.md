@@ -43,6 +43,7 @@ L'addon parla **inglese** (di default) e **italiano**, e altre lingue si potrann
 - [[Categorie|Categories-it]]
 - [[Giro dell'interfaccia|Interface-Tour-it]]
 - [[Profilo|Profile-it]]
+- [[Fiducia e verifica|Trust-and-Verification-it]]
 - [[Cronologia|History-it]]
 - [[Impostazioni|Settings-it]]
 - [[Celebrazioni|Celebrations-it]]

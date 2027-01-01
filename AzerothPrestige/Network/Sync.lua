@@ -1,9 +1,10 @@
 -- Sync: the player's own profile, the beacons that announce it, and the questions and answers that carry it (SPEC-06 §12.2,
--- §12.3, §12.7, M4.5). Lua 5.1. New in Azeroth Prestige.
+-- §12.3, §12.7, M4.5), and the messages of the witnesses (M4.6). Lua 5.1. New in Azeroth Prestige.
 --
 -- A beacon (HEL) is enough for a badge. Who sees in it a hash that is not the one of the profile they have asks for the head
 -- (PRQ 1), and for the whole only when the player opens that profile (PRQ 2); the answer is a PRF. What arrives goes to
--- Domain/ProfileStore.lua, which judges it.
+-- Domain/ProfileStore.lua, which judges it. The confirmations (ATT, ATQ, ATA) are decided in Domain/Attestation.lua: here they
+-- only leave and arrive.
 --
 --   Sync:Want(key, level) -> true | false, reason   asks a player for the head (1: a badge shows them) or for the whole (2:
 --       their profile was opened, and only then). true: the question waits its turn; what comes is told by PROFILE_CHANGED.
@@ -11,9 +12,9 @@
 --       write to), FRESH (we have it), SILENT (did not answer a short while ago)
 --   Sync.Stats()   Sync:DebugLines()
 --
--- What leaves this computer is only what is written in this file, in `assemble` and `alts`: the table of §12.7. The
--- specification lists what must never leave; above all the other characters of the account, unless the player publishes them,
--- and the SIM events (Q22), which Ledger:Summary takes away from points and peaks.
+-- What leaves this computer is only what is written in this file, in `assemble`, `alts`, `onWitnessQuestion` and `toWitnesses`:
+-- the table of §12.7. The specification lists what must never leave; above all the other characters of the account, unless the
+-- player publishes them, and the SIM events (Q22), which Ledger:Summary takes away from points and peaks.
 --
 -- With the switch "network" off nothing here runs: nothing is built, sent, timed or saved.
 local _, ns = ...
@@ -45,11 +46,9 @@ Sync.RATES = {
 	HEARD = 4 / 3,                  -- of the interval of the channel: who was heard longer ago may be gone
 	ANSWER = { 30, 120 },           -- between two answers to one player: the head, the whole
 	PIECES = 50, PIECES_IN = 60,    -- pieces of answers in all, in this time
+	CONFIRM = 30, CONFIRM_IN = 60,  -- answers to an ATQ in all, in this time. The pace of ATT and ATQ: Attestation.LIMITS
 }
 local RATES = Sync.RATES
-
--- Until the attestations of M4.6 nothing is verified, and 0 says "not known yet" (SPEC-05 §11.4).
-Sync.VERIFIED = 0
 
 local PLACES = { "GUILD", "CHANNEL", "GROUP" }
 local BEACON, ASK, BUILD = "net.beacon", "net.ask", "net.profile"
@@ -60,7 +59,8 @@ local OPENED, BADGE, NEAR, FAR = 1, 2, 3, 4   -- whose question goes first: a pr
                                               -- the group, one of the channel
 
 local started, loginAt = false, 0
-local stats = { built = 0, beacons = {}, asked = 0, answers = 0, failed = {}, sent = 0, ignored = {} }
+local stats = { built = 0, beacons = {}, asked = 0, answers = 0, failed = {}, sent = 0, ignored = {},
+	confirmed = 0 }
 
 local function clock() return Compat.Time.Monotonic() or Compat.Time.Server() end
 local function count(list, name) list[name] = (list[name] or 0) + 1 end
@@ -120,7 +120,7 @@ local function sectionsOf(summary)
 	local S, E, K, rowOf = {}, {}, {}, {}
 	for ruleId, rule in pairs(summary.rules) do
 		if #ruleId <= 24 and ruleId:find("^[%w_]+$") then
-			S[#S + 1] = { r = ruleId, n = min(rule.n, 64 ^ 4 - 1), pp = min(rule.pp, 64 ^ 5 - 1), pv = Sync.VERIFIED }
+			S[#S + 1] = { r = ruleId, n = min(rule.n, 64 ^ 4 - 1), pp = min(rule.pp, 64 ^ 5 - 1), pv = min(rule.pv, 64 ^ 5 - 1) }
 		end
 	end
 	tsort(S, function(a, b)
@@ -141,7 +141,7 @@ local function sectionsOf(summary)
 		return a.wk > b.wk
 	end)
 	for i = #K, MOST.K + 1, -1 do K[i] = nil end
-	return { S = S, E = E, K = K }
+	return { S = S, E = E, K = K, W = ns.Attestation.Rows(summary.confirmed) }
 end
 
 -- The other characters that the player publishes. Only if this one is published too: otherwise its profile would tell whose
@@ -180,14 +180,13 @@ local function assemble()
 	local Player, Ruleset, char = Compat.Player, ns.Ruleset, Config:Char()
 	local digest, summary = ns.Ledger:Digest(), ns.Ledger:Summary()
 	if not digest then return nil, "HASH" end
-	local zeros = {}
-	for _, cat in ipairs(CATEGORIES) do zeros[cat] = Sync.VERIFIED end
+	local ratio = ns.Attestation.RatioOf(summary)
 	local head = {
 		key = Config.myKey, v = 1,
 		rv = Ruleset.Get(char.rv) and char.rv or Ruleset.Current(),
 		cr = max(char.createdAt or Compat.Time.Server(), Codec.FIRST_START),
 		pts = summary.points, peak = summary.peak, gp = summary.gp,
-		fc = featured(char), vr = Sync.VERIFIED, vrc = zeros,
+		fc = featured(char), vr = ratio.total, vrc = ratio,
 		cls = Player.ClassID(), race = Player.RaceID(), lvl = Player.Level(), fac = Player.Faction() or "N",
 		gld = (Client.Guild()) or "",
 		fl = (sharesDetail() and Codec.FLAG_DETAIL or 0) + (isUncovered(summary) and Codec.FLAG_UNCOVERED or 0),
@@ -418,7 +417,9 @@ local function ended(key, asked, data, why)
 		stats.answers = stats.answers + 1
 		restOf(key, now)[asked] = now + RATES.ANSWER[asked]   -- it would not answer before
 		local at = Compat.Time.Server()
-		if ns.ProfileStore:Head(key, data, at) and asked == 2 then ns.ProfileStore:Detail(key, data, at) end
+		if ns.ProfileStore:Head(key, data, at) and asked == 2 and ns.ProfileStore:Detail(key, data, at) then
+			ns.Attestation:Verify(key)
+		end
 	else
 		count(stats.failed, why)
 		if why == "TIMEOUT" or why == "REFUSED" then restOf(key, now).silent = now + RATES.SILENT end
@@ -529,7 +530,7 @@ local function reply(profile, asked, info)
 	local data = {}
 	for name, value in pairs(profile.head) do data[name] = value end
 	if asked == 2 and profile.sections and sharesDetail() then
-		data.sections = { S = profile.sections.S, E = profile.sections.E, K = profile.sections.K, A = alts() }
+		data.sections = { S = profile.sections.S, E = profile.sections.E, K = profile.sections.K, W = profile.sections.W, A = alts() }
 	end
 	local text, why = Codec.Encode("PRF", info.seq, data)
 	if not text then return count(stats.ignored, why) end
@@ -572,6 +573,40 @@ local function onQuestion(data, from, info)
 end
 
 ---------------------------------------------------------------------------------------------------------------------
+-- The witnesses
+---------------------------------------------------------------------------------------------------------------------
+local confirmedFrom, confirmedCount = nil, 0   -- the answers to an ATQ of this minute
+
+-- Whether we told the group of this event together with that player. It says with whom we played, so it follows the setting of
+-- the detailed profile; without it there is no answer at all, which means the same as a no.
+local function onWitnessQuestion(data, _, info)
+	if not sharesDetail() then return count(stats.ignored, "DETAIL") end
+	local now = clock()
+	if not confirmedFrom or now - confirmedFrom >= RATES.CONFIRM_IN or now < confirmedFrom then
+		confirmedFrom, confirmedCount = now, 0
+	end
+	if confirmedCount >= RATES.CONFIRM then return count(stats.ignored, "MANY") end
+	confirmedCount = confirmedCount + 1
+	local ok, why = Net:Send("ATA", { a = ns.Attestation:Confirms(data.who, data.t, data.k) and 1 or 0 }, "WHISPER", info.sender,
+		info.seq)
+	if not ok then return count(stats.ignored, why) end
+	stats.confirmed = stats.confirmed + 1
+end
+
+local toWitnesses = {
+	tell = function(data, dist, done) return Net:Send("ATT", data, dist, nil, nil, done) end,
+	reach = function(key)
+		local sender, at = Router.SenderOf(key)
+		return sender ~= nil and isHeard(at)
+	end,
+	ask = function(key, data, done)
+		local sender = Router.SenderOf(key)
+		if not sender then return false, "UNHEARD" end
+		return Net:Ask("ATQ", data, sender, RATES.WAIT[1], done)
+	end,
+}
+
+---------------------------------------------------------------------------------------------------------------------
 -- Start and report
 ---------------------------------------------------------------------------------------------------------------------
 local events = LibStub("AceEvent-3.0"):Embed({})
@@ -603,6 +638,9 @@ function Sync:Start()
 	started, loginAt = true, clock()
 	Router:On("HEL", onBeacon)
 	Router:On("PRQ", onQuestion)
+	Router:On("ATT", function(data, from) ns.Attestation:Heard(from, data.t, data.k) end)   -- Router.CHANNELS: of a group only
+	Router:On("ATQ", onWitnessQuestion)
+	ns.Attestation:Start(toWitnesses)
 	ns.Bus:On("PROMOTION", onPromotion)
 	ns.Bus:On("CONFIG_CHANGED", onConfig)
 	ns.Bus:On("CHARACTER_REGISTERED", onRegistered)
@@ -613,7 +651,8 @@ function Sync:Start()
 	arm()
 end
 
--- A copy of the numbers of this session: { built, beacons, asked, answers, failed, sent, ignored, version, wanted, open }.
+-- A copy of the numbers of this session: { built, beacons, asked, answers, failed, sent, ignored, confirmed, version, wanted,
+-- open }.
 function Sync.Stats()
 	local copy = Config.Copy(stats)
 	copy.version, copy.wanted, copy.open = mine and mine.v, wantedCount, open
@@ -634,7 +673,7 @@ function Sync:DebugLines()
 		("beacons: %s; next: %s"):format(Net.Counts(stats.beacons), parts[1] and table.concat(parts, ", ") or "none"),
 		("questions: %d asked, %d answered, %d open, %d waiting; without an answer: %s"):format(stats.asked, stats.answers, open,
 			wantedCount, Net.Counts(stats.failed)),
-		("answers: %d sent, ignored: %s"):format(stats.sent, Net.Counts(stats.ignored)),
+		("answers: %d sent, %d for a witness, ignored: %s"):format(stats.sent, stats.confirmed, Net.Counts(stats.ignored)),
 	}
 end
 

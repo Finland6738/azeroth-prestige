@@ -678,12 +678,13 @@ Regole: nome in `UPPER_SNAKE`, nella forma `<AREA>_<FATTO>` al passato; argoment
 | `CORE_READY` | — | `Init`, dopo le funzioni di avvio | tracker (M2), rete (M4) |
 | `RESTRICTIONS_CHANGED` | `key`, `value` (`key`: `combat`, `encounter`, `chatLockdown`, `restrictedMap`, `trial`) | `Restrictions` | `Boost`; `Net`, la coda di invio (M4.3, solo con `network` acceso), celebrazioni (M3) |
 | `BOOST_CHANGED` | `boosted`, `trigger` | `Boost` | avviso di [§14.8](SPEC-08-ui-badges.md) (M3) |
-| `LEDGER_APPENDED` | `ev` | `Ledger` | cronologia (M3), attestazioni (M4) |
+| `LEDGER_APPENDED` | `ev` | `Ledger` | cronologia (M3), `Attestation` (M4.6, solo con `network` acceso) |
 | `LEDGER_REJECTED` | `reason`, `ruleId` | `Ledger` | nessuno in M1 (i contatori di `/azp debug` sono in `Ledger.rejected`) |
 | `POINTS_CHANGED` | `cat`, `old`, `new` | `Ledger` | UI (M3) |
 | `PROMOTION` | `cat` (o `"GP"`), `fromStep`, `toStep`, `t`, `src` | `Ledger` | celebrazioni (M3), `Sync` (M4.5, solo con `network` acceso); uno per categoria e uno per il Global, anche per un salto di più step; `src = "BF"` quando la promozione nasce da un evento del backfill (M2.7), che le celebrazioni saltano |
 | `LEDGER_RECOMPUTED` | `points` | `Ledger:Recompute` | UI (M3); solo quando il ricalcolo ha cambiato qualcosa (punti, `peak`, `pp` salvati) |
-| `PROFILE_CHANGED` | `charKey` | `ProfileStore` (M4.4, solo con `network` acceso) | Badge e pagine (M4.8 e dopo): il profilo di un altro giocatore è nuovo o cambiato; al più uno al secondo per profilo |
+| `PROFILE_CHANGED` | `charKey` | `ProfileStore` (M4.4, solo con `network` acceso) | Badge e pagine (M4.8 e dopo): il profilo di un altro giocatore è nuovo o cambiato; al più uno al secondo per profilo. Anche `Attestation` (M4.6), quando un testimone di quel profilo dice sì |
+| `LEDGER_WITNESSED` | `id`, `tl` | `Attestation` (M4.6, solo con `network` acceso) | Profilo: un evento è stato confermato ed è salito a questo livello; punti e rank sono gli stessi |
 | `LEDGER_COMPACTED` | `moved` | `Ledger:Compact` | nessuno in M1 (`Ledger.lastCompact`) |
 | `THEME_CHANGED` | `themeId` | `Theme.Apply`, dopo aver ridipinto (M3.2) | le viste di M3 |
 | `SETTINGS_CHANGED` | `key` (`"cel.duration"`, `"minimap"`) | `Settings.Set`, dopo aver salvato (M3.7); chi legge un'impostazione può anche ascoltare `CONFIG_CHANGED` | celebrazioni (M3) |
@@ -1080,8 +1081,16 @@ Codec.WriteFields(type, data) -> text | nil, reason, field   -- i campi senza en
 Codec.ReadFields(type, text, at, last) -> data, dopo | nil, reason, field
 Codec.WriteNumber(n, k) -> text | nil   Codec.ReadNumber(text, at, k) -> n | nil
 Sync:Want(key, level) -> ok, reason                   -- 1 per i badge, 2 per il profilo aperto
-Sync.RATES   Sync.VERIFIED   Sync.Stats()   Sync:DebugLines()
-Attestation.Level(ev) -> 0..3   Attestation:Ratio() -> { total, [cat] }   :Verify(key)
+Sync.RATES   Sync.Stats()   Sync:DebugLines()
+Attestation.Level(ev) -> 0..3   Attestation.IsCorroborated(ruleId) -> bool
+Attestation.RatioOf(summary) -> { total, [cat] }      -- percentuali intere, da Ledger:Summary()
+Attestation:Ratio(done) -> l'ultimo noto | nil        -- done(ratio), facoltativo: appena un lavoro ha letto il ledger
+Attestation.Rows(events) -> righe di W | nil
+Attestation:Heard(from, t, keys)                      -- un ATT; il canale lo ha già controllato Router
+Attestation:Confirms(who, t, k) -> bool               -- la risposta a un ATQ
+Attestation:Verify(key)   :Verified(key) -> { asked, yes } | nil   -- le domande ai testimoni di un profilo aperto
+Attestation:Start(link)   .Stats()   :DebugLines()   .LIMITS
+Ledger:Near(t, seconds) -> iteratore di eventi   Ledger:Confirm(ev, witness, tl) -> bool   -- M4.6, solo per Attestation
 ```
 
 - **`data` del `Codec`** (M4.2): i campi con le sigle di [SPEC-06 §12.2](SPEC-06-network-protocol.md). `pts`, `peak` e `vrc` sono tabelle per categoria (`peak` anche `GP`), `av` è `{ maggiore, minore, correzione }`, `k` di `ATT` una lista. In `PRF` i campi della testata stanno direttamente in `data`, e `data.sections` tiene le sezioni arrivate (vuota se nessuna): `S` righe `{ r, n, pp, pv }`, `E` `{ s, dy, pp, pl, gmx, tl }` (`s` = riga di `S`), `K` `{ wk, pp }`, `W` `{ k, t, w }`, `A` una lista di chiavi. `seq` è `nil` o 0 per `HEL` e `ATT`.
@@ -1091,14 +1100,16 @@ Attestation.Level(ev) -> 0..3   Attestation:Ratio() -> { total, [cat] }   :Verif
 - **Caricamento**: `Network\Network.xml` dopo `Domain\Domain.xml`, nell'ordine Codec, Comm, Router, Discovery, Sync. In `embeds.xml`, con M4.3, `ChatThrottleLib.lua` di Ace3 prima di `AzerothLib-Comm-1.0`.
 - **`ProfileStore`** (M4.4). `Detail` riceve tutto il `data` del `PRF`, subito dopo `Head`: le sezioni valgono solo per la testata salvata, e C8 ha bisogno dei `pts`. Ragioni: `OFF` switch spento, `KEY` chiave sbagliata o diversa da quella nei dati, `MINE` un nostro personaggio, `TIME` un'ora o una versione impossibile, `DATA` un campo che non sta nel formato, `OLD` c'è già di più nuovo, `FULL` niente posto, `HEAD` sezioni di un'altra testata, e per `Relay` anche `RELAY` (chi non può fare da relay), `FIRST`, `LOWER`, `DISAGREE`.
 - **Il profilo che dà `Get`**: `key`, `src`, `seen`, i campi dell'ultimo beacon (`v`, `rv`, `gp`, `peak`, `fc`, `vr`, `h`, `fl`, `av`), `head` (i campi della testata, o `nil`), `stale` (la testata manca o non è quella del beacon: è ciò che chiede un `PRQ`), `flagged`, `why` (il numero del controllo), `markedUntil` (fine di un segno di C4–C6), `sections` e `sectionsV` se il dettaglio è arrivato in questa sessione.
-- **`Sync`** (M4.5). Il proprio profilo non è pubblico: si costruisce a pezzi, quindi chi lo usa lo aspetta, e solo `Sync` lo manda. `Want` risponde `true` se il giocatore è in fila; ciò che arriva lo dice `PROFILE_CHANGED`. Ragioni: `OFF`, `LEVEL`, `KEY`, `MINE`, `UNHEARD` (non sentito da poco), `FRESH` (c'è già), `SILENT` (non ha risposto poco fa). I punti di contatto per M4.6: `Sync.VERIFIED` (lo 0 di `vr`, `vrc` e `pv`) e la sezione `W` in `reply`.
+- **`Sync`** (M4.5). Il proprio profilo non è pubblico: si costruisce a pezzi, quindi chi lo usa lo aspetta, e solo `Sync` lo manda. `Want` risponde `true` se il giocatore è in fila; ciò che arriva lo dice `PROFILE_CHANGED`. Ragioni: `OFF`, `LEVEL`, `KEY`, `MINE`, `UNHEARD` (non sentito da poco), `FRESH` (c'è già), `SILENT` (non ha risposto poco fa).
+- **`Attestation`** (M4.6). Non conosce i messaggi: `Sync:Start` le dà una tabella `link` con tre funzioni, `tell(data, dist, done)` per un `ATT`, `reach(key)` (il giocatore è stato sentito da poco) e `ask(key, data, done)` per un `ATQ`; `Sync` registra `ATT` e `ATQ` presso `Router`, passa i dati e decide se e quante volte rispondere. Parte solo con lo switch `network` acceso. I punti di contatto per M4.11: `Verified(key)` per il profilo di un altro, che si aggiorna con `PROFILE_CHANGED`, e `Ratio` per il proprio.
+- **Una lettura del riassunto durante un evento** (M4.6): `LEDGER_APPENDED`, `POINTS_CHANGED` e `PROMOTION` partono mentre punti e `peak` si stanno ancora aggiornando, e chi leggeva `Ledger:Summary` in quel momento lo lasciava salvato a metà. Ora `Append` e `Recompute` lo buttano via anche alla fine.
 - **La riga salvata ha i campi del `Codec`** (scelta di M4.4): `Codec.lua` è il solo file di `Network/` che `Domain/` può leggere. È un formato, puro, senza stato né messaggi, e averne un secondo uguale in `Domain` li farebbe divergere. L'ordine di caricamento non cambia: `ProfileStore` lo legge quando serve, mai mentre si carica. Un test controlla che non nomini `Net`, `Router`, `Discovery` e `Sync`.
 - **La chiave di un nome** si legge in un posto solo, `Config.KeyOfName(nome)`: la usano `Router.KeyOf` per i mittenti e `ProfileStore` per gilda e amici (M4.4). `Config.IsCharKey(testo)` dice se un testo ha la forma di una chiave.
 - `Network/` e `Domain/` non si chiamano in cerchio: `Domain` non sa dei messaggi, e `Sync` e `Router` chiamano `Domain`. `Attestation` riceve e manda attraverso funzioni che `Sync` le dà.
 - **Nuovi eventi del bus**, che ogni step aggiunge a §9.8: `PROFILE_CHANGED(charKey)`, subito e poi al più uno per profilo al secondo, per badge e pagine (M4.4; non quando cambia solo `seen`, né quando un profilo esce); `LEDGER_WITNESSED(id, tl)` quando un evento sale a livello 3 (M4.6).
 - **Nuovi accessori di `Compat`**: `Channel.Join`, `.Leave`, `.Number`, `.Hide` e `Group.Channel` (M4.3, §9.7.5); `Guild.Size`, `.Ask`, `.Member` e `Friends.Size`, `.Name` (M4.4, §9.7.5); `Player.RaceID` (M4.5; `ClassID` c'era già).
 - **Testi**: aree `NET_`, `PRIV_` e `BADGE_`, in entrambe le lingue. Comando nuovo: `/azp privacy` (M4.11).
-- `/azp debug`: le sezioni "Network" (coda, esiti, scarti per motivo, messaggi al minuto per canale) e "Profiles" (quanti, per `src`, `flagged` per controllo). Mai un nome.
+- `/azp debug`: le sezioni "Network" (coda, esiti, scarti per motivo, messaggi al minuto per canale, conferme e testimoni in numeri) e "Profiles" (quanti, per `src`, `flagged` per controllo). Mai un nome.
 
 ## 17. Prestazioni e budget
 

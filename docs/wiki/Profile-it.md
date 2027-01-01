@@ -16,7 +16,7 @@ A sinistra:
 
 - il tuo nome (con il cognome su WoW Forever), livello, razza, classe e gilda;
 - il tuo badge **Global** con rank e divisione, i punti di Global Prestige (**GP**) e la barra verso la divisione successiva;
-- la **quota verificata** (vr) e i tuoi **rank apex e sigilli**: mostrano "—" finché non esistono le funzioni che li riempiono.
+- la **quota verificata** (vr, vedi [[Fiducia e verifica|Trust-and-Verification-it]]) e i tuoi **rank apex e sigilli**: mostrano "—" finché non sono attive le funzioni che li riempiono.
 
 A destra, una scheda per ognuna delle 8 [[categorie|Categories-it]]: il suo badge, il tuo rank e divisione con il pallino della famiglia del rank, i tuoi punti (**PP**), la barra e i punti che mancano alla divisione successiva. Passa il mouse su una scheda per leggere che cosa misura la categoria. Le categorie che non si contano ancora (Vanguard, Diplomat, Merchant e Steward) sono attenuate e non si aprono.
 

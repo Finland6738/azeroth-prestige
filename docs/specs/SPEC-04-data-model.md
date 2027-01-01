@@ -56,14 +56,14 @@ AzerothPrestigeCharDB = {
 
 Da M3.2 `settings` accetta le chiavi dell'aspetto (`account.settings.theme`, `font`, `animations`, `effects`) e `char.settings.tableSort`, tutte opzionali e senza migrazione ([ui-style §2](ui-style.md)). M3.7 aggiunge allo stesso modo `highContrast`, `reduceEffects`, `logLevel` e le tabelle `cel` (con `wait`) e `sound`, che nascono solo alla prima scelta: una che non è una tabella torna assente. M4.3 aggiunge la tabella `net`, con `channel` (booleano, predefinito `true`): il canale del reame ([Q42](SPEC-11-risks-open-questions.md)). M4.5 vi aggiunge `detail` (booleano, predefinito `true`): il profilo dettagliato va a chi apre il mio profilo ([Q39](SPEC-11-risks-open-questions.md)).
 
-Nomi riservati (aggiunti dalla loro milestone con un default): `apexReigns` (M6, la forma di §6.5), `hc` (M5, §13.5), `settings.featuredCategory` (M3/M4; `Sync` lo legge già, nessuno lo scrive), e i campi della rete, definiti da M4.1. `profileVersion` e `profileHash` ci sono da M4.5, opzionali e **senza un default**: con lo switch `network` spento i dati salvati non cambiano ([ADR 0017](../adr/0017-feature-switches.md)).
+Nomi riservati (aggiunti dalla loro milestone con un default): `apexReigns` (M6, la forma di §6.5), `hc` (M5, §13.5), `settings.featuredCategory` (M3/M4; `Sync` lo legge già, nessuno lo scrive), e i campi della rete, definiti da M4.1. `profileVersion` e `profileHash` ci sono da M4.5, `witness` e `witnessLog` da M4.6, tutti opzionali e **senza un default** (la prima stesura ne dava uno agli ultimi due): con lo switch `network` spento i dati salvati non cambiano ([ADR 0017](../adr/0017-feature-switches.md)).
 
 | Campo | Default | Contenuto |
 | --- | --- | --- |
 | `profileVersion` | assente | Versione del proprio profilo, intero che cresce sempre, da 1 a 64⁴ − 1 ([SPEC-06 §12.2.7](SPEC-06-network-protocol.md)) |
 | `profileHash` | assente | L'hash del profilo a quella versione |
-| `witness` | `{ n = 0, by = {} }` | Eventi con almeno un testimone, e quanti ne ha fatti salire a livello 3 ciascuno, per il limite del 20% ([SPEC-05 §11.3](SPEC-05-ledger-trust.md)); al più 500 nomi, oltre escono i conti più bassi |
-| `witnessLog` | `{}` | Gli `ATT` mandati: `{ t, k, { testimoni } }` in ordine di `t`. Sta qui e non nell'account perché risponde il personaggio, non il giocatore |
+| `witness` | assente | `{ n, by = { [charKey] = quanti } }`: eventi con almeno un testimone e con PP, e quanti ne ha fatti salire a livello 3 ciascuno, per il limite del 20% ([SPEC-05 §11.3](SPEC-05-ledger-trust.md)); al più 500 nomi, oltre escono i conti più bassi |
+| `witnessLog` | assente | Gli `ATT` partiti: una voce `{ t, k, { testimoni } }` per evento, in ordine di `t`. Sta qui e non nell'account perché risponde il personaggio, non il giocatore |
 
 `celebrationQueue` (M3.8, [§15.2.1](SPEC-09-celebrations.md)): la coda delle celebrazioni, opzionale e **senza default**, assente quando è vuota e con lo switch `celebrations` spento; nessuna migrazione. Una lista di `{ id, kind = "promo" | "demotion" | "summary", items }`; ogni elemento è `{ cat, from, to, at, n }` (promozione, `cat` anche `"GP"`), `{ cat, apex, at, n }` (apex) o `{ cat, lost, apex | to, at, n }` (discesa), con `at` l'ora in cui è entrato in coda e `n` quante promozioni raccoglie. Se non è una tabella va in `bad` (`"char.celebrationQueue"`); una voce non valida va in `bad` (`"celebrationQueue"`, `"BAD_CELEBRATION"`).
 
@@ -166,7 +166,7 @@ Nomi riservati: `profiles` (M4, forma definita da M4.1), `snapshots` (M6, §13.3
 - **Una riga che non si legge si toglie senza un errore**: il giocatore può modificare il file a mano. Oltre ai campi, la `key` della testata deve essere la chiave della riga, e la `v` non può stare nel futuro (più di un giorno), altrimenti nessun dato vero la supererebbe.
 - M5 e M6 aggiungono ciò che deve restare anche di chi non gioca più (Hardcore, regni apex) **in coda** alla riga: chi legge ignora ciò che avanza, e chi riscrive lo tiene.
 - I nostri personaggi non stanno in `profiles`: una riga con il loro nome si toglie all'avvio e quando un personaggio si registra. I relay di un profilo di seconda mano si ricordano per la sessione; M6.3 li salverà in una tabella sua.
-- `profiles` **non ha un default**: nasce con il primo profilo. Con un default, lo switch `network` spento cambierebbe comunque i dati salvati ([ADR 0017](../adr/0017-feature-switches.md)). I campi del personaggio per la rete (`profileVersion`, `profileHash`, `witness`, `witnessLog`) li aggiungono gli step che li usano, M4.5 e M4.6. I dati di prima restano validi.
+- `profiles` **non ha un default**: nasce con il primo profilo. Con un default, lo switch `network` spento cambierebbe comunque i dati salvati ([ADR 0017](../adr/0017-feature-switches.md)). I campi del personaggio per la rete (`profileVersion`, `profileHash`, `witness`, `witnessLog`) li hanno aggiunti gli step che li usano, M4.5 e M4.6. I dati di prima restano validi.
 
 ### 10.3 Limiti di dimensione (🟡)
 
@@ -176,7 +176,7 @@ Nomi riservati: `profiles` (M4, forma definita da M4.1), `snapshots` (M6, §13.3
 | `boost.spans` | 24 ore | Pulizia al login |
 | `bad` | 100 voci | Oltre, si scarta la più vecchia (con una riga di log) |
 | Profili noti | 20 000 | Eviction con priorità, sotto: si tengono sempre i top 1 000 per categoria (tutti i candidati apex), chi compare nell'albo apex, gilda, amici e ultimi 7 giorni |
-| `witnessLog` | 90 giorni e 3 000 voci, 39 nomi per voce | Pulizia al login, escono le più vecchie |
+| `witnessLog` | 90 giorni e 3 000 voci, 39 nomi per voce | Pulizia al login, escono le più vecchie; una voce modificata a mano che non si legge si toglie |
 | SavedVariables totali | < 15 MB | Monitorato con `/azp stats` |
 
 **Eviction dei profili** (`ProfileStore:Evict(now)`, M4.1, M4.4). Gira 30 s dopo il login se i profili sono più di 19 000, e quando superano 20 200; toglie fino a 19 000, a fette di al più 4 ms per frame, fuori dal combattimento (*Jobs* di azeroth-lib). Le righe che non si leggono escono per prime. Poi si tolgono in questo ordine, e in ogni gruppo prima chi non si sente da più tempo (`seen`; un `seen` oltre un giorno nel futuro vale 0):
@@ -220,7 +220,7 @@ Non si tolgono mai: i primi 1 000 per PP di ogni categoria e per GP (calcolati i
   pp  = 55,                   -- punti calcolati all'aggiunta con la catena di §10.7
   rv  = 1,                    -- ruleset in vigore (§8.1)
   tl  = 1,                    -- livello di fiducia 0..3 (§11.2)
-  w   = nil,                  -- testimoni { charKey, ... } (M4)
+  w   = nil,                  -- testimoni { charKey, ... }, al più 5 (M4.6, §11.3); fuori da `id`, `pp` e digest
   why = nil,                  -- perché pp è 0: "BOOST:G" | "BOOST:A1" … "BOOST:A4" | "ALT" | "CAP" | "LIMIT" | "OFF" | "UNKNOWN_RULE"
   src = nil,                  -- origine diversa dal gioco dal vivo: "BF" (backfill, §7.9) | "SIM" (/azp sim, Q22)
 }
@@ -340,7 +340,8 @@ R.VAN_MIL_OBJ = { cat = "VAN", boost = "instant", status = "off",   -- Q17
 | `maxCount` | intero | no, solo con `family` | Eventi contati per regola per finestra (es. 10 avversari nuovi al giorno) |
 | `counterpart` | boolean | no | L'evento ha una controparte `c.o`: se è in `myChars`, `why = "ALT"` (§8.5) |
 | `status` | `"off"` | no | Regola presente ma spenta: 0 punti, `why = "OFF"` |
-| `backfill` | boolean | no | Importabile dal backfill (§7.9) |
+| `backfill` | boolean | no | Importabile dal backfill (§7.9); i suoi eventi valgono `Corroborated` (§11.2) |
+| `witness` | boolean | no | Evento di gruppo, che gli altri possono confermare (§11.3): le 8 `DEL_*`. Aggiunto alla v1 da M4.6 senza cambiare `rv`: non tocca i punti |
 | `sample` | tabella | no | Contesto d'esempio per `/azp sim` e per i test (il ruleset v1 ne ha uno per ogni regola) |
 | `commend` | tabella | no, solo con `family = "COMMEND"` | Le regole delle Commendations ricevute di [SPEC-03 §7.5](SPEC-03-activity-catalog.md): `weekFull` (PP pieni per le prime N della settimana), `weekRate` (oltre), `donorFull` (a vita dallo stesso donatore), `donorRate` (oltre). Salvate nel ruleset v1, applicate dal tracker Diplomat/Steward (M5.1) |
 
@@ -391,4 +392,6 @@ Per ogni categoria: se il totale è **più basso** del valore salvato, il valore
 - `points`, `gp`: i punti salvati meno i PP degli eventi `SIM` (che stanno sempre nel ledger, mai in `compact`).
 - `peak`: quelli salvati; se ci sono eventi `SIM`, il più alto tra `dev.peak` e lo step dei punti senza di loro, mai sopra quelli salvati.
 - `covered`: i PP per categoria che eventi e `compact` spiegano. Se i punti li superano oltre la tolleranza di C8 si accende il bit di C7.
-- `rules`: quante volte e quanti PP per regola, con `compact`. `weeks`: PP per settimana degli eventi ancora nel ledger, senza gli importati, come nel Profilo. `recent`: gli ultimi 40 eventi con PP.
+- `verified`: la parte di `covered` con fiducia 2 o più (M4.6, [SPEC-05 §11.4](SPEC-05-ledger-trust.md)). `confirmed`: gli ultimi 100 eventi con PP a livello 3, da cui nasce la sezione `W`.
+- **Quando arriva un testimone** si rifà solo il riassunto (`Ledger:Confirm`): il digest non ne sa nulla e resta.
+- `rules`: quante volte, quanti PP e quanti verificati (`pv`) per regola, con `compact`. `weeks`: PP per settimana degli eventi ancora nel ledger, senza gli importati, come nel Profilo. `recent`: gli ultimi 40 eventi con PP.

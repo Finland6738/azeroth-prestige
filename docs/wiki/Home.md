@@ -43,6 +43,7 @@ The addon speaks **English** (the default) and **Italian**, and more languages c
 - [[Categories]]
 - [[Interface Tour|Interface-Tour]]
 - [[Profile|Profile]]
+- [[Trust and Verification|Trust-and-Verification]]
 - [[History|History]]
 - [[Settings]]
 - [[Celebrations]]

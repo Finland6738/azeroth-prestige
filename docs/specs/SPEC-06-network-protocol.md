@@ -159,8 +159,8 @@ Totale **7 byte**. La versione già nota non viaggia: chi chiede sa già da `HEL
 - La riga di `S` che `E` nomina deve esserci **nello stesso messaggio**, altrimenti `E` è malformata. Chi scrive lascia fuori gli eventi di una regola che non sta tra le 64.
 - `E` porta il **giorno**, non l'ora, e mai il contextKey: dice quanto e che cosa si gioca, non quando si è in linea. Gli eventi importati portano lo stesso livello nei due campi, come nel ledger.
 - In `A` va solo un alt con `publicAlt` acceso e **mai una voce con `renamedTo`**: un nome vecchio non si pubblica come attuale. La sezione parte **solo se è pubblico anche il personaggio che gioca** (M4.5): altrimenti il suo profilo direbbe di chi è, cosa che nessuno ha scelto. Al più 10, in ordine alfabetico, e si leggono al momento di rispondere: spegnere l'interruttore vale subito.
-- `vr`, `vrc` e i PP verificati di `S` valgono **0 finché M4.6 non c'è**: 0 vuol dire "non ancora noto". La fiducia di una riga di `E` è quella salvata nel ledger.
-- In `W` vanno gli eventi confermati più recenti, uno per testimone finché si può.
+- `vr`, `vrc` e i PP verificati di `S` sono quelli di [SPEC-05 §11.4](SPEC-05-ledger-trust.md) (M4.6). La fiducia di una riga di `E` è quella con cui l'evento conta (`Attestation.Level`), non quella salvata: una quest fatta dal vivo vale 2 anche se nel ledger ha 1, altrimenti `E` e `S` si contraddirebbero.
+- In `W` vanno gli eventi **saliti a livello 3** più recenti tra gli ultimi 100, uno per testimone finché si può, poi altri dal più recente. Il contextKey è il soggetto, senza `#`. Un nome scritto in un evento che non è salito non parte, e mai il nome di un nostro personaggio (può esserlo diventato dopo). Senza righe la sezione manca.
 - Totale: 6 + 288 + 5 × 4 + 5 200 + 6 = **5 520 byte**, 23 pezzi. Il caso tipico (20 regole, 40 eventi, 10 conferme) è di circa 1 800 byte, 8 pezzi.
 
 #### 12.2.4 `ATT`
@@ -204,7 +204,7 @@ Totale **7 byte**. Lo 0 non è un'accusa: il registro dura 90 giorni, e chi ha r
 
 #### 12.2.8 Frequenze
 
-Stanno tutte in `Sync.RATES` (`Network/Sync.lua`), tranne quelle di `ATT`, `ATQ` e `ATA`, che arrivano con M4.6.
+Stanno tutte in `Sync.RATES` (`Network/Sync.lua`), tranne quelle di `ATT` e `ATQ`, che decide `Domain/Attestation.lua` (`Attestation.LIMITS`, M4.6).
 
 | Che cosa | Regola |
 | --- | --- |
@@ -215,8 +215,8 @@ Stanno tutte in `Sync.RATES` (`Network/Sync.lua`), tranne quelle di `ATT`, `ATQ`
 | `HEL` per un gruppo | una volta per gruppo, a caso tra 3 e 10 s dopo l'ingresso, e quando entra qualcuno, mai due entro 60 s |
 | `PRQ` | 1 ogni 2 s, 30 al minuto, una sola in attesa per giocatore e 15 in tutto. Quelli nati **solo da un `HEL` del canale**: 1 ogni 10 s. Senza risposta in 30 s (testata) o 120 s (completo), o con un rifiuto del client, il giocatore non si richiede per 10 min; una domanda rimasta ferma per il nostro lockdown non conta. Dopo una risposta si aspettano i tempi della riga sotto. In fila al più 200 giocatori |
 | `PRF` in risposta | 50 pezzi al minuto in tutto; per lo stesso giocatore una testata ogni 30 s e un completo ogni 2 min. Oltre, la domanda si ignora. Il limite totale si guarda per primo: così chi chiede in massa non riempie nemmeno la memoria |
-| `ATQ` | al più 3 per profilo aperto, 1 ogni 10 s |
-| `ATA` in risposta | 6 al minuto per giocatore, 30 in tutto |
+| `ATQ` | al più 3 per profilo aperto, a 3 testimoni diversi, 1 ogni 10 s, con 30 s per rispondere. Mai al proprietario né a un nostro personaggio: se il testimone siamo noi si guarda nel proprio `witnessLog`. Un sì già avuto non si chiede di nuovo nella sessione. In fila al più 30, prima quelle del profilo aperto per ultimo |
+| `ATA` in risposta | 6 al minuto per giocatore (le domande oltre le scarta `Router`), 30 in tutto. Con il dettaglio spento nessuna risposta, che per chi chiede vale come un "non lo so" |
 | `ATT` | 2 s dopo l'ultimo evento della stessa kill |
 
 La media resta sotto 1 messaggio al secondo ([§17](SPEC-01-platform-architecture.md)); la prova M4.7. Con il traffico "Basso" ([§14.6](SPEC-08-ui-badges.md)) gli intervalli di `HEL` raddoppiano e i `PRQ` partono solo aprendo un profilo.

@@ -5,4 +5,5 @@
 	<Script file="Boost.lua"/>
 	<Script file="Ledger.lua"/>
 	<Script file="ProfileStore.lua"/>
+	<Script file="Attestation.lua"/>
 </Ui>

@@ -16,7 +16,7 @@ On the left:
 
 - your name (with the surname on WoW Forever), level, race, class and guild;
 - your **Global** badge with its rank and division, your Global Prestige points (**GP**) and the bar to the next division;
-- the **verified share** (vr) and your **apex ranks and seals**: they show "—" until the features that fill them exist.
+- the **verified share** (vr, see [[Trust and Verification|Trust-and-Verification]]) and your **apex ranks and seals**: they show "—" until the features that fill them are active.
 
 On the right, a card for each of the 8 [[categories|Categories]]: its badge, your rank and division with the dot of the rank's family, your points (**PP**), the bar and the points still missing for the next division. Point at a card to read what the category measures. The categories that are not counted yet (Vanguard, Diplomat, Merchant and Steward) are dimmed and cannot be opened.
 

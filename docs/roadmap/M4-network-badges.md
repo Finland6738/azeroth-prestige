@@ -113,10 +113,18 @@
 - Spec: SPEC-05 §11.2-§11.4, SPEC-06 §12.2.4-§12.2.6
 - Scope: `Domain/Attestation.lua`: `ATT` after group events (sent after lockdown), `witness = true` on the `DEL_*` rules, received witnesses stored in `w`, the `witnessLog` (90 days), `ATQ`/`ATA` verification by whisper, witnesses of the same account dropped, the 20% weight per witness, live events of the rules the server can confirm counted as Corroborated (Q41), `vr` per category and its display in the profile.
 - Done when:
-  - [ ] The cases T1 to T8 of SPEC-05 §11.3 pass: A1 between mock clients, and an alt cannot witness its own account.
+  - [x] The cases T1 to T8 of SPEC-05 §11.3 pass: A1 between mock clients, and an alt cannot witness its own account.
+- *Done:* `Domain/Attestation.lua`, which knows nothing of the messages: `Sync` gives it three functions. `witness = true` on the eight `DEL_*` rules. A witness changes no points, rank, event id or digest; an honest profile with witnesses passes every check on another mock client, also when the witness comes later and after a compaction. The verified share replaces the 0 in what is told, and the Profile page shows it when `network` is on. The specification was corrected where it was wrong or silent: `witness` and `witnessLog` have no default; an entry of the log is written when its message has left; an event without points takes nothing from the weight of its witness; one player has 5 of the 50 places for who speaks early; the trust in section `E` is the one an event counts with. Also corrected: a summary of the ledger read while an event was being added stayed without its points. The icon beside the percentage waits for M4.11. Nothing is sent: `network` and `badges` stay off.
 - Tests: `test_attestation.lua`.
 - Docs: wiki *Trust and Verification* (both languages), CHANGELOG.
-- Real client: a group boss kill (checklist).
+- Real client, for the checklist of M4.12:
+  - a boss killed by two players with the addon in one party: in `/azp debug`, *Network*, both have `confirmations: 1 told` a few seconds after the fight and at least one event confirmed; the same in a raid and in a group of the group finder (the channels `RAID` and `INSTANCE_CHAT`);
+  - when the lock of the chat really ends after a boss: if it lasts until the end of the instance, the messages leave then, within 30 minutes;
+  - the clocks of two players agree within 120 seconds;
+  - the sender of a party or raid message has the surname, as in the guild: otherwise the name in the event is not the key of the profile;
+  - after one of the two opens the other's profile: `questions to witnesses` has one asked and one yes, with a third player who was there;
+  - the Profile page shows the percentage, and it rises after the kill;
+  - no stutter in a raid when many confirmations arrive together.
 
 ### M4.7 — Network simulator and long tests
 - Branch: `step/m4-7-simulator`

@@ -326,6 +326,7 @@ local function listen()
 	ns.Bus:On("POINTS_CHANGED", later)
 	ns.Bus:On("LEDGER_RECOMPUTED", later)
 	ns.Bus:On("LEDGER_COMPACTED", later)
+	if ns.Features.On("network") then ns.Bus:On("LEDGER_WITNESSED", later) end
 end
 
 local function page(id, holder, refresh)
@@ -395,6 +396,10 @@ local function fillMe(c, height)
 	c.next:SetText(nextText(me, true))
 	row(c.next, 15)
 	c.vr:SetText(L["UI_PROFILE_VR"])
+	if ns.Features.On("network") then
+		local function show(ratio) c.vr:SetText(L["UI_PROFILE_VERIFIED"]:format(ratio and ratio.total .. "%" or "—")) end
+		show(ns.Attestation:Ratio(show))   -- the last one known, until the ledger is read again
+	end
 	row(c.vr, 15, 4)
 	c.apex:SetText(L["UI_PROFILE_APEX_SEALS"])
 	row(c.apex, 15)

@@ -116,6 +116,10 @@ Config.rules = {
 	-- with the switch "network" off, so they have no default (ADR 0017).
 	["char.profileVersion"] = { type = "number", optional = true, minimum = 1, maximum = 64 ^ 4 - 1, integer = true },
 	["char.profileHash"] = { type = "number", optional = true, minimum = 0, maximum = 2 ^ 32 - 1, integer = true },
+	-- M4.6: the witnesses of our events and the confirmations we sent (Domain/Attestation.lua, which checks the entries);
+	-- absent until the first one and with the switch "network" off.
+	["char.witness"] = { type = "table", optional = true },
+	["char.witnessLog"] = { type = "table", optional = true },
 }
 -- The settings of the interface (ui-style §2), all optional: an absent value is the default of the module that reads
 -- it, so no migration is needed and nothing is written until the player chooses. M3.2: the look and the sort memory.
