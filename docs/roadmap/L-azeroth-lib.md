@@ -255,7 +255,24 @@ The issues of the code review ([index](https://github.com/Finland6738/azeroth-pr
 
 In the game, the newest copy of a module embedded by any addon serves all of them. The gate was written because the names of *Safe*, *Client* and *Report* were not fixed yet. They are since `v0.5.0`, so that reason is gone. The gate stays for another one: *Safe* and *Report* have never been in a released addon, and one in-game check at the end covers them together. L.1 and L.2 alone may be released.
 
-So L.4 wrote in [RELEASING](../RELEASING.md) that nothing is released until L.8, which removed the line. Every step embeds `v0.6.0`, still the newest tag of the library on 2026-12-31.
+So L.4 wrote in [RELEASING](../RELEASING.md) that nothing is released until L.8, which removed the line. Every step embedded `v0.6.0`, the newest tag of the library on 2026-12-31; [since 2027-01-01 it is `v0.7.0`](#after-the-steps-the-library-at-v070).
+
+## After the steps: the library at `v0.7.0`
+
+Taken on 2027-01-01 (the owner's decision). Only *Client* changed since `v0.6.0`; the other seven modules are the same files. What Prestige asks of it (`Name`, `Surname`, `Realm`, `Guild`, `Names`, `PlayerKey`, `Restricted`, `Listen`) answers as before. `IsPlayer` now also says `true` for the player's own `Name-Surname-Forever`: nothing of ours calls it (`Unit.IsPlayer` is our own question about a unit).
+
+The version brings `Client.SavedName` and `Client.ShownName`, the owner's rule for names on all the addons, which Prestige already follows (D-55). **Our own code stays**, because not every name would be the same. Tried on the mock client, and kept as a test in `Tests/test_config.lua`:
+
+| | Prestige | The library |
+|---|---|---|
+| WoW Forever, name and surname, accents and apostrophes too | `Name-Surname-Forever`, shown `Name Surname` | the same |
+| No surname; a client with realms | `Name-Forever`; `Name-Realm` | the same |
+| A surname with a space or a hyphen, or a key over 64 bytes | no key, no points ([known limit](#the-saved-data)) | a key, which an older version would refuse |
+| WoW Forever with a realm (never seen) | `Name-Realm` | `nil`, "wait": no key, so no points |
+| On the screen, on a client with realms | the name alone | `Name-Realm` |
+| On the screen, another player whose surname the client does not give | the first name | `nil` |
+
+`SavedName` also knows nothing of point 4 of [ADR 0021](../adr/0021-the-character-key-keeps-its-form-and-waits-for-the-client.md) (a poorer key never replaces a better saved one), so our function would stay around it. To look at again when surnames with a space or a hyphen are decided.
 
 ## What the corrections add to the checklist
 

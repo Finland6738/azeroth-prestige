@@ -25,6 +25,7 @@ M4 sends the key to other players. So the rules below are first written in our o
 
 - **Move to the library's key.** One form for all the addons. Every Forever character would be moved in `myChars` or counted twice, the ledger would hold ids of two forms, and going back to an older version would double the character again. It buys nothing a player can see.
 - **Read both, with `Client.Find`.** It gives the old key to who has data and the new one to who has not, so two installations would name the same character in two ways, and M4 sends that name to other players. It does not recognise a wrong key either.
+- **Take the library's `Client.SavedName()`** (since its `v0.7.0`, looked at on 2027-01-01). It writes our form, `Name-Surname-Forever`, and for an ordinary name it is the same key. It is not for a surname with a space or a hyphen, a key over 64 bytes, or a Forever client with a realm ([the comparison](../roadmap/L-azeroth-lib.md#after-the-steps-the-library-at-v070)), and point 4 would still need our code around it.
 - **Wait for the key before any module starts.** Simple to reason about, but every tracker would start later and lose the events in between, though the saved key is right almost always.
 
 ## Consequences

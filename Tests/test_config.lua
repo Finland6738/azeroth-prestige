@@ -724,6 +724,36 @@ describe("who the player is comes from azeroth-lib's Client (L.5, ADR 0021)", fu
 		deepEq({ next(AzerothPrestigeDB.myChars) }, { GOOD, AzerothPrestigeDB.myChars[GOOD] })
 		isNil(next(AzerothPrestigeDB.myChars, GOOD))
 	end)
+
+	-- SavedName and ShownName (azeroth-lib v0.7.0) against our own names. They are not used in their place because of the
+	-- last four rows: a key that we refuse, or that the library does not give. When a row changes, read the ADR again.
+	local LONG, LONGER = string.rep("a", 40), string.rep("b", 40)
+	local NAMES = {   -- name, surname, realm, WoW Forever, our key, the library's
+		{ "Testchar", "Ashgrove", "", true, GOOD, GOOD },
+		{ "Éowyn", "Brúnhild", "", true, "Éowyn-Brúnhild-Forever", "Éowyn-Brúnhild-Forever" },
+		{ "Vol'jin", "O'Brien", "", true, "Vol'jin-O'Brien-Forever", "Vol'jin-O'Brien-Forever" },
+		{ "Testchar", nil, "", true, "Testchar-Forever", "Testchar-Forever" },
+		{ "Testchar", nil, "Kel'Thuzad", false, "Testchar-KelThuzad", "Testchar-KelThuzad" },
+		{ "Testchar", nil, "Azjol-Nerub", false, "Testchar-AzjolNerub", "Testchar-AzjolNerub" },
+		{ "Testchar", "Winter mane", "", true, nil, "Testchar-Winter mane-Forever" },
+		{ "Testchar", "Winter-mane", "", true, nil, "Testchar-Winter-mane-Forever" },
+		{ LONG, LONGER, "", true, nil, LONG .. "-" .. LONGER .. "-Forever" },
+		{ "Testchar", nil, "Test Realm", true, "Testchar-TestRealm", nil },
+	}
+	for i, row in ipairs(NAMES) do
+		it("row " .. i .. ": our key next to the library's SavedName", function()
+			T.boot(function(M)
+				M.player.name, M.player.surname, M.player.realm = row[1], row[2], row[3]
+				if not row[4] then WOW_PROJECT_ID = WOW_PROJECT_MAINLINE end
+			end)
+			Mock.Advance(6)
+			local Lib = LibStub("AzerothLib-Client-1.0")
+			eq(C():MyCharKey(), row[5])
+			eq(AzerothPrestigeCharDB.charKey, row[5], "what is saved")
+			eq((Lib.SavedName()), row[6])
+			if row[3] == "" then eq((Lib.ShownName()), NS.Compat.Player.ShownName(), "on the screen") end
+		end)
+	end
 end)
 
 describe("the saved identity survives the load (L.3, issues 69 and 93)", function()
