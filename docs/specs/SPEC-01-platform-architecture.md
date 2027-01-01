@@ -99,6 +99,18 @@ Ogni voce va testata sul client live con l'addon di prova `AzPr_Probe` (`tools/p
 | `Badges/*` | Provider di badge: Nameplate, Tooltip, Chat, UnitMenu, Party/Raid frame, Target frame |
 | `API` | API pubblica per altri addon (§19.2) |
 
+**Strati** ([ADR 0023](../adr/0023-layers-checked-and-behaviour-compared.md), dal passo S.1). Ogni file ha un posto, che non è sempre quello della sua cartella, e usa solo ciò che sta in uno strato **sotto** il suo o nella sua stessa parte. Ciò che a una parte bassa serve da una alta, lo registra quella alta, oppure lo dice un evento del bus. `tools/check_layers.py` lo controlla a ogni pull request.
+
+| | Strato | Parti |
+| --- | --- | --- |
+| 6 | In cima | `/azp` e gli strumenti di sviluppo (`Commands.lua`, `Export.lua`) |
+| 5 | Ciò che si vede | la finestra (`UI/`), le celebrazioni, i badge sui frame del gioco: tre parti che non si nominano tra loro |
+| 4 | Aspetto | tema, media, movimento, widget e le immagini dei badge (`Badges/Provider.lua`) |
+| 3 | Orecchie | `Trackers` e `Network`: due parti che non si nominano tra loro |
+| 2 | Dominio | `Domain/` e la forma scritta di un profilo (`Codec.lua`) |
+| 1 | Dati | `Data/` |
+| 0 | Nucleo | `Core/` e `Locales/` |
+
 ### 9.3 Struttura del repository
 
 ```
@@ -124,8 +136,8 @@ azeroth-prestige/
 │  │            Settings.lua About.lua Minimap.lua LeaderboardView.lua HallOfPrestige.lua  # ui-style.md
 │  ├─ API/      Public.lua
 │  └─ Media/    Badges/*.tga  Categories/*.tga  Frames/*.tga  Sounds/*.ogg  Fonts/
-├─ Tests/                            # lupa + client finto (ADR 0011)
-├─ tools/                            # controlli, spedizione degli step, media, mockup, probe
+├─ Tests/                            # lupa + client finto (ADR 0011); play/ = i copioni del confronto (ADR 0023)
+├─ tools/                            # controlli (anche degli strati), confronto tra due versioni (compare_play.py), spedizione degli step, media, mockup, probe
 ├─ docs/
 │  ├─ specs/  adr/  roadmap/  wiki/  checklists/
 │  └─ spike/M0-results.md
@@ -180,6 +192,8 @@ Dal passo [K.0](../roadmap/K-azeroth-kit.md) anche **azeroth-kit** (`v1.0.0`, GP
 - Niente codice offuscato (policy Blizzard).
 - **Taint safety:** non modificare frame protetti in combattimento. Le operazioni sui frame di gruppo vanno rinviate a `PLAYER_REGEN_ENABLED`.
 - Ogni accesso a dati potenzialmente secret passa dal modulo *Safe* di azeroth-lib (§9.7.5), che restituisce `nil` invece di un valore secret o di un errore: il client si legge attraverso `Compat`, e un modulo che deve sapere se può leggere un valore chiede `Safe.IsSecret`. Nessun file dell'addon chiama `issecretvalue`, `canaccessvalue` o `canaccesstable`.
+- **Chi usa chi** e **dove si chiama il gioco** (ADR 0023): il gioco si chiama in `Core/Compat.lua`. Negli altri file i nomi presi da fuori sono solo quelli della libreria di Lua, LibStub e, negli strati che disegnano, `CreateFrame`, `CreateFont` e `UIParent`. Ogni altro nome globale è un errore di `tools/check_layers.py`, e così una chiamata al gioco con `Safe.Call` fuori da `Compat`, o un metodo che un combattimento vieta o che risponde con valori del gioco. Hanno una porta propria `Init`, `Restrictions`, `Config` (le due SavedVariables) e `Hash` (`bit`), ciascuno per i nomi scritti nel controllo. Ciò che oggi non rispetta la regola è in un elenco, con il motivo e il passo che lo toglie, che può solo accorciarsi.
+- **Una modifica di struttura non cambia il comportamento**: `tools/compare_play.py` gioca gli stessi copioni sulle due versioni e confronta chat, `/azp`, messaggi, eventi del bus, punti e dati salvati.
 - Funzioni di dominio (Scoring, Ledger, Codec, Leaderboard) **pure**, senza API WoW, testabili fuori dal gioco.
 
 ### 9.7 Moduli di M1 e interfacce pubbliche
@@ -190,7 +204,7 @@ Scritto nello step M1.1, prima del codice: ogni step da M1.2 a M1.10 implementa 
 
 - Ogni file inizia con `local ADDON, ns = ...`. Il modulo è una tabella `ns.<Nome>`, registrata anche in `ns.modules.<Nome>` (per i test e per `/azp debug`). In M1 l'addon **non crea globali**: le sole globali sono le due SavedVariables. Da M3.2, con lo switch `ui` o `celebrations` acceso, si aggiungono gli oggetti con nome dell'interfaccia (`AzerothPrestige…`, [ui-style §1](ui-style.md)) e il pulsante della minimappa, che LibDBIcon chiama `LibDBIcon10_AzerothPrestige`. La globale `AzerothPrestige` arriva con l'API pubblica in M7, dietro lo switch `api` (§9.9).
 - Le funzioni senza stato si chiamano con il punto (`Scoring.Rank(pp)`), quelle che usano lo stato del modulo con i due punti (`Ledger:Append(ev)`), come in Azeroth Accord.
-- **Moduli puri**: `Core/Hash`, `Data/*`, `Domain/Ruleset`, `Domain/Scoring` e i nuclei di `Domain/Boost` e `Domain/Ledger` non toccano le API di WoW né `_G`, e ricevono il tempo come argomento (`now`, `t`). Le parti che ascoltano il gioco sono gli adattatori `:Start()`, che leggono il client solo tramite `Compat` e `Restrictions`.
+- **Moduli puri**: `Core/Hash`, `Data/*`, `Domain/Ruleset`, `Domain/Scoring` e i nuclei di `Domain/Boost` e `Domain/Ledger` non toccano le API di WoW né `_G`, e ricevono il tempo come argomento (`now`, `t`). Le parti che ascoltano il gioco sono gli adattatori `:Start()`, che leggono il client solo tramite `Compat` e `Restrictions`. Che cosa può nominare un file puro è scritto in `PURE` di `tools/check_layers.py` (oggi `Hash`, `Data/*`, `Scoring` e `Codec`; i nuclei di `Ledger` e `Boost` quando avranno un file loro, con S.6 e S.7).
 - Una funzione pubblica **non solleva mai errori** per un input sbagliato: restituisce `nil` (o `false`) e un motivo, un codice breve in `UPPER_SNAKE` (`"DUP"`, `"READONLY"`).
 - Ogni modulo con stato ha `:DebugLines()`, che restituisce righe in inglese senza nomi di giocatori per `/azp debug` ([ADR 0010](../adr/0010-interface-and-documentation-languages.md) punto 7).
 - Avvio: ogni adattatore registra la sua funzione con `ns.OnEnable(fn)`. `Core/Init.lua` le chiama al `PLAYER_LOGIN`, nell'ordine del TOC, ciascuna in `pcall`, poi emette `CORE_READY`.

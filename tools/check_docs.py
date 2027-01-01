@@ -14,7 +14,8 @@
      private notes (prompt.txt, .gpt-ideas/) must not be tracked.
   5. Text files use LF line endings.
   6. The rules of tools/check_pr_docs.py behave as documented (a few fixed cases).
-  7. From M1.2 on: the addon (tools/check_addon.py) and the release package (tools/check_package.py). Each check runs
+  7. From M1.2 on: the addon (tools/check_addon.py), who may name whom in it and where the game is called
+     (tools/check_layers.py, from S.1, ADR 0023) and the release package (tools/check_package.py). Each check runs
      only once its tool exists, so the design-phase repository passes without them.
   8. The throwaway probe addon (tools/check_probe.py, from M0.2): its TOC and check registry.
   9. The content generator (tools/gen_content.py, from M2.10): its self-test on made-up exports, and the content blocks
@@ -311,6 +312,7 @@ def main():
     check_prototypes(files, problems)
     check_rules(problems)
     check_optional("check_addon", problems)
+    check_optional("check_layers", problems)
     check_optional("check_package", problems)
     check_optional("check_probe", problems)
     check_optional("release_notes", problems)

@@ -1,6 +1,6 @@
 # S — The structure of the code
 
-> **Opened by the owner on 2027-01-02, all ten steps** ([Q46](../specs/SPEC-11-risks-open-questions.md), [D-64](../specs/SPEC-00-vision-scope.md)). Until the kit's turn comes, the first unticked step here is the next one; S.9 waits for K.8.
+> **Opened by the owner on 2027-01-02, all ten steps** ([Q46](../specs/SPEC-11-risks-open-questions.md), [D-64](../specs/SPEC-00-vision-scope.md)). Until the kit's turn comes, the first unticked step here is the next one; S.9 waits for K.8. **S.1 is done; the next one is S.2.**
 
 **Goal:** the code that stays ours is in parts of one job each, each part uses only what is under it, and a check says so when it is no longer true. A design pattern is used where it answers a problem named here, not for its own sake.
 
@@ -57,13 +57,13 @@ The code was not built without a design. These patterns are in place and work: n
 
 ## The layers
 
-Proposed; S.1 writes them in an ADR. A part uses only what is **under** it. What a lower part needs from a higher one is registered by the higher one, or told with an event of the bus.
+Decided in [ADR 0023](../adr/0023-layers-checked-and-behaviour-compared.md), checked by `tools/check_layers.py`. A part uses only what is **under** it, or in its own part. What a lower part needs from a higher one is registered by the higher one, or told with an event of the bus.
 
 | | Layer | What it holds |
 |---|---|---|
 | 6 | Commands and development tools | `/azp`, the export of the contents |
 | 5 | What the player sees | pages, celebrations, badges on the frames of the game: they reach each other only by registry or event |
-| 4 | Look | theme (the kit's, after K.3) and the pictures of the badges |
+| 4 | Look | theme (the kit's, after K.3), media, motion, widgets and the pictures of the badges |
 | 3 | Ears | `Trackers` and `Network`; neither names the other, and it is so today |
 | 2 | Domain | ledger, scoring, anti-boost, profiles, attestations, and the written form of a profile (`Codec`) |
 | 1 | Data | rulesets, ladder, contents |
@@ -114,12 +114,27 @@ S.1 is first, always. S.2 to S.4 are small and independent. S.6 comes after S.2 
 - Spec: SPEC-01 §9.2 and §9.6
 - Scope: no file of the addon changes. (a) A check beside `tools/check_addon.py`: who names whom by the layers above, and a function of the game that should go through `Compat` called elsewhere; making a frame stays free. What breaks the rule today goes in a list with its reason, and the list can only become shorter. (b) A tool that plays the same recorded sequence, with the same clock, on two versions of the code and compares the points, the saved data, the messages sent and the answers of `/azp`: a character from nothing, one with a long history, one with data of each older schema, a boost, two players who meet. (c) The ADR of the layers.
 - Done when:
-  - [ ] A name that goes up, added on purpose, fails the check; a self-test shows it.
-  - [ ] A point, a saved field and a message changed on purpose are each found by the comparison.
-  - [ ] The check runs in under ten seconds with the other local checks, the comparison in about a minute.
+  - [x] A name that goes up, added on purpose, fails the check; a self-test shows it.
+  - [x] A point, a saved field and a message changed on purpose are each found by the comparison.
+  - [x] The check runs in under ten seconds with the other local checks, the comparison in about a minute.
 - Tests: the self-tests, `check_docs.py`, `check_addon.py`.
 - Docs: the ADR and its index, SPEC-01, CONTRIBUTING, CHANGELOG.
 - Real client: nothing.
+- *Done (2027-01-02)*: `tools/check_layers.py` (with `tools/lua_names.py`, a parser) and `tools/compare_play.py` (with `Tests/play/`), [ADR 0023](../adr/0023-layers-checked-and-behaviour-compared.md). The check takes three seconds, the comparison 35 to 56 (8 plays, 22 scenes, 34 000 lines, three processes). Its self-test changes a point, a saved field, a message, a chat line, the order of two messages and an event on purpose, and finds each; a moved file and a version against itself give nothing.
+- **Counted again**, on `4c956b3`: 78 files, 26,600 lines, 20,700 without comments and empty lines.
+  - Problem 2, by name and not by line: three files are not in the folder of their layer (`Commands.lua`, `Export.lua`, `Codec.lua`). With these in their place, **five names go up or across**: `Init.lua`, `UnitMenu.lua` and `ToastView.lua` name `MainFrame`, `UnitMenu.lua` names `OtherProfile`, `OtherProfile.lua` names `Viewer`.
+  - Problem 3: what `UI` names of `Badges` is `Provider.lua`, which is Look, and once `Viewer`.
+  - Problems 4 to 8, lines of each file: `Compat` 1,501, `Config` 1,108, `Ledger` 1,147, `Boost` 868, `ProfileStore` 820, `Sync` 740. Problem 9: the same counts, and `isWhole` in 2 more files.
+  - The game outside `Compat`: **14 names**, 13 in the theme and the widgets, which leave with the kit, and one in `Celebrations/Player.lua`.
+- **The list of exceptions**, 19 lines: 5 for S.3, 1 for S.9, 8 for K.3 and 5 for K.4.
+
+**What the next steps must know**
+
+- **S.2**: a helper file in `Core/` is found by every pure file, which may name only what `PURE` lists: add it there. Two helpers with one name and two meanings are not seen by the check.
+- **S.3**: change `PLACES` when the three files move, and take the five lines away. The pages of the window are one part and name each other 13 times: the check allows it, K.5 and S.9 look at it.
+- **S.4**: `Core/Compat/` needs its entry in `DOORS`; a folder is enough.
+- **S.6 and S.7**: each pure part gets its line in `PURE`. That is how the check enforces that the rule of the boost names nothing but *Safe*: its line is `("AzerothLib-Safe-1.0",)`.
+- **All**: what the comparison says is *the same*, not *right*. When only the order of the listeners of a game event changes it says *the same lines, in another order*: the game promises no order there either.
 
 ### S.2 — One home for the small helpers
 - Branch: `step/s-2-helpers`

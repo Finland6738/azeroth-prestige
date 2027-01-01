@@ -67,7 +67,35 @@ python -m pip install lupa==2.8            # once
 python -X utf8 Tests/run_tests.py          # all offline tests
 ```
 
-`check_docs.py` checks relative links, the wiki sidebar, links and Italian twins, the design previews (after changing a text, a colour or a view that a preview shows, run `python -X utf8 tools/make_mockups.py`: it needs Chrome or Edge and Pillow), the ADR index, personal data (emails, personal paths, and the names listed in your git-ignored `tools/local.ini`, see `tools/local.example.ini`), your git identity, LF line endings and the changelog; the addon (`tools/check_addon.py`: TOC fields, listed files, the same locale keys in every language) and what the release package would contain (`tools/check_package.py`). No GitHub workflow runs the tests (since 2026-12-26, [ADR 0009](docs/adr/0009-automatic-rules-ci-docs-rule-wiki-sync.md)): run both commands on your computer before you open a pull request, and say so in it. **No change without a test.**
+`check_docs.py` checks relative links, the wiki sidebar, links and Italian twins, the design previews (after changing a text, a colour or a view that a preview shows, run `python -X utf8 tools/make_mockups.py`: it needs Chrome or Edge and Pillow), the ADR index, personal data (emails, personal paths, and the names listed in your git-ignored `tools/local.ini`, see `tools/local.example.ini`), your git identity, LF line endings and the changelog; the addon (`tools/check_addon.py`: TOC fields, listed files, the same locale keys in every language), who may use whom inside it (`tools/check_layers.py`, see [below](#the-layers)) and what the release package would contain (`tools/check_package.py`). No GitHub workflow runs the tests (since 2026-12-26, [ADR 0009](docs/adr/0009-automatic-rules-ci-docs-rule-wiki-sync.md)): run both commands on your computer before you open a pull request, and say so in it. **No change without a test.**
+
+### The layers
+
+Each file of the addon has a place in seven layers ([ADR 0023](docs/adr/0023-layers-checked-and-behaviour-compared.md), [SPEC-01 §9.2](docs/specs/SPEC-01-platform-architecture.md)) and uses only what is under it, or in its own part; the game is called in `Core/Compat.lua` only. `check_docs.py` runs the check; alone it takes three seconds:
+
+```
+python -I -X utf8 tools/check_layers.py            # --list shows the place of every file, what it uses, and the exceptions
+```
+
+- **A new folder, or a file that does not belong to its folder's layer**: add its place to `PLACES`.
+- **The check refuses a name**: let the higher part register itself or emit an event; for a function of the game, add an entry to `Compat`. A line in `EXCEPTIONS` is the last resort: it needs the step that removes it and a reason, and the pull request says why.
+- **It says that an exception is no longer needed**: take the line away.
+- **A part that must stay pure** gets a line in `PURE`, with the only names it may use.
+
+### The same behaviour, before and after
+
+`tools/compare_play.py` plays the same scripts (`Tests/play/`) on two versions of the addon and shows the first place where they differ: chat and `/azp`, messages byte by byte, events of the bus, points, digest and both saved variables. Run it **before every pull request that moves or rewrites code without wanting to change what it does** (every step of [the plan of the structure](docs/roadmap/S-code-structure.md)), and after a fix when you want to see that it changed nothing else. It takes about a minute on three processes:
+
+```
+python -X utf8 tools/compare_play.py                     # the working tree against origin/main
+python -X utf8 tools/compare_play.py boost --base HEAD~1 # one play, another base
+python -X utf8 tools/compare_play.py --self-test         # after a change to the tool or to Tests/play/
+```
+
+- It says *the same*, never *right*: that is the work of the tests. It does not see what the windows draw, the sounds or the real client.
+- A planned difference is left out with `--expect <regex>`, which drops the matching lines of both versions and counts them: say in the pull request which ones and why.
+- The plays, the mock client and the libraries of the working tree are used for both versions; the tool says when they differ from the base. Change the mock in a pull request of its own, before the code.
+- A new tracker, message or saved field gets its place in a play: what no play reaches, the comparison cannot see. The names of the addon that the plays need are together in `Tests/play/record.lua`.
 
 ### The offline tests
 

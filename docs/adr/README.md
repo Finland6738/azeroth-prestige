@@ -30,3 +30,4 @@ They record *why* the project is built a certain way. A decision that changes is
 | [0020](0020-shared-code-comes-from-azeroth-lib-and-the-kit.md) | Shared code comes from azeroth-lib and the kit, embedded in the package (amends 0013 and 0016) | accepted (library adopted from 2026-12-31, [plan](../roadmap/L-azeroth-lib.md); kit before M5, [plan](../roadmap/K-azeroth-kit.md)) |
 | [0021](0021-the-character-key-keeps-its-form-and-waits-for-the-client.md) | The character key keeps its form and waits for the client | accepted |
 | [0022](0022-the-kit-enters-fetched-not-loaded-and-not-shipped.md) | The kit enters first: fetched, not loaded and not shipped; one fetcher (applies 0020, amends 0006) | accepted (the owner's yes of 2027-01-01) |
+| [0023](0023-layers-checked-and-behaviour-compared.md) | Layers that are checked, and behaviour that is compared | accepted |
