@@ -255,7 +255,7 @@ The issues of the code review ([index](https://github.com/Finland6738/azeroth-pr
 
 In the game, the newest copy of a module embedded by any addon serves all of them. The gate was written because the names of *Safe*, *Client* and *Report* were not fixed yet. They are since `v0.5.0`, so that reason is gone. The gate stays for another one: *Safe* and *Report* have never been in a released addon, and one in-game check at the end covers them together. L.1 and L.2 alone may be released.
 
-So L.4 wrote in [RELEASING](../RELEASING.md) that nothing is released until L.8, which removed the line. Every step embedded `v0.6.0`, the newest tag of the library on 2026-12-31; since 2027-01-01 it was [`v0.7.0`](#after-the-steps-the-library-at-v070) and then [`v0.7.1`](#the-library-at-v071).
+So L.4 wrote in [RELEASING](../RELEASING.md) that nothing is released until L.8, which removed the line. Every step embedded `v0.6.0`, the newest tag of the library on 2026-12-31; since 2027-01-01 it was [`v0.7.0`](#after-the-steps-the-library-at-v070), then [`v0.7.1`](#the-library-at-v071) and [`v1.0.0`](#the-library-at-v100).
 
 ## After the steps: the library at `v0.7.0`
 
@@ -279,6 +279,10 @@ The version brings `Client.SavedName` and `Client.ShownName`, the owner's rule f
 Taken on 2027-01-01: every release of the library goes into the addons that embed it (the owner's rule, the same day). Only *Comm* changed since `v0.7.0`: `Register` answers `false, "refused"` and the client's code when the client refuses the prefix, as Prestige had asked (line 15 of the table of M4.1, at the end of this page).
 
 **Our own protection is gone**, with `Compat.Chat.HasPrefix`, which only it used: `Net:Start` registered, asked the client whether the prefix was there, and took it back at a no. It did the same as the library for every refusal the client is known to give (`2`, `3`, `false`). One case is lost: an unknown code, a hidden answer or none at all, with a prefix that is not there, now counts as registered. Then no message arrives, and `/azp debug` shows *Network* on. The codes on WoW Forever are still to be seen in the game (V4).
+
+## The library at `v1.0.0`
+
+Taken on 2027-01-01. The eight modules are the files of `v0.7.1`, byte for byte (compared between the two tags): nothing changes in Prestige but the number. The library checked them in the game that day with one client and one character; not checked there: a second client, groups, encounters, the chat lockdown and a refused prefix. Inside Prestige nothing was tried ([D-56](../specs/SPEC-00-vision-scope.md)).
 
 ## What the corrections add to the checklist
 

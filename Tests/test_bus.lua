@@ -14,8 +14,8 @@ describe("the bus", function()
 		table.sort(names)
 		deepEq(names, { "BACKFILL_DONE", "BOOST_CHANGED", "CELEBRATION_ENDED", "CELEBRATION_QUEUED",
 			"CELEBRATION_STARTED", "CHARACTER_REGISTERED", "CONFIG_CHANGED", "CONFIG_LOADED", "CORE_READY",
-			"LEDGER_APPENDED", "LEDGER_COMPACTED", "LEDGER_RECOMPUTED", "LEDGER_REJECTED", "POINTS_CHANGED", "PROMOTION",
-			"RESTRICTIONS_CHANGED", "SETTINGS_CHANGED", "THEME_CHANGED" })
+			"LEDGER_APPENDED", "LEDGER_COMPACTED", "LEDGER_RECOMPUTED", "LEDGER_REJECTED", "POINTS_CHANGED",
+			"PROFILE_CHANGED", "PROMOTION", "RESTRICTIONS_CHANGED", "SETTINGS_CHANGED", "THEME_CHANGED" })
 	end)
 
 	it("is the bus of azeroth-lib, told our events, with its errors kept out of the client's handler", function()
@@ -172,11 +172,12 @@ describe("the timers", function()
 				falsy(code:find("OnUpdate", 1, true), name)
 			end
 		end
-		-- ChatThrottleLib (embedded, M4.3) has one on its own frame, which is shown, and so runs, only while messages wait
-		local throttle = ChatThrottleLib.Frame
-		falsy(throttle:IsShown())
+		-- Two libraries have one on a frame of their own, which is shown, and so runs, only while there is work:
+		-- ChatThrottleLib (M4.3) while messages wait, azeroth-lib's Jobs (M4.4) while a job does
+		local theirs = { [ChatThrottleLib.Frame] = true, [LibStub("AzerothLib-Jobs-1.0").frame] = true }
+		for frame in pairs(theirs) do falsy(frame:IsShown()) end
 		for _, frame in ipairs(Mock.frames) do
-			if frame ~= throttle then isNil(frame._scripts.OnUpdate) end
+			if not theirs[frame] then isNil(frame._scripts.OnUpdate) end
 		end
 	end)
 end)
