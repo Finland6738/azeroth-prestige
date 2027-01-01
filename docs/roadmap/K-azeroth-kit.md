@@ -42,7 +42,8 @@ The order depends on when the refactor of Prestige starts:
 | M4.5 to M4.7 | no | network, no screen |
 | [L.9 and L.10](L-azeroth-lib.md) | no | what is left to refactor with azeroth-lib, not the kit: nothing of it is repeated here. Better done before K.7, which touches the celebrations; both wait for the owner |
 | M4.8 to M4.10 | no | the badges are our own pictures on frames of the game: tooltip, nameplates, groups, chat |
-| M4.11 to M4.13 | **yes, after K.9** | pages of settings and the profile of another player: written before, they would be written twice. M4.12 and M4.13 close the milestone, so they come last |
+| M4.11 | no | the owner brought it forward ([D-63](../specs/SPEC-00-vision-scope.md)): the wait may be long, and much of it is not drawing. Its controls in Settings move to the kit in K.5, the page of another player in K.6 |
+| M4.12 and M4.13 | **yes, after K.9** | the checklist is written on the final interface, and the release closes the milestone |
 | Bugs and issues that are not about the interface | no | they fill the wait |
 | Interface issues | yes, after K.8 | the kit may have closed some of them already |
 | M5 | **yes** | D-59 |
@@ -154,7 +155,7 @@ With every component it is about 4 MB. K.1 reads which families Prestige needs a
 - Branch: `step/k-5-window`
 - Model: Sonnet · high
 - Depends on: K.4
-- Scope: `MainFrame.lua`, `Settings.lua` and `About.lua` on the kit's window, navigation and forms. Place and size of the window are kept.
+- Scope: `MainFrame.lua`, `Settings.lua` and `About.lua` on the kit's window, navigation and forms, with the sections Badge, Network and Privacy of M4.11. Place and size of the window are kept.
 - Done when:
   - [ ] Every setting of today is there, reads and writes the same key.
 - Tests: main window, settings, about.
@@ -165,7 +166,7 @@ With every component it is about 4 MB. K.1 reads which families Prestige needs a
 - Branch: `step/k-6-tables`
 - Model: Sonnet · high
 - Depends on: K.5
-- Scope: `ProfileView.lua` and `HistoryView.lua` on the kit's table, sheet and charts; `DataTable.lua` and `Sheet.lua` deleted. The saved order of the tables is kept.
+- Scope: `ProfileView.lua`, with the page of another player of M4.11, and `HistoryView.lua` on the kit's table, sheet and charts; `DataTable.lua` and `Sheet.lua` deleted. The saved order of the tables is kept.
 - Done when:
   - [ ] Both views show the same numbers as before, with a long history too.
 - Tests: profile, history.
@@ -210,7 +211,7 @@ With every component it is about 4 MB. K.1 reads which families Prestige needs a
   For each: two or more folders in one package with one version, the saved data that must not be lost, loading in a fight, what a badge or a celebration needs at once, and the tools and tests that must know it.
 - Done when:
   - [ ] The weight of every part is written in SPEC-01 §17, with how it was measured and what only the game can tell.
-  - [ ] An ADR with the status *proposed* compares the ways and recommends one. The owner decides; if the answer is a split, its steps are written here and come before M4.11.
+  - [ ] An ADR with the status *proposed* compares the ways and recommends one. The owner decides; if the answer is a split, its steps are written here and come before M4.12.
 - Tests: `check_docs.py`, the script of the measure.
 - Docs: SPEC-01, SPEC-11 (the question), the ADR, CHANGELOG.
 - Real client: the memory the client counts for the addon, before and after the window is opened (checklist).

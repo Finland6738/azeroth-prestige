@@ -6,7 +6,7 @@
 
 **Release:** `v0.5.0` after M5.11.
 
-**Before M5.1:** the [kit of the family's interface](K-azeroth-kit.md), whole, and then M4.11 to M4.13 (the owner's decision of 2027-01-01, [D-59](../specs/SPEC-00-vision-scope.md)).
+**Before M5.1:** the [kit of the family's interface](K-azeroth-kit.md), whole, and then M4.12 and M4.13 (the owner's decision of 2027-01-01, [D-59](../specs/SPEC-00-vision-scope.md)).
 
 | Step | Title | Kind | Model | Effort |
 |---|---|---|---|---|

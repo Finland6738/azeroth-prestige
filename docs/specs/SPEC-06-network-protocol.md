@@ -343,7 +343,7 @@ Il probe di M0 non è stato eseguito e nessuno step lo aspetta: il gioco si prov
 | `network` | `Network/*`, `Domain/ProfileStore.lua`, `Domain/Attestation.lua` | Il prefisso non si registra, il canale non si unisce, nessun evento si ascolta, nessun timer gira, nulla parte e nulla si salva; `vr` resta "—". Le librerie *Comm* e ChatThrottleLib si caricano comunque, ciascuna con il suo frame: senza un prefisso non mandano e non tengono nulla di nostro |
 | `badges` | `Badges/*` (tranne il fornitore di icone di M3) e le impostazioni Badge | Nessun aggancio a tooltip, nameplate, frame, chat e menu |
 
-`badges` accende anche `network` (`Features.IMPLIES`, confermato per M4): un badge altrui esiste solo se qualcuno lo ha mandato. I due switch restano spenti fino a M4.13. La specifica della rete non dipende dal kit dell'interfaccia; i passi da M4.8 a M4.11 sì.
+`badges` accende anche `network` (`Features.IMPLIES`, confermato per M4): un badge altrui esiste solo se qualcuno lo ha mandato. I due switch restano spenti fino a M4.13. Né la rete né i passi da M4.8 a M4.11 aspettano il kit dell'interfaccia ([D-63](SPEC-00-vision-scope.md)); M4.12 e M4.13 sì.
 
 ### 12.10 Misure nel simulatore (M4.7, M4.7b)
 
