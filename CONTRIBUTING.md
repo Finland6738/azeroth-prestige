@@ -42,12 +42,12 @@ Issues, pull requests, commit messages, code, comments and public documentation 
 
 ### Installing the addon from a checkout
 
-You need Python 3 and WoW Forever. From the repository root:
+You need Python 3.11 or later and WoW Forever. From the repository root:
 
-1. Download the libraries pinned in `.pkgmeta` into `AzerothPrestige/Libs/` (git-ignored); run it again after a pin changes, `--force` downloads everything anew:
+1. Download the libraries and [azeroth-kit](https://github.com/Finland6738/azeroth-kit), pinned in `.pkgmeta`, into `AzerothPrestige/Libs/` (git-ignored); run it again after a pin changes, `--force` downloads everything anew. The kit is not loaded by the game and is not copied into it ([ADR 0022](docs/adr/0022-the-kit-enters-fetched-not-loaded-and-not-shipped.md)); `tools/kit.py` is the kit's and is never edited here:
 
    ```
-   python -I -X utf8 tools/fetch_libs.py
+   python -I -X utf8 tools/kit.py fetch
    ```
 
 2. Copy `tools/local.example.ini` to `tools/local.ini` (git-ignored) and set `[paths] addons` to your `<WoW folder>/_forever_/Interface/AddOns`.
@@ -71,7 +71,7 @@ python -X utf8 Tests/run_tests.py          # all offline tests
 
 ### The offline tests
 
-`Tests/run_tests.py` runs the addon in Lua 5.1 (through lupa) on a mock WoW client ([ADR 0011](docs/adr/0011-offline-tests-with-lupa-and-a-mock-client.md)): it reads the TOC, loads the real libraries and the addon files in the client's order, logs in and runs every `Tests/test_*.lua`, each test on a freshly built client. When the libraries are missing it downloads them itself (`tools/fetch_libs.py`). Run it without `-I`, so that Python finds a lupa installed for your user.
+`Tests/run_tests.py` runs the addon in Lua 5.1 (through lupa) on a mock WoW client ([ADR 0011](docs/adr/0011-offline-tests-with-lupa-and-a-mock-client.md)): it reads the TOC, loads the real libraries and the addon files in the client's order, logs in and runs every `Tests/test_*.lua`, each test on a freshly built client. When the libraries are missing it downloads them itself (`tools/fetch_libs.py`, which hands the command to `tools/kit.py fetch`). Run it without `-I`, so that Python finds a lupa installed for your user.
 
 | Option | Effect |
 | --- | --- |

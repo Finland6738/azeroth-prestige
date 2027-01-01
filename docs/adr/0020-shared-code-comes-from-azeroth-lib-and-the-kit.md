@@ -63,3 +63,7 @@ The owner asked for the kit before M5 (D-59, [SPEC-00](../specs/SPEC-00-vision-s
 
 - **When:** after the kit's gate and its first release, and in the turn of Prestige ([Q43](../specs/SPEC-11-risks-open-questions.md)). Until then points 3 and 4 hold: our copies are valid.
 - **Point 5 changes for the theme.** It said that the Prestige theme stays here. On 2026-12-27 the owner decided, in the kit, that the family has the same three themes and that Comet takes the place of *Prestige* ([azeroth-kit ADR 0002](https://github.com/Finland6738/azeroth-kit/blob/main/docs/adr/0002-one-look-for-the-whole-family.md)). It happens with step K.3. Ranks, badges, emblems and celebrations stay here.
+
+## Amendment: the kit is in the repository, not yet in the game (2027-01-01)
+
+The kit is at `v1.0.0` in `.pkgmeta` with its tools; the game does not load it and it is not in the package ([ADR 0022](0022-the-kit-enters-fetched-not-loaded-and-not-shipped.md)). It entered every addon at once, so "in the turn of Prestige" above is now about the refactor: until then points 3 and 4 hold, and our copies are valid.

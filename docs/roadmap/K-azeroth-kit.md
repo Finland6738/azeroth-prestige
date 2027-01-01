@@ -8,10 +8,13 @@
 
 **When:** **before M5** (the owner's decision of 2027-01-01, [D-59](../specs/SPEC-00-vision-scope.md)). M5.1 does not start before K.9 is merged. The views of M5, M6 and M7 are then written once, with the components of the kit.
 
-Written on 2027-01-01 from Prestige `cc975d8` and the kit's `main` at `e0948af`, which has no tag yet. Only its documents were read: K.1 reads the code and may change the steps after it.
+Written on 2027-01-01 from Prestige `cc975d8` and the kit's `main` at `e0948af`, before it had a tag. Only its documents were read: K.1 reads the code and may change the steps after it.
+
+**State (2027-01-01):** the kit is released at `v1.0.0` and **K.0 is done**: the kit is in the repository, and the game does not load it. **K.1 to K.9, the refactor, are not started** and wait for the owner: none of them is "the next step". The names below were checked against the kit's `docs/components.md` and `docs/look.md` at `v1.0.0`.
 
 | Step | Title | Kind | Model | Effort |
 |---|---|---|---|---|
+| K.0 | The kit enters: fetched, not loaded, not shipped (done) | standard on existing foundations | Sonnet | high |
 | K.1 | Reading of the kit at its tag, and the answer for each part | specification, architecture | Opus | high |
 | K.2 | The tools: mock client, checks, package | heavy tests | Sonnet | high |
 | K.3 | The look: themes, fonts, icons, motion, Escape | data migration, many edge cases | Opus | high |
@@ -24,42 +27,53 @@ Written on 2027-01-01 from Prestige `cc975d8` and the kit's `main` at `e0948af`,
 
 ## What has to be true first
 
-1. **The kit's gate is passed** ([its step K4.1](https://github.com/Finland6738/azeroth-kit/blob/main/docs/roadmap/K4-addons.md)): checked in the game by the owner, approved, and released at a tag. On 2027-01-01 its 55 components are written and it has no tag.
-2. **It is the turn of Prestige.** The kit enters Threatwarden, then Accord, then Unspoken, and only then Prestige. The owner confirmed that place on 2027-01-01 ([Q43](../specs/SPEC-11-risks-open-questions.md)).
-3. **The owner says yes** to the first pull request, as the kit asks for each addon.
+1. **The kit's gate is passed** ([its step K4.1](https://github.com/Finland6738/azeroth-kit/blob/v1.0.0/docs/roadmap/K4-addons.md)): `v1.0.0` was published on 2027-01-01, after its whole suite of tests passed, and the owner said yes for every addon. **The owner left out the checks in the game**: what was not seen there is listed in [the kit's page](https://github.com/Finland6738/azeroth-kit/blob/v1.0.0/docs/not-seen-in-the-game.md).
+2. **It is the turn of Prestige for the refactor.** The kit entered every addon at once (the owner's decision of 2027-01-01, [D-62](../specs/SPEC-00-vision-scope.md), K.0). What is made again with it goes one addon at a time: Threatwarden, then Accord, then Unspoken, and only then Prestige. The owner confirmed that place ([Q43](../specs/SPEC-11-risks-open-questions.md)).
+3. **The owner opens the refactor.** K.1 does not start before.
 
 These are decided in the kit's repository: nobody works on the kit from here. What Prestige misses in it is asked there, and enters with a new tag.
 
 ## What goes on in the meantime
 
-The order depends on when the kit is ready:
+The order depends on when the refactor of Prestige starts:
 
 | Work | Waits for the kit? | Why |
 |---|---|---|
 | M4.5 to M4.7 | no | network, no screen |
+| [L.9 and L.10](L-azeroth-lib.md) | no | what is left to refactor with azeroth-lib, not the kit: nothing of it is repeated here. Better done before K.7, which touches the celebrations; both wait for the owner |
 | M4.8 to M4.10 | no | the badges are our own pictures on frames of the game: tooltip, nameplates, groups, chat |
 | M4.11 to M4.13 | **yes, after K.9** | pages of settings and the profile of another player: written before, they would be written twice. M4.12 and M4.13 close the milestone, so they come last |
 | Bugs and issues that are not about the interface | no | they fill the wait |
 | Interface issues | yes, after K.8 | the kit may have closed some of them already |
 | M5 | **yes** | D-59 |
 
-If the kit is ready before M4.8, K goes first. A step that has started is always finished before K.1.
+If the refactor can start before M4.8, K goes first. A step that has started is always finished before K.1.
 
 ## The answer for each part
 
-From the documents of the kit; K.1 confirms it.
+From the documents of the kit at `v1.0.0`; K.1 reads its code and confirms it.
 
 | Ours today | With the kit |
 |---|---|
 | `UI/Theme.lua`, `UI/Motion.lua`, `UI/Assets.lua` | the kit's theme engine, motion and media, with our settings in `KitSettings.lua` |
-| `UI/Widgets/*` | the kit's components |
+| `UI/Widgets/*` | the kit's components. Names that differ: our slider is `Range`, the segmented buttons `ButtonGroup`, the side sheet `Drawer`, the skeleton `Placeholder`, the thin bar `Progress`, the snackbar `Toast`, the edit box `TextBox`, the data table `Table` |
 | fonts, icon sheet, shapes in `Media/` | the kit's |
 | `UI/MainFrame.lua`, `Settings.lua`, `About.lua`, `ProfileView.lua`, `HistoryView.lua`, `BoostIndicator.lua`, `Minimap.lua` | **stay ours**, rewritten on the components |
 | `Celebrations/*`, `Badges/*`, badges, emblems, effects, logo | **stay ours** (all rights reserved, they never enter the kit); colours and fonts are asked of the kit |
 | `Tests/mock/*`, `Tests/lib/*` | the kit's mock client and runner; the domains only Prestige uses stay here |
-| `tools/` shared with the family | the kit's, through `tools/kit.py`; what makes badges, content and mockups stays here |
+| `tools/` shared with the family | the kit's, through `tools/kit.py` (there since K.0, used for `fetch` and `check` only); what makes badges, content and mockups stays here |
 
 **The theme "Prestige" goes away.** The owner decided on 2026-12-27, in the kit, that the whole family has the same three themes, Nebula, Aurora and Comet, and that Comet takes the place of *Prestige* ([its ADR 0002](https://github.com/Finland6738/azeroth-kit/blob/main/docs/adr/0002-one-look-for-the-whole-family.md)). Prestige opens with Nebula; a player who had chosen the theme Prestige finds Comet. This replaces the proposed default of Q14 and point 5 of our ADR 0020 about the theme, **from K.3 on**: until then nothing changes.
+
+## What the kit weighs in memory
+
+An order of size, measured by the kit on its mock client on 2027-01-01, not in the game. The core, loaded, takes about **1 200 KB**. The families an addon names come on top:
+
+| Actions | Charts | Choices | Content | Data | Feedback | Game | Navigation | Windows |
+|---|---|---|---|---|---|---|---|---|
+| 217 KB | 869 KB | 462 KB | 155 KB | 112 KB | 163 KB | 495 KB | 125 KB | 245 KB |
+
+With every component it is about 4 MB. K.1 reads which families Prestige needs and what they weigh with it; our own copies go away as the kit's come in.
 
 ## Rules
 
@@ -71,6 +85,22 @@ From the documents of the kit; K.1 confirms it.
 6. A correction or an issue found on the way goes into an issue, not into the step.
 
 ## Steps
+
+### K.0 — The kit enters
+- Branch: `step/k-0-enters`
+- Model: Sonnet · high
+- Depends on: `v1.0.0` of the kit, and the owner's yes (2027-01-01)
+- Spec: [ADR 0022](../adr/0022-the-kit-enters-fetched-not-loaded-and-not-shipped.md)
+- Scope: the external in `.pkgmeta`, `tools/kit.py`, `kit.toml`; one fetcher; `kit.py check` among the local checks; the kit kept out of the package and of a local install. Nothing of the refactor.
+- Done when:
+  - [x] An empty clone fetches everything with `tools/kit.py fetch`, and `tools/kit.py check` passes.
+  - [x] No TOC and no XML file loads the kit, and `tools/check_package.py` fails if it would ship or be loaded.
+  - [x] No file of the addon changed.
+- Tests: the self-tests of the tools touched, `check_docs.py`.
+- Docs: ADR 0022, CHANGELOG, CONTRIBUTING, third-party, SPEC-01, this file.
+- Real client: nothing.
+- *Done (2027-01-01):* as above. No theme, widget, mock client or tool of this repository was replaced, but the download inside `tools/fetch_libs.py`. The package was worked out with `tools/check_package.py`; no package was built here.
+- **For the first step that loads the kit (K.3):** remove the entry of the kit in `ignore:` of `.pkgmeta`, and `KIT_HELD` with its uses in `tools/check_package.py`.
 
 ### K.1 — Reading of the kit at its tag, and the answer for each part
 - Branch: `step/k-1-plan`
@@ -89,7 +119,7 @@ From the documents of the kit; K.1 confirms it.
 - Branch: `step/k-2-tools`
 - Model: Sonnet · high
 - Depends on: K.1
-- Scope: the external in `.pkgmeta`, `tools/kit.py`, `kit.toml`; our test files on the kit's mock client and runner; the shared checks and the package from the kit. `ship_step.py` keeps the rules of ADR 0007: no test in a workflow, no merge from GitHub.
+- Scope: our test files on the kit's mock client and runner; the shared checks and the package from the kit. The external, `tools/kit.py`, `kit.toml` and the one fetcher are there since K.0; `tools/fetch_libs.py` goes away here if nothing needs its old name. `ship_step.py` keeps the rules of ADR 0007: no test in a workflow, no merge from GitHub.
 - Done when:
   - [ ] Every test file passes on the kit's mock client, run in groups of files as they move.
   - [ ] No copy of a shared tool is left, and a local package holds the same files as before.
@@ -101,7 +131,7 @@ From the documents of the kit; K.1 confirms it.
 - Branch: `step/k-3-look`
 - Model: Opus · high
 - Depends on: K.2, and the owner who has seen the previews
-- Scope: `KitSettings.lua`, `Kit.xml`, the theme engine, the media and the motion of the kit under our widgets; the saved theme `prestige` becomes `comet`, the default is `nebula`, the other settings of the look keep their meaning; the old files and fonts deleted.
+- Scope: `KitSettings.lua`, `Kit.xml`, the theme engine, the media and the motion of the kit under our widgets; the saved theme `prestige` becomes `comet`, the default is `nebula`, the other settings of the look keep their meaning; the old files and fonts deleted. **This is the first step that loads the kit in the game**: it removes the entry of the kit in `ignore:` of `.pkgmeta` and `KIT_HELD` with its uses in `tools/check_package.py` (K.0), so the kit ships, about 13 MB of files, with the licences of its fonts and icons; the weight in memory and of the package is measured before and after.
 - Done when:
   - [ ] Saved data of every earlier version opens with the right theme, and nothing else of it changes.
   - [ ] Every text can be read on every surface, in each theme and palette.
@@ -223,6 +253,6 @@ What K.9 has to answer about it:
 - `MainFrame.AddView` and `AddPage` already let a page register itself, and the History uses parts of the Profile: what they share goes in the core first.
 - Unticked, a page weighs nothing; ticked, whether it can also wait until it is opened (`LoadOnDemand`), so that memory is saved for everybody.
 
-## After K
+## New tags of the kit
 
-From its first pull request on, Prestige takes every new tag of the kit, in a pull request of its own (the kit's rule, 2027-01-01).
+From K.0 on, Prestige takes every new tag of the kit, in a pull request of its own, with `python -I -X utf8 tools/kit.py raise <tag>` (the kit's rule, 2027-01-01).

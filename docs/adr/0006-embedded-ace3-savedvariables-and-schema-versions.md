@@ -23,6 +23,10 @@ The addon needs events, comms with throttling, a database with defaults, localiz
 
 - **AceComm-3.0 will not be loaded** either, and LibSerialize and LibDeflate are not needed: from M4.3 azeroth-lib's *Comm* sends the messages with Ace3's ChatThrottleLib ([ADR 0020](0020-shared-code-comes-from-azeroth-lib-and-the-kit.md)), and their text is plain fixed fields ([ADR 0005](0005-versioned-peer-to-peer-protocol.md)).
 
+## Update (2027-01-01, step K.0)
+
+- The libraries are downloaded by `tools/kit.py fetch`, with the kit; `tools/fetch_libs.py` only hands the command over ([ADR 0022](0022-the-kit-enters-fetched-not-loaded-and-not-shipped.md)).
+
 ## Consequences
 
 - Positive: proven libraries, safe upgrades.

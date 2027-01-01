@@ -3,7 +3,8 @@
 Adapted from Azeroth Accord (tools/install_addon.py), same owner, GPL-3.0 (ADR 0013).
 
 The folder is read from tools/local.ini (git-ignored); see tools/local.example.ini. Run tools/fetch_libs.py first.
-An AzerothPrestige folder already there is replaced; the saved data (in the WTF folder) is not touched.
+An AzerothPrestige folder already there is replaced; the saved data (in the WTF folder) is not touched. What the
+`ignore:` of .pkgmeta keeps out of the release stays out here too: today the kit (Libs/AzerothKit, ADR 0022).
 Usage: python -I -X utf8 tools/install_addon.py
 
 Its offline self-test, on temporary folders, runs with tools/check_addon.py.
@@ -17,6 +18,9 @@ import sys
 import tempfile
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, TOOLS)   # isolated mode (-I) leaves it out
+import check_package  # noqa: E402  (the one reader of .pkgmeta)
+
 ROOT = os.path.dirname(TOOLS)
 SOURCE = os.path.join(ROOT, "AzerothPrestige")
 INI = os.path.join(TOOLS, "local.ini")
@@ -43,13 +47,22 @@ def main(ini=INI, source=SOURCE):
     target = os.path.join(addons, NAME)
     if os.path.isdir(target):
         shutil.rmtree(target)
-    shutil.copytree(source, target, ignore=shutil.ignore_patterns(".fetched", "*.md", "tests", ".git*"))
+    common = shutil.ignore_patterns(".fetched", "*.md", "tests", ".git*")
+    left_out = check_package.read_meta()["ignore"]
+
+    def ignore(folder, names):
+        inside = os.path.relpath(folder, source).replace(os.sep, "/")
+        prefix = NAME + "/" + ("" if inside == "." else inside + "/")
+        return common(folder, names) | {n for n in names if check_package.ignored(prefix + n, left_out)}
+
+    shutil.copytree(source, target, ignore=ignore)
     print(f"Installed {NAME} into {target}. In game: /reload, then /azp help.")
     return 0
 
 
 def self_test(problems):
-    """A placeholder or missing libraries are refused; a good install replaces the old folder without the stamps."""
+    """A placeholder or missing libraries are refused; a good install replaces the old folder without the stamps and
+    without the kit."""
     def write(path, text=""):
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w", encoding="utf-8") as f:
@@ -67,12 +80,14 @@ def self_test(problems):
             problems.append("tools/install_addon.py: an install without the libraries was accepted")
         write(os.path.join(source, "Libs", "Ace3", "LibStub", "LibStub.lua"))
         write(os.path.join(source, "Libs", "Ace3", ".fetched"))
+        write(os.path.join(source, "Libs", "AzerothKit", "Kit.xml"))
         old = os.path.join(addons, NAME, "old.lua")
         write(old)
         installed = os.path.join(addons, NAME)
         if (main(ini, source) != 0 or os.path.exists(old)
                 or not os.path.isfile(os.path.join(installed, NAME + ".toc"))
-                or os.path.exists(os.path.join(installed, "Libs", "Ace3", ".fetched"))):
+                or os.path.exists(os.path.join(installed, "Libs", "Ace3", ".fetched"))
+                or os.path.exists(os.path.join(installed, "Libs", "AzerothKit"))):
             problems.append("tools/install_addon.py: the install did not replace the folder with a clean copy")
 
 

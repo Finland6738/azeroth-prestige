@@ -23,8 +23,8 @@ Usage, from the repository root, on the step branch (never on main):
 
 Steps:
   1. refuses to run on main or with a dirty tree (unless --commit);
-  2. runs the local checks: tools/check_docs.py and, with --suite, Tests/run_tests.py, with --long when the branch
-     changes one of LONG_PATHS;
+  2. runs the local checks: tools/check_docs.py, then tools/kit.py fetch and kit.py check (the kit is the one of its
+     tag, ADR 0022) and, with --suite, Tests/run_tests.py, with --long when the branch changes one of LONG_PATHS;
   3. merges origin/main into the branch if main moved (a conflict stops the script);
   4. squashes the branch into one commit on top of origin/main, message = --title, noreply author and committer;
   5. pushes the branch (--force-with-lease: the squash rewrites it) and opens the pull request (or reuses it);
@@ -76,6 +76,9 @@ def needs_long():
 def local_checks(dry, suite):
     # The whole suite runs only with --suite (2027-01-01, ADR 0007, point 11). No workflow runs it either.
     run([sys.executable, "-I", "-X", "utf8", "tools/check_docs.py"], capture=False, dry=dry)
+    # fetch first, for a working copy that has no libraries yet; what is already at its tag stays.
+    run([sys.executable, "-I", "-X", "utf8", "tools/kit.py", "fetch"], capture=False, dry=dry)
+    run([sys.executable, "-I", "-X", "utf8", "tools/kit.py", "check"], capture=False, dry=dry)
     tests = os.path.join(ROOT, "Tests", "run_tests.py")
     if not suite:
         print("The full test suite is not run.")

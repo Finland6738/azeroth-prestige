@@ -171,6 +171,8 @@ API\Public.lua
 | [azeroth-lib](https://github.com/Finland6738/azeroth-lib) `v1.0.0` (MIT) | Il bus interno (`AzerothLib-Bus-1.0`, L.1), i timer (`AzerothLib-Timers-1.0`, L.2) e le chiamate protette (`AzerothLib-Safe-1.0`, L.4) e il rapporto diagnostico (`AzerothLib-Report-1.0`, L.7), chi è il giocatore (`AzerothLib-Client-1.0`, L.5), da M4.3 i messaggi (`AzerothLib-Comm-1.0`, [SPEC-06 §12.1](SPEC-06-network-protocol.md)), da M4.4 il lavoro a fette dell'eviction (`AzerothLib-Jobs-1.0`, [SPEC-04 §10.3](SPEC-04-data-model.md)); altri moduli con i passi di [L](../roadmap/L-azeroth-lib.md) | [ADR 0020](../adr/0020-shared-code-comes-from-azeroth-lib-and-the-kit.md): `embeds.xml` carica solo i moduli in uso; il pacchetto porta l'intera libreria e la sua `LICENSE` |
 | **Nessuna** libreria per le nameplate | Si aggancia alla nameplate di base | Gli adapter per Plater e simili stanno in §19.1 |
 
+Dal passo [K.0](../roadmap/K-azeroth-kit.md) anche **azeroth-kit** (`v1.0.0`, GPL-3.0) è fissato in `.pkgmeta` e scaricato da `tools/kit.py fetch`, che scarica tutte le librerie; per ora il gioco **non lo carica** e non entra nello zip ([ADR 0022](../adr/0022-the-kit-enters-fetched-not-loaded-and-not-shipped.md), `tools/check_package.py` lo controlla).
+
 ### 9.6 Regole di codice
 
 - Namespace privato via `local ADDON, ns = ...`. Unica globale: `AzerothPrestige` (API pubblica).

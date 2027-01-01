@@ -1,8 +1,8 @@
 # Adapted from Azeroth Accord (.pkgmeta), same owner, GPL-3.0 (ADR 0013).
 package-as: AzerothPrestige
 
-# One source of truth for library versions: tools/fetch_libs.py (step M1.2) reads this block for local development;
-# the BigWigs packager reads it for releases. Each entry is a whole repository at a tag (ADR 0006).
+# One source of truth for library versions: tools/kit.py fetch reads this block for local development (ADR 0022); the
+# BigWigs packager reads it for releases. Each entry is a whole repository at a tag (ADR 0006).
 # LibSerialize and LibDeflate are not needed: the messages are plain text (SPEC-06 §12.1.2). Of Ace3's AceComm only
 # ChatThrottleLib.lua is loaded, for azeroth-lib's Comm (embeds.xml).
 externals:
@@ -19,6 +19,10 @@ externals:
   AzerothPrestige/Libs/AzerothLib:
     url: https://github.com/Finland6738/azeroth-lib
     tag: v1.0.0
+  # The kit of the family (ADR 0022): fetched for its tools, loaded by nothing yet, and kept out of the zip by `ignore` below.
+  AzerothPrestige/Libs/AzerothKit:
+    url: https://github.com/Finland6738/azeroth-kit
+    tag: v1.0.0
 
 # The addon lives in a subfolder of the repository: the packager moves it to the top level of the package.
 move-folders:
@@ -28,7 +32,7 @@ move-folders:
 # and every file git does not track, and a pattern here is matched against the path from the repository root with *
 # crossing folders. LICENSE, LICENSING.md and LICENSE-CONTENT.md are not listed on purpose: the licence texts must ship
 # with the addon (ADR 0012). tools/check_package.py (step M1.2) reads this file and fails if a licence would be left out
-# or a development file would ship.
+# or a development file would ship. An entry has no slash and no comment at its end: the packager would leave nothing out.
 ignore:
   - Tests
   - docs
@@ -45,3 +49,7 @@ ignore:
   - CONTRIBUTING.md
   - CODE_OF_CONDUCT.md
   - prompt.txt
+  - kit.toml
+  # Nothing loads the kit yet (ADR 0022), so its 13 MB stay out of the zip. The first step that loads it removes this
+  # entry, and KIT_HELD of tools/check_package.py.
+  - AzerothPrestige/Libs/AzerothKit
