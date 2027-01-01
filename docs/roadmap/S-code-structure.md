@@ -47,7 +47,7 @@ The code was not built without a design. These patterns are in place and work: n
 
 ## What is left alone, and why
 
-- **`Ruleset.Validate`**: long, but a plain list of checks that runs only in the tests.
+- **`Ruleset.Validate`**: long, but a plain list of checks that runs only in the tests and, in a development build, once at the login ([#129](https://github.com/Finland6738/azeroth-prestige/issues/129)).
 - **`Trackers/Backfill.lua`**: 715 lines about one thing. Its slices are the question of [L.10](L-azeroth-lib.md).
 - **The widgets and the pages**: the kit replaces the first ([K.4 to K.6](K-azeroth-kit.md)), and the pages are drawn again with it. Separating them now would be done twice.
 - **`Data/`**: tables, no logic.
@@ -84,7 +84,7 @@ Proposed; S.1 writes them in an ADR. A part uses only what is **under** it. What
 
 | Work | Order |
 |---|---|
-| Bugs and issues on the same files | **before** the step that moves the file: [#101](https://github.com/Finland6738/azeroth-prestige/issues/101) and [#127](https://github.com/Finland6738/azeroth-prestige/issues/127) before S.6, [#70](https://github.com/Finland6738/azeroth-prestige/issues/70) before S.5 if the owner has decided it |
+| Bugs and issues on the same files | **before** the step that moves the file: [#101](https://github.com/Finland6738/azeroth-prestige/issues/101) and [#127](https://github.com/Finland6738/azeroth-prestige/issues/127) before S.6 (both done on 2027-01-01), [#70](https://github.com/Finland6738/azeroth-prestige/issues/70) before S.5 if the owner has decided it |
 | L.9 and L.10 | independent; L.10 not together with S.2 |
 | The kit, K.1 to K.8 | if its turn comes, the open step is finished and S stops; it goes on after K.8. K.2 moves the tests to the kit's mock client, so a step of S is never open during it |
 | K.9, modules | after S.9 |

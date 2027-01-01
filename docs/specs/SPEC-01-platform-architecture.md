@@ -356,8 +356,9 @@ Compat.Reputation.Standings() -> { [factionID] = standing }   -- (M1.9) le righe
 
 Compat.Time.Server() -> secondi UTC         -- GetServerTime()
 Compat.Time.Monotonic() -> secondi          -- GetTime()
-Compat.Time.RealmDate() -> { year, month, day }   -- calendario del realm (C_DateAndTime.GetCurrentCalendarTime 🔍),
-                                            -- altrimenti la data UTC di Time.Server()
+Compat.Time.RealmDate() -> { year, month, day, hour, minute }   -- calendario e ora del realm
+                                            -- (C_DateAndTime.GetCurrentCalendarTime 🔍), altrimenti la data UTC di
+                                            -- Time.Server(); hour e minute nil tutti e due se uno non è leggibile
 Compat.Chat.Line(text)                      -- una riga nella chat frame di default
 Compat.Channel.Join(name)  .Leave(name) -> bool       -- (M4.3) true se il client ha preso la richiesta 🔍 V4
 Compat.Channel.Number(name) -> n | nil      -- (M4.3) il numero del canale in cui siamo; cambia 🔍 V4
@@ -511,7 +512,8 @@ Ruleset.Points(rv, ruleId, ctx) -> raw, reason   -- raw ≥ 0, anche decimale; 0
 Ruleset.Constant(rv, name) -> value          -- APEX_MIN_VR (Q10), DR, LOW_LEVEL_GAP (una tabella torna come copia);
                                              -- nil, "UNKNOWN_RV" | "UNKNOWN_CONSTANT"
 Ruleset.RuleIds(rv) -> list                   -- in ordine alfabetico; vuota per una rv sconosciuta
-Ruleset.Validate(ruleset, catalog) -> problems   -- vuoto = valido; catalog (facoltativo) = gli id di SPEC-03; usato dai test
+Ruleset.Validate(ruleset, catalog) -> problems   -- vuoto = valido; catalog (facoltativo) = gli id di SPEC-03; usato dai test e,
+                                             -- nelle sole build di sviluppo, al login sul ruleset più nuovo (#129)
 Ruleset.Derive(baseRv, rv, changes) -> ruleset   -- copia profonda della base con le modifiche; la base non cambia;
                                              -- nil, "UNKNOWN_RV" | "BAD_RV" | "BAD_CHANGES"
 Ruleset.ResolveDeclarations()                -- le versioni { rv, base, changes } diventano complete, dalla più bassa
@@ -544,11 +546,13 @@ Ledger.Key(ruleId, k) -> "ruleId:soggetto"   -- la chiave di oneTime, di compact
 Ledger.CategoryOf(ruleId) -> cat | nil       -- il prefisso del ruleId
 Ledger.DayIndex(date) -> dy                  -- giorni dal 1970-01-01 della data { year, month, day }; nil se non valida
 Ledger.WeekIndex(dy) -> wk                   -- settimana che inizia il lunedì (Q23): floor((dy + 3) / 7)
-Ledger:Start()                               -- indici in memoria dal CharDB, Recompute, timer della compattazione
+Ledger:Start()                               -- Recompute, che costruisce anche gli indici in memoria (una volta sola, #127;
+                                             -- in sola lettura solo gli indici, dai punti salvati), timer della compattazione
 Ledger:Record(ruleId, k, c, opts) -> ev | nil, reason
                                              -- per i tracker: t = Compat.Time.Server(), rv = Ruleset.Current(),
                                              -- c.pl = Compat.Player.Level(), c.gmx = Boost:Context(c.pl).gmx (c.pl per
-                                             -- il backfill), c.dy dal calendario del realm se la regola ha una famiglia;
+                                             -- il backfill), c.dy dal calendario del realm se la regola ha una famiglia
+                                             -- (i giorni si contano dalla mezzanotte del realm, #101);
                                              -- why: opts.why "BOOST:*" del tracker, altrimenti Boost:Judge (mai per il
                                              -- backfill), altrimenti anti-alt ("ALT" se c.o è in myChars);
                                              -- opts = { t, tl (default 1, §11.2), w, src, why, span } (span: §9.7.14);
@@ -585,7 +589,7 @@ Dopo ogni aggiunta accettata in fondo al ledger: `LEDGER_APPENDED`, poi `POINTS_
 Boost.LEVEL_GAP = 10   Boost.ASSIST_WINDOW = 60 (Q12)   Boost.SCAN_HZ = 2   Boost.MAX_LEVEL = 50
                                              -- MAX_LEVEL è il limite fisso di ViolatesG; quello di questo client viene
                                              -- dal level cap del gioco (Compat.Player.MaxLevel() - LEVEL_GAP)
-Boost.LEVEL_WAIT = 5   Boost.LEVEL_TRIES = 12   Boost.REP_DELAY = 1
+Boost.LEVEL_WAIT = 5   Boost.LEVEL_TRIES = 12   Boost.REP_DELAY = 1   Boost.QUEST_DELAY = 1
 Boost.HORIZON = 1 giorno   Boost.MAX_SPANS = 200   Boost.MAX_FLAGS = 200
 Boost.TRIGGERS = { "G", "A1", "A2", "A3", "A4" }   -- l'ordine di priorità quando ne valgono più d'uno
 Boost.New() -> state                         -- { spans, quests, reps }: la forma di CharDB.boost (SPEC-04 §10.1)
@@ -619,7 +623,8 @@ Boost:Start()                                -- GROUP_ROSTER_UPDATE, UNIT_LEVEL 
                                              -- istanze, dove la regola è accesa; timer "boost" alla fine della
                                              -- finestra, "boost.levels" finché il livello di un membro è ignoto
 Boost:BeforeChange(fn)                       -- fn() prima che (boosted, trigger) cambi, e al logout: per chi legge dopo
-                                             -- ciò che è successo prima (la reputazione di Adventurer)
+                                             -- ciò che è successo prima (la reputazione di Adventurer); le quest che Boost
+                                             -- deve ancora leggere le legge lui, negli stessi momenti
 Boost:Now() -> bool, trigger                 -- mai sopra il limite (livello 51 o più con il cap a 60)
 Boost:Context(pl) -> { pl, gmx }             -- i campi di contesto di ogni evento (pl facoltativo: quello del tracker)
 Boost:Reason() -> { trigger, level, name, helper, remaining } | nil   -- il motivo per l'indicatore (M3.4); il nome
@@ -654,7 +659,7 @@ Uno span copre i secondi `a ≤ t < b`: un segnale a `t` copre da `t` a `t + 59`
 | `quest` | BOOSTED a `ev.t`, oppure la quest (`span.quest`, o il `k` `q:<id>` / `qr:<id>@…`) ha il flag |
 | `rep` | BOOSTED a `ev.t`, oppure la fazione `span.faction` ha il flag |
 
-Gli span e i flag di quest e reputazione sono salvati nel CharDB (`boost`, [SPEC-04 §10.1](SPEC-04-data-model.md)), così sopravvivono a `/reload` e logout; in sola lettura (o prima di Config) lo stato vive solo nella sessione. Al login `Start` pulisce (`Prune`), chiude lo span G lasciato aperto dalla sessione prima e lo riapre se il gruppo lo richiede ancora. I flag si prendono così: quando lo stato diventa BOOSTED `Boost` legge il progresso delle quest e gli standing (`Compat.Quests.Progress`, `Compat.Reputation.Standings`); a ogni `QUEST_LOG_UPDATE` o `UNIT_QUEST_LOG_CHANGED` mentre lo è, e una volta per gli `UPDATE_FACTION` dello stesso secondo (`REP_DELAY`, [#96](https://github.com/Finland6738/azeroth-prestige/issues/96)), ogni quest il cui progresso è salito e ogni fazione il cui standing è salito riceve il flag del trigger attivo; un ultimo confronto quando lo stato finisce, e quello della reputazione anche prima che il trigger cambi e al logout. Una quest presa mentre eri BOOSTED non riceve il flag per quello che aveva già. Ogni cambio di `(boosted, trigger)` emette `BOOST_CHANGED(boosted, trigger)`. Le aure del giocatore si leggono solo dove la regola è accesa ([#77](https://github.com/Finland6738/azeroth-prestige/issues/77)): sopra il limite l'evento non si chiede al client. A livello 51 (`PLAYER_LEVEL_UP`) tutti gli span ancora aperti si chiudono.
+Gli span e i flag di quest e reputazione sono salvati nel CharDB (`boost`, [SPEC-04 §10.1](SPEC-04-data-model.md)), così sopravvivono a `/reload` e logout; in sola lettura (o prima di Config) lo stato vive solo nella sessione. Al login `Start` pulisce (`Prune`), chiude lo span G lasciato aperto dalla sessione prima e lo riapre se il gruppo lo richiede ancora. I flag si prendono così: quando lo stato diventa BOOSTED `Boost` legge il progresso delle quest e gli standing (`Compat.Quests.Progress`, `Compat.Reputation.Standings`); mentre lo è, una volta per i `QUEST_LOG_UPDATE` e `UNIT_QUEST_LOG_CHANGED` dello stesso secondo (`QUEST_DELAY`) e una per gli `UPDATE_FACTION` (`REP_DELAY`, [#96](https://github.com/Finland6738/azeroth-prestige/issues/96)), ogni quest il cui progresso è salito e ogni fazione il cui standing è salito riceve il flag del trigger attivo; un ultimo confronto quando lo stato finisce, e anche prima che il trigger cambi e al logout. Il registro delle quest si legge subito, senza aspettare, dove una lettura dopo darebbe un altro verdetto: quando il numero di righe o di quest è cambiato (`Compat.Quests.Count`: una chiamata, nessuna tabella), quando lo stato può finire prima della lettura, quando un evento di regola `quest` si giudica (`Judge`), quando si chiede o si toglie un flag (`QuestTainted`, `ClearQuest`; dopo questo anche l'evento successivo legge subito, perché una quest nuova può avere preso il posto di quella tolta). Limite dichiarato: un progresso che sale e torna indietro nello stesso secondo non si vede. Una quest presa mentre eri BOOSTED non riceve il flag per quello che aveva già. Ogni cambio di `(boosted, trigger)` emette `BOOST_CHANGED(boosted, trigger)`. Le aure del giocatore si leggono solo dove la regola è accesa ([#77](https://github.com/Finland6738/azeroth-prestige/issues/77)): sopra il limite l'evento non si chiede al client. A livello 51 (`PLAYER_LEVEL_UP`) tutti gli span ancora aperti si chiudono.
 
 #### 9.7.15 `Core/Diagnostics.lua` e `Core/Commands.lua` (M1.10, L.7)
 
@@ -908,6 +913,8 @@ Compat.Instance.Details() -> { instanceID, difficultyID, maxPlayers, instanceTyp
 Compat.Instance.EncounterInProgress() -> bool | nil          -- C_InstanceEncounter.IsEncounterInProgress
 Compat.Instance.LockoutDone(instanceID, encounterID, difficultyID) -> bool | nil   -- C_RaidLocks.IsEncounterComplete
 Compat.Instance.LockoutId(instanceID) -> id | nil            -- GetSavedInstanceInfo (raid, Q30)
+Compat.Instance.AskSaved() -> bool                           -- RequestRaidInfo: un elenco fresco, che arriva con
+                                                             -- UPDATE_INSTANCE_INFO 🔍 (#122); true se è partita
 Compat.Instance.DungeonLevels(lfgID) -> min, max | nil       -- GetLFGDungeonInfo con l'lfgID di Details (riserva di L;
                                                              -- C_LFGInfo.GetDungeonInfo dà solo nome e icona)
 Compat.Unit.IsAFK(unit)  .IsDeadOrGhost(unit)  .OnTaxi(unit)  -- nil se secret
@@ -915,6 +922,7 @@ Compat.Unit.BossLevel(i) -> level | nil                      -- UnitLevel("boss<
 Compat.Quests.Traits(questID) -> { l, elite, tag, repeatable, frequency } | nil
 Compat.Quests.InLog() -> { questID, ... }, whole             -- le quest del registro, senza le intestazioni (M2.4);
                                                              -- whole: false se una riga o una quest è rimasta fuori
+Compat.Quests.Count() -> rows, quests                        -- GetNumQuestLogEntries: una chiamata, nessuna tabella
 Compat.Quests.MIN_ROWS = 200                                 -- il minimo del limite di righe lette (il doppio di
                                                              -- GetMaxNumQuestsCanAccept, se è di più); anche per Progress
 Compat.Reputation.Reactions() -> { [factionID] = 1..8 }      -- lo standing (`reaction`), non il valore (M2.4)

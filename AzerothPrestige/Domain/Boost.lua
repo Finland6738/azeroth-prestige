@@ -21,8 +21,9 @@
 -- or a logout does not end a window. Each change of (boosted, trigger) emits BOOST_CHANGED(boosted, trigger).
 --
 -- What is heavy is read seldom: the auras only where the rule is on (#77), the standings once for the UPDATE_FACTION
--- that come together (#96). What a module reads later must still be judged by the state of its moment: BeforeChange
--- calls it before the state changes. A group member whose level is not known is looked at again a few times (#121).
+-- that come together (#96), and the quest log once for its own events (questLogChanged). What a module reads later must
+-- still be judged by the state of its moment: BeforeChange calls it before the state changes. A group member whose level
+-- is not known is looked at again a few times (#121).
 --
 -- Domain/Ledger.lua asks Boost for the context fields c.pl and c.gmx of every event and for the verdict (why
 -- "BOOST:G" .. "BOOST:A4") by the rule's kind (SPEC-02 §8.6.2). A voided one-time event stays consumed (Q13): the
@@ -44,6 +45,7 @@ Boost.MAX_LEVEL = 50          -- the level cap 60 minus the gap: from 51 the rul
 Boost.LEVEL_WAIT = 5          -- seconds before the group is looked at again while a member's level is unknown
 Boost.LEVEL_TRIES = 12        -- and how many times, for each change of the roster
 Boost.REP_DELAY = 1           -- the standings are read once for the UPDATE_FACTION of this many seconds
+Boost.QUEST_DELAY = 1         -- and so is the quest log for its events
 Boost.HORIZON = 86400         -- SPEC-04 §10.1: closed spans older than a day are dropped at login
 Boost.MAX_SPANS = 200         -- and never more than these (the newest stay)
 Boost.MAX_FLAGS = 200         -- quest and reputation flags kept at most (the oldest go first)
@@ -52,7 +54,8 @@ Boost.TRIGGERS = { "G", "A1", "A2", "A3", "A4" }   -- the order of priority when
 local RANK = {}
 for i, g in ipairs(Boost.TRIGGERS) do RANK[g] = i end
 local ASSIST = { A1 = true, A2 = true, A3 = true }
-local SCAN_TAG, EXPIRY_TAG, LEVELS_TAG, REP_TAG = "boost.scan", "boost", "boost.levels", "boost.reputation"
+local SCAN_TAG, EXPIRY_TAG, LEVELS_TAG = "boost.scan", "boost", "boost.levels"
+local REP_TAG, QUEST_TAG = "boost.reputation", "boost.quests"
 
 local function finite(v) return not Safe.IsSecret(v) and type(v) == "number" and v == v and v > -huge and v < huge end
 
@@ -328,6 +331,7 @@ local live = {
 	started = false, boosted = false, trigger = nil,
 	levelUp = nil,           -- the level PLAYER_LEVEL_UP gave, until UnitLevel says the same
 	quests = nil, reps = nil,   -- the quest progress and standings seen while BOOSTED (nil while not)
+	rows = nil, count = nil,    -- the size of the quest log at that reading (Compat.Quests.Count)
 	limit = Boost.MAX_LEVEL, -- the last level where the rule is on: the game's level cap minus the gap
 	looks = 0,               -- how many times the group was looked at again for an unknown level
 	auras = nil,             -- auraInstanceID -> true: the helpful auras already seen on the player (nil: none read yet)
@@ -396,7 +400,7 @@ local function nextExpiry(state, now)
 	return last
 end
 
-local compareQuests, compareReps
+local readQuests, compareQuests, compareReps
 
 -- Reads the state again: BOOST_CHANGED when (boosted, trigger) changed, the expiry timer, the quest and reputation
 -- baselines (taken when BOOSTED starts, compared a last time when it ends).
@@ -406,15 +410,19 @@ local function refresh(now)
 	if boosted ~= live.boosted or trigger ~= live.trigger then
 		settle()
 		-- the flags of what was gained with the trigger that held until now
-		if boosted and live.boosted and ns.Timers:Cancel(REP_TAG) then compareReps(live.trigger, now) end
+		if boosted and live.boosted then
+			if ns.Timers:Cancel(REP_TAG) then compareReps(live.trigger, now) end
+			if ns.Timers:Cancel(QUEST_TAG) then compareQuests(live.trigger, now) end
+		end
 	end
 	if boosted and not live.boosted then
-		live.quests = ns.Compat.Quests.Progress()
+		live.quests = readQuests()
 		live.reps = ns.Compat.Reputation.Standings()
 	elseif not boosted and live.boosted then
 		compareQuests(live.trigger, now)
 		compareReps(live.trigger, now)
 		ns.Timers:Cancel(REP_TAG)
+		ns.Timers:Cancel(QUEST_TAG)
 		live.quests, live.reps = nil, nil
 	end
 	if boosted ~= live.boosted or trigger ~= live.trigger then
@@ -432,10 +440,15 @@ local function refresh(now)
 	end
 end
 
+readQuests = function()
+	live.rows, live.count = ns.Compat.Quests.Count()
+	return ns.Compat.Quests.Progress()
+end
+
 -- Flags the quests whose progress grew since the last look, while BOOSTED by `trigger`.
 compareQuests = function(trigger, now)
 	if not live.quests or not trigger then return end
-	local current = ns.Compat.Quests.Progress()
+	local current = readQuests()
 	for id, n in pairs(current) do
 		local before = live.quests[id]
 		if before ~= nil and n > before then Boost.FlagQuest(stateOf(), id, now, trigger) end
@@ -451,6 +464,33 @@ compareReps = function(trigger, now)
 		if before ~= nil and standing > before then Boost.FlagRep(stateOf(), id, now, trigger) end
 	end
 	live.reps = current
+end
+
+-- Reads at once the quest log that waits to be read, if any.
+local function settleQuests()
+	if ns.Timers:Cancel(QUEST_TAG) and live.boosted then compareQuests(live.trigger, serverNow()) end
+end
+
+local function questsDue()
+	if live.boosted then compareQuests(live.trigger, serverNow()) end
+end
+
+-- The quest log changed: while BOOSTED it is read once for the events of QUEST_DELAY seconds. It is read at once where a
+-- later reading would give another verdict:
+--   a quest came or went: a new one is compared with what it has now, before it advances
+--   the state may be over by then (the clock of the server has whole seconds: one more): a quest turned in just after the
+--   end leaves the log with its progress
+-- What waits is also read before (boosted, trigger) changes, at a turn-in, before a flag is cleared and at the logout.
+local function questLogChanged()
+	if not live.boosted then return end
+	local now = serverNow()
+	local rows, count = ns.Compat.Quests.Count()
+	if rows == live.rows and count == live.count and Boost.IsBoosted(stateOf(), now + Boost.QUEST_DELAY + 1) then
+		ns.Timers:Within(Boost.QUEST_DELAY, questsDue, QUEST_TAG)
+	else
+		ns.Timers:Cancel(QUEST_TAG)
+		compareQuests(live.trigger, now)
+	end
 end
 
 local function signal(trigger, now)
@@ -653,11 +693,9 @@ function handlers.PLAYER_ENTERING_WORLD()
 	watchAuras()
 end
 function handlers.ZONE_CHANGED_NEW_AREA() updateScan() end
-function handlers.QUEST_LOG_UPDATE()
-	if live.boosted then compareQuests(live.trigger, serverNow()) end
-end
+function handlers.QUEST_LOG_UPDATE() questLogChanged() end
 function handlers.UNIT_QUEST_LOG_CHANGED(unit)
-	if not Safe.IsSecret(unit) and unit == "player" and live.boosted then compareQuests(live.trigger, serverNow()) end
+	if not Safe.IsSecret(unit) and unit == "player" then questLogChanged() end
 end
 -- The flags of the reputation gained while BOOSTED. They are also taken whenever (boosted, trigger) changes, when a
 -- tracker asks (SyncReputation) and at the logout, so what this delays is never judged by a later state.
@@ -669,6 +707,7 @@ function handlers.UPDATE_FACTION()
 end
 function handlers.PLAYER_LOGOUT()
 	settle()
+	settleQuests()
 	if ns.Timers:Cancel(REP_TAG) and live.boosted then compareReps(live.trigger, serverNow()) end
 end
 
@@ -758,10 +797,12 @@ end
 
 -- The verdict of an event on the current state: "BOOST:*" or nil (Domain/Ledger.lua, Ledger:Record).
 function Boost:Judge(rule, ev, span)
+	if type(rule) == "table" and rule.boost == "quest" then settleQuests() end
 	return Boost.Verdict(stateOf(), rule, ev, span, live.limit)
 end
 
 function Boost:QuestTainted(questID)
+	settleQuests()
 	return flagWhy(stateOf().quests, questID) ~= nil
 end
 
@@ -775,8 +816,11 @@ function Boost:SyncReputation()
 	if live.boosted then compareReps(live.trigger, serverNow()) end
 end
 
--- After the turn-in or the abandon of a quest (the tracker of M2).
+-- After the turn-in or the abandon of a quest (the tracker of M2). Another quest may take its place with the log as long as
+-- before, so the next event reads it at once.
 function Boost:ClearQuest(questID)
+	settleQuests()
+	live.rows, live.count = nil, nil
 	if finite(questID) then stateOf().quests[questID] = nil end
 end
 

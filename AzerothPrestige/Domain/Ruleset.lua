@@ -144,7 +144,7 @@ end
 
 -- The problems of a ruleset, as short English lines (an empty list = valid). `catalog` (optional) is the list of the
 -- rule ids of SPEC-03, or a set { [id] = true }: then every rule must be in it and every id of it must be a rule.
--- Used by the tests (Tests/test_ruleset.lua), never at run time.
+-- Used by the tests (Tests/test_ruleset.lua), and at the login of a development build (below); never in a release.
 function Ruleset.Validate(rs, catalog)
 	local problems = {}
 	local function bad(fmt, ...) problems[#problems + 1] = fmt:format(...) end
@@ -323,3 +323,19 @@ function Ruleset.ResolveDeclarations()
 end
 
 Ruleset.ResolveDeclarations()
+
+-- Development builds only (#129): the newest ruleset registered, the one a developer edits, is checked at the login, also
+-- when it is too broken to be used. Each problem is a warning in the log; nothing stops.
+local function checkNewest()
+	if not (ns.Config and ns.Config.DEV) then return end
+	local newest
+	for rv in pairs(ns.Rulesets) do
+		if positiveInteger(rv) and (not newest or rv > newest) then newest = rv end
+	end
+	if not newest then return warn("no ruleset is loaded") end
+	local ok, problems = pcall(Ruleset.Validate, ns.Rulesets[newest])
+	if not ok then return warn("rv=%d: not checked: %s", newest, tostring(problems)) end
+	for _, problem in ipairs(problems) do warn("rv=%d: %s", newest, problem) end
+end
+
+ns.OnEnable(checkNewest)

@@ -74,7 +74,7 @@ Compat.API = {
 	{ id = "Reputation.Reactions", path = "C_Reputation.GetFactionDataByIndex", note = "reaction 1..8 🔍 I10" },
 	{ id = "Time.Server", path = "GetServerTime" },
 	{ id = "Time.Monotonic", path = "GetTime" },
-	{ id = "Time.RealmDate", path = "C_DateAndTime.GetCurrentCalendarTime", note = "the realm's calendar 🔍" },
+	{ id = "Time.RealmDate", path = "C_DateAndTime.GetCurrentCalendarTime", note = "the realm's calendar and time of day 🔍 Q23" },
 	{ id = "Timer.After", path = "C_Timer.NewTimer" },
 	{ id = "Timer.NewTicker", path = "C_Timer.NewTicker" },
 	{ id = "Chat.Line", path = "DEFAULT_CHAT_FRAME", absent = true, note = "a FrameXML global" },
@@ -98,11 +98,13 @@ Compat.API = {
 	{ id = "Instance.LockoutDone", path = "C_RaidLocks.IsEncounterComplete", note = "🔍 I4" },
 	{ id = "Instance.LockoutId", path = "GetNumSavedInstances", note = "🔍 Q30" },
 	{ id = "Instance.LockoutId", path = "GetSavedInstanceInfo", note = "🔍 Q30" },
+	{ id = "Instance.AskSaved", path = "RequestRaidInfo", note = "answered by UPDATE_INSTANCE_INFO 🔍 Q30" },
 	{ id = "Instance.DungeonLevels", path = "GetLFGDungeonInfo", note = "🔍 I5" },
 	{ id = "Unit.IsAFK", path = "UnitIsAFK", note = "🔍 I2" },
 	{ id = "Unit.IsDeadOrGhost", path = "UnitIsDeadOrGhost" },
 	{ id = "Unit.OnTaxi", path = "UnitOnTaxi", note = "🔍 I15" },
 	{ id = "Unit.BossLevel", path = "UnitLevel", note = "boss1..boss5 🔍 I5" },
+	{ id = "Quests.Count", path = "C_QuestLog.GetNumQuestLogEntries", note = "🔍 V6" },
 	{ id = "Quests.InLog", path = "C_QuestLog.GetNumQuestLogEntries", note = "🔍 V6" },
 	{ id = "Quests.InLog", path = "C_QuestLog.GetInfo", note = "🔍 V6" },
 	{ id = "Quests.InLog", path = "C_QuestLog.GetMaxNumQuestsCanAccept", note = "the limit of the rows 🔍 V6" },
@@ -592,6 +594,10 @@ function Instance.LockoutId(instanceID)
 	return nil
 end
 
+-- Asks the client for a fresh list of the saved instances, the one LockoutId reads: UPDATE_INSTANCE_INFO says that it is
+-- there (#122) 🔍. true when the call ran.
+function Instance.AskSaved() return call("RequestRaidInfo") ~= nil end
+
 -- min, max level of an LFG dungeon (GetLFGDungeonInfo, the 4th and 5th values; the fallback of L, 🔍 I5), nil when
 -- unknown. The LFG id is Instance.Details().lfgID.
 function Instance.DungeonLevels(lfgID)
@@ -635,6 +641,13 @@ local function logRows()
 	local limit = math.max(2 * most, Quests.MIN_ROWS)
 	rows = num(rows)
 	return min(rows or 0, limit), rows ~= nil and rows <= limit, int(quests)
+end
+
+-- How many rows the quest log shows and how many quests it holds, each nil when unreadable 🔍 V6. One call and no table:
+-- what tells cheaply that a quest came or went.
+function Quests.Count()
+	local rows, quests = first("C_QuestLog.GetNumQuestLogEntries")
+	return num(rows), num(quests)
 end
 
 -- The progress of every quest in the log: { [questID] = the objectives fulfilled, each finished objective counting one
@@ -1183,12 +1196,16 @@ function Time.Precise()
 	return s and s * 1000 or 0
 end
 
--- { year, month, day } of the realm's calendar (C_DateAndTime.GetCurrentCalendarTime 🔍), else the UTC date of
--- Time.Server.
+-- { year, month, day, hour, minute } of the realm's calendar (C_DateAndTime.GetCurrentCalendarTime 🔍), else the UTC date
+-- of Time.Server. hour and minute are both nil when one of them is not readable, and with the UTC date (#101).
 function Time.RealmDate()
 	local t = first("C_DateAndTime.GetCurrentCalendarTime")
 	local year, month, day = num(field(t, "year")), num(field(t, "month")), num(field(t, "monthDay"))
-	if year and month and day then return { year = year, month = month, day = day } end
+	if year and month and day then
+		local hour, minute = int(field(t, "hour")), int(field(t, "minute"))
+		if not (hour and minute and hour < 24 and minute < 60) then hour, minute = nil, nil end
+		return { year = year, month = month, day = day, hour = hour, minute = minute }
+	end
 	local d = date("!*t", Time.Server())
 	return { year = d.year, month = d.month, day = d.day }
 end

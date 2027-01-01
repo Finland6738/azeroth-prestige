@@ -116,6 +116,60 @@ describe("days and weeks (Q23)", function()
 		local boss1 = L():Record("DEL_BOSS", "enc:1", { l = 60 })
 		isNil(boss1.c.dy, "a rule without a window has no day")
 	end)
+
+	-- Records a duel at `t` and gives the day saved with it.
+	local foes = 0
+	local function dayAt(t)
+		foes = foes + 1
+		local foe = "Foe" .. foes .. "-TestRealm"
+		return assert(L():Record("VAN_DUEL_WIN", "opp:" .. foe, { o = foe }, { t = t })).c.dy
+	end
+
+	it("the day of an older event is the realm's own, on both sides of every midnight (#101)", function()
+		local midnight = GetServerTime()   -- of UTC
+		for _, hours in ipairs({ -5, 9, 5.5, -9.5, 0, 14 }) do
+			local offset = hours * 3600
+			Mock.clock.realmOffset = offset
+			local realms = midnight + (DAY - offset) % DAY   -- the next midnight of the realm
+			for _, at in ipairs({ midnight, realms }) do
+				for _, around in ipairs({ -1800, -60, -1, 0, 1, 59, 60, 1800 }) do
+					local now = at + DAY + around
+					Mock.SetServerTime(now)
+					for _, ago in ipairs({ 0, 1, 60, 3600, 7200, DAY - 1, DAY, 3 * DAY }) do
+						eq(dayAt(now - ago), math.floor((now - ago + offset) / DAY), ("UTC%+g, now %d, %d s before"):format(
+							hours, now, ago))
+					end
+				end
+			end
+		end
+	end)
+
+	it("without a readable hour it counts in UTC days as before; without a calendar it is the UTC day (#101)", function()
+		Mock.StepClock(1800)
+		Mock.clock.realmOffset = -5 * 3600
+		local now, real = GetServerTime(), C_DateAndTime.GetCurrentCalendarTime
+		for _, hide in ipairs({ { hour = Mock.SECRET }, { minute = Mock.SECRET }, { hour = 24 }, { minute = -1 }, { hour = 1.5 } }) do
+			C_DateAndTime.GetCurrentCalendarTime = function()
+				local t = real()
+				for field, v in pairs(hide) do t[field] = v end
+				return t
+			end
+			eq(dayAt(now), 20453)
+			eq(dayAt(now - 3600), 20452)
+		end
+		C_DateAndTime.GetCurrentCalendarTime = nil
+		eq(dayAt(now), 20454)
+		eq(dayAt(now - 3600), 20453)
+	end)
+
+	it("an event already saved keeps the day it has (#101)", function()
+		Mock.clock.realmOffset = -5 * 3600
+		local ev = L():Record("VAN_DUEL_WIN", "opp:" .. FOE, { o = FOE })
+		ev.c.dy = 20400
+		Mock.Reload()
+		L():Recompute()
+		eq(char().ledger[1].c.dy, 20400)
+	end)
 end)
 
 describe("Record and Append", function()
@@ -398,6 +452,121 @@ describe("recompute", function()
 		eq(L():Recompute().DEL, 60)
 		eq(char().ledger[1].pp, 7)
 		eq(char().points.DEL, 60)
+	end)
+end)
+
+describe("the login builds the indexes once (#127)", function()
+	-- `n` events in the saved data, scored: bosses, limited families, one-time keys, repeatable turn-ins and voids.
+	local function long(n)
+		local now, ledger = GetServerTime(), char().ledger
+		for i = 1, n do
+			local t = now - 20 * DAY + i * 300
+			local kind, ev = i % 5, nil
+			if kind == 0 then ev = fake("VAN_DUEL_WIN", "opp:F" .. (i % 7), t, { pl = 60, gmx = 60, dy = math.floor(t / DAY) })
+			elseif kind == 1 then ev = fake("MER_AH_SALE", "buyer:" .. (i % 11), t, { gd = i % 300, dy = math.floor(t / DAY) })
+			elseif kind == 2 then ev = fake("PAT_AREA", "area:" .. i, t, { pl = 60 })
+			elseif kind == 3 then ev = fake("ADV_QUEST", ("qr:%d@%d"):format(i % 9, t), t, { l = 50, pl = 60 })
+			else ev = fake("DEL_BOSS", "enc:" .. (i % 40), t, boss()) end
+			if i % 13 == 0 then ev.why = "BOOST:G" end
+			ledger[#ledger + 1] = ev
+		end
+		L():Recompute()
+	end
+
+	-- Everything that the addon shows or sends of the ledger.
+	local function picture()
+		return { outcome = { L():Points(), L():Peak(), L():GP() }, digest = L():Digest(), summary = NS.Config.Copy(L():Summary()),
+			size = L():Size(), lowered = NS.Config.Copy(L().lowered) }
+	end
+
+	-- How many times `name` of the ruleset is asked while fn runs.
+	local function asked(name, fn)
+		local real, n = NS.Ruleset[name], 0
+		NS.Ruleset[name] = function(...)
+			n = n + 1
+			return real(...)
+		end
+		fn()
+		NS.Ruleset[name] = real
+		return n
+	end
+
+	it("with 5 000 events: each one is looked at once, and everything is as before", function()
+		long(5000)
+		local before = picture()
+		local seen = bus("POINTS_CHANGED", "PROMOTION", "LEDGER_RECOMPUTED")
+		eq(asked("Rule", function() L():Start() end), 2 * 5000, "once for the index, once for the points")
+		eq(asked("Points", function() L():Start() end), 5000)
+		deepEq(picture(), before)
+		deepEq(seen, {})
+		truthy(L():IsRecounted())
+	end)
+
+	it("the windows, the one-time keys and the repeatable turn-ins are those of a session that went on", function()
+		long(400)
+		local now = GetServerTime()
+		local t = now - 20 * DAY + 400 * 300
+		local function more()
+			local out = {}
+			for i, ev in ipairs({ fake("VAN_DUEL_WIN", "opp:F0", t + 60, { pl = 60, gmx = 60 }),
+				fake("MER_AH_SALE", "buyer:1", t - 900, { gd = 250 }), fake("PAT_AREA", "area:7", t, { pl = 60 }),
+				fake("ADV_QUEST", ("qr:3@%d"):format(now - 20 * DAY + 3 * 300), t, { l = 50, pl = 60 }) }) do
+				ev.id = ("e%015x"):format(i)
+				local ok, why = L():Append(ev, now)
+				out[i] = { ok, tostring(why) }
+			end
+			out.picture = picture()
+			return out
+		end
+		local saved = NS.Config.Copy(char())
+		local without = more()
+		deepEq({ without[1][1], without[2][1], without[3][2], without[4][2] }, { true, true, "ONCE", "ONCE" })
+		local db = char()
+		for key in pairs(db) do db[key] = nil end
+		for key, v in pairs(saved) do db[key] = v end
+		L():Start()
+		deepEq(more(), without)
+	end)
+
+	it("a read-only ledger that is not sorted: in order in memory, and not scored again", function()
+		long(200)
+		local ledger = char().ledger
+		for i = 1, 100 do ledger[i], ledger[201 - i] = ledger[201 - i], ledger[i] end
+		ledger[1].pp = 12345   -- what this version would correct, were it allowed to write
+		char().schema = 99
+		Mock.Reload()
+		truthy(NS.Config:IsReadOnly("char"))
+		local last
+		for ev in L():Iterate() do
+			truthy(not last or ev.t <= last.t, "from the newest")
+			last = ev
+		end
+		eq(L():Size().events, 200)
+		truthy(L():IsConsumed("ADV_QUEST", ("qr:3@%d"):format(GetServerTime() - 20 * DAY + 3 * 300)), "a repeat of the index")
+		truthy(L():IsRecounted())
+		local near = 0
+		for _ in L():Near(GetServerTime() - 20 * DAY + 100 * 300, 600) do near = near + 1 end
+		eq(near, 5)
+		eq(asked("Points", function() L():Start() end), 0)
+		eq(asked("Rule", function() L():Start() end), 200)
+		notNil(L():Digest().h)
+	end)
+
+	it("the context of one event never counts for the next", function()
+		-- the third duel with a foe (50%), then events outside every window and in a fresh one: full points
+		local now = GetServerTime()
+		for i = 1, 3 do assert(L():Append(fake("VAN_DUEL_WIN", "opp:A", now + i, boss()), now)) end
+		assert(L():Append(fake("DEL_BOSS", "enc:1", now + 4, boss(), { why = "BOOST:G" }), now))
+		assert(L():Append(fake("DEL_BOSS", "enc:2", now + 5, boss()), now))
+		assert(L():Append(fake("VAN_DUEL_WIN", "opp:A", now + DAY, boss()), now))
+		local function points()
+			local out = {}
+			for i, ev in ipairs(char().ledger) do out[i] = ev.pp end
+			return out
+		end
+		deepEq(points(), { 15, 11, 7, 0, 60, 15 })
+		L():Recompute()
+		deepEq(points(), { 15, 11, 7, 0, 60, 15 })
 	end)
 end)
 

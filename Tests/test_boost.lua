@@ -984,6 +984,164 @@ describe("the auras are read only where the rule can apply (#77)", function()
 	end)
 end)
 
+describe("the quest log is read once for the events that come together, while BOOSTED", function()
+	before_boot(level(25))
+
+	local function quests()
+		Mock.quests.Set{ { questID = 812, level = 25, objectives = { { numRequired = 8 } } },
+			{ questID = 813, level = 25, objectives = { { numRequired = 5 } } } }
+	end
+	local function helped() Mock.group.Set{ members = { { level = 45 } } } end
+	-- The window of an outside helper: signals until the scan of now, then nobody near.
+	local function window()
+		Mock.nameplates.Set{ { level = 27, target = "player" }, { level = 50, player = true, target = "target" } }
+		Mock.nameplates.SetTarget(1)
+		Mock.SetCombat(true)
+		Mock.Advance(0.6)
+		Mock.nameplates.Set{}
+		Mock.SetCombat(false)
+		eq(select(2, NS.Boost:Now()), "A1")
+		return S().spans[1].b
+	end
+	local function voided(questID)
+		return L():Record("ADV_QUEST", "q:" .. questID, { l = 25 }, { span = { quest = questID } }).why
+	end
+
+	it("40 events of a fight are one reading of the log", function()
+		quests()
+		helped()
+		local calls = counted(C_QuestLog, "GetQuestObjectives")
+		for i = 1, 20 do Mock.quests.Progress(812, 1, i % 8) end
+		eq(calls.n, 0)
+		Mock.Advance(B().QUEST_DELAY + 0.2)
+		eq(calls.n, 2, "the two quests, once")
+		eq(S().quests[812].g, "G")
+		isNil(S().quests[813])
+		Mock.Advance(5)
+		eq(calls.n, 2)
+		Mock.group.Leave()
+		calls.n = 0
+		Mock.quests.Progress(812, 1, 8)
+		Mock.Advance(5)
+		eq(calls.n, 0, "nothing while not BOOSTED")
+	end)
+
+	it("what was done in the second before the state ends is judged by that state", function()
+		quests()
+		helped()
+		Mock.quests.Progress(812, 1, 3)
+		Mock.group.Leave()
+		eq(S().quests[812].g, "G")
+		Mock.quests.Progress(813, 1, 5)
+		Mock.Advance(5)
+		isNil(S().quests[813])
+		eq(voided(812), "BOOST:G")
+		isNil(voided(813))
+	end)
+
+	it("and by its trigger, when another one takes its place", function()
+		quests()
+		window()
+		Mock.quests.Progress(812, 1, 3)
+		helped()
+		eq(select(2, NS.Boost:Now()), "G")
+		eq(S().quests[812].g, "A1")
+		Mock.quests.Progress(813, 1, 3)
+		Mock.Advance(2)
+		eq(S().quests[813].g, "G")
+	end)
+
+	it("at level 51 too, where every window ends", function()
+		T.boot(level(50))
+		quests()
+		Mock.group.Set{ members = { { level = 60 } } }
+		Mock.quests.Progress(812, 1, 3)
+		Mock.player.level = 51
+		Mock.Fire("PLAYER_LEVEL_UP", 51)
+		eq(S().quests[812].g, "G")
+	end)
+
+	it("is not lost at a logout or a /reload", function()
+		quests()
+		helped()
+		Mock.quests.Progress(812, 1, 3)
+		Mock.Reload()
+		eq(S().quests[812].g, "G")
+		Mock.quests.Progress(813, 1, 3)
+		Mock.Relog(3600, function() Mock.group.Leave() end)
+		eq(S().quests[813].g, "G")
+	end)
+
+	it("a turn-in in the same second sees it", function()
+		quests()
+		helped()
+		Mock.quests.Progress(812, 1, 8)
+		truthy(NS.Boost:QuestTainted(812))
+		Mock.quests.Progress(813, 1, 5)
+		eq(voided(813), "BOOST:G")
+		eq(S().quests[813].g, "G")
+	end)
+
+	it("a turn-in just after the end of a window sees what was done in its last second", function()
+		for _, late in ipairs({ 0.1, 0.9, 1.4, 2, 2.9 }) do   -- how long before the end the quest advances
+			T.boot(level(25))
+			quests()
+			local b = window()
+			Mock.Advance(b - Mock.clock.epoch - late)
+			truthy(NS.Boost:Now())
+			Mock.quests.Progress(812, 1, 8)
+			Mock.Advance(b - Mock.clock.epoch + 0.05)
+			falsy(NS.Boost:Now())
+			Mock.TurnIn(812)   -- gone from the log before the addon hears of it
+			eq(voided(812), "BOOST:A1", late .. " s")
+		end
+	end)
+
+	it("a quest taken while BOOSTED and advanced at once is flagged; not for what it had", function()
+		quests()
+		helped()
+		table.insert(Mock.quests.list, { questID = 900, level = 25, title = "New", objectives = {
+			{ numFulfilled = 2, numRequired = 8, text = "x", type = "item" } } })
+		Mock.Fire("QUEST_LOG_UPDATE")
+		isNil(S().quests[900])
+		Mock.quests.Progress(900, 1, 3)
+		truthy(NS.Boost:QuestTainted(900))
+	end)
+
+	it("the same when the new quest takes the place of the one just turned in", function()
+		quests()
+		helped()
+		Mock.Advance(2)
+		Mock.quests.list[1] = { questID = 900, level = 25, title = "Next", objectives = {
+			{ numFulfilled = 0, numRequired = 8, text = "x", type = "item" } } }
+		NS.Boost:ClearQuest(812)
+		Mock.Fire("QUEST_LOG_UPDATE")
+		Mock.quests.Progress(900, 1, 1)
+		truthy(NS.Boost:QuestTainted(900))
+	end)
+
+	it("a flag that was cleared does not come back from a reading that waited", function()
+		quests()
+		helped()
+		Mock.quests.Progress(812, 1, 3)
+		NS.Boost:ClearQuest(812)
+		Mock.Advance(5)
+		falsy(NS.Boost:QuestTainted(812))
+	end)
+
+	it("hidden answers: no error, no flag, and no reading at every event", function()
+		quests()
+		for _, path in ipairs({ "C_QuestLog.GetNumQuestLogEntries", "C_QuestLog.GetInfo" }) do Mock.HideReturns(path) end
+		helped()
+		local calls = counted(C_QuestLog, "GetInfo")
+		for i = 1, 10 do Mock.quests.Progress(812, 1, i % 8) end
+		Mock.Advance(2)
+		falsy(NS.Boost:QuestTainted(812))
+		truthy(calls.n <= 2)
+		eq(#Mock.errors, 0)
+	end)
+end)
+
 describe("the level where the rule ends comes from the game's cap (#120)", function()
 	local function cap(max, lvl)
 		return function(M) M.player.maxLevel, M.player.level = max, lvl end

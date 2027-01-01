@@ -205,13 +205,16 @@ local function counterOf(counters, key)
 end
 
 -- Counts a counted event (why nil) in its window.
-local function count(counter, ev)
-	if not counter or ev.why ~= nil then return end
-	local subject = Ledger.Subject(ev.k)
+local function count(counter, k, pp, why)
+	if not counter or why ~= nil then return end
+	local subject = Ledger.Subject(k)
 	counter.counted = counter.counted + 1
-	counter.used = counter.used + (finite(ev.pp) and ev.pp or 0)
+	counter.used = counter.used + (finite(pp) and pp or 0)
 	counter.keys[subject] = (counter.keys[subject] or 0) + 1
 end
+
+-- What Scoring.EventPoints is told of one event: one table for all of them, filled again each time (#127).
+local scoring = {}
 
 -- pp and why of an event by the chain, given the counter of its window (nil outside the limited families). A void
 -- decided when the event was added cannot be decided again, so no reason of the ruleset replaces it.
@@ -220,12 +223,11 @@ local function score(ev, rule, counter)
 	local void = isVoid(ev.why) and ev.why or nil
 	if why then return 0, void or why end
 	local k = constantsOf(ev.rv)
-	local s = { voidWhy = void, dr = k.dr, gap = k.gap }
-	if counter then
-		s.occurrence = 1 + (counter.keys[Ledger.Subject(ev.k)] or 0)
-		s.counted = counter.counted
-		s.capUsed = counter.used
-	end
+	local s = scoring
+	s.voidWhy, s.dr, s.gap = void, k.dr, k.gap
+	s.occurrence = counter and 1 + (counter.keys[Ledger.Subject(ev.k)] or 0) or nil
+	s.counted = counter and counter.counted or nil
+	s.capUsed = counter and counter.used or nil
 	return ns.Scoring.EventPoints(rule, raw, ev.c, s)
 end
 
@@ -243,7 +245,7 @@ local function rescore(ev, rule, counter, frozenUntil, ro)
 		touch(dayOf(ev))
 	end
 	if counter then
-		count(counter, { k = ev.k, pp = pp, why = why })
+		count(counter, ev.k, pp, why)
 		counter.events[#counter.events + 1] = ev
 	end
 	return pp, changed
@@ -300,7 +302,7 @@ local function buildIndex(db)
 		local rule = ruleOf(ev)
 		local counter = counterOf(counters, windowKey(ev, rule))
 		if counter then
-			count(counter, ev)
+			count(counter, ev.k, ev.pp, ev.why)
 			counter.events[#counter.events + 1] = ev
 		end
 		if rule and rule.once and repeatOf(ev.k) then repeats[Ledger.Key(ev.r, ev.k)] = true end
@@ -426,11 +428,12 @@ local function insertInWindow(e, rule, key)
 	local pos = position(events, e)
 	local counter = newCounter()
 	for i = 1, pos - 1 do
-		count(counter, events[i])
-		counter.events[i] = events[i]
+		local ev = events[i]
+		count(counter, ev.k, ev.pp, ev.why)
+		counter.events[i] = ev
 	end
 	e.pp, e.why = score(e, rule, counter)
-	count(counter, e)
+	count(counter, e.k, e.pp, e.why)
 	counter.events[pos] = e
 	local frozen, cat = frozenOf(state.watermark), rule.cat
 	local total, rewritten = state.totals[cat] + e.pp, false
@@ -490,7 +493,7 @@ local function append(ev, now)
 	else
 		e.pp, e.why = score(e, rule, counter)
 		if counter then
-			count(counter, e)
+			count(counter, e.k, e.pp, e.why)
 			counter.events[#counter.events + 1] = e
 		end
 		if cat then state.totals[cat] = state.totals[cat] + e.pp end
@@ -531,12 +534,16 @@ function Ledger:Append(ev, now)
 	return true
 end
 
--- The realm's day index of the time t: today's index from the realm's calendar, shifted by the UTC days between now
--- and t (a tracker records the event at the time of the game event, close to now).
+-- The realm's day index of the time t: today's index from the realm's calendar, and the whole days from the realm's last
+-- midnight to t (#101). That midnight is now less the realm's time of day; the seconds are those of now, because a realm is
+-- whole minutes away from UTC. Without a readable hour the days between now and t are those of UTC.
 local function realmDay(t, now)
-	local today = Ledger.DayIndex(ns.Compat.Time.RealmDate())
+	local date = ns.Compat.Time.RealmDate()
+	local today = Ledger.DayIndex(date)
 	if not today then return mathFloor(t / DAY) end
-	return today + mathFloor(t / DAY) - mathFloor(now / DAY)
+	local midnight = mathFloor(now / DAY) * DAY
+	if date.hour then midnight = now - (date.hour * 3600 + date.minute * 60 + now % 60) end
+	return today + mathFloor((t - midnight) / DAY)
 end
 
 -- For the trackers: builds the event and adds it. t = opts.t or the server time, rv = Ruleset.Current(); c.pl = the
@@ -1118,13 +1125,13 @@ function Ledger:ScheduleCompaction(now)
 	end, "ledger")
 end
 
--- Rebuilds the indexes, recomputes the points from the saved data and arms the compaction.
+-- Recomputes the points from the saved data, which builds the indexes too (#127), and arms the compaction. In read-only
+-- mode nothing is scored again: the indexes come from the stored points, and only the order is put right, in memory.
 function Ledger:Start()
 	local db = charDB()
 	if not db then return false end
 	state.db = nil
-	buildIndex(db)
-	self:Recompute()
+	if readOnly() then buildIndex(db) else self:Recompute() end
 	state.recounted = true
 	self:ScheduleCompaction(serverNow())
 	return true

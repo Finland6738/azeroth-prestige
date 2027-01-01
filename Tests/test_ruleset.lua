@@ -446,3 +446,66 @@ describe("Ruleset.Validate", function()
 		deepEq(RS().Validate("x"), { "not a table" })
 	end)
 end)
+
+describe("the ruleset is checked at the login of a development build (#129)", function()
+	-- A login where the newest ruleset is the one that `change` leaves. Returns the warnings of the module.
+	local function login(change, dev)
+		T.boot(function(M)
+			M.world.afterLoad = function()
+				NS.Log.echo = false
+				NS.Config.DEV = dev ~= false
+				if change then change() end
+			end
+		end)
+		local out = {}
+		for _, line in ipairs(NS.Log.Lines(nil, "warn")) do
+			if line:find("Ruleset", 1, true) then out[#out + 1] = line end
+		end
+		return out
+	end
+	local function breakTwo()
+		NS.Rulesets[1].rules.DEL_BOSS.boost = "sometimes"
+		NS.Rulesets[1].rules.VAN_DUEL_WIN.cap = -3
+	end
+
+	it("one warning for each problem, and the addon goes on", function()
+		local lines = login(breakTwo)
+		eq(#lines, 2)
+		contains(lines[1], "DEL_BOSS: unknown boost kind sometimes")
+		contains(lines[2], "VAN_DUEL_WIN: cap is not a whole number >= 1")
+		eq(#Mock.errors, 0)
+		truthy(NS.Ledger:IsRecounted())
+		eq(NS.Ledger:Record("PAT_AREA", "area:1").pp, 25)
+	end)
+
+	it("says nothing of the ruleset that is shipped", function()
+		deepEq(login(), {})
+	end)
+
+	it("checks the newest version, also one that cannot be used", function()
+		contains(table.concat(login(function() NS.Rulesets[2] = { rv = 2, format = 1, constants = {} } end), "\n"), "rv=2: no rules")
+		contains(table.concat(login(function() NS.Rulesets[1] = "broken" end), "\n"), "rv=1: not a table")
+		eq(#Mock.errors, 0)
+	end)
+
+	it("an error of the check itself is logged and stops nothing", function()
+		local lines = login(function() NS.Ruleset.Validate = function() error("boom") end end)
+		eq(#lines, 1)
+		contains(lines[1], "boom")
+		eq(#Mock.errors, 0)
+		truthy(NS.Ledger:IsRecounted())
+	end)
+
+	it("does nothing in a release", function()
+		local calls = 0
+		deepEq(login(function()
+			breakTwo()
+			local real = NS.Ruleset.Validate
+			NS.Ruleset.Validate = function(...)
+				calls = calls + 1
+				return real(...)
+			end
+		end, false), {})
+		eq(calls, 0)
+	end)
+end)

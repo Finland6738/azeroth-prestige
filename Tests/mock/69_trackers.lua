@@ -1,7 +1,7 @@
 -- Mock client, part 7d: what the trackers of M2 read (SPEC-01 §9.12.3, SPEC-03 §7.12). New in Azeroth Prestige
 -- (step M2.2).
 --
--- Imitates: GetInstanceInfo, C_RaidLocks.IsEncounterComplete, GetNumSavedInstances, GetSavedInstanceInfo,
+-- Imitates: GetInstanceInfo, C_RaidLocks.IsEncounterComplete, GetNumSavedInstances, GetSavedInstanceInfo, RequestRaidInfo,
 -- GetLFGDungeonInfo, UnitIsAFK, UnitIsDeadOrGhost, UnitOnTaxi, UnitLevel("boss1".."boss5"),
 -- C_QuestLog.GetQuestDifficultyLevel / GetQuestTagInfo / IsRepeatableQuest / GetLogIndexForQuestID /
 -- IsQuestFlaggedCompleted / GetAllCompletedQuestIDs / RequestLoadQuestByID, C_Map.GetBestMapForUnit /
@@ -17,6 +17,8 @@
 --   Mock.EnterInstance{ instanceID = 9001, difficultyID = 1, maxPlayers = 5, type = "party", lfgID = 55, name = "X" }
 --                   moves the player into that instance (IsInInstance follows); Mock.EnterInstance(nil) leaves it
 --   Mock.lockouts   = { { instanceID, lockoutID, difficultyID, locked = true, done = { [encounterID] = true } } }
+--   Mock.raidInfo.asked   how many times the list of the saved instances was asked with RequestRaidInfo; the answer comes only
+--                   when the test sends it: it changes Mock.lockouts and fires UPDATE_INSTANCE_INFO
 --   Mock.lfg        = { [lfgID] = { min = 50, max = 56 } }
 --   Mock.flags      = { afk = false, dead = false, taxi = false }; Mock.SetAFK(on) fires PLAYER_FLAGS_CHANGED
 --   Mock.bossLevels = { [1] = 62 }   UnitLevel("boss1") .. ("boss5"); 0 when not set
@@ -52,7 +54,7 @@ local W = Mock.world
 
 W.trackers = W.trackers or {
 	details = nil,
-	lockouts = {}, lfg = {},
+	lockouts = {}, raidInfo = { asked = 0 }, lfg = {},
 	flags = { afk = false, dead = false, taxi = false },
 	bossLevels = {},
 	questData = {}, completed = {},
@@ -63,6 +65,7 @@ W.trackers = W.trackers or {
 	pvp = { hk = 0 },
 }
 local S = W.trackers
+Mock.raidInfo = S.raidInfo
 Mock.lockouts, Mock.lfg, Mock.flags, Mock.bossLevels = S.lockouts, S.lfg, S.flags, S.bossLevels
 Mock.questData, Mock.completed, Mock.map, Mock.taxi = S.questData, S.completed, S.map, S.taxi
 Mock.professions, Mock.recipes, Mock.pvp = S.professions, S.recipes, S.pvp
@@ -113,6 +116,8 @@ function C_RaidLocks.IsEncounterComplete(mapID, encounterID, difficultyID)
 end
 
 function GetNumSavedInstances() return #S.lockouts end
+
+function RequestRaidInfo() S.raidInfo.asked = S.raidInfo.asked + 1 end
 
 function GetSavedInstanceInfo(index)
 	local lock = S.lockouts[index]

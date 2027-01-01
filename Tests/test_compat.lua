@@ -40,6 +40,7 @@ local function accessors()
 		{ "Unit.OnTaxi", function() return C.Unit.OnTaxi("player") end },
 		{ "Unit.BossLevel", function() return C.Unit.BossLevel(1) end },
 		{ "Quests.InLog", C.Quests.InLog }, { "Reputation.Reactions", C.Reputation.Reactions },
+		{ "Instance.AskSaved", C.Instance.AskSaved }, { "Quests.Count", C.Quests.Count },
 		{ "Quests.Traits", function() return C.Quests.Traits(812) end },
 		{ "Quests.IsCompleted", function() return C.Quests.IsCompleted(812) end },
 		{ "Quests.AllCompleted", C.Quests.AllCompleted },
@@ -428,9 +429,9 @@ describe("the accessors", function()
 		local T0 = NS.Compat.Time
 		eq(T0.Server(), GetServerTime())
 		eq(T0.Monotonic(), GetTime())
-		deepEq(T0.RealmDate(), { year = 2026, month = 1, day = 1 })
+		deepEq(T0.RealmDate(), { year = 2026, month = 1, day = 1, hour = 0, minute = 0 })
 		Mock.clock.realmOffset = -3600
-		deepEq(T0.RealmDate(), { year = 2025, month = 12, day = 31 }, "the realm calendar wins")
+		deepEq(T0.RealmDate(), { year = 2025, month = 12, day = 31, hour = 23, minute = 0 }, "the realm calendar wins")
 		C_DateAndTime = nil
 		deepEq(T0.RealmDate(), { year = 2026, month = 1, day = 1 }, "the UTC date of the server time otherwise")
 	end)
@@ -771,6 +772,24 @@ describe("a secret value never raises", function()
 		C_DateAndTime.GetCurrentCalendarTime = function() return { year = Mock.SECRET, month = 1, monthDay = 1 } end
 		eq(NS.Compat.Time.RealmDate().year, 2026, "a secret calendar falls back to the server time")
 	end)
+
+	it("the realm's time of day is given whole or not at all (#101)", function()
+		local Time = NS.Compat.Time
+		Mock.clock.realmOffset = -5 * 3600 - 30 * 60
+		deepEq(Time.RealmDate(), { year = 2025, month = 12, day = 31, hour = 18, minute = 30 })
+		local real = C_DateAndTime.GetCurrentCalendarTime
+		for _, hide in ipairs({ { "hour", Mock.SECRET }, { "minute", Mock.SECRET }, { "hour", 24 }, { "minute", 60 },
+			{ "hour", -1 }, { "minute", 0.5 }, { "hour", "18" } }) do
+			C_DateAndTime.GetCurrentCalendarTime = function()
+				local t = real()
+				t[hide[1]] = hide[2]
+				return t
+			end
+			deepEq(Time.RealmDate(), { year = 2025, month = 12, day = 31 }, hide[1])
+		end
+		C_DateAndTime.GetCurrentCalendarTime = nil
+		deepEq(Time.RealmDate(), { year = 2026, month = 1, day = 1 }, "without a calendar: the UTC date, no time of day")
+	end)
 end)
 
 ---------------------------------------------------------------------------------------------------------------------
@@ -1078,6 +1097,8 @@ local CASES = {
 		{ "GetSavedInstanceInfo", missing = 'nil', raises = 'nil', secret = 'nil', only = { [2] = 'nil',
 			[5] = 'nil', [14] = 'nil' } },
 		{ "*", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Instance.AskSaved", "base", 'true',
+		{ "RequestRaidInfo", missing = 'false', raises = 'false', secret = 'true' }, },
 	{ "Instance.DungeonLevels", "base", '55, 60',
 		{ "GetLFGDungeonInfo", missing = 'nil', raises = 'nil', secret = 'nil', only = { [4] = 'nil',
 			[5] = 'nil' } }, },
@@ -1093,6 +1114,9 @@ local CASES = {
 		{ "C_QuestLog.GetInfo", missing = '{}', raises = '{}', secret = '{}' },
 		{ "C_QuestLog.GetQuestObjectives", missing = '{}', raises = '{}', secret = '{}' },
 		{ "*", missing = '{}', raises = '{}', secret = '{}' }, },
+	{ "Quests.Count", "base", '2, 1',
+		{ "C_QuestLog.GetNumQuestLogEntries", missing = 'nil, nil', raises = 'nil, nil', secret = 'nil, nil', only = {
+			[1] = 'nil, 1', [2] = '2, nil' } }, },
 	{ "Quests.InLog", "base", '{1=812}, true',
 		{ "C_QuestLog.GetNumQuestLogEntries", missing = '{}, false', raises = '{}, false', secret = '{}, false',
 			only = { [1] = '{}, false' } },
@@ -1215,11 +1239,11 @@ local CASES = {
 		{ "debugprofilestop", missing = '1000000', raises = '1000000', secret = '1000000' },
 		{ "GetTime", missing = '1000000', raises = '1000000', secret = '1000000' },
 		{ "*", missing = '0', raises = '0', secret = '0' }, },
-	{ "Time.RealmDate", "base", '{day=1,month=1,year=2026}',
+	{ "Time.RealmDate", "base", '{day=1,hour=0,minute=0,month=1,year=2026}',
 		{ "C_DateAndTime.GetCurrentCalendarTime", missing = '{day=1,month=1,year=2026}',
 			raises = '{day=1,month=1,year=2026}', secret = '{day=1,month=1,year=2026}' },
-		{ "GetServerTime", missing = '{day=1,month=1,year=2026}', raises = '{day=1,month=1,year=2026}',
-			secret = '{day=1,month=1,year=2026}' },
+		{ "GetServerTime", missing = '{day=1,hour=0,minute=0,month=1,year=2026}',
+			raises = '{day=1,hour=0,minute=0,month=1,year=2026}', secret = '{day=1,hour=0,minute=0,month=1,year=2026}' },
 		{ "*", missing = '{day=1,month=1,year=2026}', raises = '{day=1,month=1,year=2026}',
 			secret = '{day=1,month=1,year=2026}' }, },
 	{ "Sound.Play", "base", 'true, 1',

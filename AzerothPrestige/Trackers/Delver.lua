@@ -33,6 +33,13 @@ Delver.REPEAT_WINDOW = 30          -- an end without its start, this soon after 
 Delver.BOSS_UNITS = 5              -- boss1 .. boss5
 local LOST_TAG = "delver.lost"
 
+-- What this session knows of the list of the saved instances, which the client has only after it was asked (#122).
+local session = {
+	raid = nil,        -- the raid the list was asked for, until the player is somewhere else
+	waiting = false,   -- asked, and the answer has not come
+	early = nil,       -- the run whose lockout id was read while waiting: it may be that of an old list
+}
+
 local INSTANCES = { party = true, raid = true }
 
 local function finite(v) return type(v) == "number" and v == v and v > -huge and v < huge end
@@ -140,9 +147,31 @@ local function runFor(state, instanceID, difficulty, raid, encounterID, t)
 		run = { i = instanceID, d = difficulty, a = t, bosses = {}, wipes = {} }
 		state.run = run
 	end
-	run.lock = run.lock or lock
+	if lock and not run.lock then
+		run.lock = lock
+		if session.waiting then session.early = run end
+	end
 	run.b = t
 	return run
+end
+
+-- Asks for the list of the saved instances when the player is in a raid, once until they are somewhere else.
+local function askSaved()
+	local at = here()
+	local raid = at and at.instanceType == "raid" and at.instanceID or nil
+	if raid == session.raid then return end
+	session.raid = raid
+	session.waiting = raid ~= nil and ns.Compat.Instance.AskSaved()
+end
+
+-- A fresh list (UPDATE_INSTANCE_INFO). The open run takes its id when it had none, or had one that was read before the
+-- list was fresh: the same run goes on. Any other id stays, so that a different one starts a new run at the next encounter.
+local function onSaved(tracker)
+	local early = session.early
+	session.waiting, session.early = false, nil
+	local at, run = here(), openRun(tracker:State())
+	if not at or at.instanceType ~= "raid" or not run or run.i ~= at.instanceID or run.d ~= at.difficultyID then return end
+	if run.lock == nil or run == early then run.lock = ns.Compat.Instance.LockoutId(run.i) end
 end
 
 -- true when the end of an encounter whose start was not seen only repeats a kill of the open run: the client told it
@@ -378,13 +407,17 @@ local function checkLost(tracker)
 end
 
 local function onEnteringWorld(tracker, isLogin, isReload)
+	askSaved()
 	checkLost(tracker)
 	-- Back in a pull that still runs, and no longer AFK: when the AFK time ended is not known, so it is not counted.
 	if (isLogin == true or isReload == true) and ns.Compat.Instance.EncounterInProgress() == true then
 		local enc = openEncounter(tracker:State())
 		if enc and ns.Compat.Unit.IsAFK("player") == false then enc.af = nil end
 	end
-	ns.Timers:After(Delver.LOST_CHECK_DELAY, function() checkLost(tracker) end, LOST_TAG)
+	ns.Timers:After(Delver.LOST_CHECK_DELAY, function()
+		if tracker:On() then askSaved() end   -- the client may know the instance only now
+		checkLost(tracker)
+	end, LOST_TAG)
 end
 
 ---------------------------------------------------------------------------------------------------------------------
@@ -395,6 +428,7 @@ local function start(tracker)
 	tracker:Listen("ENCOUNTER_END", function(...) onEnd(tracker, ...) end)
 	tracker:Listen("PLAYER_FLAGS_CHANGED", function() onFlags(tracker) end, "player")
 	tracker:Listen("INSTANCE_ENCOUNTER_ENGAGE_UNIT", function() onBossUnits(tracker) end)
+	tracker:Listen("UPDATE_INSTANCE_INFO", function() onSaved(tracker) end)
 	tracker:Listen("PLAYER_ENTERING_WORLD", function(...) onEnteringWorld(tracker, ...) end)
 end
 
