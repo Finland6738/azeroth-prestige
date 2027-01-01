@@ -4,4 +4,8 @@
 	<Script file="Viewer.lua"/>
 	<Script file="Tooltip.lua"/>
 	<Script file="UnitMenu.lua"/>
+	<Script file="Overlay.lua"/>
+	<Script file="Nameplates.lua"/>
+	<Script file="TargetFrames.lua"/>
+	<Script file="GroupFrames.lua"/>
 </Ui>

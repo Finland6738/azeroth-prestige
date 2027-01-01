@@ -40,6 +40,11 @@ function Widget:SetNonSpaceWrap(v) self._nonSpaceWrap = v end
 function Widget:RegisterForClicks(...) self._clicks = { ... } end
 function Widget:SetMotionScriptsWhileDisabled(v) self._motionDisabled = v end
 
+-- Every widget answers these two (dump: FrameScriptObject IsForbidden, ScriptRegion IsProtected -> protected, explicitly).
+-- The frames the game protects are in Tests/mock/78_badge_frames.lua.
+function Widget:IsForbidden() return false end
+function Widget:IsProtected() return self._protected == true, self._protected == true end
+
 -- The player drags `frame` to a point: OnDragStart, the new point, OnDragStop (the scripts the window installed).
 function Mock.Drag(frame, point, x, y)
 	Mock.RunScript(frame, "OnDragStart", "LeftButton")

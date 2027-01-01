@@ -4,6 +4,7 @@
 -- Every accessor with arguments that make it read the client: { name, function }.
 local function accessors()
 	local C = NS.Compat
+	local ours = { ClearAllPoints = function() end, SetPoint = function() end }
 	return {
 		{ "Player.Name", C.Player.Name }, { "Player.Realm", C.Player.Realm },
 		{ "Player.GUID", C.Player.GUID }, { "Player.Level", C.Player.Level }, { "Player.MaxLevel", C.Player.MaxLevel },
@@ -55,6 +56,15 @@ local function accessors()
 		{ "Unit.Speed", function() return C.Unit.Speed("player") end }, { "Cinematic.Playing", C.Cinematic.Playing },
 		{ "UI.Panel", function() return C.UI.Panel("left") end },
 		{ "UI.FrameShown", function() return C.UI.FrameShown("WorldMapFrame") end },
+		-- M4.9 (`ours` is a frame of the addon)
+		{ "NamePlates.For", function() return C.NamePlates.For("nameplate1") end },
+		{ "UI.GameFrame", function() return C.UI.GameFrame("TargetFrame") end },
+		{ "UI.Part", function() return C.UI.Part(TargetFrame, "portrait") end },
+		{ "UI.UnitOf", function() return C.UI.UnitOf(TargetFrame) end },
+		{ "UI.LevelOf", function() return C.UI.LevelOf(TargetFrame) end },
+		{ "UI.MayTouch", function() return C.UI.MayTouch(TargetFrame) end },
+		{ "UI.Anchor", function() return C.UI.Anchor(ours, "TOP", TargetFrame, "TOP", 0, 0) end },
+		{ "UI.AfterGame", function() return C.UI.AfterGame("CompactUnitFrame_SetUnit", function() end) end },
 		-- the rest of the functions, for the table of cases below
 		{ "Player.Surname", C.Player.Surname }, { "Player.RealmKey", C.Player.RealmKey },
 		{ "Player.ShownName", C.Player.ShownName }, { "Player.Identified", C.Player.Identified },
@@ -660,6 +670,8 @@ local function world(name)
 	Mock.SetPanel("left", "CharacterFrame")
 	Mock.ShowFrame("WorldMapFrame")
 	Mock.cursor = { 10, 20 }
+	Mock.gameFrames.Portraits()
+	rawset(TargetFrame, "unit", "target")
 	GameTooltip.GetUnit = function() return "Ally", "mouseover" end
 	MenuRoot = { CreateDivider = function() end, CreateButton = function() end }
 	Mock.chat.AddChannel("General")
@@ -1136,6 +1148,32 @@ local CASES = {
 		{ "Settings.RegisterCanvasLayoutCategory", missing = 'false', raises = 'false', secret = 'true' },
 		{ "Settings.RegisterAddOnCategory", missing = 'false', raises = 'false', secret = 'true' },
 		{ "*", missing = 'false', raises = 'false', secret = 'true' }, },
+	-- M4.9: a frame that does not plainly say "not forbidden" is left alone
+	{ "NamePlates.For", "base", 'frame',
+		{ "C_NamePlate.GetNamePlateForUnit", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "UI.GameFrame", "base", 'frame',
+		{ "TargetFrame", missing = 'nil', secret = 'nil' },
+		{ "TargetFrame.IsForbidden", missing = 'nil', raises = 'nil', secret = 'nil' },
+		{ "*", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "UI.Part", "base", 'frame',
+		{ "TargetFrame.portrait", missing = 'nil', secret = 'nil' },
+		{ "TargetFrame.IsForbidden", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "UI.UnitOf", "base", '"target"',
+		{ "TargetFrame.unit", missing = 'nil', secret = 'nil' },
+		{ "TargetFrame.IsForbidden", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "UI.LevelOf", "base", '1',
+		{ "TargetFrame.GetFrameLevel", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	-- without an answer about the fight it is a fight, and the game protects the frame
+	{ "UI.MayTouch", "base", 'true',
+		{ "InCombatLockdown", missing = 'false', raises = 'false', secret = 'false' },
+		{ "TargetFrame.IsProtected", missing = 'true', raises = 'true', secret = 'true' },
+		{ "TargetFrame.IsForbidden", missing = 'false', raises = 'false', secret = 'false' },
+		{ "*", missing = 'false', raises = 'false', secret = 'false' }, },
+	{ "UI.Anchor", "base", 'true',
+		{ "TargetFrame.IsForbidden", missing = 'false', raises = 'false', secret = 'false' }, },
+	{ "UI.AfterGame", "base", 'true',
+		{ "hooksecurefunc", missing = 'false', raises = 'false', secret = 'true' },
+		{ "CompactUnitFrame_SetUnit", missing = 'false', raises = 'true', secret = 'true' }, },
 	{ "UI.InLockdown", "base", 'false',
 		{ "InCombatLockdown", missing = 'false', raises = 'false', secret = 'false' }, },
 	{ "UI.Parent", "base", 'true',

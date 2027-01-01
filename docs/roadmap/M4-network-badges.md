@@ -182,10 +182,18 @@
 - Spec: SPEC-08 §14.4 (nameplate, target, party/raid), SPEC-01 §9.6 (taint)
 - Scope: `Badges/Nameplates.lua` (forbidden plates skipped, pooled textures), `Badges/GroupFrames.lua` (overlays on `CompactUnitFrame` created and moved only out of combat), target and focus overlays; budget of §17 for 50 plates. No plate or frame asks for data (D-61).
 - Done when:
-  - [ ] No protected frame is touched in combat; A8 passes offline with forbidden plates.
+  - [x] No protected frame is touched in combat; A8 passes offline with forbidden plates.
+- *Done:* `Badges/Overlay.lua` (the drawing and the rule of the protected frames, in one place), `Nameplates.lua`, `TargetFrames.lua`, `GroupFrames.lua`; seven accessors of `Compat.UI` and `Compat.NamePlates.For`; the keys `badge.show.plates`, `.target`, `.group`, `badge.size`, `.position` and `.opacity` (no schema change; controls in M4.11). Plates keep one overlay each and use it again with the next unit: 50 plates out and in make no frame and no table. The mock (`Tests/mock/78`) has protected frames where any call in combat, and any field written at any time, fails the test even when the addon swallows the error. With two badges the order is Global, emblem, category; on the group frames only one fits. Names and fields of the game's frames are FrameXML, not in the dump: assumptions. The default party with portraits is not a compact frame and has no badge. Nothing is sent: `network` and `badges` stay off.
 - Tests: `test_badges_frames.lua` (combat deferral, forbidden plates, pool reuse).
-- Docs: wiki *Badges*, CHANGELOG.
-- Real client: cities, dungeons, raids, battlegrounds (checklist).
+- Docs: wiki *Badges*, SPEC-08 §14.4, SPEC-01 §9.3, §9.7.5, §9.8 and §9.13, ui-style §2 and §6, CHANGELOG.
+- Real client, for the checklist of M4.12:
+  - a badge above the nameplate of another player with the addon, in a city and in a battleground, in combat too; none on creatures; none left on the next unit when plates come and go quickly; the surname of a plate's unit is readable (the same question as M4.8); whether the client protects the plates (`IsProtected` on one in combat); what one's own plate shows;
+  - friendly plates in a dungeon are forbidden: no Lua error (A8). Whether the names of the group are readable there: if they are secret, no badge shows on the group frames either, and the exit criterion of M4 changes;
+  - target and focus: the frames exist with these names, and the portrait is in one of the three places tried; the badge is over the portrait and not under it, and does not cover the level or the role. A player targeted in combat gets the badge when the fight ends;
+  - compact party and raid frames, in one block and by groups: the names `CompactPartyFrameMember1`, `CompactRaidGroup1Member1`, `CompactRaidFrame1` and the field `unit` exist; the badge does not cover debuffs, the role or the ready check; members who join, leave and move in and out of combat; main tanks and pets;
+  - which party frames the game shows by default: with portraits there is no badge, and then it must be decided whether to add one;
+  - no "action blocked" and no taint: in combat, click-casting, targeting from the raid frames, a change of the raid's layout in Edit Mode; the cost with 50 plates (§17: under 0.5 ms a frame);
+  - 24, 20 and 16 points are readable at the usual UI scales, in high contrast too.
 
 ### M4.10 — Badges in chat
 - Branch: `step/m4-10-chat`
@@ -204,7 +212,7 @@
 - Model: Sonnet · medium
 - Depends on: M4.10
 - Spec: SPEC-08 §14.6 (Rete, Privacy), §14.2 (other players), SPEC-06 §12.7, Q21, Q39, Q40, Q42
-- Scope: settings for the realm channel (on by default; its text says who no longer sees the badge; the relays come with M6), the traffic level and detailed profile sharing (on by default), public alts opt-in per character; the control of the viewer's badge mode (`account.settings.badge.mode`, its key and default are of M4.8); `UnitMenu.Page(key)` for another player, so that their unit menu gets *Open Prestige profile*; the Profile tab for another player (levels 1-2 always, 3 with their digest); `/azp privacy`; the trial warning.
+- Scope: settings for the realm channel (on by default; its text says who no longer sees the badge; the relays come with M6), the traffic level and detailed profile sharing (on by default), public alts opt-in per character; the control of the viewer's badge mode (`account.settings.badge.mode`, its key and default are of M4.8) and of the badges on the frames of the game (`badge.show.plates`, `.target`, `.group`, `badge.size`, `.position`, `.opacity`: keys, defaults and limits are of M4.9, [ui-style §2](../specs/ui-style.md)); `UnitMenu.Page(key)` for another player, so that their unit menu gets *Open Prestige profile*; the Profile tab for another player (levels 1-2 always, 3 with their digest); `/azp privacy`; the trial warning.
 - Done when:
   - [ ] Every privacy switch changes what is sent, proved by the simulator.
 - Tests: `test_privacy_settings.lua`.

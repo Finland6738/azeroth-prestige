@@ -7,7 +7,7 @@
 -- channels are left out; the chat restrictions moved to Core/Restrictions.lua; Client, Group.MemberLevels, Unit,
 -- NamePlates, Auras, Instance, Quests and Reputation are new, and so are Map, Taxi, Professions, Text and PvP (M2.2)
 -- and Journal (M2.10), and Cinematic, Unit.Speed and the frames of the blocking conditions (M3.8), and Group.Channel and
--- Channel (M4.3), and Guild and Friends (M4.4).
+-- Channel (M4.3), and Guild and Friends (M4.4), and the frames of the game under a badge (M4.9).
 --
 -- Every API used is listed in Compat.API, and Tests/test_compat.lua checks each path against the WoW Forever API dump
 -- (../WoW-Addons/docs/api.json, read only, ADR 0002); the paths the dump lacks are marked `absent`. The M0 probe results
@@ -175,6 +175,16 @@ Compat.API = {
 	{ id = "Tooltip.OnUnit", path = "TooltipDataProcessor.AddTooltipPostCall", absent = true, note = "FrameXML 🔍 V13" },
 	{ id = "Tooltip.OnUnit", path = "Enum.TooltipDataType.Unit", absent = true, note = "FrameXML 🔍 V13" },
 	{ id = "Menu.Modify", path = "Menu.ModifyMenu", absent = true, note = "FrameXML 🔍 V13" },
+	-- M4.9: the frames of the game that carry a badge (Badges/Overlay.lua). The frames are FrameXML, not in the dump
+	{ id = "NamePlates.For", path = "C_NamePlate.GetNamePlateForUnit", note = "nothing for a forbidden plate 🔍 V3" },
+	{ id = "UI.MayTouch", path = "InCombatLockdown" },
+	{ id = "UI.AfterGame", path = "hooksecurefunc" },
+	{ id = "UI.AfterGame", path = "CompactUnitFrame_SetUnit", note = "the unit of a group frame changes 🔍" },
+	{ id = "UI.GameFrame", path = "TargetFrame", absent = true, note = "a FrameXML frame, with its portrait 🔍" },
+	{ id = "UI.GameFrame", path = "FocusFrame", absent = true, note = "a FrameXML frame, with its portrait 🔍" },
+	{ id = "UI.GameFrame", path = "CompactPartyFrameMember1", absent = true, note = "FrameXML frames, 1 to 5 🔍" },
+	{ id = "UI.GameFrame", path = "CompactRaidFrame1", absent = true, note = "FrameXML frames, as many as the raid asked for 🔍" },
+	{ id = "UI.GameFrame", path = "CompactRaidGroup1Member1", absent = true, note = "FrameXML frames, 8 groups of 5 🔍" },
 }
 
 ---------------------------------------------------------------------------------------------------------------------
@@ -1276,6 +1286,50 @@ function Compat.UI.Panel(slot)
 	if Safe.IsSecret(frame) or type(frame) ~= "table" or not method(frame, "IsShown") then return nil end
 	return str(method(frame, "GetName")) or "?"
 end
+
+-- The frames of the game under a badge (M4.9, Badges/Overlay.lua) 🔍. A forbidden frame answers IsForbidden and raises
+-- on everything else, so it is asked first; whatever does not plainly say "no" is left alone.
+local function usable(frame)
+	if type(frame) ~= "table" or Safe.IsSecret(frame) then return nil end
+	if method(frame, "IsForbidden") ~= false then return nil end
+	return frame
+end
+
+-- The frame of the game with that global name, and what a frame holds under a key (a portrait, a container); nil when
+-- absent, secret or forbidden.
+function Compat.UI.GameFrame(name) return usable(field(_G, name)) end
+function Compat.UI.Part(frame, key) return usable(field(usable(frame), key)) end
+
+-- The unit token a frame of the game is for, nil when it has none or does not say.
+function Compat.UI.UnitOf(frame) return str(field(usable(frame), "unit")) end
+
+-- The level of a frame of the game, nil when it does not say.
+function Compat.UI.LevelOf(frame) return num(method(usable(frame), "GetFrameLevel")) end
+
+-- Whether something may be made, anchored, sized or moved on a frame of the game now: always out of combat; in combat
+-- only when the game says that it does not protect the frame. A client that does not say is taken as in combat.
+function Compat.UI.MayTouch(frame)
+	if not usable(frame) then return false end
+	if bool(first("InCombatLockdown")) == false then return true end
+	return method(frame, "IsProtected") == false
+end
+
+-- Anchors a frame of ours to a frame or a region of the game, alone. false when the client refuses.
+function Compat.UI.Anchor(frame, point, to, toPoint, x, y)
+	if not usable(to) then return false end
+	frame:ClearAllPoints()
+	return (Safe.Call(frame.SetPoint, frame, point, to, toPoint, x, y)) == "ok"
+end
+
+-- Has fn(...) called after each call of a global function of the game, with its arguments: nothing is replaced and
+-- nothing is tainted. It cannot be undone. false when the client has no such function.
+function Compat.UI.AfterGame(name, fn)
+	if type(Safe.Find(name)) ~= "function" then return false end
+	return (Safe.Call("hooksecurefunc", name, fn)) == "ok"
+end
+
+-- The plate of a unit, nil when there is none or the addon may not touch it (forbidden: friends inside instances 🔍 V3).
+function Compat.NamePlates.For(unit) return usable((first("C_NamePlate.GetNamePlateForUnit", unit))) end
 
 -- Where the pointer is, in screen pixels, or nil.
 function Compat.UI.Cursor()

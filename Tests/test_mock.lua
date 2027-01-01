@@ -535,7 +535,71 @@ describe("the client", function()
 	end)
 end)
 
+describe("the frames the game protects (M4.9)", function()
+	local function refused(fn)
+		local before = #Mock.protected.violations
+		local ok, err = pcall(fn)
+		falsy(ok)
+		contains(tostring(err), "ADDON_ACTION_BLOCKED")
+		eq(#Mock.protected.violations, before + 1)
+		eq(#Mock.errors, 1, "a swallowed error still fails the test")
+		Mock.ClearErrors()
+	end
+
+	it("refuse every call that touches them in combat, and take it out of combat", function()
+		Mock.gameFrames.Group{ party = 1 }
+		local frame = CompactPartyFrameMember1
+		local child, free = CreateFrame("Frame", nil, frame), CreateFrame("Frame")
+		child:SetSize(10, 10)
+		free:SetPoint("TOP", child, "TOP")
+		Mock.SetCombat(true)
+		refused(function() frame:Hide() end)
+		refused(function() child:SetSize(20, 20) end)
+		refused(function() child:SetPoint("TOP") end)
+		refused(function() free:SetAlpha(0.5) end)
+		refused(function() CreateFrame("Frame", nil, frame) end)
+		refused(function() CreateFrame("Frame"):SetPoint("TOP", frame, "TOP") end)
+		refused(function() CreateFrame("Frame"):SetParent(child) end)
+		child:CreateTexture():SetTexture(nil)   -- a texture of ours is not a frame
+		CreateFrame("Frame"):SetPoint("CENTER", UIParent, "CENTER")
+		Mock.SetCombat(false)
+		child:SetSize(20, 20)
+		eq(#Mock.errors, 0)
+	end)
+
+	it("count a field written on them as an error, and keep those the game writes", function()
+		Mock.gameFrames.Group{ party = 2 }
+		Mock.gameFrames.Give({ "party1" }, "CompactPartyFrameMember")
+		eq(CompactPartyFrameMember1.unit, "party1")
+		isNil(CompactPartyFrameMember2.unit)
+		CompactPartyFrameMember1.badge = true
+		eq(#Mock.errors, 1)
+		contains(Mock.errors[1].message, "badge")
+		Mock.ClearErrors()
+	end)
+end)
+
 describe("nameplates and auras", function()
+	it("give a plate to another unit, and let nobody read a forbidden one", function()
+		Mock.nameplates.Set{ { player = true, name = "A" }, { player = true, name = "B" } }
+		local one, two = C_NamePlate.GetNamePlateForUnit("nameplate1"), C_NamePlate.GetNamePlateForUnit("nameplate2")
+		Mock.nameplates.Remove(1)
+		isNil(C_NamePlate.GetNamePlateForUnit("nameplate1"))
+		falsy(UnitExists("nameplate1"))
+		eq(#C_NamePlate.GetNamePlates(), 1)
+		Mock.nameplates.Remove(2)
+		Mock.nameplates.Add(1, { player = true, name = "C" }, 2)
+		eq(C_NamePlate.GetNamePlateForUnit("nameplate1"), two)
+		eq(UnitName("nameplate1"), "C")
+		Mock.nameplates.Add(2, { forbidden = true, handed = true })
+		local plate = C_NamePlate.GetNamePlateForUnit("nameplate2")
+		eq(plate, one)
+		truthy(plate:IsForbidden())
+		falsy(pcall(function() return plate:GetFrameLevel() end))
+		Mock.nameplates.Add(2, { name = "D" })
+		eq(one:GetFrameLevel(), 1)
+	end)
+
 	it("hand out the plates that are not forbidden, with their unit tokens", function()
 		eq(#C_NamePlate.GetNamePlates(), 0)
 		Mock.nameplates.Set{ { level = 60, player = true, target = "player" }, { level = 3, forbidden = true } }

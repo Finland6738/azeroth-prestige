@@ -75,6 +75,10 @@ perché un valore assente vale il predefinito ([SPEC-04 §10.6](SPEC-04-data-mod
 | `account.settings.net.channel` | booleano: il canale del reame (✅ Q42, [SPEC-06 §12.3](SPEC-06-network-protocol.md)); chiave di M4.3, controllo di M4.11 | `true` | Rete (M4.11) | `network` |
 | `account.settings.net.detail` | booleano: il profilo dettagliato va a chi apre il mio profilo (✅ Q39, [SPEC-06 §12.7](SPEC-06-network-protocol.md)); chiave di M4.5, controllo di M4.11 | `true` | Privacy (M4.11) | `network` |
 | `account.settings.badge.mode` | `both`, `global`, `none` o una categoria (`VAN` … `STE`): quali badge altrui si vedono ([SPEC-08 §14.3](SPEC-08-ui-badges.md)); chiave di M4.8, controllo di M4.11 | `both` | Badge (M4.11) | `badges` |
+| `account.settings.badge.show.plates`, `account.settings.badge.show.target`, `account.settings.badge.show.group` | booleani: i badge sulle nameplate, sui ritratti di bersaglio e focus, sui frame compatti del gruppo; chiavi di M4.9, controlli di M4.11 | `true` | Badge (M4.11) | `badges` |
+| `account.settings.badge.size` | 0.75–1.75: moltiplica la misura di ogni superficie di M4.9 (§6); chiave di M4.9, controllo di M4.11 | 1 | Badge (M4.11) | `badges` |
+| `account.settings.badge.position` | `above`, `left`, `right`: dove sta il badge rispetto alla nameplate; chiave di M4.9, controllo di M4.11 | `above` | Badge (M4.11) | `badges` |
+| `account.settings.badge.opacity` | 0.3–1: l'opacità dei badge di M4.9 (per non vederne c'è la modalità `none`); chiave di M4.9, controllo di M4.11 | 1 | Badge (M4.11) | `badges` |
 | `account.settings.minimap` | tabella di LibDBIcon (`hide`, `minimapPos`) | visibile | Generali | `ui` |
 | `account.settings.logLevel` | `debug`, `info`, `warn`, `error` | `warn` | Debug | `ui` |
 | `char.settings.window` | `{ x, y, w, h }` dal centro, come Accord | 820 × 560 al centro | — | `ui` |
@@ -399,7 +403,16 @@ di categoria 64, sigilli 32. Queste sono le **misure a schermo** e la geometria 
 | Barra del titolo, toast di divisione | 24 e 40 | icona da 64 |
 | Card di categoria dell'Overview | 48 | emblema di categoria e icona del rank affiancati (badge composto, §14.5) |
 | Overview (Global), dettagli di una categoria | 96 | icona da 64 ingrandita (Legend: la sua da 128) con l'emblema a 48 sovrapposto in basso a sinistra |
-| Nameplate (M4) | 24 | icona da 64 |
+| Nameplate (M4.9) | 24 | icone da 64; con due badge: Global, spazio 4, emblema di categoria a 12, spazio 1, rank della categoria |
+| Ritratto di bersaglio e focus (M4.9) | 20 | come la nameplate, in una riga di 57 centrata sul bordo inferiore del ritratto, 7 punti più in basso |
+| Frame compatti di party e raid (M4.9) | 16 | una sola icona da 16: il Global, o la categoria se il viewer ne ha scelta una; al centro del bordo destro, 2 punti dentro |
+
+**Due badge in poco spazio** (M4.9, [SPEC-08 §14.3](SPEC-08-ui-badges.md)). La riga segue l'ordine del tooltip: prima il
+Global, poi la categoria preceduta dal suo emblema, che dice quale rank è quale senza usare il colore. L'emblema è metà del
+rank, mai meno di 12. Nessuna icona copre un'altra, così pip e pallino restano visibili. Con un solo badge la riga si
+accorcia e resta centrata. Nei frame di gruppo due icone coprirebbero il nome, quindi c'è solo il Global. L'impostazione
+`badge.size` moltiplica le misure; una misura fino a 16 usa l'icona da 16. Le misure e i posti sono scelte da provare 🔍.
+Nulla si muove, quindi "riduci effetti" non toglie nulla; l'alto contrasto usa le icone `_hc`.
 
 **Geometria nella texture da 64** (M3.3, `tools/make_badges.py`):
 
@@ -631,4 +644,6 @@ Questa specifica è solo documentazione: **nulla è stato provato nel client ver
 - il frame di skip con `SetPropagateKeyboardInput` e la cinematica in `FULLSCREEN_DIALOG` sopra l'interfaccia del gioco;
 - le animazioni di M3.9: le rotazioni con un'origine (il martello, le ali), il ritaglio del riflesso con `SetClipsChildren`,
   i flipbook, la pausa dei gruppi di una scena sospesa e nascosta, `PlaySoundFile` sul canale scelto;
+- i badge di M4.9 sui frame del gioco: leggibilità a 24, 20 e 16 punti, che cosa coprono (aure, icone di ruolo, testi della
+  salute), il livello del frame sopra il ritratto;
 - la riga di sei schede in italiano a 820 punti.

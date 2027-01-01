@@ -14,8 +14,12 @@
 --                   one plate per entry, tokens nameplate1..N; `target` is the unit it targets ("nameplateNtarget":
 --                   "player", "target", "nameplate2", "party1"...); `combat` (default true) answers UnitAffectingCombat;
 --                   `inGroup` answers UnitInParty / UnitInRaid; `name` answers UnitName ("Stranger") and `surname` its second result, as on WoW Forever; forbidden plates are only returned by
---                   GetNamePlates(true); fires NAME_PLATE_UNIT_ADDED
+--                   GetNamePlates(true); fires NAME_PLATE_UNIT_ADDED. A forbidden plate raises when anything but
+--                   IsForbidden is read on it; `handed = true` has GetNamePlateForUnit hand it out all the same
 --   Mock.nameplates.Clear()
+--   Mock.nameplates.Remove(i, silent)   the unit of nameplate<i> goes away: fires NAME_PLATE_UNIT_REMOVED, unless silent
+--   Mock.nameplates.Add(i, entry, from)   another unit takes nameplate<i>, as the client reuses its plates: the frame is
+--                   the one of nameplate<from> (default i), which is swapped; fires NAME_PLATE_UNIT_ADDED
 --   Mock.nameplates.SetTarget(index)   the player's target is that plate ("target"; "targettarget" is what the plate
 --                   targets); nil clears it; fires PLAYER_TARGET_CHANGED. Set and Clear keep it only while the plate
 --                   exists
@@ -35,6 +39,17 @@ Mock.auras = auras
 -- The plate frames are rebuilt at every boot (frames do not survive a reload); the configuration does.
 local frames = {}
 
+local function forbid(frame, on)
+	local mt = { __index = frame._class, __newindex = nil }
+	if on then
+		mt.__index = function(_, key)
+			if type(key) == "string" and key:sub(1, 1) == "_" then return nil end   -- the mock's own fields
+			error("Attempt to access forbidden object from code tainted by an AddOn", 2)
+		end
+	end
+	setmetatable(frame, mt)
+end
+
 local function rebuild()
 	frames = {}
 	for i, p in ipairs(plates.plates) do
@@ -42,16 +57,22 @@ local function rebuild()
 		frame.namePlateUnitToken = "nameplate" .. i
 		frame._forbidden = p.forbidden == true
 		function frame:IsForbidden() return self._forbidden end
+		frame._class = getmetatable(frame).__index
+		if frame._forbidden then forbid(frame, true) end
 		frames[i] = frame
 	end
+end
+
+local function plateFrom(p)
+	return { level = p.level == nil and 60 or p.level, player = p.player == true, target = p.target,
+		forbidden = p.forbidden == true, combat = p.combat ~= false, inGroup = p.inGroup == true,
+		name = p.name, surname = p.surname, handed = p.handed == true }
 end
 
 function plates.Set(list)
 	plates.plates = {}
 	for i, p in ipairs(list or {}) do
-		plates.plates[i] = { level = p.level == nil and 60 or p.level, player = p.player == true, target = p.target,
-			forbidden = p.forbidden == true, combat = p.combat ~= false, inGroup = p.inGroup == true,
-			name = p.name, surname = p.surname }
+		plates.plates[i] = plateFrom(p)
 	end
 	if plates.target and not plates.plates[plates.target] then plates.target = nil end
 	rebuild()
@@ -59,6 +80,25 @@ function plates.Set(list)
 end
 
 function plates.Clear() plates.Set({}) end
+
+function plates.Remove(i, silent)
+	plates.plates[i].gone = true
+	if not silent then Mock.Fire("NAME_PLATE_UNIT_REMOVED", "nameplate" .. i) end
+end
+
+function plates.Add(i, entry, from)
+	from = from or i
+	plates.plates[i] = plateFrom(entry)
+	frames[i], frames[from] = frames[from], frames[i]
+	rawset(frames[i], "namePlateUnitToken", "nameplate" .. i)
+	rawset(frames[from], "namePlateUnitToken", "nameplate" .. from)
+	frames[i]._forbidden = entry.forbidden == true
+	forbid(frames[i], frames[i]._forbidden)
+	Mock.Fire("NAME_PLATE_UNIT_ADDED", "nameplate" .. i)
+end
+
+-- The frame of nameplate<i>, forbidden or not.
+function plates.Frame(i) return frames[i] end
 
 function plates.SetTarget(index)
 	if index ~= nil and not plates.plates[index] then error("Mock.nameplates.SetTarget: no plate " .. tostring(index), 2) end
@@ -69,15 +109,19 @@ end
 C_NamePlate = C_NamePlate or {}
 function C_NamePlate.GetNamePlates(includeForbidden)
 	local out = {}
-	for _, frame in ipairs(frames) do
-		if includeForbidden or not frame._forbidden then out[#out + 1] = frame end
+	for i, frame in ipairs(frames) do
+		if plates.plates[i].gone then
+			-- nobody is there
+		elseif includeForbidden or not frame._forbidden then out[#out + 1] = frame end
 	end
 	return out
 end
 function C_NamePlate.GetNamePlateForUnit(unit, includeForbidden)
 	local i = type(unit) == "string" and tonumber(unit:match("^nameplate(%d+)$"))
 	local frame = i and frames[i]
-	if frame and (includeForbidden or not frame._forbidden) then return frame end
+	if frame and not plates.plates[i].gone and (includeForbidden or not frame._forbidden or plates.plates[i].handed) then
+		return frame
+	end
 	return nil
 end
 
@@ -99,7 +143,7 @@ local function canon(unit, depth)
 	local i, rest = unit:match("^nameplate(%d+)(.*)$")
 	if not i then return unit end
 	local p = plates.plates[tonumber(i)]
-	if not p then return false end
+	if not p or p.gone then return false end
 	if rest == "" then return unit end
 	if rest == "target" then
 		if not p.target then return false end

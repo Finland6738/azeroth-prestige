@@ -2,7 +2,7 @@
 
 *Italiano: [[Badge|Badges-it]]*
 
-> **Status: not active yet.** The tooltip line and the menu entry are in the addon but switched off: no version shows them, and no version sends or receives anything. They will be switched on with the network, in a later version. Nothing on this page has been tried in the real game.
+> **Status: not active yet.** The tooltip line, the menu entry and the badges on the frames of the game are in the addon but switched off: no version shows them, and no version sends or receives anything. They will be switched on with the network, in a later version. Nothing on this page has been tried in the real game.
 
 A badge shows the rank of another player who runs the addon. A rank is like a licence: **who runs the addon shows it**, and nobody can hide their own. What you choose is only which badges you see on your own screen.
 
@@ -17,6 +17,25 @@ The category in evidence is the one the player chose to show, or else their high
 
 You see nothing on the tooltip of a creature, of a player the addon knows nothing about (they may not run it, or no message of theirs has arrived), or when the game hides the name.
 
+## On the frames of the game
+
+The same badge stands where you already look:
+
+- **Nameplates:** above the plate of a player, the Global icon, then the emblem of the category in evidence with its rank.
+- **Target and focus:** the same icons, on the lower edge of the portrait.
+- **Compact party and raid frames:** one small icon on the right, the **Global**, because there is no room for two. If you chose one category for everybody, it is that one.
+
+The dots under an icon tell the division: one dot is IV, four dots are I.
+
+When there is **no badge**:
+
+- on creatures, and on players the addon knows nothing about;
+- inside dungeons and raids on the nameplates of friends, which the game closes to addons, and wherever the game hides the names, which can include your group frames there;
+- on the default party frames with round portraits;
+- on nameplates and group frames replaced by another addon, for now.
+
+**In combat** the game does not let addons change the target, focus and group frames. If you target somebody new or the group changes during a fight, the old badge goes away at once and the new one appears when the fight ends.
+
 ## Where the rank comes from
 
 From the last short message that player's addon sent to the guild, the group or the channel of the realm. **Looking at somebody asks them for nothing**: a badge never sends a question. On your own tooltip the ranks are yours, from your history.
@@ -29,8 +48,8 @@ For now the entry is only in **your own** menu, where it opens your [[Profile|Pr
 
 ## Which badges you see
 
-There are four choices: **Global and category in evidence** (the default), **only Global**, **one category for everybody**, or **no badge**. The control will be in the [[Settings|Settings]] when the badges are switched on.
+There are four choices: **Global and category in evidence** (the default), **only Global**, **one category for everybody**, or **no badge**. You will also choose where badges appear (nameplates, target and focus, group frames), how large and how transparent they are, and whether they stand above, to the left or to the right of a nameplate. The controls will be in the [[Settings|Settings]] when the badges are switched on.
 
 ## Still to come
 
-Badges on nameplates, on the target, focus and group frames, and in chat.
+Badges in chat.

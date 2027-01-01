@@ -118,7 +118,8 @@ azeroth-prestige/
 │  ├─ Network/  Codec.lua Comm.lua Router.lua Discovery.lua Sync.lua
 │  ├─ Celebrations/ Queue.lua Conditions.lua Timeline.lua ToastView.lua PanelView.lua SceneView.lua
 │  │            CinematicView.lua Sounds.lua                       # ui-style.md §7
-│  ├─ Badges/   Provider.lua Nameplates.lua Tooltip.lua Chat.lua UnitMenu.lua GroupFrames.lua
+│  ├─ Badges/   Provider.lua Viewer.lua Tooltip.lua UnitMenu.lua Overlay.lua Nameplates.lua TargetFrames.lua
+│  │            GroupFrames.lua Chat.lua
 │  ├─ UI/       Theme.lua Assets.lua Motion.lua Widgets/ MainFrame.lua ProfileView.lua HistoryView.lua
 │  │            Settings.lua About.lua Minimap.lua LeaderboardView.lua HallOfPrestige.lua  # ui-style.md
 │  ├─ API/      Public.lua
@@ -344,6 +345,7 @@ Compat.Group.MemberLevels() -> list         -- un elemento per membro: livello, 
 Compat.Unit.Level(unit)  .IsPlayer(unit)  .IsUnit(a, b)  .InMyGroup(unit)  .AffectingCombat(unit)  -- nil se secret 🔍 V21
 Compat.NamePlates.Units() -> list           -- i token "nameplateN" attivi (C_NamePlate.GetNamePlates, campo
                                             -- namePlateUnitToken di FrameXML; le nameplate forbidden restano fuori 🔍 V3)
+Compat.NamePlates.For(unit) -> plate | nil  -- (M4.9) nil se non c'è o è forbidden 🔍 V3
 Compat.Auras.HelpfulOnPlayer() -> list      -- { auraInstanceID, sourceUnit o nil } per aura 🔍 V20
 Compat.Instance.Info() -> inInstance, instanceType   -- "none" | "party" | "raid" | "pvp" | "arena" | "scenario"; nil, nil se ignoto
 Compat.Quests.Progress() -> { [questID] = n }        -- (M1.9) obiettivi soddisfatti, +1 per obiettivo finito; una quest
@@ -361,6 +363,13 @@ Compat.Channel.Number(name) -> n | nil      -- (M4.3) il numero del canale in cu
 Compat.Channel.Hide(name) -> bool           -- (M4.3) lo toglie da tutti i riquadri della chat 🔍 V4
 Compat.Errors.Handler() -> fn | nil   Compat.Errors.SetHandler(fn) -> bool            -- (M1.10) l'error handler Lua
 Compat.UI.CreateFrame(kind, parent, template) -> frame | nil   Compat.UI.Parent()     -- (M1.10) frame senza nome
+Compat.UI.GameFrame(name)  .Part(frame, key) -> frame | nil   -- (M4.9) un frame del gioco per nome, o una sua parte; nil se
+                                            -- manca, è secret o non dice di non essere forbidden 🔍
+Compat.UI.UnitOf(frame)  .LevelOf(frame) -> valore | nil      -- (M4.9) il campo `unit` e il livello di un frame del gioco
+Compat.UI.MayTouch(frame) -> bool           -- (M4.9) si può creare, ancorare o misurare qualcosa lì adesso: fuori dal
+                                            -- combattimento sempre, dentro solo se il client dice che non è protetto
+Compat.UI.Anchor(frame, point, to, toPoint, x, y) -> bool     -- (M4.9) ancora un frame nostro a uno del gioco
+Compat.UI.AfterGame(name, fn) -> bool       -- (M4.9) fn dopo ogni chiamata di una funzione globale del gioco (hooksecurefunc)
 Compat.API                                  -- { { id, path, note, absent } }: le API usate, per il controllo sul dump;
                                             -- absent = true per quelle che il dump non ha (DEFAULT_CHAT_FRAME). Le righe
                                             -- di C_Timer restano (§9.7.6): /azp debug dice che cosa manca al client
@@ -675,16 +684,16 @@ Regole: nome in `UPPER_SNAKE`, nella forma `<AREA>_<FATTO>` al passato; argoment
 | Evento | Argomenti | Emesso da | Ascoltato da (M1, poi) |
 | --- | --- | --- | --- |
 | `CONFIG_LOADED` | `readOnly` (bool) | `Config:Load` | `Ledger` |
-| `CONFIG_CHANGED` | `path` | `Config:Set` | UI (M3), `Discovery` (M4.3) e `Sync` (M4.5), solo con `network` acceso |
-| `CHARACTER_REGISTERED` | `charKey` | `Config:RegisterCharacter`: al login o quando il client dice chi è il giocatore, e di nuovo se la chiave cambia (L.3b) | `Trackers/Base` e `Backfill`, per ciò che aspettava una chiave; `ProfileStore` (M4.4) e `Sync` (M4.5), solo con `network` acceso |
+| `CONFIG_CHANGED` | `path` | `Config:Set` | UI (M3), `Discovery` (M4.3) e `Sync` (M4.5), solo con `network` acceso; `Overlay` (M4.9, solo con `badges` acceso) |
+| `CHARACTER_REGISTERED` | `charKey` | `Config:RegisterCharacter`: al login o quando il client dice chi è il giocatore, e di nuovo se la chiave cambia (L.3b) | `Trackers/Base` e `Backfill`, per ciò che aspettava una chiave; `ProfileStore` (M4.4) e `Sync` (M4.5), solo con `network` acceso; `Overlay` (M4.9, solo con `badges` acceso) |
 | `CORE_READY` | — | `Init`, dopo le funzioni di avvio | tracker (M2), rete (M4) |
 | `RESTRICTIONS_CHANGED` | `key`, `value` (`key`: `combat`, `encounter`, `chatLockdown`, `restrictedMap`, `trial`) | `Restrictions` | `Boost`; `Net`, la coda di invio (M4.3, solo con `network` acceso), celebrazioni (M3) |
 | `BOOST_CHANGED` | `boosted`, `trigger` | `Boost` | avviso di [§14.8](SPEC-08-ui-badges.md) (M3) |
 | `LEDGER_APPENDED` | `ev` | `Ledger` | cronologia (M3), `Attestation` (M4.6, solo con `network` acceso) |
 | `LEDGER_REJECTED` | `reason`, `ruleId` | `Ledger` | nessuno in M1 (i contatori di `/azp debug` sono in `Ledger.rejected`) |
 | `POINTS_CHANGED` | `cat`, `old`, `new` | `Ledger` | UI (M3) |
-| `PROMOTION` | `cat` (o `"GP"`), `fromStep`, `toStep`, `t`, `src` | `Ledger` | celebrazioni (M3), `Sync` (M4.5, solo con `network` acceso); uno per categoria e uno per il Global, anche per un salto di più step; `src = "BF"` quando la promozione nasce da un evento del backfill (M2.7), che le celebrazioni saltano |
-| `LEDGER_RECOMPUTED` | `points` | `Ledger:Recompute` | UI (M3); solo quando il ricalcolo ha cambiato qualcosa (punti, `peak`, `pp` salvati) |
+| `PROMOTION` | `cat` (o `"GP"`), `fromStep`, `toStep`, `t`, `src` | `Ledger` | celebrazioni (M3), `Sync` (M4.5, solo con `network` acceso), `Overlay` (M4.9, solo con `badges` acceso, un momento dopo: i `peak` si stanno ancora aggiornando); uno per categoria e uno per il Global, anche per un salto di più step; `src = "BF"` quando la promozione nasce da un evento del backfill (M2.7), che le celebrazioni saltano |
+| `LEDGER_RECOMPUTED` | `points` | `Ledger:Recompute` | UI (M3), `Overlay` (M4.9, solo con `badges` acceso); solo quando il ricalcolo ha cambiato qualcosa (punti, `peak`, `pp` salvati) |
 | `PROFILE_CHANGED` | `charKey` | `ProfileStore` (M4.4, solo con `network` acceso) | Badge e pagine (M4.8 e dopo): il profilo di un altro giocatore è nuovo o cambiato; al più uno al secondo per profilo. Anche `Attestation` (M4.6), quando un testimone di quel profilo dice sì |
 | `LEDGER_WITNESSED` | `id`, `tl` | `Attestation` (M4.6, solo con `network` acceso) | Profilo: un evento è stato confermato ed è salito a questo livello; punti e rank sono gli stessi |
 | `LEDGER_COMPACTED` | `moved` | `Ledger:Compact` | nessuno in M1 (`Ledger.lastCompact`) |
@@ -943,6 +952,23 @@ UnitMenu.Page(key)               -- fn che apre la pagina di quel giocatore, o n
 UnitMenu.Open(key)               -- chiede il profilo intero (non per sé) e apre la pagina
 ProfileStore:Shown(key)          -- peak, fc dell'ultimo annuncio, senza copia: da leggere soltanto
 ```
+
+**I badge sui frame del gioco (M4.9, switch `badges`).** Le regole sono in [SPEC-08 §14.4](SPEC-08-ui-badges.md):
+
+```lua
+Overlay.Wanted(setting)          -- la superficie di "badge.show.plates" mostra badge? (switch, impostazione, modalità)
+Overlay.New(owner, anchor, place)  -- overlay, o nil e "LOCKED" (combattimento) | "REFUSED" (il client rifiuta)
+overlay:Paint(global, categoria, rank)   -- ciò che risponde Viewer.Shown; false se deve aspettare la fine del combattimento
+overlay:Blank()                  -- svuota le texture: lecito sempre, anche in combattimento
+Overlay.Listen(fn)               -- fn(key): di quel giocatore può cambiare il badge; fn(nil): di tutti
+Overlay.WhenCalm(key, fn)        -- una funzione che, chiamata, fa eseguire fn una volta dopo la fine del combattimento
+Overlay.Hear({ EVENTO = fn })    -- gli eventi del gioco di una superficie
+Nameplates.Added(unit)   Nameplates.Removed(unit)   Nameplates.Refresh()
+TargetFrames.Refresh()           -- bersaglio e focus
+GroupFrames.Scan()               -- guarda tutti i frame compatti; al più una volta ogni 0,2 s
+```
+
+Chi è un'unità e che cosa se ne mostra lo decide solo `Viewer`. Un'unità nuova su una plate cambia solo texture: nessun frame e nessuna tabella in più, per il budget di §17 (`Tests/test_badges_frames.lua` conta il lavoro per 50 plate).
 
 Tooltip e menu si toccano solo da `Compat` (`Compat.Tooltip`, `Compat.Menu`, `Compat.Unit.NameParts`): post call e `Menu.ModifyMenu`, senza sostituire nulla (🔍 V13, sono FrameXML e non sono nel dump).
 
