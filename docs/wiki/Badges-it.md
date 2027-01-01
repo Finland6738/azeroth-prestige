@@ -2,7 +2,7 @@
 
 *English: [[Badges|Badges]]*
 
-> **Stato: non ancora attivi.** La riga del tooltip, la voce del menu e i badge sui frame del gioco sono nell'addon ma spenti: nessuna versione li mostra, e nessuna versione invia o riceve nulla. Si accenderanno con la rete, in una versione successiva. Nulla di questa pagina è stato provato nel gioco vero.
+> **Stato: non ancora attivi.** La riga del tooltip, la voce del menu, i badge sui frame del gioco e in chat sono nell'addon ma spenti: nessuna versione li mostra, e nessuna versione invia o riceve nulla. Si accenderanno con la rete, in una versione successiva. Nulla di questa pagina è stato provato nel gioco vero.
 
 Un badge mostra il rank di un altro giocatore che usa l'addon. Un rank è come una patente: **chi usa l'addon lo mostra**, e nessuno può nascondere il proprio. Quello che scegli è solo quali badge vedere sul tuo schermo.
 
@@ -24,6 +24,7 @@ Lo stesso badge sta dove guardi già:
 - **Nameplate:** sopra la nameplate di un giocatore, l'icona del Global, poi l'emblema della categoria in evidenza con il suo rank.
 - **Bersaglio e focus:** le stesse icone, sul bordo inferiore del ritratto.
 - **Frame compatti del gruppo e del raid:** una sola icona piccola a destra, il **Global**, perché per due non c'è posto. Se hai scelto una categoria per tutti, è quella.
+- **Frame del gruppo con i ritratti** (quelli che il gioco mostra di base): una sola icona piccola sul bordo inferiore del ritratto, la stessa di sopra.
 
 I puntini sotto un'icona dicono la divisione: un puntino è IV, quattro puntini sono I.
 
@@ -31,10 +32,17 @@ Quando **non c'è badge**:
 
 - sulle creature, e sui giocatori di cui l'addon non sa nulla;
 - nei dungeon e nei raid sulle nameplate degli amici, che il gioco chiude agli addon, e ovunque il gioco nasconda i nomi: lì può valere anche per i frame del tuo gruppo;
-- sui frame del gruppo predefiniti con i ritratti rotondi;
 - sulle nameplate e sui frame del gruppo sostituiti da un altro addon, per ora.
 
 **In combattimento** il gioco non lascia che gli addon cambino i frame di bersaglio, focus e gruppo. Se selezioni qualcuno di nuovo o il gruppo cambia durante uno scontro, il badge vecchio sparisce subito e quello nuovo appare alla fine.
+
+## In chat
+
+Una piccola icona sta all'**inizio del messaggio** di un giocatore che usa l'addon, subito dopo il suo nome: in say, yell, gilda, ufficiali, gruppo, raid e istanza, nei sussurri e nei canali. È una sola icona: il **Global**, o la categoria se ne hai scelta una per tutti. I puntini sotto dicono la divisione, e vale l'**alto contrasto**.
+
+Sta nel messaggio e non davanti al nome perché il nome è anche il link che clicchi: sussurra, invita, ignora e copia funzionano come sempre. In un sussurro che mandi tu, l'icona è il rank di chi riceve.
+
+Non c'è icona quando l'addon non sa nulla di chi scrive, quando il gioco nasconde il nome o blocca la chat (può succedere in dungeon, raid e battleground), o sui sussurri Battle.net.
 
 ## Da dove viene il rank
 
@@ -48,8 +56,4 @@ Per ora la voce c'è solo nel **tuo** menu, dove apre il tuo [[Profilo|Profile-i
 
 ## Quali badge vedi
 
-Ci sono quattro scelte: **Global e categoria in evidenza** (predefinita), **solo Global**, **una categoria per tutti**, o **nessun badge**. Sceglierai anche dove appaiono i badge (nameplate, bersaglio e focus, frame del gruppo), quanto sono grandi e trasparenti, e se stanno sopra, a sinistra o a destra di una nameplate. I controlli saranno nelle [[Impostazioni|Settings-it]] quando i badge si accenderanno.
-
-## Ancora da fare
-
-Badge in chat.
+Ci sono quattro scelte: **Global e categoria in evidenza** (predefinita), **solo Global**, **una categoria per tutti**, o **nessun badge**. Sceglierai anche dove appaiono i badge (nameplate, bersaglio e focus, frame del gruppo con i ritratti, chat), quanto sono grandi e trasparenti, e se stanno sopra, a sinistra o a destra di una nameplate. I controlli saranno nelle [[Impostazioni|Settings-it]] quando i badge si accenderanno.

@@ -119,7 +119,7 @@ azeroth-prestige/
 │  ├─ Celebrations/ Queue.lua Conditions.lua Timeline.lua ToastView.lua PanelView.lua SceneView.lua
 │  │            CinematicView.lua Sounds.lua                       # ui-style.md §7
 │  ├─ Badges/   Provider.lua Viewer.lua Tooltip.lua UnitMenu.lua Overlay.lua Nameplates.lua TargetFrames.lua
-│  │            GroupFrames.lua Chat.lua
+│  │            GroupFrames.lua PartyFrames.lua Chat.lua
 │  ├─ UI/       Theme.lua Assets.lua Motion.lua Widgets/ MainFrame.lua ProfileView.lua HistoryView.lua
 │  │            Settings.lua About.lua Minimap.lua LeaderboardView.lua HallOfPrestige.lua  # ui-style.md
 │  ├─ API/      Public.lua
@@ -967,6 +967,17 @@ Nameplates.Added(unit)   Nameplates.Removed(unit)   Nameplates.Refresh()
 TargetFrames.Refresh()           -- bersaglio e focus
 GroupFrames.Scan()               -- guarda tutti i frame compatti; al più una volta ogni 0,2 s
 ```
+
+**I badge in chat e sui ritratti del party (M4.10, switch `badges`).** Le regole sono in [SPEC-08 §14.4](SPEC-08-ui-badges.md):
+
+```lua
+Chat.Filter(chatFrame, evento, ...)   -- false, o false e tutti gli argomenti con l'icona davanti al testo
+Chat.EVENTS                           -- gli eventi a cui è aggiunto
+PartyFrames.Refresh()                 -- i quattro ritratti del party predefinito
+Compat.Chat.AddFilter(evento, fn)     -- ChatFrameUtil.AddMessageEventFilter, o ChatFrame_AddMessageEventFilter; false se non c'è
+```
+
+Il filtro chiede solo a `Viewer` chi è il mittente (`KeyOfName`) e che cosa se ne mostra (`Shown`), senza `Sync:Want`, ed è chiamato sotto `pcall`: in dubbio il messaggio torna com'è.
 
 Chi è un'unità e che cosa se ne mostra lo decide solo `Viewer`. Un'unità nuova su una plate cambia solo texture: nessun frame e nessuna tabella in più, per il budget di §17 (`Tests/test_badges_frames.lua` conta il lavoro per 50 plate).
 

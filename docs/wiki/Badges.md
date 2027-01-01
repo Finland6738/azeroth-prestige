@@ -2,7 +2,7 @@
 
 *Italiano: [[Badge|Badges-it]]*
 
-> **Status: not active yet.** The tooltip line, the menu entry and the badges on the frames of the game are in the addon but switched off: no version shows them, and no version sends or receives anything. They will be switched on with the network, in a later version. Nothing on this page has been tried in the real game.
+> **Status: not active yet.** The tooltip line, the menu entry, the badges on the frames of the game and in the chat are in the addon but switched off: no version shows them, and no version sends or receives anything. They will be switched on with the network, in a later version. Nothing on this page has been tried in the real game.
 
 A badge shows the rank of another player who runs the addon. A rank is like a licence: **who runs the addon shows it**, and nobody can hide their own. What you choose is only which badges you see on your own screen.
 
@@ -24,6 +24,7 @@ The same badge stands where you already look:
 - **Nameplates:** above the plate of a player, the Global icon, then the emblem of the category in evidence with its rank.
 - **Target and focus:** the same icons, on the lower edge of the portrait.
 - **Compact party and raid frames:** one small icon on the right, the **Global**, because there is no room for two. If you chose one category for everybody, it is that one.
+- **Party frames with portraits** (the ones the game shows by default): one small icon on the lower edge of the portrait, the same as above.
 
 The dots under an icon tell the division: one dot is IV, four dots are I.
 
@@ -31,10 +32,17 @@ When there is **no badge**:
 
 - on creatures, and on players the addon knows nothing about;
 - inside dungeons and raids on the nameplates of friends, which the game closes to addons, and wherever the game hides the names, which can include your group frames there;
-- on the default party frames with round portraits;
 - on nameplates and group frames replaced by another addon, for now.
 
 **In combat** the game does not let addons change the target, focus and group frames. If you target somebody new or the group changes during a fight, the old badge goes away at once and the new one appears when the fight ends.
+
+## In the chat
+
+A small icon stands at the **start of the message** of a player who runs the addon, right after their name: in say, yell, guild, officer, party, raid and instance chat, in whispers and in channels. It is one icon: the **Global**, or the category if you chose one for everybody. The dots under it tell the division, and **high contrast** applies.
+
+It is in the message and not in front of the name because the name is also the link you click: whisper, invite, ignore and copy work as always. In a whisper you send, the icon is the rank of the person you write to.
+
+There is no icon when the addon knows nothing about the sender, when the game hides the name or locks the chat (this can happen in dungeons, raids and battlegrounds), or on Battle.net whispers.
 
 ## Where the rank comes from
 
@@ -48,8 +56,4 @@ For now the entry is only in **your own** menu, where it opens your [[Profile|Pr
 
 ## Which badges you see
 
-There are four choices: **Global and category in evidence** (the default), **only Global**, **one category for everybody**, or **no badge**. You will also choose where badges appear (nameplates, target and focus, group frames), how large and how transparent they are, and whether they stand above, to the left or to the right of a nameplate. The controls will be in the [[Settings|Settings]] when the badges are switched on.
-
-## Still to come
-
-Badges in chat.
+There are four choices: **Global and category in evidence** (the default), **only Global**, **one category for everybody**, or **no badge**. You will also choose where badges appear (nameplates, target and focus, group frames with the party portraits, chat), how large and how transparent they are, and whether they stand above, to the left or to the right of a nameplate. The controls will be in the [[Settings|Settings]] when the badges are switched on.

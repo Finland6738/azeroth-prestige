@@ -591,23 +591,25 @@ describe("Get and Set", function()
 		isNil(C():Get(nil))
 	end)
 
-	it("has the settings of the badges on the frames of the game (M4.9): defaults, limits and nothing saved", function()
+	it("has the settings of the badges on the frames of the game and in the chat (M4.9, M4.10): defaults, limits and nothing saved", function()
 		local function get(key) return C():Setting("badge." .. key) end
 		local function set(key, value) return (C():Set("account.settings.badge." .. key, value)) end
-		for _, surface in ipairs({ "plates", "target", "group" }) do eq(get("show." .. surface), true, surface) end
+		for _, surface in ipairs({ "plates", "target", "group", "chat" }) do eq(get("show." .. surface), true, surface) end
 		eq(get("size"), 1)
 		eq(get("position"), "above")
 		eq(get("opacity"), 1)
 		isNil(AzerothPrestigeDB.settings.badge)
-		for _, case in ipairs({ { "show.plates", "yes" }, { "show.chat", true }, { "size", 0.5 }, { "size", 2 }, { "size", "1" },
+		for _, case in ipairs({ { "show.plates", "yes" }, { "show.chat", "no" }, { "show.raid", true }, { "size", 0.5 }, { "size", 2 }, { "size", "1" },
 			{ "position", "below" }, { "opacity", 0.1 }, { "opacity", 1.1 } }) do
 			falsy(set(case[1], case[2]), case[1] .. " = " .. tostring(case[2]))
 		end
 		truthy(set("show.group", false))
+		truthy(set("show.chat", false))
 		truthy(set("size", 1.75))
 		truthy(set("position", "left"))
 		truthy(set("opacity", 0.3))
-		deepEq(AzerothPrestigeDB.settings.badge, { show = { group = false }, size = 1.75, position = "left", opacity = 0.3 })
+		deepEq(AzerothPrestigeDB.settings.badge, { show = { group = false, chat = false }, size = 1.75, position = "left",
+			opacity = 0.3 })
 		eq(get("show.group"), false)
 		eq(get("show.plates"), true)
 	end)

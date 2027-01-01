@@ -24,6 +24,7 @@ local function accessors()
 		{ "Quests.Progress", C.Quests.Progress }, { "Reputation.Standings", C.Reputation.Standings },
 		{ "Time.Server", C.Time.Server }, { "Time.Monotonic", C.Time.Monotonic }, { "Time.RealmDate", C.Time.RealmDate },
 		{ "Chat.Line", function() return C.Chat.Line("a line") end },
+		{ "Chat.AddFilter", function() return C.Chat.AddFilter("CHAT_MSG_SAY", function() end) end },
 		{ "Errors.Handler", C.Errors.Handler },
 		{ "Errors.SetHandler", function() return C.Errors.SetHandler(function() end) end },
 		{ "UI.CreateFrame", function() return C.UI.CreateFrame("Frame") ~= nil end },
@@ -1091,6 +1092,11 @@ local CASES = {
 		-- the call the line is already in the chat and print() would show it twice
 		{ "DEFAULT_CHAT_FRAME.AddMessage", missing = 'false', raises = 'false', blocked = 'true', secret = 'true' },
 		{ "*", missing = 'false', raises = 'false', blocked = 'true', secret = 'false' }, },
+	-- M4.10: the newer way to add a chat filter, else the older one
+	{ "Chat.AddFilter", "base", 'true',
+		{ "ChatFrameUtil.AddMessageEventFilter", missing = 'true', raises = 'false', secret = 'true' },
+		{ "ChatFrame_AddMessageEventFilter", missing = 'true', raises = 'true', secret = 'true' },
+		{ "*", missing = 'false', raises = 'false', secret = 'true' }, },
 	-- M4.3
 	{ "Group.Channel", "base", '"PARTY"',
 		{ "IsInGroup", missing = 'nil', raises = 'nil', secret = 'nil' },

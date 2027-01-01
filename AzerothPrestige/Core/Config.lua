@@ -155,13 +155,14 @@ Config.SETTING_DEFAULTS = {
 	["net.channel"] = true,   -- M4.3: the channel of the realm (Q42); its control comes with M4.11
 	["net.detail"] = true,    -- M4.5: who opens my profile sees counters, last events and best weeks (Q39); same
 	["badge.mode"] = "both",  -- M4.8: which badges this screen shows of others (SPEC-08 §14.3); its control is M4.11
-	-- M4.9: the badges on the frames of the game (SPEC-08 §14.6, ui-style §6); their controls are M4.11
+	-- M4.9 and M4.10: the badges on the frames of the game and in the chat (SPEC-08 §14.6, ui-style §6); controls: M4.11
 	["badge.size"] = 1, ["badge.position"] = "above", ["badge.opacity"] = 1,
 }
 -- "both": the Global and the category in evidence; a category id: only that category, for everybody.
 Config.BADGE_MODES = { "both", "global", "none" }
 for _, cat in ipairs(Config.CATEGORIES) do Config.BADGE_MODES[#Config.BADGE_MODES + 1] = cat end
-Config.BADGE_SURFACES = { "plates", "target", "group" }   -- "target" is the focus too
+-- "target" is the focus too, "group" the compact frames and the portraits of the party, "chat" the messages (M4.10)
+Config.BADGE_SURFACES = { "plates", "target", "group", "chat" }
 Config.BADGE_POSITIONS = { "above", "left", "right" }     -- of the nameplate
 Config.BADGE_SIZE_MIN, Config.BADGE_SIZE_MAX = 0.75, 1.75  -- times the size of each surface
 Config.BADGE_OPACITY_MIN = 0.3                             -- to see none there is the mode "none"

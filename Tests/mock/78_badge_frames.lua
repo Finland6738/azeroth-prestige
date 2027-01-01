@@ -17,6 +17,8 @@
 --                                          or, with groups, CompactRaidGroup1Member1..; they have no unit
 --   Mock.gameFrames.Give({ "party1", ... }, prefix)   the game gives the frames of that prefix ("CompactPartyFrameMember",
 --                                          "CompactRaidFrame") their units, in order, and takes it from the others
+--   Mock.gameFrames.Party(style)           builds the party frames with portraits (M4.10): PartyFrame.MemberFrame1..4,
+--                                          or, with "global", PartyMemberFrame1..4; "none": without a portrait
 --   Mock.gameFrames.Portraits(style)       builds TargetFrame and FocusFrame, with the portrait in the field `portrait`,
 --                                          in TargetFrameContainer.Portrait ("container"), in a global ("global"), or
 --                                          nowhere ("none")
@@ -108,6 +110,26 @@ function game.Give(units, prefix)
 	while _G[prefix .. i] do
 		CompactUnitFrame_SetUnit(_G[prefix .. i], units[i])
 		i = i + 1
+	end
+end
+
+-- The default party frames with portraits (M4.10): PartyFrame.MemberFrame1..4 with their .Portrait, or, with "global",
+-- PartyMemberFrame1..4 and PartyMemberFrame1Portrait..4; "none" builds them without a portrait. The frames show
+-- "party<i>" by their place; the game gives them no unit field of ours to read.
+function game.Party(style)
+	local parent = style ~= "global" and build("PartyFrame")
+	for i = 1, 4 do
+		if style == "global" then
+			local frame = build("PartyMemberFrame" .. i)
+			if not _G["PartyMemberFrame" .. i .. "Portrait"] then frame:CreateTexture("PartyMemberFrame" .. i .. "Portrait") end
+		else
+			local frame = rawget(parent, "MemberFrame" .. i)
+			if not frame then
+				frame = protected.Protect(CreateFrame("Button", nil, parent))
+				rawset(parent, "MemberFrame" .. i, frame)
+				if style ~= "none" then rawset(frame, "Portrait", frame:CreateTexture()) end
+			end
+		end
 	end
 end
 

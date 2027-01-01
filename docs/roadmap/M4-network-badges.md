@@ -191,7 +191,7 @@
   - friendly plates in a dungeon are forbidden: no Lua error (A8). Whether the names of the group are readable there: if they are secret, no badge shows on the group frames either, and the exit criterion of M4 changes;
   - target and focus: the frames exist with these names, and the portrait is in one of the three places tried; the badge is over the portrait and not under it, and does not cover the level or the role. A player targeted in combat gets the badge when the fight ends;
   - compact party and raid frames, in one block and by groups: the names `CompactPartyFrameMember1`, `CompactRaidGroup1Member1`, `CompactRaidFrame1` and the field `unit` exist; the badge does not cover debuffs, the role or the ready check; members who join, leave and move in and out of combat; main tanks and pets;
-  - which party frames the game shows by default: with portraits there is no badge, and then it must be decided whether to add one;
+  - which party frames the game shows by default: the portraits have their badge since M4.10;
   - no "action blocked" and no taint: in combat, click-casting, targeting from the raid frames, a change of the raid's layout in Edit Mode; the cost with 50 plates (§17: under 0.5 ms a frame);
   - 24, 20 and 16 points are readable at the usual UI scales, in high contrast too.
 
@@ -202,17 +202,24 @@
 - Spec: SPEC-08 §14.4 (chat), SPEC-01 §3.2 point 3
 - Scope: `Badges/Chat.lua`: a message event filter that prefixes the sender with `|T...|t`, turned off when the sender is secret or during chat lockdown; compatible with other filters.
 - Done when:
-  - [ ] No Lua error with secret senders; channels and whispers covered; the filter can be turned off.
-- Tests: `test_badges_chat.lua`.
-- Docs: wiki *Badges*, CHANGELOG.
-- Real client: chat in and out of instances (checklist).
+  - [x] No Lua error with secret senders; channels and whispers covered; the filter can be turned off.
+- *Done:* `Badges/Chat.lua` (the icon at the start of the message text: before the name only the argument the game makes the link of could change) and `Badges/PartyFrames.lua`, the addition of M4.10: a badge on the default party frames with portraits, which may be the only ones a group of five sees. `Compat.Chat.AddFilter`, the key `badge.show.chat` (no schema change; its control is M4.11). The filter returns every argument, runs under `pcall` and adds nothing when the sender or an argument is secret, the chat is locked or the channel is ours. `Tests/test_diagnostics.lua` did not list the section *Badges* of M4.9: corrected. The chat filters and the party frames are FrameXML: assumptions. Nothing is sent: `network` and `badges` stay off.
+- Tests: `test_badges_chat.lua`, `test_badges_frames.lua` (the party with portraits).
+- Docs: wiki *Badges*, SPEC-08 §14.4, SPEC-01 §9.3 and §9.13, ui-style §2 and §6, CHANGELOG.
+- Real client, for the checklist of M4.12:
+  - V12: which of the two ways to add a filter the client has (`/azp debug`, *Chat badges*: 14 of 14, no failure); the icon on say, yell, guild, party, raid, instance, whispers both ways and channels, once in each chat window; on no line of `AzPrestige1`;
+  - the form of the sender's name: with the surname (own messages too), so that the key is the one of the beacon; otherwise no badge at all in the chat;
+  - on a line with an icon, click the name (whisper, invite, ignore, the menu), copy it and reply with `R`: nothing changed, no Lua error and no "action blocked"; with another chat addon running;
+  - in a dungeon, a raid and a battleground: secret senders and the chat lock give no error and no icon; whether the chat is locked there at all;
+  - the party with portraits: `PartyFrame.MemberFrame1`…`4` (or `PartyMemberFrame<n>`) and their portrait exist; the badge is over the portrait, covers neither level nor role nor the health bar; members who join, leave and swap in and out of combat; "raid-style party frames" on and off;
+  - the 14 points in a chat line at the usual UI scales, in high contrast too: the pips are readable.
 
 ### M4.11 — Privacy and network settings, profile of others
 - Branch: `step/m4-11-privacy-network`
 - Model: Sonnet · medium
 - Depends on: M4.10
 - Spec: SPEC-08 §14.6 (Rete, Privacy), §14.2 (other players), SPEC-06 §12.7, Q21, Q39, Q40, Q42
-- Scope: settings for the realm channel (on by default; its text says who no longer sees the badge; the relays come with M6), the traffic level and detailed profile sharing (on by default), public alts opt-in per character; the control of the viewer's badge mode (`account.settings.badge.mode`, its key and default are of M4.8) and of the badges on the frames of the game (`badge.show.plates`, `.target`, `.group`, `badge.size`, `.position`, `.opacity`: keys, defaults and limits are of M4.9, [ui-style §2](../specs/ui-style.md)); `UnitMenu.Page(key)` for another player, so that their unit menu gets *Open Prestige profile*; the Profile tab for another player (levels 1-2 always, 3 with their digest); `/azp privacy`; the trial warning.
+- Scope: settings for the realm channel (on by default; its text says who no longer sees the badge; the relays come with M6), the traffic level and detailed profile sharing (on by default), public alts opt-in per character; the control of the viewer's badge mode (`account.settings.badge.mode`, its key and default are of M4.8) and of the badges on the frames of the game and in the chat (`badge.show.plates`, `.target`, `.group`, `.chat`, `badge.size`, `.position`, `.opacity`: keys, defaults and limits are of M4.9 and M4.10, [ui-style §2](../specs/ui-style.md); `.group` covers the compact frames and the party portraits); the category a player shows (`char.settings.featuredCategory`, [SPEC-08 §14.3](../specs/SPEC-08-ui-badges.md), [SPEC-04](../specs/SPEC-04-data-model.md)): the code reads it and no step writes it, so M4.11 adds its rule in `Config.rules` (a category id, absent = the highest) and its control; `UnitMenu.Page(key)` for another player, so that their unit menu gets *Open Prestige profile*; the Profile tab for another player (levels 1-2 always, 3 with their digest); `/azp privacy`; the trial warning.
 - Done when:
   - [ ] Every privacy switch changes what is sent, proved by the simulator.
 - Tests: `test_privacy_settings.lua`.

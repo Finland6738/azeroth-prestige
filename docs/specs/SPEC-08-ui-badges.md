@@ -41,8 +41,8 @@ Per gli altri giocatori i livelli 1 e 2 sono disponibili quando si ha la loro te
 | **Nameplate** | `NAME_PLATE_UNIT_ADDED/REMOVED` → `C_NamePlate.GetNamePlateForUnit(unit)`; se `plate:IsForbidden()` si salta; texture figlia ancorata alla plate | Nemici e amici fuori dalle istanze. **In istanza le amiche sono forbidden** 🔍 V3 |
 | **Tooltip unità** | `TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, fn)` | Riga "Prestige: [badge] Gold II (Global) · Delver Diamond IV" e una riga che spiega cosa misura |
 | **Target / Focus frame** | Overlay sul ritratto | Funziona anche in istanza |
-| **Frame party/raid** | Overlay sui `CompactUnitFrame`, creato e posizionato **fuori dal combattimento** | Fallback principale in istanza |
-| **Chat** | Message event filter: anteponi `\|T<badge>:14\|t` al nome del mittente | Disattivato automaticamente se il nome del mittente è secret (chat lockdown) 🔍 V12 |
+| **Frame party/raid** | Overlay sui `CompactUnitFrame` e, da M4.10, sui ritratti del party predefinito, creato e posizionato **fuori dal combattimento** | Fallback principale in istanza |
+| **Chat** | Message event filter: `\|T<badge>:14\|t` **all'inizio del testo del messaggio**, subito dopo il nome del mittente (perché non prima del nome: sotto, «Fatto in M4.10») | Disattivato se il mittente è secret o la chat è bloccata (chat lockdown) 🔍 V12 |
 | **Menu unità** | `Menu.ModifyMenu("MENU_UNIT_PLAYER", …)` → "Apri profilo Prestige", "Dai una Commendation" | — |
 | **Inspect / Who / Friends / Guild** | 🟡 fase 2: badge nelle liste gilda e amici | — |
 
@@ -62,11 +62,22 @@ Lookup: `charKey` → `ProfileStore`. Se il dato è assente non si mostra nulla.
 - **Regola unica** (`Badges/Overlay.lua`, [SPEC-01 §9.6](SPEC-01-platform-architecture.md)): un overlay è un frame nostro, figlio del frame del gioco, che il gioco nasconde e sposta con il suo. Si crea, si ancora e si misura solo fuori dal combattimento, oppure quando il client dice che quel frame non è protetto. In combattimento si svuotano soltanto le nostre texture. Se il client non dice se c'è un combattimento, si considera che ci sia. Sui frame del gioco non si scrive nessun campo e nessuna loro funzione è sostituita.
 - **Nameplate.** Il pool è quello del client: ogni plate tiene il suo overlay, riusato con lei. Si svuota quando l'unità se ne va e di nuovo quando ne arriva un'altra, così nessuno eredita il badge di chi c'era prima, anche se il client non ha annunciato l'uscita. Una plate forbidden non si tocca mai. Una plate che il gioco protegge aspetta la fine del combattimento; le altre no 🔍 V3.
 - **Bersaglio e focus.** Il gioco protegge i due frame: il badge di chi si seleziona **in combattimento** compare alla fine, e quello di prima sparisce subito. Il ritratto si cerca in tre posti; se non c'è, non c'è badge.
-- **Frame di gruppo.** `CompactPartyFrameMember1`–`5`, `CompactRaidGroup1`–`8` `Member1`–`5` e `CompactRaidFrame1`, `2`…; l'unità è il campo `unit`. Un hook **dopo** `CompactUnitFrame_SetUnit` dice quando un frame cambia persona: in combattimento il badge sparisce subito e quello nuovo arriva alla fine. Il party predefinito **con i ritratti** non è un frame compatto: lì non c'è badge.
+- **Frame di gruppo.** `CompactPartyFrameMember1`–`5`, `CompactRaidGroup1`–`8` `Member1`–`5` e `CompactRaidFrame1`, `2`…; l'unità è il campo `unit`. Un hook **dopo** `CompactUnitFrame_SetUnit` dice quando un frame cambia persona: in combattimento il badge sparisce subito e quello nuovo arriva alla fine. Il party predefinito **con i ritratti** non è un frame compatto: ha il suo badge da M4.10.
 - **Nomi secret.** In istanza i nomi del gruppo possono essere secret ([SPEC-01 §3](SPEC-01-platform-architecture.md)): senza nome non c'è `charKey`, quindi **non c'è badge**, senza errori. In quel caso in istanza resta solo ciò che il client lascia leggere 🔍 V2.
 - **Altri addon.** Con nameplate o frame di gruppo di un altro addon il badge può mancare: gli adapter sono di M7.
 - **Novità.** Un badge cambia con `PROFILE_CHANGED`, una promozione, un'impostazione e gli eventi delle unità. Nessun timer gira quando non succede nulla.
 - **Impostazioni**: superfici, dimensione, posizione (solo della nameplate) e opacità, in [ui-style §2](ui-style.md); misure e composizione in [ui-style §6](ui-style.md).
+
+**Fatto in M4.10** (chat e ritratti del party; switch `badges` e `network` spenti). I filtri di chat e i frame del party sono FrameXML 🔍: il dump ha solo `ChatFrame_AddMessageEventFilter`; `ChatFrameUtil`, `PartyFrame` e `PartyMemberFrame1`…`4` non ci sono.
+
+- **Dove sta l'icona: all'inizio del testo, non prima del nome.** Un filtro può solo cambiare gli argomenti dell'evento, e il nome mostrato è l'argomento con cui il gioco fa anche il link (rispondi, ignora, invita, copia) e che altri addon leggono. Mettere l'icona lì lo spezzerebbe. L'unico argomento che cambia è il testo, e gli altri 17 tornano come sono arrivati. Il testo originale resta intero dopo l'icona.
+- **Quali messaggi**: say, yell, gilda, ufficiali, party, raid (anche l'avviso di raid), istanza, sussurri ricevuti e inviati, canali. I sussurri Battle.net no: il mittente è un account, non un personaggio. Di un sussurro inviato la riga mostra il destinatario, quindi il badge è il suo.
+- **Una sola icona**: il Global, o il rank della categoria se il viewer ne ha scelta una; con `none` nessuna. I pip della divisione sono quelli dell'icona da 16 (§14.5), in `_hc` con alto contrasto.
+- **Quando il messaggio resta com'è**: mittente o un altro argomento secret; chat bloccata, o il client non lo dice; il nostro canale nascosto (`AzPrestige<n>`), o un canale il cui nome non si legge; mittente sconosciuto o di solo nome (su Forever); superficie spenta; un filtro che va in errore (il messaggio passa intatto, e il log lo dice una volta).
+- **Due finestre di chat** chiamano ciascuna il filtro con il testo originale; un testo che ha già la nostra icona non ne riceve una seconda. I filtri di altri addon prima e dopo il nostro continuano a funzionare.
+- **Costo**: il testo di ogni icona è tenuto per rank e contrasto, nessuna tabella per messaggio.
+- **Party con i ritratti** (`Badges/PartyFrames.lua`): `PartyFrame.MemberFrame1`…`4`, che il gioco può dare di nuovo quando il gruppo cambia, altrimenti `PartyMemberFrame1`…`4`; il posto *i* mostra `party<i>`. Il badge è un'icona sola sul bordo inferiore del ritratto (`.Portrait`, `.portrait` o `PartyMemberFrame<i>Portrait`), con la regola di `Overlay` per i frame protetti e l'impostazione `badge.show.group` dei frame compatti. Senza frame o senza ritratto non c'è badge, senza errori.
+- **Impostazione** `badge.show.chat` (predefinita accesa); il controllo è di M4.11.
 
 ### 14.5 Grafica
 

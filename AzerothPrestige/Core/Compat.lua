@@ -185,6 +185,11 @@ Compat.API = {
 	{ id = "UI.GameFrame", path = "CompactPartyFrameMember1", absent = true, note = "FrameXML frames, 1 to 5 🔍" },
 	{ id = "UI.GameFrame", path = "CompactRaidFrame1", absent = true, note = "FrameXML frames, as many as the raid asked for 🔍" },
 	{ id = "UI.GameFrame", path = "CompactRaidGroup1Member1", absent = true, note = "FrameXML frames, 8 groups of 5 🔍" },
+	-- M4.10: the default party frames with portraits (Badges/PartyFrames.lua) and the chat filters (Badges/Chat.lua)
+	{ id = "UI.GameFrame", path = "PartyFrame", absent = true, note = "FrameXML, with MemberFrame1..4 and their portraits 🔍" },
+	{ id = "UI.GameFrame", path = "PartyMemberFrame1", absent = true, note = "FrameXML frames, 1 to 4, where there is no PartyFrame 🔍" },
+	{ id = "Chat.AddFilter", path = "ChatFrameUtil.AddMessageEventFilter", absent = true, note = "FrameXML 🔍 V12" },
+	{ id = "Chat.AddFilter", path = "ChatFrame_AddMessageEventFilter", note = "the older way, in the dump 🔍 V12" },
 }
 
 ---------------------------------------------------------------------------------------------------------------------
@@ -1135,6 +1140,14 @@ function Chat.Line(text)
 	if state ~= "missing" and state ~= "error" then return true end
 	print(text)
 	return false
+end
+
+-- Has fn(chatFrame, event, ...) asked before a chat window shows a message of the event (the game's chat filters,
+-- 🔍 V12: the newer way first, then the older one). false when the client has no such way or refuses.
+function Chat.AddFilter(event, fn)
+	local add = Safe.Find("ChatFrameUtil.AddMessageEventFilter") or Safe.Find("ChatFrame_AddMessageEventFilter")
+	if type(add) ~= "function" then return false end
+	return (Safe.Call(add, event, fn)) == "ok"
 end
 
 ---------------------------------------------------------------------------------------------------------------------

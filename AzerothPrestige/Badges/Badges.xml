@@ -8,4 +8,6 @@
 	<Script file="Nameplates.lua"/>
 	<Script file="TargetFrames.lua"/>
 	<Script file="GroupFrames.lua"/>
+	<Script file="PartyFrames.lua"/>
+	<Script file="Chat.lua"/>
 </Ui>
