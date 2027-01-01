@@ -26,7 +26,7 @@ Accesso anche da pulsante minimappa (LibDBIcon), broker LDB e menu contestuale d
 2b. **Albo dei titoli**: tutti i regni apex del personaggio (titolo, categoria, data di inizio, data di fine o "in corso", durata), ordinati dal titolo più alto.
 3. **Statistics**: contatori per regola (boss uccisi, flight path, ricette…), migliori settimane, distribuzione delle attività.
 
-Per gli altri giocatori i livelli 1 e 2 sono sempre disponibili. Il livello 3 è disponibile se si è ricevuto il loro digest `PRF`.
+Per gli altri giocatori i livelli 1 e 2 sono disponibili quando si ha la loro testata `PRF` ([SPEC-06 §12.2.3](SPEC-06-network-protocol.md)); con il solo beacon si vedono i rank, senza i PP per categoria. Il livello 3 è disponibile se condividono il dettaglio (Q39): si chiede aprendo il profilo, e fino alla risposta la pagina lo dice. Di un altro giocatore non viaggiano le date dei tier e le ore degli eventi.
 
 ### 14.3 Badge: cosa mostrare (✅ 5.22)
 
@@ -169,7 +169,7 @@ Ogni asset generato va controllato prima dell'uso: originalità (nessuna somigli
 | Privacy | Condividi il profilo dettagliato (livello 3) on/off, accetta Commendations on/off, accetta inviti a eventi, **mostra pubblicamente i miei alt** (opt-in per personaggio, default off) |
 | Debug | Log level, `/azp stats`, export diagnostico |
 
-M3 consegna Celebrazioni, Suoni, Debug e in più le sezioni **Aspetto** (tema, font, animazioni, effetti, pulsante della minimappa) e **Accessibilità** (alto contrasto, riduci effetti); chiavi, predefiniti e controlli sono in [ui-style.md §2 e §5.6](ui-style.md). Le condizioni di rinvio del combattimento e della schermata di caricamento restano sempre accese (il frame dello skip non può lavorare in combattimento). Badge, Rete e Privacy arrivano con M4. La Durata, con i quattro livelli di D-49, diventa un fattore sui tempi di [§15.4.1](SPEC-09-celebrations.md) (🟡 Q35).
+M3 consegna Celebrazioni, Suoni, Debug e in più le sezioni **Aspetto** (tema, font, animazioni, effetti, pulsante della minimappa) e **Accessibilità** (alto contrasto, riduci effetti); chiavi, predefiniti e controlli sono in [ui-style.md §2 e §5.6](ui-style.md). Le condizioni di rinvio del combattimento e della schermata di caricamento restano sempre accese (il frame dello skip non può lavorare in combattimento). Badge, Rete e Privacy arrivano con M4: che cosa cambia in rete con ogni interruttore è in [SPEC-06 §12.2.8 e §12.7](SPEC-06-network-protocol.md) (Q39, Q40); il rilancio dei profili arriva con M6. La Durata, con i quattro livelli di D-49, diventa un fattore sui tempi di [§15.4.1](SPEC-09-celebrations.md) (🟡 Q35).
 
 ## 16. Ricompense
 

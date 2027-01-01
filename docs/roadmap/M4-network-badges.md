@@ -6,12 +6,14 @@
 
 **Release:** `v0.4.0` after M4.13, the **public beta**.
 
-**Before M4.1:** the [azeroth-lib plan](L-azeroth-lib.md). First its port, which the owner started on 2026-12-31 ([D-54](../specs/SPEC-00-vision-scope.md)); then its corrections L.3, L.3b, L.3c, L.5 and L.6: from here on the character key travels to other players. M4.1 also settles how M4.3 fits [ADR 0020](../adr/0020-shared-code-comes-from-azeroth-lib-and-the-kit.md) point 4, since the library already has a *Comm* module.
+**Before M4.1:** the [azeroth-lib plan](L-azeroth-lib.md). First its port, which the owner started on 2026-12-31 ([D-54](../specs/SPEC-00-vision-scope.md)); then its corrections L.3, L.3b, L.3c, L.5 and L.6: from here on the character key travels to other players. M4.1 settled how M4.3 fits [ADR 0020](../adr/0020-shared-code-comes-from-azeroth-lib-and-the-kit.md) point 4: the library's *Comm* carries the messages, the format and the queue are ours.
+
+**Before M4.8:** M4.8 to M4.11 draw on the screen and may wait for the kit of the family's interface ([ADR 0020](../adr/0020-shared-code-comes-from-azeroth-lib-and-the-kit.md) point 1), which has no release yet. M4.2 to M4.7 do not need it.
 
 | Step | Title | Kind | Model | Effort |
 |---|---|---|---|---|
 | M4.1 | Specification of the protocol | specification, network protocol | Opus | high |
-| M4.2 | Codec, envelope and chunking | network protocol | Opus | high |
+| M4.2 | Codec and envelope | network protocol | Opus | high |
 | M4.3 | Comm: transport, throttle, lockdown queue, discovery channel | network protocol | Opus | high |
 | M4.4 | ProfileStore: merge, plausibility, eviction | security, data | Opus | high |
 | M4.5 | Beacons and profile fetch (`HEL`, `PRQ`, `PRF`) | network protocol | Opus | high |
@@ -31,19 +33,21 @@
 - Spec: SPEC-05, SPEC-06, ADR 0004, 0005; the assumptions on V4, V5 and V14, marked 🔍, each with what changes if the game says otherwise
 - Scope: in SPEC-06 (Italian): the exact envelope, field encodings and sizes of `HEL`, `PRQ`, `PRF` (with the ledger digest), `ATT`, `ATQ`, `ATA`; rates and priorities; the discovery channel and its fallback if M0 said no; merge, plausibility and eviction rules made precise; switches `network` and `badges`; Q21 applied as proposed.
 - Done when:
-  - [ ] Every message has a byte layout and a size bound; every merge rule has a test case listed.
+  - [x] Every message has a byte layout and a size bound; every merge rule has a test case listed.
+- *Done:* SPEC-06 has the layouts (`HEL` 48 bytes, `PRQ` 7, `PRF` 300 for the head and 5 520 at most, `ATT` 211, `ATQ` 144, `ATA` 7), the queue, the rates, 18 merge rules, the checks on what arrives, what leaves the computer, and the assumptions with what changes for each. SPEC-05 has the rules of the witnesses and ten plausibility checks, SPEC-04 the saved form, the eviction and the digest by days ([#128](https://github.com/Finland6738/azeroth-prestige/issues/128)), SPEC-01 §9.19 the modules. The library's *Comm* replaces AceComm, and the text is plain fixed fields, so V14 decides nothing any more. New questions Q39, Q40, Q41. The sizes were counted with a small script that wrote each message at its longest. Documents only; nothing tried in the game.
 - Tests: `check_docs.py`.
 - Docs: SPEC-05, SPEC-06, ADR update if a decision changes, CHANGELOG.
 - Real client: nothing.
 
-### M4.2 — Codec, envelope and chunking
+### M4.2 — Codec and envelope
 - Branch: `step/m4-2-codec`
 - Model: Opus · high
 - Depends on: M4.1
-- Spec: SPEC-06 §12.1
-- Scope: `Network/Codec.lua` (serialize, compress and encode with `C_EncodingUtil`, or LibSerialize and LibDeflate if V14 said so), envelope with version, type and sequence; adapted from Accord's `Net/Codec.lua`.
+- Spec: SPEC-06 §12.1.1-§12.1.2, §12.2; SPEC-01 §9.19
+- Scope: `Network/Codec.lua`, pure and ours: the envelope with version, type and sequence, the fixed fields of every M4 message, the checks of each field, the checksum of `PRF`, unknown sections and trailing fields skipped. Nothing from Accord's codec (another format), no `C_EncodingUtil`, no LibSerialize or LibDeflate. Splitting long messages is the library's work (M4.3).
 - Done when:
   - [ ] Roundtrip of every message type; malformed, truncated and oversized input is rejected without errors.
+  - [ ] Each type at its longest has exactly the size written in SPEC-06; `|` and control characters are refused in every text.
 - Tests: `test_codec.lua` (fuzzed inputs).
 - Docs: CHANGELOG.
 - Real client: nothing.
@@ -52,11 +56,12 @@
 - Branch: `step/m4-3-comm`
 - Model: Opus · high
 - Depends on: M4.2
-- Spec: SPEC-06 §12.1, §12.3; SPEC-01 §3.2
-- Scope: `Network/Comm.lua` (prefix `AZPRES`, AceComm, ChatThrottleLib priorities), the lockdown queue (TTL 30 min, retry on state change), trial accounts receive only, `Network/Discovery.lua` (hidden channel, removed from chat frames, adaptive beacon interval, sharding), `Network/Router.lua` (dispatch by type, unknown types and higher versions ignored).
+- Spec: SPEC-06 §12.1, §12.3, §12.6, §12.8; SPEC-01 §3.2, §9.19; ADR 0020
+- Scope: embed *Comm* of azeroth-lib and, from Ace3, only `ChatThrottleLib.lua` (no AceComm; correct the comments of `embeds.xml` and `.pkgmeta`). `Network/Comm.lua`: prefix `AZPRES` on `AzerothLib-Comm-1.0`, and our queue, after the library's page *Send-Queue*: `Client.Restricted("chat")` asked at the moment of sending and anything but `false` counts as locked, the lives and keys of SPEC-06 §12.1.3, one message at a time for each priority, trial accounts receive only. If the library has made the queue a module by then, use it and write none. `Network/Router.lua`: the key of the sender in one function, the budgets per sender, the allowed channels, dispatch by type, unknown types and higher versions ignored. `Network/Discovery.lua`: hidden channel, removed from chat frames, adaptive interval; channel and sharding are build constants.
 - Done when:
-  - [ ] Nothing is sent in lockdown or from a trial account; the queue drains when lockdown ends.
-- Tests: `test_comm.lua`, `test_discovery.lua`.
+  - [ ] Nothing is sent in lockdown, while the client does not say whether there is one, or from a trial account; the queue drains when lockdown ends, also with no event.
+  - [ ] With the switch `network` off no prefix, channel, event or timer exists.
+- Tests: `test_comm.lua`, `test_router.lua`, `test_discovery.lua`.
 - Docs: CHANGELOG.
 - Real client: channel join and lockdown (checklist).
 
@@ -64,10 +69,10 @@
 - Branch: `step/m4-4-profile-store`
 - Model: Opus · high
 - Depends on: M4.2
-- Spec: SPEC-05 §11.4-§11.5, SPEC-06 §12.4, SPEC-04 §10.2-§10.3
-- Scope: `Domain/ProfileStore.lua`: first-hand replaces older versions; second-hand rules (two relays, never lower); plausibility checks and `flagged`; the anti-alt check on published `alts`; G-trigger recompute (A19); LRU eviction with priorities; a Config migration for the profile table.
+- Spec: SPEC-05 §11.5, SPEC-06 §12.4, SPEC-04 §10.1-§10.3
+- Scope: `Domain/ProfileStore.lua`: one line of text for each profile; the merge rules G1 to G18, the second-hand ones too; the plausibility checks C1 to C10 and `flagged`, with the G trigger recomputed (A19); the eviction; the new keys of the saved data with a default.
 - Done when:
-  - [ ] A6 and A19 pass; 20 000 profiles stay within the memory budget of §17.
+  - [ ] Every case listed in SPEC-06 §12.4, SPEC-05 §11.5 and SPEC-04 §10.3 has its test; A6 and A19 pass; 20 000 profiles stay within the memory budget of §17.
 - Tests: `test_profile_store.lua`.
 - Docs: SPEC-04 if the shape changed, CHANGELOG.
 - Real client: nothing.
@@ -76,11 +81,12 @@
 - Branch: `step/m4-5-beacons`
 - Model: Opus · high
 - Depends on: M4.3, M4.4
-- Spec: SPEC-06 §12.2-§12.3
-- Scope: `Network/Sync.lua`: `HEL` at login, every 15 min with jitter and at each promotion; lazy `PRQ` when a newer hash is seen (1 per 2 s, 30 per minute, negative cache); `PRF` with the profile and the ledger digest; the self-profile builder with `profileVersion`.
+- Spec: SPEC-06 §12.2-§12.3, §12.7; SPEC-04 §10.8
+- Scope: `Ledger:Digest()` by blocks of days first ([#128](https://github.com/Finland6738/azeroth-prestige/issues/128)). `Network/Sync.lua`: the self-profile builder with `profileVersion`, which publishes only the current key and never an entry with `renamedTo`; `HEL` at login, every 15 min with jitter, at each promotion and in a new group; `PRQ` for the head when another hash is seen and for the whole when a profile is opened, with the rates of §12.2.8; `PRF` in answer; the hidden beacon.
 - Done when:
   - [ ] Two mock clients exchange profiles; rate limits hold under a burst of 200 hashes.
-- Tests: `test_sync.lua`.
+  - [ ] One new event hashes only its day again, and the digest equals the one computed from scratch.
+- Tests: `test_sync.lua`, `test_ledger.lua` (the digest).
 - Docs: CHANGELOG.
 - Real client: two clients (checklist).
 
@@ -88,10 +94,10 @@
 - Branch: `step/m4-6-attestations`
 - Model: Opus · high
 - Depends on: M4.5
-- Spec: SPEC-05 §11.2-§11.4
-- Scope: `Domain/Attestation.lua`: `ATT` after group events (sent after lockdown), received witnesses stored in `w`, the `witnessLog` (90 days), `ATQ`/`ATA` verification by whisper, witnesses of the same account dropped, the 20% weight per witness, `vr` per category and its display in the profile.
+- Spec: SPEC-05 §11.2-§11.4, SPEC-06 §12.2.4-§12.2.6
+- Scope: `Domain/Attestation.lua`: `ATT` after group events (sent after lockdown), `witness = true` on the `DEL_*` rules, received witnesses stored in `w`, the `witnessLog` (90 days), `ATQ`/`ATA` verification by whisper, witnesses of the same account dropped, the 20% weight per witness, live events of the rules the server can confirm counted as Corroborated (Q41), `vr` per category and its display in the profile.
 - Done when:
-  - [ ] A1 passes in the simulator; an alt cannot witness its own account.
+  - [ ] The cases T1 to T8 of SPEC-05 §11.3 pass: A1 between mock clients, and an alt cannot witness its own account.
 - Tests: `test_attestation.lua`.
 - Docs: wiki *Trust and Verification* (both languages), CHANGELOG.
 - Real client: a group boss kill (checklist).
@@ -101,7 +107,7 @@
 - Model: Sonnet · high
 - Depends on: M4.6
 - Spec: ADR 0011 point 4, SPEC-01 §17, SPEC-06 §12.3
-- Scope: `Tests/sim/` adapted from Accord: N complete clients with latency, loss, lockdown and trial accounts; scenarios for convergence, traffic per client against the budget, and A7 (an uninstalled user stays visible); the large scenario under `--long`.
+- Scope: `Tests/sim/` adapted from Accord, or from the kit if it has a simulator by then (ADR 0020 point 4): N complete clients with latency, loss, lockdown and trial accounts; scenarios for convergence, traffic per client against the budget, and A7 (an uninstalled user stays visible); the large scenario under `--long`.
 - Done when:
   - [ ] 50 clients converge in the normal suite; the long scenario (≥ 1 000 clients) stays within the traffic budget.
 - Tests: `test_sync_sim.lua`, the long scenario.
@@ -148,8 +154,8 @@
 - Branch: `step/m4-11-privacy-network`
 - Model: Sonnet · medium
 - Depends on: M4.10
-- Spec: SPEC-08 §14.6 (Rete, Privacy), §14.2 (other players), Q21
-- Scope: settings for the realm channel, relays, traffic level, detailed profile sharing, hide my badge, public alts opt-in per character; the Profile tab for another player (levels 1-2 always, 3 with their digest); `/azp privacy`; the trial warning.
+- Spec: SPEC-08 §14.6 (Rete, Privacy), §14.2 (other players), SPEC-06 §12.7, Q21, Q39, Q40
+- Scope: settings for the realm channel (the relays come with M6), traffic level, detailed profile sharing, hide my badge, public alts opt-in per character; the Profile tab for another player (levels 1-2 always, 3 with their digest); `/azp privacy`; the trial warning.
 - Done when:
   - [ ] Every privacy switch changes what is sent, proved by the simulator.
 - Tests: `test_privacy_settings.lua`.

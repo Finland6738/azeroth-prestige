@@ -1,47 +1,314 @@
 # SPEC-06: Protocollo di rete peer-to-peer
 
-> Parte della [specifica di Azeroth Prestige](README.md). Nata dal documento unico v0.4 del 2026-11-26, diviso in file nel bootstrap: la numerazione delle sezioni (§) è quella del documento originale, così i rimandi restano validi in tutti i file. Legenda: ✅ confermato dal proprietario · 🟡 proposta valida fino a diversa decisione ([SPEC-11](SPEC-11-risks-open-questions.md)) · 🔍 da verificare in M0.
+> Parte della [specifica di Azeroth Prestige](README.md). Nata dal documento unico v0.4 del 2026-11-26, diviso in file nel bootstrap: la numerazione delle sezioni (§) è quella del documento originale, così i rimandi restano validi in tutti i file. Legenda: ✅ confermato dal proprietario · 🟡 proposta valida fino a diversa decisione ([SPEC-11](SPEC-11-risks-open-questions.md)) · 🔍 da verificare in gioco. Le parti di M4 sono scritte in dettaglio dallo step M4.1 (2027-01-01); `RLY` e `LBD` li definisce M6.1, `CMD` ed `EVT` M5.1, `CTR` M7.1.
 
 ## 12. Protocollo di rete peer-to-peer
 
+In breve: ogni client manda ogni tanto un messaggio corto che basta a mostrare il suo badge (`HEL`); il resto del profilo si chiede solo quando serve (`PRQ`, `PRF`); chi uccide un boss insieme se lo conferma a vicenda (`ATT`). Tutto ciò che arriva è **non attendibile** finché non passa i controlli di §12.6 e di [§11.5](SPEC-05-ledger-trust.md).
+
 ### 12.1 Trasporto
 
-- Prefisso: `AZPRES` (registrato con `C_ChatInfo.RegisterAddonMessagePrefix`).
-- Envelope: `<ver:1><type:3><seq:2><payload>`, payload serializzato, compresso e codificato per il canale. Messaggi > 255 byte divisi con AceComm.
-- Tutte le uscite passano da **ChatThrottleLib**, con priorità `ALERT` (attestazioni), `NORMAL` (profili) e `BULK` (sync).
-- **Coda di lockdown:** se `InChatMessagingLockdown()` è vero, o l'invio restituisce `AddOnMessageLockdown`, il messaggio resta in coda (TTL 30 min) e viene ritentato a ogni cambio di stato.
-- Account trial: invio disabilitato, ricezione attiva.
+- Prefisso: `AZPRES`.
+- **Invio e ricezione: il modulo *Comm* di azeroth-lib** (`AzerothLib-Comm-1.0`, [ADR 0020](../adr/0020-shared-code-comes-from-azeroth-lib-and-the-kit.md)). Registra il prefisso, divide i messaggi lunghi e li ricompone, passa da **ChatThrottleLib** con le sue priorità, dice per ogni messaggio com'è finito. AceComm non si carica: di Ace3 serve in più solo `ChatThrottleLib.lua`.
+- **Resta nostro**, perché la libreria non lo fa: il formato dei messaggi (`Network/Codec.lua`), la coda che aspetta la fine del lockdown (`Network/Comm.lua`), i limiti per mittente, lo smistamento per tipo (`Network/Router.lua`), il canale (`Network/Discovery.lua`). La coda segue la pagina *Send-Queue* della libreria; un modulo già pronto è stato chiesto ([L, richiesta 12](../roadmap/L-azeroth-lib.md#what-prestige-asks-of-the-library)).
+- Un messaggio fino a **249 byte** parte in un pezzo solo; più lungo, in pezzi da 248 byte di testo.
+- Priorità: `ALERT` per `ATT`; `NORMAL` per `HEL`, `PRQ`, `PRF`, `ATQ` e `ATA`; `BULK` è riservata alla sincronizzazione di M6 (`RLY`, `LBD`).
+- **Account trial:** non si invia nulla, si riceve tutto. Conta come trial solo un sì del client; se il client non risponde si prova, e decide il server.
+
+#### 12.1.1 Envelope
+
+```
+<ver:1><type:3><seq:2><payload>          6 byte + payload
+```
+
+| Campo | Byte | Contenuto |
+| --- | --- | --- |
+| `ver` | 1 | Versione del protocollo: `1`. Una versione più alta si ignora e si conta, mai un errore |
+| `type` | 3 | Tre lettere maiuscole. Un tipo sconosciuto si ignora e si conta |
+| `seq` | 2 | `N2`. In una domanda (`PRQ`, `ATQ`) è un numero che il mittente fa avanzare, partendo da un valore casuale a ogni sessione. In una risposta (`PRF`, `ATA`) è quello della domanda. Negli altri tipi vale 0 e non si legge |
+
+**Come cresce il formato.** Campi nuovi si aggiungono solo **in coda** a un messaggio, o in una sezione nuova di `PRF`: chi legge ignora ciò che avanza, quindi le versioni vecchie e nuove si parlano. `ver` sale solo se cambia un campo che esiste già.
+
+#### 12.1.2 Come si scrivono i valori
+
+Il payload è una riga di testo a **campi fissi, in Lua puro**: niente CBOR, compressione né Base64. I messaggi sono già corti, ogni byte si prova nei test, un testo ostile non può gonfiarsi quando si apre, e non serve sapere se il client ha `C_EncodingUtil` (V14, §12.8).
+
+| Sigla | Byte | Significato |
+| --- | --- | --- |
+| `N<k>` | k | Intero da 0 a 64^k − 1, cifra più alta prima, alfabeto `0-9 A-Z a-z - _` (`0` = 0, `_` = 63). Massimi: `N1` 63, `N2` 4 095, `N3` 262 143, `N4` 16 777 215, `N5` 1 073 741 823, `N6` 68 719 476 735 |
+| `T` | 6 | `N6`: secondi UTC dell'ora del server |
+| `D` | 3 | `N3`: giorno UTC (`floor(t / 86400)`) |
+| `S(m)` | 2 + n | `N2` con la lunghezza `n` in byte, poi `n` byte UTF-8, `1 ≤ n ≤ m` (0 dove è detto) |
+| `X16` | 16 | 16 cifre esadecimali minuscole |
+| `F` | 1 | `N1` letto come bit |
+
+- Una **chiave di personaggio** è `S(64)` nella nostra forma, `Nome-Reame` o `Nome-Cognome-Forever` ([ADR 0021](../adr/0021-the-character-key-keeps-its-form-and-waits-for-the-client.md)).
+- Un **contextKey** è `S(64)`, la parte prima di `#` ([SPEC-04 §10.5](SPEC-04-data-model.md)).
+- Le categorie vanno sempre nell'ordine di `Ladder.CATEGORIES` (VAN, DEL, PAT, ADV, DIP, ART, MER, STE); nei `peak` il nono è il Global.
+- Un numero troppo grande per il suo campo è un errore di chi scrive: il messaggio non parte e si conta. Nessuno viene tagliato in silenzio.
+- **Nessun testo ricevuto può contenere** `|`, caratteri di controllo (byte sotto 32, 127) o UTF-8 non valido: finirebbe in un tooltip o in chat come colore, immagine o link.
+
+#### 12.1.3 La coda di invio
+
+Ogni messaggio passa dalla coda, che lo consegna a *Comm* solo quando può partire.
+
+1. **Il lockdown si chiede al momento di inviare**: si parte solo se `Client.Restricted("chat") == false`. Un `nil` (il client non risponde) conta come chiuso. Non basta ascoltare gli eventi: un lockdown che comincia senza eventi si vedrebbe tardi ([SPEC-01 §9.7.7](SPEC-01-platform-architecture.md)).
+2. Con qualcosa in coda si riprova a `RESTRICTIONS_CHANGED` e ogni 5 s. Con la coda vuota non gira nessun timer.
+3. Se l'invio torna con 3 (throttle), 8 (throttle del canale) o 11 (lockdown) il messaggio rientra in coda e si riprova dopo 5 s. Con ogni altro esito (non in gruppo, senza gilda, destinatario offline, errore) si scarta e si conta.
+4. Un messaggio alla volta per ogni priorità è in mano a *Comm*: così un `ATT` non aspetta un profilo lungo.
+5. Un messaggio nuovo con la stessa **chiave** sostituisce quello che aspetta: due `HEL` per la gilda non si accumulano.
+6. Al massimo 100 messaggi; oltre, esce il più vecchio della priorità più bassa.
+7. La coda vive in memoria: un logout o un `/reload` la perde (limite dichiarato).
+
+| Messaggio | Vita in coda | Chiave |
+| --- | --- | --- |
+| `ATT` | 30 minuti | una per evento |
+| `HEL` | 5 minuti | una per canale di invio |
+| `PRQ`, `PRF`, `ATQ`, `ATA` | 2 minuti | una per destinatario e tipo |
 
 ### 12.2 Tipi di messaggio
 
-| Tipo | Canale | Contenuto | Frequenza |
+| Tipo | Canale | Contenuto | Dimensione tipica · massima | Frequenza |
+| --- | --- | --- | --- | --- |
+| `HEL` (beacon) | GUILD, CHANNEL, PARTY/RAID/INSTANCE_CHAT | Versione e riassunto del profilo: basta per il badge | 48 · 48 byte | Login, ogni 15 min ± 20%, promozioni, ingresso in un gruppo |
+| `PRQ` | WHISPER | Richiesta del profilo: testata o completo | 7 · 7 | Su richiesta, al più 1 ogni 2 s e 30 al minuto |
+| `PRF` | WHISPER | Testata con il digest del ledger; a richiesta le sezioni di dettaglio | testata 182 · 300; completo ~1 800 · 5 520 | Risposta |
+| `ATT` | PARTY/RAID/INSTANCE_CHAT | "C'ero anch'io a questo evento" | 32 · 211 | Dopo un evento di gruppo |
+| `ATQ` | WHISPER | "Hai confermato X a questo evento?" | 48 · 144 | Quando si apre un profilo completo |
+| `ATA` | WHISPER | Sì, o non lo so | 7 · 7 | Risposta |
+| `RLY` | CHANNEL, GUILD | Rilancio di riepiloghi di profili **offline** (seconda mano) | M6.1 | Max 20 profili ogni 10 min |
+| `LBD` | CHANNEL, GUILD | Digest dei posti apex: un hash per ogni coppia categoria/apex (63 hash). L'elenco completo dei nomi di una fascia si scarica via WHISPER solo se il proprio hash non coincide con quello di maggioranza | M6.1 | Dopo il reset settimanale |
+| `CMD` | WHISPER | Commendation | M5.1 | Su azione utente |
+| `EVT` | GUILD, CHANNEL, WHISPER | Ciclo di vita di un Prestige Event (create, check-in, close) | M5.1 | Su azione utente |
+| `CTR` | CHANNEL, WHISPER | Prestige Contracts (fase 3) | M7.1 | Su azione utente |
+
+Le dimensioni comprendono l'envelope. Chi riceve rifiuta un messaggio più lungo del massimo del suo tipo, con un margine per i campi futuri: 120 byte per `HEL`, 249 per i tipi corti, **6 144** per `PRF` (25 pezzi).
+
+#### 12.2.1 `HEL`
+
+| Campo | Byte | Contenuto | Controllo |
 | --- | --- | --- | --- |
-| `HEL` (beacon) | GUILD, CHANNEL, PARTY/RAID | `v`, ruleset, `gp`, `peak[9]`, `fc`, `vr` e un hash del profilo (~60 byte) | Al login, ogni 15 min ± jitter, a ogni promozione |
-| `PRQ` | WHISPER | Richiesta del profilo completo (`v` noto) | Su richiesta, max 1 ogni 2 s |
-| `PRF` | WHISPER | Profilo completo + digest del ledger (chunked) | Risposta |
-| `ATT` | PARTY/RAID/INSTANCE_CHAT | Attestazione evento | Dopo eventi di gruppo |
-| `ATQ` / `ATA` | WHISPER | Query e risposta di verifica di un'attestazione | Su richiesta |
-| `RLY` | CHANNEL, GUILD | Rilancio di riepiloghi di profili **offline** (seconda mano) | Max 20 profili ogni 10 min |
-| `LBD` | CHANNEL, GUILD | Digest dei posti apex: un hash per ogni coppia categoria/apex (63 hash). L'elenco completo dei nomi di una fascia si scarica via WHISPER solo se il proprio hash non coincide con quello di maggioranza | Dopo il reset settimanale |
-| `CMD` | WHISPER | Commendation | Su azione utente |
-| `EVT` | GUILD, CHANNEL, WHISPER | Ciclo di vita di un Prestige Event (create, check-in, close) | Su azione utente |
-| `CTR` | CHANNEL, WHISPER | Prestige Contracts (fase 3) | Su azione utente |
+| `v` | `N4` | Versione del profilo (§12.2.7) | 1 ≤ `v` ≤ versione massima di adesso + 1 440 |
+| `rv` | `N2` | Ruleset con cui sono calcolati i punti | ≥ 1 |
+| `gp` | `N5` | Global Prestige | — |
+| `peak` | 9 × `N2` | Step più alto per categoria, poi Global | 1…104 |
+| `fc` | `N1` | Categoria in evidenza, 1…8; 0 = la più alta | 0…8 |
+| `vr` | `N2` | Verified ratio in percento ([§11.4](SPEC-05-ledger-trust.md)) | 0…100 |
+| `h` | `N6` | Hash del profilo: `Hash.Fast` della testata da `rv` in poi | ≤ 2³² − 1 |
+| `fl` | `F` | 1 = nascosto · 2 = il dettaglio è condiviso · 4 = punti non coperti dal ledger · gli altri bit sono riservati | i bit sconosciuti si ignorano |
+| `av` | 3 × `N1` | Versione dell'addon (maggiore, minore, correzione); `000` = build di sviluppo | — |
+
+Totale 42 + 6 = **48 byte**. Con `HEL` un client sa già tutto per il badge di §14.3: rank Global e categoria in evidenza. `av` serve alla diagnostica e all'avviso di versione nuova ([#176](https://github.com/Finland6738/azeroth-prestige/issues/176)), che M4 non mostra.
+
+Un `HEL` **nascosto** (§12.7) ha `v` vero, il bit 1, e per il resto i valori vuoti: `gp` 0, `peak` tutti 1, `fc` 0, `vr` 0, `h` 0.
+
+#### 12.2.2 `PRQ`
+
+| Campo | Byte | Contenuto |
+| --- | --- | --- |
+| `want` | `N1` | 1 = solo la testata · 2 = anche le sezioni. Altri valori si rifiutano |
+
+Totale **7 byte**. La versione già nota non viaggia: chi chiede sa già da `HEL` che c'è qualcosa di nuovo.
+
+#### 12.2.3 `PRF`
+
+```
+<envelope 6><testata ≤ 288><sezioni, solo con want = 2 e dettaglio condiviso><somma N6>
+```
+
+`somma` è `Hash.Fast` di tutto il messaggio che la precede, envelope compreso: *Comm* non ha un controllo suo, e un pezzo mancante non deve diventare un profilo sbagliato.
+
+**Testata** (128 byte fissi + nome + gilda):
+
+| # | Campo | Byte | Contenuto | Controllo |
+| --- | --- | --- | --- | --- |
+| 1 | `key` | `S(64)` | Chiave del personaggio | **Uguale alla chiave ricavata dal mittente** (§12.6) |
+| 2 | `v` | `N4` | Versione del profilo | come in `HEL` |
+| 3 | `rv` | `N2` | Ruleset | ≥ 1 |
+| 4 | `cr` | `T` | `createdAt` del personaggio | tra il 2026-11-01 e adesso + 1 ora |
+| 5 | `pts` | 8 × `N5` | PP per categoria | — |
+| 6 | `peak` | 9 × `N2` | Come in `HEL` | 1…104 |
+| 7 | `gp` | `N5` | Global Prestige | uguale alla formula ([§11.5](SPEC-05-ledger-trust.md)) |
+| 8 | `fc` | `N1` | Categoria in evidenza | 0…8 |
+| 9 | `vr` | `N2` | Verified ratio totale | 0…100 |
+| 10 | `vrc` | 8 × `N2` | Verified ratio per categoria (gli apex chiedono quello) | 0…100 |
+| 11 | `cls` | `N1` | `classID` del client | 1…63 |
+| 12 | `race` | `N2` | `raceID` del client | ≥ 1 |
+| 13 | `lvl` | `N2` | Livello | 1…4 095 |
+| 14 | `fac` | 1 | `A`, `H` o `N` | uno dei tre |
+| 15 | `gld` | `S(96)` | Gilda; lunghezza 0 se non c'è | testo pulito |
+| 16 | `fl` | `F` | Come in `HEL` | — |
+| 17 | `av` | 3 × `N1` | Come in `HEL` | — |
+| 18 | `dn` | `N4` | Digest del ledger: quante voci | — |
+| 19 | `dh` | `X16` | Digest del ledger: l'hash ([SPEC-04 §10.8](SPEC-04-data-model.md)) | 16 cifre |
+
+**Sezioni**: `<sigla:1><lunghezza:N3><corpo>`, una volta ciascuna, in qualsiasi ordine. Una sigla sconosciuta si salta: così M5 e M6 aggiungono Hardcore, regni apex e titolo senza cambiare `ver`. Una sezione conosciuta ma malformata fa scartare tutto il messaggio.
+
+| Sigla | Contenuto | Una riga | Righe | Corpo massimo |
+| --- | --- | --- | --- | --- |
+| `S` | Totali per regola, dai PP più alti | `ruleId S(24)`, quante volte `N4`, PP `N5`, PP verificati `N5` | 64 | 2 560 |
+| `E` | Ultimi eventi contati, dal più recente | riga di `S` (`N2`, da 1), giorno `D`, PP `N4`, livello `N2`, livello più alto nel gruppo `N2` (0 = non letto, 4 095 = "teschio"), fiducia `N1` | 40 | 560 |
+| `K` | Settimane migliori | settimana `N3` ([Q23](SPEC-11-risks-open-questions.md)), PP `N5` | 5 | 40 |
+| `A` | Alt pubblici | chiave `S(64)` | 10 | 660 |
+| `W` | Conferme da verificare | contextKey `S(64)`, ora `T`, testimone `S(64)` | 10 | 1 380 |
+
+- `E` porta il **giorno**, non l'ora, e mai il contextKey: dice quanto e che cosa si gioca, non quando si è in linea. Gli eventi importati portano lo stesso livello nei due campi, come nel ledger.
+- In `A` va solo un alt con `publicAlt` acceso e **mai una voce con `renamedTo`**: un nome vecchio non si pubblica come attuale.
+- In `W` vanno gli eventi confermati più recenti, uno per testimone finché si può.
+- Totale: 6 + 288 + 5 × 4 + 5 200 + 6 = **5 520 byte**, 23 pezzi. Il caso tipico (20 regole, 40 eventi, 10 conferme) è di circa 1 800 byte, 8 pezzi.
+
+#### 12.2.4 `ATT`
+
+| Campo | Byte | Contenuto | Controllo |
+| --- | --- | --- | --- |
+| `t` | `T` | Ora del server dell'evento | tra adesso − 32 min e adesso + 2 min |
+| `n` | `N1` | Quanti contextKey | 1…3 |
+| `k` | n × `S(64)` | I contextKey, ad esempio `enc:1234` e `inst:36` | testo ASCII pulito |
+
+Totale massimo 6 + 7 + 3 × 66 = **211 byte**: sempre un pezzo. Una kill che dà più eventi manda **un solo** `ATT`. L'hash dell'evento, previsto nella prima stesura, non c'è più: dipende dalla chiave di chi lo manda, e nessuno poteva controllarlo.
+
+#### 12.2.5 `ATQ`
+
+| Campo | Byte | Contenuto |
+| --- | --- | --- |
+| `who` | `S(64)` | Il personaggio di cui si chiede |
+| `t` | `T` | Ora dell'evento |
+| `k` | `S(64)` | Il contextKey |
+
+Totale massimo **144 byte**.
+
+#### 12.2.6 `ATA`
+
+| Campo | Byte | Contenuto |
+| --- | --- | --- |
+| `a` | `N1` | 1 = sì, l'ho confermato · 0 = non lo so |
+
+Totale **7 byte**. Lo 0 non è un'accusa: il registro dura 90 giorni, e chi ha reinstallato non ricorda più nulla.
+
+#### 12.2.7 La versione del profilo
+
+- Il profilo si ricostruisce quando cambia qualcosa (punti, livello, gilda, categoria in evidenza, impostazioni) **e** qualcuno deve leggerlo (un `HEL` o una risposta), al più una volta ogni 60 s.
+- Se l'hash `h` è diverso dall'ultimo salvato, la versione sale: `v = max(v salvata + 1, minuti dal 2026-01-01 00:00 UTC)`. Così cresce sempre, anche per chi ha perso i dati salvati: la versione nuova è comunque più alta di quella che gli altri ricordano. `N4` basta per 31 anni.
+- Si salvano `profileVersion` e `profileHash` ([SPEC-04 §10.1](SPEC-04-data-model.md)).
+
+#### 12.2.8 Frequenze
+
+| Che cosa | Regola |
+| --- | --- |
+| Primo `HEL` | tra 10 e 40 s dopo il login, a caso |
+| `HEL` periodico | ogni 15 min ± 20% su gilda, canale e gruppo, se ci sono |
+| `HEL` per una promozione | 5 s dopo l'ultima, mai due entro 60 s |
+| `HEL` per un gruppo | una volta per gruppo, a caso tra 3 e 10 s dopo l'ingresso, e quando entra qualcuno, mai due entro 60 s |
+| `PRQ` | 1 ogni 2 s, 30 al minuto, una sola in attesa per giocatore. Senza risposta in 30 s (testata) o 120 s (completo) il giocatore non si richiede per 10 min |
+| `PRF` in risposta | 50 pezzi al minuto in tutto; per lo stesso giocatore una testata ogni 30 s e un completo ogni 2 min. Oltre, la domanda si ignora |
+| `ATQ` | al più 3 per profilo aperto, 1 ogni 10 s |
+| `ATA` in risposta | 6 al minuto per giocatore, 30 in tutto |
+| `ATT` | 2 s dopo l'ultimo evento della stessa kill |
+
+La media resta sotto 1 messaggio al secondo ([§17](SPEC-01-platform-architecture.md)); la prova M4.7. Con il traffico "Basso" ([§14.6](SPEC-08-ui-badges.md)) gli intervalli di `HEL` raddoppiano e i `PRQ` partono solo aprendo un profilo.
 
 ### 12.3 Discovery su un mega-realm
 
-- **Canale custom nascosto**, ad esempio `AzPrestige1`: unito con `JoinTemporaryChannel` e rimosso dai chat frame. È il mezzo per raggiungere gli utenti fuori da gilda e gruppo. 🔍 V4: limiti del canale, cross-faction e numero di membri.
-- **Budget di traffico:** con 10 000 utenti attivi e beacon ogni 15 min arrivano circa 11 msg/s, gestibili. Se il canale supera una soglia (🟡 > 20 msg/s osservati) il beacon passa a 30 min, e poi a sharding su più canali (`AzPrestige1..4` per hash del nome).
-- **Lazy fetch:** se nameplate o tooltip mostrano un giocatore il cui hash è più recente della cache, parte un `PRQ`. Limiti: 1 ogni 2 s, max 30 al minuto, negative cache di 10 min.
+- **Canale custom nascosto** `AzPrestige1`: unito con `JoinTemporaryChannel` 10 s dopo il login, fuori dal combattimento, e tolto dai riquadri della chat. Raggiunge chi è fuori da gilda e gruppo. Ci passano solo `HEL` e, da M6, `RLY` e `LBD`. 🔍 V4: limiti del canale, cross-faction e numero di membri.
+- **Budget di traffico:** con 10 000 utenti attivi e un `HEL` ogni 15 min arrivano circa 11 messaggi al secondo, 530 byte al secondo.
+- **Intervallo adattivo:** ogni client misura i messaggi del canale negli ultimi 5 minuti. Sopra 20 al secondo l'intervallo del canale passa da 15 a 30 min, poi a 60; torna indietro quando, con l'intervallo più corto, starebbe sotto 16. Gilda e gruppo restano a 15.
+- **Sharding** (`AzPrestige1..4` per hash del nome): resta una **riserva**, con una costante di build (`Discovery.SHARDS = 1`). Aiuta solo se il canale ha un tetto di membri: chi vuole vedere tutti dovrebbe ascoltare tutti i canali, quindi il traffico in arrivo non scende; e se ogni client decidesse da solo, il reame si dividerebbe. La scelta viene dai numeri di M4.7 e da V4.
+- **Lazy fetch:** se un tooltip o una nameplate mostra un giocatore sentito negli ultimi 20 minuti, e la testata salvata manca o ha un hash diverso da quello del suo `HEL`, parte un `PRQ` con `want = 1`. Il tooltip passa davanti alle nameplate. Il profilo completo (`want = 2`) si chiede solo **aprendo** il profilo di quel giocatore.
+- **Mai un whisper a chi non si è mai sentito**, e mai a un nome costruito da noi: il destinatario è il testo del mittente dell'ultimo messaggio ricevuto in questa sessione. Un whisper a chi è uscito può far scrivere al gioco una riga gialla in chat 🔍.
 
 ### 12.4 Merge dei profili
 
-1. Un dato di prima mano (mittente = proprietario) con `v` maggiore sostituisce sempre quello in cache.
-2. Un dato di seconda mano (`RLY`) si accetta solo se:
-   - non esiste un dato di prima mano con `v` ≥;
-   - e almeno **2 relay distinti** riportano la stessa `v` e lo stesso hash (`src = 2`); altrimenti resta `src = 3` (mostrato, ma escluso dagli apex).
-3. Un dato di seconda mano non può mai abbassare PP o peak rispetto a quanto già noto.
+**Prima mano** = il mittente è il proprietario. **Seconda mano** = `RLY` (M6). Ogni regola ha il suo caso di prova, con il nome che avrà in `Tests/test_profile_store.lua` (M4.4) o, dove detto, in un altro file.
+
+| # | Regola | Caso di prova |
+| --- | --- | --- |
+| G1 | Un dato di prima mano con `v` maggiore sostituisce quello in cache | `merge: first hand, higher v, replaces` |
+| G2 | Prima mano con la stessa `v` e lo stesso hash: cambia solo "visto l'ultima volta" | `merge: first hand, same v and hash, touches seen only` |
+| G3 | Prima mano con la stessa `v` e hash **diverso**: vale l'ultimo arrivato, e si conta | `merge: first hand, same v, other hash, last one wins` |
+| G4 | Prima mano con `v` minore di un dato di prima mano: si ignora (è un messaggio arrivato tardi) | `merge: first hand, lower v, ignored` |
+| G5 | Un `HEL` più nuovo aggiorna il badge e lascia la testata di prima, che risulta vecchia finché non arriva il `PRF` | `merge: beacon newer than the head` |
+| G6 | Prima mano contro seconda mano: la prima mano vince **sempre**, qualunque sia `v` | `merge: first hand beats second hand of any v` |
+| G7 | Seconda mano con una prima mano di `v` maggiore o uguale: si ignora | `merge: second hand under a first hand, ignored` |
+| G8 | Seconda mano nuova da **un** relay: entra con `src = 3`, mostrata ma esclusa dagli apex | `merge: one relay gives src 3` |
+| G9 | Un **secondo relay distinto** con la stessa `v` e lo stesso hash: `src = 2`. Il proprietario, i nostri personaggi e lo stesso relay due volte non contano | `merge: two distinct relays give src 2`, `merge: the same relay twice stays src 3` |
+| G10 | Due relay che danno la stessa `v` con hash diversi: resta il primo, `src = 3` | `merge: relays that disagree stay src 3` |
+| G11 | La seconda mano non abbassa mai PP, `peak` o GP già noti: si rifiuta tutta | `merge: second hand never lowers` |
+| G12 | Prima mano con PP più bassi e lo **stesso** `cr`: si accetta ed è `flagged` ([§11.5](SPEC-05-ledger-trust.md), C4) | `merge: lower points, same start, flagged` |
+| G13 | Prima mano con PP più bassi e un `cr` **più recente**: è un nuovo inizio (reinstallazione, personaggio rifatto), si accetta senza flag | `merge: lower points, new start, accepted` |
+| G14 | Un nostro personaggio non si scrive mai dalla rete, da nessuna mano | `merge: my own characters are never written` |
+| G15 | Un `HEL` nascosto segna "nascosto" un profilo noto e non ne crea uno nuovo; i dati restano ma non si mostrano. Il primo `HEL` normale lo toglie | `merge: hidden marks, never creates`, `merge: a normal beacon shows again` |
+| G16 | `rv` più alta della nostra: il profilo si tiene e si mostra, senza i controlli che chiedono il ruleset | `merge: unknown ruleset, stored unchecked` |
+| G17 | `key` diversa dalla chiave del mittente: si rifiuta il messaggio | `test_router.lua`: `a profile under another name is refused` |
+| G18 | Una sezione che arriva vuota o manca non cancella la testata; il dettaglio vale solo per la sessione | `merge: no sections, the head stays` |
+
+G6 corregge la prima stesura: un relay bugiardo con una `v` enorme non può più bloccare il profilo vero.
+
+G8–G11 si scrivono e si provano già in M4.4, sulla funzione che M6.3 userà; nessun messaggio di M4 le fa girare.
 
 ### 12.5 Persistenza dei profili di chi non usa più l'addon (✅ 5.8 / 5.21-C)
 
 - Il profilo vive nelle cache degli altri e circola via `RLY`. Ogni client rilancia a rotazione i profili offline di valore: top della classifica, detentori ed ex detentori di apex, membri di gilda.
-- Limite dichiarato: se **nessun** client conserva un profilo, quel profilo si perde. Con la politica di eviction ([§10.3](SPEC-04-data-model.md)) i profili rilevanti, cioè top e albo apex, sono praticamente sempre conservati.
+- Si salva la **testata**, non il dettaglio. Come si salva e chi esce quando lo spazio finisce: [SPEC-04 §10.2 e §10.3](SPEC-04-data-model.md).
+- Limite dichiarato: se **nessun** client conserva un profilo, quel profilo si perde. Con la politica di eviction i profili rilevanti, cioè top e albo apex, sono praticamente sempre conservati.
+
+### 12.6 Ricezione: che cosa si controlla
+
+Ogni passo che fallisce scarta il messaggio, lo conta per motivo in `/azp debug` e non solleva mai un errore.
+
+1. **Valori secret**: *Comm* non li consegna. Il resto si legge comunque solo dopo `Safe.IsSecret`.
+2. **Chi manda.** La chiave del mittente viene da **una sola funzione**, `Router.KeyOf(sender)`: `Client.SavedName(sender)` della libreria, accettata solo se ha una delle due forme di `Config.CharKey` ed è lunga al più 64 byte. Un nome senza cognome (`"name only"`) o ambiguo non è una chiave: si scarta. Su un client con reami, un nome senza reame è del nostro reame.
+3. **Il nostro eco** (`KeyOf(sender)` = la nostra chiave) si ignora.
+4. **Bilancio per mittente**: 30 messaggi e 16 KB al minuto, in tutto; `ATT` 20 al minuto, `ATQ` 6. Al più 200 mittenti diversi seguiti, poi esce il più vecchio.
+5. **Envelope**: lunghezza, versione, tipo, canale ammesso per quel tipo (§12.2). Un `ATT` che arriva per whisper non prova che si era in gruppo: si scarta.
+6. **Una risposta serve solo se c'è la domanda**: `PRF` e `ATA` devono avere lo stesso giocatore e lo stesso `seq` di una richiesta ancora aperta. Un profilo mandato senza chiederlo si scarta.
+7. **I campi**: ognuno con il controllo della sua tabella; numeri solo nell'alfabeto, lunghezze dentro il messaggio, somma giusta.
+8. **La plausibilità** ([§11.5](SPEC-05-ledger-trust.md)): qui non si scarta più, si segna `flagged`.
+
+*Comm* si registra con `maxBytes = 6144`, `timeout = 120`, `maxStreams = 64`: al peggio 384 KB di messaggi a metà.
+
+Ciò che non si può impedire, e si dichiara: un client modificato può mandare dati falsi **su sé stesso**. Non può farlo a nome di altri, perché il nome del mittente lo mette il server.
+
+### 12.7 Privacy: che cosa esce dal computer
+
+| Dato | Esce? | Quando |
+| --- | --- | --- |
+| Nome, livello, classe, razza, fazione, gilda | sì | testata; sono dati che il gioco mostra già |
+| PP, rank, GP, categoria in evidenza, `vr`, data di inizio con l'addon, digest, versione dell'addon | sì | `HEL` e testata |
+| Totali per regola, ultimi 40 eventi con il giorno, settimane migliori | sì, **spegnibile** | sezioni, con "Condividi il profilo dettagliato" ([Q39](SPEC-11-risks-open-questions.md)) |
+| Nomi di chi ha confermato i miei eventi (al più 10), con evento e ora | sì, **spegnibile** | sezione `W`, con la stessa impostazione |
+| I miei alt | **no**, salvo scelta | sezione `A`, un personaggio alla volta (`publicAlt`, spento) |
+| "Ero a quel boss" | sì | `ATT`, solo al gruppo |
+| Con chi ho fatto un boss | solo a chi lo chiede con nome, boss e ora giusti | `ATA`; spento con il dettaglio |
+| GUID, account, BattleTag, gli altri personaggi, i nomi vecchi (`renamedTo`) | **mai** | — |
+| Oro, prezzi, controparti di scambi, aste e duelli, posizione | **mai** | — |
+| ContextKey degli eventi non confermati, motivi degli eventi a 0 PP, stato anti-boost, eventi `SIM`, `bad` | **mai** | — |
+| Impostazioni, rapporto di `/azp debug`, profili di altri (fino a `RLY`, M6) | **mai** | — |
+
+- **Nascondi il mio badge** ([Q40](SPEC-11-risks-open-questions.md)): parte un `HEL` nascosto al login, quando si accende e a ogni ingresso in un gruppo; nessun altro `HEL`, nessuna risposta a `PRQ`. Gli `ATT` continuano, perché servono ai compagni e non contengono punti.
+- **Canale del reame spento**: niente `HEL` sul canale, e il client ne esce. Gilda e gruppo restano.
+- **Q21, applicata come proposta**: nessun comando "dimentica il mio profilo". Ciò che è uscito resta nelle cache degli altri; `/azp privacy` lo dice.
+
+### 12.8 Assunzioni 🔍
+
+Il probe di M0 non è stato eseguito e nessuno step lo aspetta: il gioco si prova una volta sola, alla fine ([D-56](SPEC-00-vision-scope.md)). Ogni riga dice su che cosa si conta e che cosa cambia se il gioco dice altro.
+
+| # | Assunzione | Che cosa si sa | Se il gioco dice altro |
+| --- | --- | --- | --- |
+| V4-a | Il canale si unisce, resta nascosto e accetta messaggi addon | Le funzioni sono nel dump; mai provato | `Discovery.CHANNEL = false`, una costante: restano gilda, gruppo e whisper. Il formato non cambia. Le classifiche diventano più locali (rischio R2) |
+| V4-b | Il throttle è di circa 10 messaggi, poi 1 al secondo per prefisso, e i whisper fuori dalle istanze sono a parte | Visto dalla libreria su Forever con un client solo (2026-12-27) | Si cambiano i numeri di §12.2.8, che stanno tutti in un punto |
+| V4-c | Il canale e i whisper raggiungono anche l'altra fazione | Non provato | Ogni fazione vede solo la sua; lo si dice nella pagina delle classifiche |
+| V4-d | Il canale regge migliaia di membri | Non provato | `Discovery.SHARDS = 4`: si scrive sul canale del proprio hash e si ascoltano tutti |
+| V5-a | Il lockdown vale per gli encounter e poco più, e finisce mentre il gruppo c'è ancora | Non provato. La coda non si basa su nessun evento | Se dura **tutta l'istanza**, gli `ATT` partono all'uscita; chi si separa prima li perde. Si alza la vita in coda degli `ATT` (una costante); il badge nel gruppo arriva dal `HEL` mandato all'ingresso, che va anticipato |
+| V5-b | Il client dice se c'è il lockdown | Un `nil` conta come chiuso | Se rispondesse **sempre** `nil` non partirebbe nulla: si userebbe solo l'esito 11 dell'invio, una riga della coda |
+| V14 | `C_EncodingUtil` esiste | Visto dalla libreria su Forever (2026-12-27) | **Non cambia nulla**: M4 non lo usa. Se un giorno i messaggi crescessero si aggiunge la compressione con `ver = 2`; LibSerialize e LibDeflate non servono |
+| Nome | Il mittente arriva con il cognome, in una forma che `Client.SavedName` riconosce | Mai visto il messaggio di un altro giocatore | Cambia solo `Router.KeyOf`. Se arrivasse **solo il nome**, `HEL` e `ATT` avrebbero la chiave in coda e si controllerebbe solo il nome: due omonimi potrebbero scambiarsi, e andrebbe dichiarato |
+| Whisper | Un whisper addon al testo del mittente arriva, anche dopo una schermata di caricamento | Accord ha visto nomi che smettono di funzionare | La risposta manca e si riprova dopo 10 min; il rimedio vero è chiesto alla libreria ([L, richiesta 13](../roadmap/L-azeroth-lib.md#what-prestige-asks-of-the-library)) |
+
+### 12.9 Switch
+
+| Switch | Copre | Spento |
+| --- | --- | --- |
+| `network` | `Network/*`, `Domain/ProfileStore.lua`, `Domain/Attestation.lua` | Il prefisso non si registra, il canale non si unisce, nessun evento si ascolta, nulla parte e nulla si salva; `vr` resta "—" |
+| `badges` | `Badges/*` (tranne il fornitore di icone di M3) e le impostazioni Badge | Nessun aggancio a tooltip, nameplate, frame, chat e menu |
+
+`badges` accende anche `network` (`Features.IMPLIES`, confermato per M4): un badge altrui esiste solo se qualcuno lo ha mandato. I due switch restano spenti fino a M4.13. La specifica della rete non dipende dal kit dell'interfaccia; i passi da M4.8 a M4.11 sì.

@@ -40,3 +40,11 @@ On 2026-12-27 the owner had put the adoption after M4 (D-53). On 2026-12-31 the 
 - *Bus*, *Timers*, *Safe* and *Report* are taken now, from `v0.6.0`.
 - *Client* waits for the corrections of the saved identity ([ADR 0021](0021-the-character-key-keeps-its-form-and-waits-for-the-client.md)): without them it would save every character of WoW Forever under a second key. Taken with step L.5 on 2027-01-01 for who the player is; combat and chat follow with L.6.
 - *Store* and *Jobs* are not needed today; *Comm* is decided by M4.1.
+
+## Amendment: *Comm* carries the messages of M4 (2027-01-01)
+
+Decided by M4.1 ([SPEC-06 §12.1](../specs/SPEC-06-network-protocol.md)).
+
+- **Taken, with step M4.3:** *Comm*, in place of AceComm: the prefix, long messages in pieces, priorities through ChatThrottleLib, the result of each message. From Ace3 only `ChatThrottleLib.lua` is added.
+- **Ours:** the message format, the queue that waits for the end of the chat lockdown, the limits for each sender, the hidden channel. They are the protocol of this addon, or the library has them only as a page to follow.
+- **Nothing is copied from Accord's transport or codec** (point 4). What is missing is asked of the library, in the [plan](../roadmap/L-azeroth-lib.md#what-prestige-asks-of-the-library), 12 to 14.

@@ -36,7 +36,7 @@
 | *Client* | **later**, L.5 and L.6 | it cannot give today's key at the moment we take it ([tried](#why-client-waits-for-the-corrections)). For combat and chat alone it would bring 44 KB in the place of about 40 lines, and nobody reads the chat state before M4 |
 | *Store* | **not needed** | `Core/Config.lua` already works on a copy, takes a missing step for a failure, keeps newer data read-only and says why. The module would replace about 60 lines, change nothing for the player and put his saved data at risk. To look at again when a schema changes |
 | *Jobs* | **not now** | one user, the backfill, which runs once for a character, already in slices of 4 ms out of combat and out of instances. The export of development builds is the other one. To look at again when M4 or M6 brings long work |
-| *Comm* | **with M4** | Prestige sends no messages today; M4.1 decides |
+| *Comm* | **with M4.3** (decided by M4.1, 2027-01-01) | It does all that AceComm would: prefix, splitting, priorities, and the result of each message. The format, the queue and the limits stay ours ([what M4 takes](#what-m4-takes-from-comm)) |
 
 **A first real use.** On 2026-12-31 only *Jobs* is inside a released addon (Threatwarden). *Bus* and *Timers* are on the main branch of Finland Dragon Credit Points, in no release. *Safe* and *Report* are in no addon at all: Prestige or Unspoken, whichever comes first, is their first use outside the library's own tests. The owner knows (2026-12-31).
 
@@ -44,7 +44,7 @@
 
 ## What each module replaces
 
-Rules for every row: the module is called directly, with no wrapper of ours around it; what is replaced is deleted in the same pull request; only the modules in use are listed in `embeds.xml`. *Comm* has no table here: Prestige sends no messages today. [ADR 0020](../adr/0020-shared-code-comes-from-azeroth-lib-and-the-kit.md) point 4 says that nothing is copied from another addon when the library already has it, so **M4.1 settles how M4.3 uses *Comm***.
+Rules for every row: the module is called directly, with no wrapper of ours around it; what is replaced is deleted in the same pull request; only the modules in use are listed in `embeds.xml`. *Comm* replaces nothing, since Prestige sends no messages today: [what M4 takes from it](#what-m4-takes-from-comm) was settled by M4.1.
 
 ### *Bus* → `Core/EventBus.lua`
 
@@ -433,6 +433,21 @@ The port: L.1, L.2, L.4, L.7, L.8. The round of corrections after it, before M4.
 - Docs: CHANGELOG, RELEASING, `docs/third-party.md`, checklists index, READMEs if released.
 - Real client: the checklist.
 
+## What M4 takes from *Comm*
+
+Settled by M4.1 on 2027-01-01, on the library at `v0.7.0` ([ADR 0020](../adr/0020-shared-code-comes-from-azeroth-lib-and-the-kit.md) point 4; the protocol is in [SPEC-06](../specs/SPEC-06-network-protocol.md)).
+
+| From the library, in M4.3 | Ours |
+|---|---|
+| the prefix, sending and receiving, long messages in pieces and back together | the format of every message (`Network/Codec.lua`, M4.2) |
+| the priorities and the pace, through ChatThrottleLib | the queue that waits for the end of the chat lockdown, its lives and keys |
+| the result of each message, and no secret value to the handler | who sent it, as our key; the budget of each sender; the allowed channels |
+| whether the chat is locked (*Client*) | the hidden channel |
+
+- **AceComm is not embedded.** *Comm* needs the global ChatThrottleLib, one file of Ace3.
+- **The library's page *Texts-From-Others*** (CBOR, Deflate and Base64) is not followed: our messages are short, with fixed fields, and a text that is not unpacked cannot grow. The library asked the addons to say so when they had their messages (its ADR 0013): Prestige needs no such module.
+- **The queue** is written after the page *Send-Queue*, with one difference: the page lets a message go when the client does not say whether the chat is locked, ours holds it. It is the third addon with these rules, and the library said that then the page becomes a module (its ADR 0012): request 12.
+
 ## What Prestige asks of the library
 
 Written on 2026-12-27 and answered by the library in its [ADR 0009](https://github.com/Finland6738/azeroth-lib/blob/main/docs/adr/0009-what-the-addons-need-before-the-names-are-kept.md): **all met in `v0.6.0`, except number 4**, refused (nothing tells an id from a BattleTag; we write our lines another way). Two names are other ones: `Report:List()` is `Report:Errors()`, `Client.Find` is `Client.SavedKey`. The table stays as the reason of each request.
@@ -450,6 +465,14 @@ Written on 2026-12-27 and answered by the library in its [ADR 0009](https://gith
 | 9 | *Report* | To test one kept error I search the whole `Text()` | `Report:List()`: the kept errors, cleaned, with their count |
 | 10 | *Bus* (names fixed: only additions) | An unknown event name is among the errors of the listeners, and my test harness must recognise it by its text | a field on the entry, `kind = "unknown"` |
 | 11 | *Timers* (names fixed: only additions) | A repetition that always raises goes on for ever and calls `onError` at every beat; to stop it I count the failures myself, and I am not told when it works again ([#125](https://github.com/Finland6738/azeroth-prestige/issues/125)) | `Timers:New(name, { maxFailures = 5 })`: after that many in a row it stops, and `onError` is told once |
+
+Added on 2027-01-01 by M4.1, not answered yet. No step waits for them.
+
+| # | Module | What I must write today | What I would like to write |
+|---|---|---|---|
+| 12 | *Comm*, or a new one | The whole page *Send-Queue*, about 130 lines: hold while the chat is locked, a life and a key for each message, try again after 3, 8 and 11. Azeroth Accord and Finland Dragon Credit Points have the same rules | `Outbox:New(comm, { retry = 5, max = 100, unknown = "hold" })` and `outbox:Send(prefix, text, dist, target, prio, { ttl = 1800, key = "…" })`, with one message at a time **for each priority**, a check of mine (the trial account), and its counters |
+| 13 | *Comm* | Nothing: I accept that a whisper to somebody who has just left may print "No player named …" in the chat, and that a name that worked may stop working after a loading screen. Accord solved both in its own transport | whispers that hide that line when the message was ours, and that try the other spellings of the same character; `done("offline")` when none works |
+| 14 | *Client* | `SavedName(sender)`, and for a client with realms a line of mine: a sender without a realm is of my realm, but `SavedName` says `"name only"` | `Client.SenderKey(sender)`: the key of who sent an addon message, in the form for files, or `nil` and why |
 
 Not asked: a change to `Client.Find`. It does what it says; Prestige has no use for it.
 

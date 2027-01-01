@@ -20,3 +20,11 @@ Two facts are the only strong guarantees available to an addon: the **sender nam
 
 - Positive: honest about what can and cannot be proven; solo players are not punished on threshold tiers.
 - Negative: apex seats can differ slightly between clients; a determined cheater with several accounts can inflate self-reported categories.
+
+## Update: the rules in detail (M4.1, 2027-01-01)
+
+[SPEC-05 §11](../specs/SPEC-05-ledger-trust.md) has the exact rules. The decision stands; three things are now said:
+
+- A witness confirms that two players were at the same event, not the points: the attestation names the event and its time, and no longer carries a hash that nobody could check.
+- Live events of the rules the server can confirm (quests, areas, skills) count as Corroborated, like the imported ones ([Q41](../specs/SPEC-11-risks-open-questions.md)). A witness counts for at most 20% of the confirmed events. Giving less weight to witnesses seen with one profile only is left to M6.1: the owner of a profile cannot compute it.
+- An unmodified client reports its own edited points, with a flag in its messages, so an edited saved file shows even when the details are not shared.

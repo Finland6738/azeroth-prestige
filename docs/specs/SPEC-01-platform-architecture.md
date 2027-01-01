@@ -47,7 +47,7 @@ Ogni voce va testata sul client live con l'addon di prova `AzPr_Probe` (`tools/p
 | V11 | Auction House presente in Forever? `GetInboxInvoiceInfo`, eventi di trade | Merchant |
 | V12 | `ChatFrameUtil.AddMessageEventFilter` / `ChatFrame_AddMessageEventFilter` in Forever | Badge in chat |
 | V13 | `TooltipDataProcessor.AddTooltipPostCall`, `Menu.ModifyMenu("MENU_UNIT_PLAYER")` | Tooltip e menu |
-| V14 | `C_EncodingUtil` (serialize/compress/base64) disponibile | Scelta tra lib native e LibSerialize/LibDeflate |
+| V14 | `C_EncodingUtil` (serialize/compress/base64) disponibile | Da M4.1 nessuna: i messaggi di M4 sono testo a campi fissi ([§12.8](SPEC-06-network-protocol.md)) |
 | V15 | `PLAYER_INTERACTION_MANAGER_FRAME_SHOW/HIDE`, `UnitOnTaxi`, `C_Calendar` | Celebrazioni, Prestige Events |
 | V16 | CVar per forzare le restrizioni in test (`addonCombatRestrictionsForced` o `secretCombatRestrictionsForced`) | QA |
 | V17 | Rilevamento realm Hardcore (game rules API) e `PLAYER_DEAD` affidabile per la morte permanente | Memoriale Hardcore |
@@ -107,8 +107,7 @@ azeroth-prestige/
 │  ├─ AzerothPrestige.toc
 │  ├─ embeds.xml
 │  ├─ Libs/                          # LibStub, CallbackHandler, Ace3 (AceAddon, AceEvent, AceConsole,
-│  │                                 # AceLocale, AceComm), ChatThrottleLib, LibDataBroker, LibDBIcon, AzerothLib,
-│  │                                 # (LibSerialize, LibDeflate)
+│  │                                 # AceLocale), ChatThrottleLib (M4, da Ace3), LibDataBroker, LibDBIcon, AzerothLib
 │  ├─ Locales/  Locales.xml enUS.lua itIT.lua ...   # una lingua = un file (ADR 0010)
 │  ├─ Core/     Core.xml Init.lua Features.lua Log.lua EventBus.lua Compat.lua Timers.lua
 │  │            Restrictions.lua Hash.lua Config.lua Diagnostics.lua Export.lua Commands.lua  # §9.7
@@ -166,11 +165,10 @@ API\Public.lua
 
 | Libreria | Uso | Nota |
 | --- | --- | --- |
-| Ace3 (AceAddon, AceEvent, AceConsole, AceLocale; AceComm da M4) | Struttura, eventi, comandi, localizzazione, messaggi multi-parte | Standard de facto. **AceDB non viene caricato**: `Core/Config.lua` gestisce direttamente le due tabelle salvate, come in Accord ([ADR 0006](../adr/0006-embedded-ace3-savedvariables-and-schema-versions.md), aggiornamento M1.1) |
-| ChatThrottleLib | Rispetto del throttle server | Raccomandata dalla wiki |
-| `C_EncodingUtil` **oppure** LibSerialize + LibDeflate | Serializzazione e compressione | 🔍 V14: preferire le API native se presenti |
+| Ace3 (AceAddon, AceEvent, AceConsole, AceLocale) | Struttura, eventi, comandi, localizzazione | Standard de facto. **AceDB non viene caricato**: `Core/Config.lua` gestisce direttamente le due tabelle salvate, come in Accord ([ADR 0006](../adr/0006-embedded-ace3-savedvariables-and-schema-versions.md), aggiornamento M1.1) |
+| ChatThrottleLib | Rispetto del throttle server | Da M4.3, il file che sta dentro Ace3 (`AceComm-3.0/ChatThrottleLib.lua`), senza AceComm: lo usa *Comm* di azeroth-lib |
 | LibDataBroker + LibDBIcon | Pulsante minimappa e broker | — |
-| [azeroth-lib](https://github.com/Finland6738/azeroth-lib) `v0.7.0` (MIT) | Il bus interno (`AzerothLib-Bus-1.0`, L.1), i timer (`AzerothLib-Timers-1.0`, L.2) e le chiamate protette (`AzerothLib-Safe-1.0`, L.4) e il rapporto diagnostico (`AzerothLib-Report-1.0`, L.7), chi è il giocatore (`AzerothLib-Client-1.0`, L.5); altri moduli con i passi di [L](../roadmap/L-azeroth-lib.md) | [ADR 0020](../adr/0020-shared-code-comes-from-azeroth-lib-and-the-kit.md): `embeds.xml` carica solo i moduli in uso; il pacchetto porta l'intera libreria e la sua `LICENSE` |
+| [azeroth-lib](https://github.com/Finland6738/azeroth-lib) `v0.7.0` (MIT) | Il bus interno (`AzerothLib-Bus-1.0`, L.1), i timer (`AzerothLib-Timers-1.0`, L.2) e le chiamate protette (`AzerothLib-Safe-1.0`, L.4) e il rapporto diagnostico (`AzerothLib-Report-1.0`, L.7), chi è il giocatore (`AzerothLib-Client-1.0`, L.5), da M4.3 i messaggi (`AzerothLib-Comm-1.0`, [SPEC-06 §12.1](SPEC-06-network-protocol.md)); altri moduli con i passi di [L](../roadmap/L-azeroth-lib.md) | [ADR 0020](../adr/0020-shared-code-comes-from-azeroth-lib-and-the-kit.md): `embeds.xml` carica solo i moduli in uso; il pacchetto porta l'intera libreria e la sua `LICENSE` |
 | **Nessuna** libreria per le nameplate | Si aggancia alla nameplate di base | Gli adapter per Plater e simili stanno in §19.1 |
 
 ### 9.6 Regole di codice
@@ -541,7 +539,7 @@ Ledger:GP() -> gp, n
 Ledger:IsConsumed(ruleId, subject) -> bool   -- già nel set oneTime
 Ledger:Iterate(filter) -> iteratore          -- eventi dal più recente; filter = { cat, ruleId, why } (why = false: contati)
 Ledger:Size() -> { events, compact, oneTime, bad }
-Ledger:Digest() -> { n, h } | nil            -- SPEC-04 §10.8; il formato di rete è di M4.1 (SPEC-06)
+Ledger:Digest() -> { n, h } | nil            -- SPEC-04 §10.8; da M4.5 per blocchi di giorni
 Ledger:DebugLines()
 Ledger.rejected   Ledger.lowered   Ledger.lastCompact   -- contatori della sessione per /azp debug
 ```
@@ -699,7 +697,7 @@ Le callback dell'API pubblica di §19.2 (`PROMOTION`, `PROFILE_UPDATED`, `LEGEND
 | `apex` | M6 | Posti apex, albo dei titoli, Hall of Prestige |
 | `api` · `contracts` · `adapters` · `lists` | M7 | API pubblica, Prestige Contracts, adapter per altri addon, liste gilda e amici |
 
-`Features.IMPLIES` (proposta, confermata dallo step `.1` della milestone): `network` è acceso anche quando lo sono `badges`, `leaderboards`, `apex` o `contracts`; `leaderboards` anche quando lo è `apex`. `On` non segue le implicazioni a catena (come in Accord), perciò `apex` compare in entrambe le liste.
+`Features.IMPLIES`: `network` è acceso anche quando lo sono `badges` (**confermato da M4.1**), `leaderboards`, `apex` o `contracts`; `leaderboards` anche quando lo è `apex` (proposte, confermate dallo step `.1` della loro milestone). `On` non segue le implicazioni a catena (come in Accord), perciò `apex` compare in entrambe le liste.
 
 ### 9.10 Localizzazione: chiavi
 
@@ -1024,6 +1022,44 @@ Il regista di una scena usa una ripetizione di `ns.Timers` (chiave `Celebrations
 `Compat` si aggiungono `Sound.Play(path, canale)`, `Sound.Stop(handle, fadeMs)` e `UI.InLockdown()`. La sezione "Celebration
 player" di `/azp debug` dice che cosa è sullo schermo. In `Compat` si aggiungono `Unit.Speed`,
 `Cinematic.Playing`, `UI.Panel` e `UI.FrameShown`.
+
+### 9.19 La rete: moduli di M4 (M4.1)
+
+Scritto prima del codice di M4; formati, limiti e controlli sono in [SPEC-06](SPEC-06-network-protocol.md) e [SPEC-05](SPEC-05-ledger-trust.md). Uno step che cambia una firma aggiorna questa sezione.
+
+| Step | Modulo | File | Responsabilità |
+| --- | --- | --- | --- |
+| M4.2 | `Codec` | `Network/Codec.lua` | Puro: scrive e legge ogni messaggio, con i controlli dei campi |
+| M4.3 | `Net` | `Network/Comm.lua` | Registra il prefisso con *Comm* di azeroth-lib, coda e lockdown, contatori |
+| M4.3 | `Router` | `Network/Router.lua` | Chiave del mittente, bilanci, canali ammessi, smistamento |
+| M4.3 | `Discovery` | `Network/Discovery.lua` | Canale nascosto, misura del traffico, intervallo |
+| M4.4 | `ProfileStore` | `Domain/ProfileStore.lua` | Righe dei profili, merge, plausibilità, eviction |
+| M4.5 | `Sync` | `Network/Sync.lua` | Il proprio profilo e la sua versione, `HEL`, `PRQ`, `PRF` |
+| M4.6 | `Attestation` | `Domain/Attestation.lua` | `ATT`, testimoni, `vr`, `ATQ`, `ATA` |
+
+```lua
+Codec.Encode(type, seq, data) -> text | nil, reason   -- "RANGE" | "TEXT" | "SIZE" | "TYPE"
+Codec.Decode(text) -> { ver, type, seq, data } | nil, reason    -- in più "VERSION" | "SHORT" | "SUM"
+Codec.HeadHash(data) -> h                             -- da rv alla fine della testata
+Net:Send(type, data, dist, target) -> ok, reason      -- mette in coda; "OFF" | "TRIAL" | "NO_TARGET" | quelli di Encode
+Net:Ask(type, data, sender, timeout, done) -> ok      -- PRQ e ATQ: dà il seq, tiene aperta la domanda
+Router.KeyOf(sender) -> charKey | nil, reason         -- l'unico posto che traduce un mittente (SPEC-06 §12.6)
+Router:On(type, fn)                                   -- fn(data, from, { sender, dist, seq })
+ProfileStore:Beacon(key, hel, now)   :Head(key, head, now)   :Detail(key, sections, now)   -- prima mano
+ProfileStore:Relay(key, head, relay, now)             -- seconda mano: le regole in M4.4, i messaggi in M6.3
+ProfileStore:Get(key) -> profilo | nil                -- copia; nil se nascosto
+ProfileStore:Count()   :Evict(now)   :DebugLines()
+Sync:MyProfile() -> data                              -- ricostruito al più ogni 60 s
+Sync:Want(key, level) -> ok, reason                   -- 1 per i badge, 2 per il profilo aperto
+Attestation.Level(ev) -> 0..3   Attestation:Ratio() -> { total, [cat] }   :Verify(key)
+```
+
+- **Caricamento**: `Network\Network.xml` dopo `Domain\Domain.xml`, nell'ordine Codec, Comm, Router, Discovery, Sync. In `embeds.xml`, con M4.3, `ChatThrottleLib.lua` di Ace3 prima di `AzerothLib-Comm-1.0`.
+- `Network/` e `Domain/` non si chiamano in cerchio: `Domain` non sa dei messaggi, e `Sync` e `Router` chiamano `Domain`. `Attestation` riceve e manda attraverso funzioni che `Sync` le dà.
+- **Nuovi eventi del bus**, che ogni step aggiunge a §9.8: `PROFILE_CHANGED(charKey)`, al più uno per profilo al secondo, per badge e pagine (M4.4); `LEDGER_WITNESSED(id, tl)` quando un evento sale a livello 3 (M4.6).
+- **Nuovi accessori di `Compat`**: unire, trovare e lasciare un canale e toglierlo dai riquadri della chat; i canali del gruppo; gli amici; classe, razza e fazione.
+- **Testi**: aree `NET_`, `PRIV_` e `BADGE_`, in entrambe le lingue. Comando nuovo: `/azp privacy` (M4.11).
+- `/azp debug`: le sezioni "Network" (coda, esiti, scarti per motivo, messaggi al minuto per canale) e "Profiles" (quanti, per `src`, `flagged` per controllo). Mai un nome.
 
 ## 17. Prestazioni e budget
 

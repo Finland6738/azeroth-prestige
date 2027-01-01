@@ -19,6 +19,10 @@ The addon needs events, comms with throttling, a database with defaults, localiz
 - **AceDB-3.0 is not loaded.** As in Azeroth Accord, `Core/Config.lua` manages the two saved tables directly: the schema, migration and read-only rules need the raw tables, and Prestige has no profiles. Settings are plain tables inside the two variables. The whole Ace3 repository stays the `.pkgmeta` external; `embeds.xml` loads only LibStub, CallbackHandler, AceAddon, AceEvent, AceConsole and AceLocale in M1, AceComm with ChatThrottleLib from M4, LibDataBroker and LibDBIcon from M3.
 - The version field is `schema`. Adding a field with a default needs no new schema; changing the meaning or shape of a field does. The full migration contract is in [SPEC-04 §10.6](../specs/SPEC-04-data-model.md).
 
+## Update (2027-01-01, step M4.1)
+
+- **AceComm-3.0 will not be loaded** either, and LibSerialize and LibDeflate are not needed: from M4.3 azeroth-lib's *Comm* sends the messages with Ace3's ChatThrottleLib ([ADR 0020](0020-shared-code-comes-from-azeroth-lib-and-the-kit.md)), and their text is plain fixed fields ([ADR 0005](0005-versioned-peer-to-peer-protocol.md)).
+
 ## Consequences
 
 - Positive: proven libraries, safe upgrades.

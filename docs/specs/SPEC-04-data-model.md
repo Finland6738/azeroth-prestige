@@ -56,7 +56,14 @@ AzerothPrestigeCharDB = {
 
 Da M3.2 `settings` accetta le chiavi dell'aspetto (`account.settings.theme`, `font`, `animations`, `effects`) e `char.settings.tableSort`, tutte opzionali e senza migrazione ([ui-style §2](ui-style.md)). M3.7 aggiunge allo stesso modo `highContrast`, `reduceEffects`, `logLevel` e le tabelle `cel` (con `wait`) e `sound`, che nascono solo alla prima scelta: una che non è una tabella torna assente.
 
-Nomi riservati (aggiunti dalla loro milestone con un default): `apexReigns` (M6, la forma di §6.5), `profileVersion` (M4, intero monotono), `hc` (M5, §13.5), `settings.featuredCategory` e `settings.hideMyBadge` (M3/M4).
+Nomi riservati (aggiunti dalla loro milestone con un default): `apexReigns` (M6, la forma di §6.5), `hc` (M5, §13.5), `settings.featuredCategory` e `settings.hideMyBadge` (M3/M4), e i campi della rete, definiti da M4.1:
+
+| Campo | Default | Contenuto |
+| --- | --- | --- |
+| `profileVersion` | `0` | Versione del proprio profilo, intero che cresce sempre ([SPEC-06 §12.2.7](SPEC-06-network-protocol.md)) |
+| `profileHash` | `0` | L'hash del profilo a quella versione |
+| `witness` | `{ n = 0, by = {} }` | Eventi con almeno un testimone, e quanti ne ha fatti salire a livello 3 ciascuno, per il limite del 20% ([SPEC-05 §11.3](SPEC-05-ledger-trust.md)); al più 500 nomi, oltre escono i conti più bassi |
+| `witnessLog` | `{}` | Gli `ATT` mandati: `{ t, k, { testimoni } }` in ordine di `t`. Sta qui e non nell'account perché risponde il personaggio, non il giocatore |
 
 `celebrationQueue` (M3.8, [§15.2.1](SPEC-09-celebrations.md)): la coda delle celebrazioni, opzionale e **senza default**, assente quando è vuota e con lo switch `celebrations` spento; nessuna migrazione. Una lista di `{ id, kind = "promo" | "demotion" | "summary", items }`; ogni elemento è `{ cat, from, to, at, n }` (promozione, `cat` anche `"GP"`), `{ cat, apex, at, n }` (apex) o `{ cat, lost, apex | to, at, n }` (discesa), con `at` l'ora in cui è entrato in coda e `n` quante promozioni raccoglie. Se non è una tabella va in `bad` (`"char.celebrationQueue"`); una voce non valida va in `bad` (`"celebrationQueue"`, `"BAD_CELEBRATION"`).
 
@@ -120,25 +127,11 @@ AzerothPrestigeDB = {
 - **Solo nelle build di sviluppo** (M2.13, [SPEC-11 Q33, Q34](SPEC-11-risks-open-questions.md)): `AzerothPrestigeDB.dev.observed` tiene i boss osservati per l'export dei contenuti (istanze, encounter, run più lunga; formato in testa a `Core/Export.lua`) e `AzerothPrestigeCharDB.dev.exportID` l'id casuale del personaggio nella riga `C` dell'export. Nessuna regola di `Config` li tocca, nessun pacchetto di rilascio li scrive, e non contengono nomi di personaggi.
 - `publicAlt` è falso di default; lo usa il collegamento pubblico degli alt (§6.1, M4).
 
-Nomi riservati, con la forma indicativa sotto (definitiva negli step M4.1 e M6.1): `profiles` (M4), `witnessLog` (M4, 90 giorni), `snapshots` (M6, §13.3), `hallOfPrestige` (M6, §13.4).
+Nomi riservati: `profiles` (M4, forma definita da M4.1), `snapshots` (M6, §13.3) e `hallOfPrestige` (M6, §13.4), con la forma indicativa sotto fino a M6.1.
 
 ```lua
-  profiles = {                              -- profili noti (altri + propri), M4
-    ["Jaina-Forever"] = {
-      v = 17,                                -- profileVersion del proprietario
-      seen = 1764200000,                     -- ultimo dato di prima mano
-      src = 1,                               -- 1 = prima mano, 2 = seconda mano corroborata, 3 = seconda mano singola
-      pts = { 1200, 5400, 300, 2200, 0, 800, 0, 150 },  -- ordine fisso di Ladder.CATEGORIES
-      peak = { ... }, gp = 10050,
-      fc = "DEL",                            -- categoria in evidenza
-      vr = 0.72,                             -- verified ratio (§11.4)
-      ar = { ... },                          -- apex reigns dichiarati (albo dei titoli)
-      cls = 8, lvl = 60, gld = "Kirin Tor", fac = "A",   -- A / H
-      alts = nil,                            -- elenco alt solo se opt-in pubblico (§6.1)
-      hc = nil,                              -- Hardcore: { dead = ts, zone = "..." } (§13.5)
-      relays = { ["Arthas-Forever"] = 17 },  -- chi ha rilanciato quale versione
-      flags = 0,                             -- bit: flagged, hidden, trial
-    },
+  profiles = {                              -- profili noti degli altri, M4: una riga di testo ciascuno
+    ["Jaina-Proudmoore-Forever"] = "1…",    -- il formato è qui sotto
   },
   snapshots = {                              -- snapshot settimanali dei posti apex (§13.3), M6
     ["2026-W48"] = {
@@ -149,8 +142,26 @@ Nomi riservati, con la forma indicativa sotto (definitiva negli step M4.1 e M6.1
   hallOfPrestige = {                         -- albo osservato di tutti i regni apex del realm (§13.4), M6
     ["Jaina-Forever"] = { { cat = "VAN", rank = "LEGEND", start = ..., finish = nil }, ... },
   },
-  witnessLog = { },                          -- attestazioni rilasciate (§11.3), 90 gg, M4
 ```
+
+**Una riga di `profiles`** (M4.1). Una tabella Lua per profilo, con 20 000 profili, supererebbe da sola il budget di memoria di [§17](SPEC-01-platform-architecture.md); una riga di testo di circa 230 byte (al massimo 346) ci sta. Si scrive con le sigle di [SPEC-06 §12.1.2](SPEC-06-network-protocol.md) e si legge solo quando serve, con una piccola cache dei profili aperti.
+
+| Campo | Byte | Contenuto |
+| --- | --- | --- |
+| formato | 1 | `1`. Un formato sconosciuto si scarta: il profilo torna con il prossimo `HEL` |
+| `seen` | `T` | Ultimo dato di prima mano; si aggiorna al più una volta ogni ora |
+| `src` | `N1` | 1 = prima mano, 2 = seconda mano corroborata, 3 = seconda mano singola |
+| `st` | `F` | 1 = nascosto · 2 = `flagged` |
+| `why` | `N1` | Numero del controllo fallito (C1…C10 di [SPEC-05 §11.5](SPEC-05-ledger-trust.md)), 0 se nessuno |
+| `until` | `T` | Fino a quando il segno resta comunque (C4–C6), 0 altrimenti |
+| beacon | 42 | I campi dell'ultimo `HEL`, così come sono arrivati |
+| testata | 0…288 | La testata dell'ultimo `PRF`, se c'è |
+
+- Il badge legge il beacon, il profilo e le classifiche la testata. La testata è vecchia quando il suo hash non è `h` del beacon.
+- Le **sezioni** di dettaglio non si salvano: restano in memoria per la sessione, per gli ultimi 20 profili aperti. I controlli su di esse lasciano il loro segno in `st` e `why`.
+- M5 e M6 aggiungono ciò che deve restare anche di chi non gioca più (Hardcore, regni apex) **in coda** alla riga: chi legge ignora ciò che avanza.
+- I nostri personaggi non stanno in `profiles`. I relay di un profilo di seconda mano li aggiunge M6.3, in una tabella sua.
+- M4.4 aggiunge `profiles` e i campi del personaggio come chiavi con un default: i dati di prima restano validi.
 
 ### 10.3 Limiti di dimensione (🟡)
 
@@ -159,9 +170,27 @@ Nomi riservati, con la forma indicativa sotto (definitiva negli step M4.1 e M6.1
 | Ledger dettagliato | 30 giorni o 5 000 eventi | Oltre, compattazione in `compact`. Gli eventi degli **ultimi 8 giorni non si compattano mai**, anche oltre 5 000: servono al DR e ai cap delle finestre giornaliere e settimanali |
 | `boost.spans` | 24 ore | Pulizia al login |
 | `bad` | 100 voci | Oltre, si scarta la più vecchia (con una riga di log) |
-| Profili noti | 20 000 | Eviction LRU con priorità: si tengono sempre i top 1 000 per categoria (tutti i candidati apex), chi compare nell'albo apex, gilda, amici e ultimi 7 giorni |
-| `witnessLog` | 90 giorni | Pulizia al login |
+| Profili noti | 20 000 | Eviction con priorità, sotto: si tengono sempre i top 1 000 per categoria (tutti i candidati apex), chi compare nell'albo apex, gilda, amici e ultimi 7 giorni |
+| `witnessLog` | 90 giorni e 3 000 voci, 39 nomi per voce | Pulizia al login, escono le più vecchie |
 | SavedVariables totali | < 15 MB | Monitorato con `/azp stats` |
+
+**Eviction dei profili** (`ProfileStore:Evict(now)`, M4.1). Gira 30 s dopo il login e quando i profili superano 20 200; toglie fino a 19 000, a fette, fuori dal combattimento. Si tolgono in questo ordine, e in ogni gruppo prima chi non si sente da più tempo (`seen`):
+
+1. chi ha solo il beacon, senza testata, e non è protetto;
+2. i profili nascosti, di seconda mano singola (`src = 3`) o `flagged`, non protetti;
+3. gli altri non protetti;
+4. i protetti solo perché sentiti negli ultimi 7 giorni.
+
+Non si tolgono mai: i primi 1 000 per PP di ogni categoria e per GP (calcolati in quel momento, senza i `flagged`), l'albo apex (M6), i membri della propria gilda e gli amici. Insieme non arrivano a 20 000, quindi lo spazio si trova sempre.
+
+| # | Caso di prova (`Tests/test_profile_store.lua`, M4.4) |
+| --- | --- |
+| E1 | 20 201 profili → 19 000, usciti nell'ordine dei quattro gruppi |
+| E2 | Il primo di una categoria, sentito un anno fa, resta |
+| E3 | Un membro di gilda e un amico con solo il beacon restano |
+| E4 | 20 000 profili tutti degli ultimi 7 giorni: escono i più vecchi non protetti da altro |
+| E5 | Un profilo `flagged` con punti enormi non occupa un posto dei primi 1 000 |
+| E6 | 20 000 profili pieni stanno nel budget di memoria di §17 |
 
 **Compattazione** (`Ledger:Compact(now)`): sposta in `compact` gli eventi con `t < now − 30 giorni` e, se ne restano più di 5 000, i più vecchi fino a tornare a 5 000, senza toccare quelli degli ultimi 8 giorni. Ogni evento spostato aggiunge `n = 1`, il suo `pp`, il suo `pp` a `pv` se `tl ≥ 2`, e allarga `t1`/`t2` della chiave `ruleId:soggetto`. I `pp` si conservano come sono stati calcolati (§10.7): compattare non cambia i totali, e i test lo provano (anche con 6 000 eventi). Gli eventi `SIM` non si compattano mai: `/azp sim clear` deve poterli togliere (Q22).
 
@@ -337,4 +366,10 @@ Per ogni categoria: se il totale è **più basso** del valore salvato, il valore
 
 **Promozioni**: `PROMOTION(cat, fromStep, toStep, t)` una volta per la categoria che sale e una per il Global (`cat = "GP"`, soglie × 8), anche quando un evento fa saltare più step; `fromStep` è il `peak` di prima. La coda e la combinazione delle celebrazioni sono di M3 (Q4).
 
-**Digest** (`Ledger:Digest()`, per la rete di M4): `n` = gli eventi del ledger (senza i `SIM`) più le chiavi di `compact`; `h` = `Hash.Short(…, 16)` del testo fatto di una riga `"id:pp"` per ogni evento non `SIM` in ordine `(t, id)`, poi una riga `"chiave:n:pp"` per ogni aggregato di `compact` in ordine di chiave, separate da `"\n"`. Il formato in rete lo fissa M4.1 ([SPEC-06](SPEC-06-network-protocol.md)).
+**Digest** (`Ledger:Digest()`, per la rete di M4; formato di M4.1, per blocchi di giorni, [#128](https://github.com/Finland6738/azeroth-prestige/issues/128)): dice se due profili vengono dallo stesso ledger, senza mandarlo.
+
+- `n` = gli eventi del ledger (senza i `SIM`) più le chiavi di `compact`.
+- **Un blocco per giorno UTC** degli eventi non `SIM`: `b = Hash.Fast` delle righe `"id:pp"` in ordine `(t, id)`, separate da `"\n"`. **Un blocco per `compact`**: lo stesso delle righe `"chiave:n:pp"` in ordine di chiave.
+- `h = Hash.Short(…, 16)` delle righe `"giorno:quanti:b"` in ordine di giorno, con `b` in 8 cifre esadecimali, e per ultima `"c:quanti:b"` se `compact` non è vuoto.
+- Un evento nuovo rifà solo il blocco del suo giorno e la riga finale. La compattazione rifà `compact` e i giorni toccati. Un ricalcolo che cambia un `pp` li rifà tutti.
+- Oggi il codice ha ancora il calcolo di M1.8, un solo testo con tutti gli eventi; lo cambia M4.5, prima che qualcuno lo mandi.
