@@ -22,8 +22,12 @@
 | L.6 | *Later.* *Client*: combat and chat | standard on existing foundations | Sonnet | medium | one file, few callers |
 | L.7 | *Report* | many edge cases | Sonnet | high | privacy: nothing that is hidden today may show |
 | L.8 | Final tag, in-game check, release preparation | checklist, release preparation | Sonnet | low | no design left |
+| L.9 | *Waits for the owner's go.* *Timers*: a repetition that always fails stops | many edge cases | Sonnet | high | one option of the library, but a celebration that stops must leave the screen clean |
+| L.10 | *Waits for the owner's go.* The backfill and *Jobs*: measure, then decide | points, measures | Opus | high | the points of a character are given once, and must be the same |
 
 **The port is L.1, L.2, L.4, L.7, L.8, in this order.** L.2 and L.4 need only L.1; L.7 needs L.4. The steps marked *later* are the round of corrections, in the order L.3, L.3b, L.3c, L.5, L.6: L.5 needs L.3b and L.4, L.6 needs L.2 and L.5.
+
+**L.9 and L.10 are what is left to refactor with the library** (written on 2027-01-01, with the library at `v1.0.0`). **Neither is started, and neither is "the next step"**: a session skips them until the owner says go, and the steps of M4 go on. They are better done before [K](K-azeroth-kit.md), which rewrites the celebrations.
 
 ## The answer for each module
 
@@ -35,7 +39,7 @@
 | *Report* | **taken**, L.7 | the first half of `Core/Diagnostics.lua`. It does not need *Client*: the names come from `knownNames`, which stays ours |
 | *Client* | **later**, L.5 and L.6 | it cannot give today's key at the moment we take it ([tried](#why-client-waits-for-the-corrections)). For combat and chat alone it would bring 44 KB in the place of about 40 lines, and nobody reads the chat state before M4 |
 | *Store* | **not needed** | `Core/Config.lua` already works on a copy, takes a missing step for a failure, keeps newer data read-only and says why. The module would replace about 60 lines, change nothing for the player and put his saved data at risk. To look at again when a schema changes |
-| *Jobs* | **not now** | one user, the backfill, which runs once for a character, already in slices of 4 ms out of combat and out of instances. The export of development builds is the other one. To look at again when M4 or M6 brings long work. **Taken with M4.4** (2027-01-01) for the eviction of the known profiles, and only for it ([ADR 0020](../adr/0020-shared-code-comes-from-azeroth-lib-and-the-kit.md)) |
+| *Jobs* | **not now** | one user, the backfill, which runs once for a character, already in slices of 4 ms out of combat and out of instances. The export of development builds is the other one. To look at again when M4 or M6 brings long work. **Taken with M4.4** (2027-01-01) for the eviction of the known profiles, and only for it ([ADR 0020](../adr/0020-shared-code-comes-from-azeroth-lib-and-the-kit.md)). The backfill is looked at again in [L.10](#l10--the-backfill-and-jobs) |
 | *Comm* | **with M4.3** (decided by M4.1, 2027-01-01) | It does all that AceComm would: prefix, splitting, priorities, and the result of each message. The format, the queue and the limits stay ours ([what M4 takes](#what-m4-takes-from-comm)) |
 
 **A first real use.** On 2026-12-31 only *Jobs* is inside a released addon (Threatwarden). *Bus* and *Timers* are on the main branch of Finland Dragon Credit Points, in no release. *Safe* and *Report* are in no addon at all: Prestige or Unspoken, whichever comes first, is their first use outside the library's own tests. The owner knows (2026-12-31).
@@ -76,7 +80,7 @@ Differences:
 - **One key holds one waiting call.** Today two `After` with one tag both run; with the library only the second does (tried: 11 becomes 10). Two places count on it. `seek` in `Trackers/Pathfinder.lua`: two areas found within 2 seconds would lose the first, **and its points**: no key there. The snackbar in `UI/Widgets/Controls.lua`: the key is the snackbar itself, so two of them do not stop each other.
 - Wrong arguments raise; today they return `nil`. **A negative delay runs at the next frame; today it never runs** (tried). Delays that come from a calculation, such as the expiry in `Domain/Boost.lua`, are looked at one by one.
 - A repetition asks the client for a new timer at each beat; today one ticker serves them all. It matters only for the two fast ones, `Fx.TICK` and the window drag: to watch in the game.
-- `maxFailures` stays unset: a repetition that always fails goes on, as today ([#125](https://github.com/Finland6738/azeroth-prestige/issues/125) is a correction, not the port).
+- `maxFailures` stays unset: a repetition that always fails goes on, as today ([#125](https://github.com/Finland6738/azeroth-prestige/issues/125) is a correction, not the port; it is [L.9](#l9--a-repetition-that-always-fails-stops)).
 - `Every` is a chain of single timers that keeps its beat, and a missed beat is not made up. In the mock client (10 frames a second) `Every(0.02)` runs 10 times a second and not 50, so the tests of `Celebrations/Fx.lua` and of the window drag must advance in small steps. In the game a ticker does not run more than once a frame either.
 - `AfterCombat` runs its work at the event of the client, maybe before our `Restrictions` says that combat is over. Neither caller asks it.
 
@@ -442,6 +446,31 @@ The port: L.1, L.2, L.4, L.7, L.8. The round of corrections after it, before M4.
 - Tests: the whole suite.
 - Docs: CHANGELOG, RELEASING, `docs/third-party.md`, checklists index, READMEs if released.
 - Real client: the checklist.
+
+### L.9 — A repetition that always fails stops
+- Branch: `step/l-9-failing-timers`
+- Model: Sonnet · high
+- Depends on: L.2, the owner's go
+- Scope: `ns.Timers` gets `maxFailures = 5`: after five errors in a row a repetition stops, and the error is told once ([#125](https://github.com/Finland6738/azeroth-prestige/issues/125)). Each repetition is looked at one by one for what it leaves behind: **a celebration that stops this way could stay on the screen**, so it must close cleanly.
+- Done when:
+  - [ ] A repetition that always fails stops after five errors and is told once; one that fails and then works goes on.
+  - [ ] A celebration whose repetition stops leaves nothing on the screen, and the next one plays.
+  - [ ] `/azp debug` says which repetitions were stopped.
+- Tests: `Tests/test_bus.lua` (the timers), the tests of the celebrations.
+- Docs: SPEC-01 (it says that `maxFailures` is not set), CHANGELOG.
+- Real client: none of its own.
+
+### L.10 — The backfill and *Jobs*
+- Branch: `step/l-10-backfill-jobs`
+- Model: Opus · high
+- Depends on: L.2, the owner's go
+- Scope: **first a measure, then the decision.** The points of the first start are already given in slices of 4 ms a frame by our own code. With *Jobs* that time would be shared with the other addons that use the library, so the gain at the login may be small. Without a real gain the step ends by writing the numbers here, and the code stays.
+- Done when:
+  - [ ] The cost of a frame is measured with both, alone and with other work in *Jobs*, and written here.
+  - [ ] If *Jobs* is taken: the points are the same as before, also when the player leaves halfway and comes back, and our own slices are gone.
+- Tests: the tests of the backfill, with a case for a logout halfway.
+- Docs: the table of the modules above, ADR 0020, SPEC-01 if the code changes, CHANGELOG.
+- Real client: none of its own.
 
 ## What M4 takes from *Comm*
 
