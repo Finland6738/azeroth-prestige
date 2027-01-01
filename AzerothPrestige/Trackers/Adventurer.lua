@@ -123,9 +123,9 @@ local function traitsAtTurnIn(quests, questID)
 end
 
 -- Reads the quests of the log that were not read yet this session (or whose level is still unknown). The first scan
--- that finds a quest also drops the saved traits of the quests that are gone (turned in or abandoned unseen).
+-- that reads the whole log also drops the saved traits of the quests that are gone (turned in or abandoned unseen).
 local function scan(tracker)
-	local ids = ns.Compat.Quests.InLog()
+	local ids, whole = ns.Compat.Quests.InLog()
 	if #ids == 0 then return end
 	local quests = savedTraits(tracker:State())
 	local listed = {}
@@ -138,7 +138,7 @@ local function scan(tracker)
 			session.read[questID] = true
 		end
 	end
-	if session.cleaned then return end
+	if session.cleaned or not whole then return end   -- a quest that was only not read keeps its traits
 	session.cleaned = true
 	for questID in pairs(quests) do
 		if not listed[questID] and not session.removed[questID] then quests[questID] = nil end

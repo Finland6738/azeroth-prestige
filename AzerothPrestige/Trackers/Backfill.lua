@@ -26,11 +26,17 @@
 -- skipped), with the short line BF_LATE. A source done without a key (saved before this was added) runs again once.
 -- The other sources read only the server and the trackers' baselines: done is done.
 --
+-- Quests without a level (Q26): the points of a quest come from its level, and the key of a quest is used once, so a
+-- quest whose level is not known is never imported: it stays to do, and with it the quests source. The client is asked
+-- for its data once in a session, QUEST_REQUESTS quests a frame, and the level is read when QUEST_DATA_LOAD_RESULT says
+-- that it is there. The import waits for the answers only while they come (QUEST_WAIT, QUEST_WAIT_MAX); those that come
+-- later are a late import, the others wait for the next start.
+--
 -- Late imports (Q27): the recipes can be read only with the profession window open, and the flight paths of a map
 -- that C_TaxiMap.GetTaxiNodesForMap does not answer only at its flight master. Artisan and Pathfinder save what they
 -- read as their baselines; after the first window or flight map the backfill imports what is new there, with a short
--- line (BF_LATE) and no welcome. The standings of factions that show later (a collapsed header) are imported the same
--- way.
+-- line (BF_LATE) and no welcome. The standings of factions that show later (a collapsed header) and the points of a
+-- profession the client lists later are imported the same way.
 --
 -- Saved state, CharDB.trackers.bf (SPEC-04 §10.1):
 --   started = t                 the first run
@@ -47,7 +53,8 @@ local Backfill = {}
 ns.Backfill, ns.modules = Backfill, ns.modules or {}
 ns.modules.Backfill = Backfill
 
-local type, pairs, ipairs, tostring, pcall = type, pairs, ipairs, tostring, pcall
+local Safe = LibStub("AzerothLib-Safe-1.0")
+local type, pairs, ipairs, next, tostring, pcall = type, pairs, ipairs, next, tostring, pcall
 local mathMax, mathMin = math.max, math.min
 local tsort, concat, tableRemove = table.sort, table.concat, table.remove
 local co = coroutine
@@ -56,7 +63,11 @@ Backfill.DELAY = 15          -- seconds after CORE_READY (SPEC-01 §17)
 Backfill.SLICE_MS = 4        -- the longest slice of work in a frame
 Backfill.SLICE_ITEMS = 50    -- the most entries in a slice
 Backfill.RETRY = 5           -- seconds before looking again, in combat or in an instance
-Backfill.QUEST_WAIT = 5      -- seconds the client gets to load the data of quests without a level (🔍 I8)
+Backfill.QUEST_REQUESTS = 5  -- the most quests without a level the client is asked for in a frame (🔍 I8)
+Backfill.QUEST_WAIT = 5      -- seconds without an answer after which the import stops waiting for their data (🔍 I8)
+Backfill.QUEST_WAIT_MAX = 30 -- the longest wait, however many answers come
+Backfill.QUEST_POLL = 0.5    -- seconds between two looks at the answers
+Backfill.QUEST_LATE = 2      -- seconds after a late answer before its import, which takes those that came meanwhile
 Backfill.LATE_DELAY = 7      -- seconds after a profession window or a flight map before its late import: after the
                              -- tracker's own reading (Artisan.SCAN_DELAY + LEARN_WINDOW)
 Backfill.TL = 2              -- Corroborated (SPEC-03 §7.9)
@@ -71,11 +82,15 @@ local TRACKER = { quests = "adventurer", reputation = "adventurer", skills = "ar
 local session = {
 	thread = nil,        -- the coroutine of the work
 	jobs = {},           -- the jobs waiting: { kind = "run" } or { kind = "late", source = name }
-	slice = nil,         -- { start, items } of the slice running now
+	slice = nil,         -- { start, items, asked } of the slice running now
 	slices = 0,          -- the slices run
 	longest = 0,         -- ms of the longest slice
 	errors = 0,
 	waiting = false,     -- Run found no character key: it runs again once the character is registered
+	noLevel = {},        -- questID -> "asked" | "answered": the completed quests whose level is not known, tried once
+	pending = 0,         -- how many of them are "asked"
+	arrived = {},        -- the quests whose data the client has loaded, still to be imported
+	questsRead = false,  -- the quests source went through the whole list: only noLevel is left of it
 }
 
 local function serverNow() return ns.Compat.Time.Server() end
@@ -201,12 +216,11 @@ end
 ---------------------------------------------------------------------------------------------------------------------
 local Source = {}
 
--- One completed quest: ADV_QUEST, or ADV_QUEST_ELITE in its place, never a repeatable one. A quest whose level is not
--- known yet goes to `waiting` (the client is asked for its data); on the second pass (waiting = nil) it is recorded
--- without l, worth the minimum of its rule (Q26).
-local function importQuest(run, tracker, questID, waiting)
+-- One completed quest: ADV_QUEST, or ADV_QUEST_ELITE in its place, never a repeatable one. false when its level is not
+-- known: nothing is recorded and its key stays free (Q26); else true, there is nothing left to do for it.
+local function importQuest(run, tracker, questID)
 	local k = ns.Trackers.Key("q", questID)
-	if not k or tracker:Consumed("ADV_QUEST", k) or tracker:Consumed("ADV_QUEST_ELITE", k) then return end
+	if not k or tracker:Consumed("ADV_QUEST", k) or tracker:Consumed("ADV_QUEST_ELITE", k) then return true end
 	local Adventurer = ns.Adventurer
 	local traits = ns.Compat.Quests.Traits(questID) or {}
 	local entry = ns.Quests.Quest(questID)
@@ -214,15 +228,61 @@ local function importQuest(run, tracker, questID, waiting)
 		if entry.e ~= nil then traits.e = entry.e == true end
 		if entry.rp ~= nil then traits.rp = entry.rp == true end
 	end
-	if Adventurer.Repeatable(traits) then return end
+	if Adventurer.Repeatable(traits) then return true end
 	local l = Adventurer.Level(questID, traits)
-	if not l and waiting then
-		ns.Compat.Quests.RequestLoad(questID)
-		waiting[#waiting + 1] = questID
-		return
-	end
+	if not l then return false end
 	local rule = Adventurer.Elite(traits) and "ADV_QUEST_ELITE" or "ADV_QUEST"
 	record(run, tracker, rule, k, { l = l, pl = l })   -- pl = l: 100% of the points (Q27)
+	return true
+end
+
+-- The answer for a quest came, or will not come: it is not asked for again in this session.
+local function answered(questID)
+	if session.noLevel[questID] ~= "asked" then return false end
+	session.noLevel[questID] = "answered"
+	session.pending = session.pending - 1
+	return true
+end
+
+-- Asks the client for the data of the quests not asked for yet in this session, a few in each frame.
+local function askLevels(list)
+	for _, questID in ipairs(list) do
+		if not session.noLevel[questID] then
+			if session.slice.asked >= Backfill.QUEST_REQUESTS then co.yield() end
+			session.slice.asked = session.slice.asked + 1
+			session.noLevel[questID] = "asked"   -- first: the answer may come during the call
+			session.pending = session.pending + 1
+			if not ns.Compat.Quests.RequestLoad(questID) then answered(questID) end
+		end
+		tick()
+	end
+end
+
+-- Another try for a quest without a level.
+local function tryAgain(run, tracker, questID)
+	if session.noLevel[questID] and importQuest(run, tracker, questID) then
+		answered(questID)
+		session.noLevel[questID] = nil
+	end
+	tick()
+end
+
+-- Imports the quests whose data has arrived.
+local function takeArrived(run, tracker)
+	while #session.arrived > 0 do tryAgain(run, tracker, tableRemove(session.arrived)) end
+end
+
+-- Waits for the answers, as long as they come.
+local function waitLevels(run, tracker)
+	local start = serverNow()
+	local last, left = start, session.pending
+	while session.pending > 0 do
+		wait(Backfill.QUEST_POLL)
+		takeArrived(run, tracker)
+		local now = serverNow()
+		if session.pending < left then last, left = now, session.pending end
+		if now - last >= Backfill.QUEST_WAIT or now - start >= Backfill.QUEST_WAIT_MAX then return end
+	end
 end
 
 function Source.quests(run, tracker)
@@ -232,16 +292,14 @@ function Source.quests(run, tracker)
 	local completed, waiting = {}, {}
 	for _, questID in ipairs(list) do
 		completed[questID] = true
-		importQuest(run, tracker, questID, waiting)
+		if not importQuest(run, tracker, questID) then waiting[#waiting + 1] = questID end
 		tick()
 	end
-	if #waiting > 0 then
-		wait(Backfill.QUEST_WAIT)
-		for _, questID in ipairs(waiting) do
-			importQuest(run, tracker, questID, nil)
-			tick()
-		end
-	end
+	askLevels(waiting)
+	waitLevels(run, tracker)
+	takeArrived(run, tracker)
+	-- Once more all of them: the level may be there without an answer.
+	for _, questID in ipairs(waiting) do tryAgain(run, tracker, questID) end
 	-- The storylines of Data/Quests.lua whose quests are all completed (Q28).
 	for _, chainId in ipairs(sortedKeys(ns.Quests.chains)) do
 		local chain = ns.Quests.Chain(chainId)
@@ -256,7 +314,8 @@ function Source.quests(run, tracker)
 		end
 		tick()
 	end
-	return true
+	session.questsRead = true
+	return next(session.noLevel) == nil
 end
 
 -- ADV_REP_STANDING for every standing from Friendly to the current one (or the highest the tracker saw).
@@ -283,13 +342,16 @@ function Source.reputation(run, tracker)
 	return true
 end
 
--- ART_SKILL for every point from 1 to the rank (or the highest the tracker saw), ART_SKILL_MAX at the maximum.
+-- ART_SKILL for every point from 1 to the rank (or the highest the tracker saw), ART_SKILL_MAX at the maximum. false
+-- while a profession is at rank 0: the client has not filled it in yet.
 function Source.skills(run, tracker)
 	local Artisan, Key = ns.Artisan, ns.Trackers.Key
+	local filled = true
 	local saved = tracker:State().skill
 	saved = type(saved) == "table" and saved or {}
 	for _, profession in ipairs(ns.Compat.Professions.List()) do
 		local line, rank = profession.skillLine, profession.rank
+		if rank == 0 then filled = false end
 		if rank >= 1 and rank <= Artisan.MAX_RANK then
 			local before = saved[line]
 			local top = mathMin(mathMax(rank, type(before) == "number" and before or 0), Artisan.MAX_RANK)
@@ -306,7 +368,7 @@ function Source.skills(run, tracker)
 			tick()
 		end
 	end
-	return true
+	return filled
 end
 
 -- ART_RECIPE, or ART_RECIPE_RARE in its place, for the recipes Artisan saved from the player's own windows.
@@ -434,13 +496,28 @@ local function runJob()
 	note("Info", "import: %d event(s)", run.n)
 end
 
--- A late import (Q27): what a tracker added to its baseline since the source was done.
+-- What a late import runs in place of its source: for the quests, only those whose data has arrived.
+local LateSource = {
+	quests = function(run, tracker)
+		takeArrived(run, tracker)
+		return session.questsRead and next(session.noLevel) == nil
+	end,
+}
+
+-- A late import (Q27): what a tracker added to its baseline, or the client filled in, since the first import. A source
+-- that was still to do and now has everything is done.
 local function lateJob(source)
 	local bf = bfState()
-	if not bf.done[source] or not sourceOn(source) then return end
+	if not (bf.done[source] or bf.welcomed) or not sourceOn(source) then return end   -- the first import takes it all
+	if ns.Config:MyCharKey() == nil then return end   -- the ledger would refuse every event, and the source look done
 	local run = newRun(bf)
-	Source[source](run, trackerOf(source), bf)
-	if not on() or run.n == 0 then return end
+	local key = Backfill.ContentKey(source)
+	local finished = (LateSource[source] or Source[source])(run, trackerOf(source), bf)
+	if not on() then return end
+	if finished and not isDone(bf, source) and (LateSource[source] or not bf.done[source]) then
+		bf.done[source], bf.keys[source] = serverNow(), key
+	end
+	if run.n == 0 then return end
 	bf.late[source] = (bf.late[source] or 0) + run.n
 	say(ns.L["BF_LATE"]:format(run.n))
 	note("Info", "late import of %s: %d event(s)", source, run.n)
@@ -478,7 +555,7 @@ step = function()
 	end
 	if blocked() then return schedule(Backfill.RETRY) end
 	local start = clock()
-	session.slice = { start = start, items = 0 }
+	session.slice = { start = start, items = 0, asked = 0 }
 	local ok, delay = co.resume(thread)
 	session.slice = nil
 	local spent = clock() - start
@@ -530,8 +607,9 @@ function Backfill:Run()
 end
 
 -- A copy of the saved state: { started, finished, done = { [source] = t }, keys = { [source] = key }, events, points,
--- welcomed, hk, late }, plus the session's running, slices and longest (ms), and stale = { [source] = true } for the
--- sources done with older content; an empty table with the switch off.
+-- welcomed, hk, late }, plus the session's running, slices, longest (ms) and noLevel (the completed quests left to do
+-- because their level is not known), and stale = { [source] = true } for the sources done with older content; an empty
+-- table with the switch off.
 function Backfill:Status()
 	local db = ns.Config and ns.Config:Char()
 	local saved = db and type(db.trackers) == "table" and type(db.trackers.bf) == "table" and db.trackers.bf or {}
@@ -545,6 +623,8 @@ function Backfill:Status()
 	end
 	out.running = session.thread ~= nil
 	out.slices, out.longest = session.slices, session.longest
+	out.noLevel = 0
+	for _ in pairs(session.noLevel) do out.noLevel = out.noLevel + 1 end
 	return out
 end
 
@@ -563,6 +643,7 @@ function Backfill:DebugLines()
 		"Sources: " .. concat(done, ", "),
 		("Events %d, late %s, lifetime HK %s"):format(status.events or 0, #late > 0 and concat(late, ", ")
 			or "none", tostring(status.hk or "-")),
+		("Quests left without a level: %d (answers awaited: %d)"):format(status.noLevel, session.pending),
 		("Slices %d, longest %.1f ms, errors %d"):format(status.slices, status.longest, session.errors),
 	}
 end
@@ -570,10 +651,11 @@ end
 ---------------------------------------------------------------------------------------------------------------------
 -- Start
 ---------------------------------------------------------------------------------------------------------------------
--- The late imports: a profession window or a flight map read by its tracker, a faction that showed later.
+-- The late imports: a profession window or a flight map read by its tracker, a faction or a profession that showed
+-- later.
 local events = LibStub("AceEvent-3.0"):Embed({})
 local LATE = { TRADE_SKILL_SHOW = "recipes", TRADE_SKILL_LIST_UPDATE = "recipes", TAXIMAP_OPENED = "taxi",
-	UPDATE_FACTION = "reputation" }
+	UPDATE_FACTION = "reputation", SKILL_LINES_CHANGED = "skills" }
 
 local function onLate(source)
 	if not on() then return end
@@ -582,8 +664,20 @@ local function onLate(source)
 	end, LATE_TAG .. source)
 end
 
+-- QUEST_DATA_LOAD_RESULT(questID, success): only the first answer for a quest this file asked for counts. An import that
+-- is waiting for it takes it from `arrived`; else a late import does.
+local function onQuestData(questID, success)
+	if Safe.IsSecret(questID) or type(questID) ~= "number" or not on() or not answered(questID) then return end
+	if not Safe.IsSecret(success) and success == false then return end
+	session.arrived[#session.arrived + 1] = questID
+	ns.Timers:Within(Backfill.QUEST_LATE, function()
+		if on() and #session.arrived > 0 then queue({ kind = "late", source = "quests" }) end
+	end, LATE_TAG .. "quests")
+end
+
 local function start()
 	if not on() then return end
+	pcall(events.RegisterEvent, events, "QUEST_DATA_LOAD_RESULT", function(_, ...) onQuestData(...) end)
 	for _, event in ipairs(sortedKeys(LATE)) do
 		local source = LATE[event]
 		pcall(events.RegisterEvent, events, event, function() onLate(source) end)

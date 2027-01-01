@@ -24,7 +24,8 @@ Tutto ciò che si importa vale il **100% dei suoi punti**: una quest fatta a bas
 - Circa **15 secondi dopo l'accesso**, e solo fuori dal combattimento e fuori da dungeon e raid: in combattimento aspetta e poi prosegue.
 - Lavora a piccoli pezzi, un poco per frame, così un personaggio con migliaia di quest non blocca il gioco.
 - Se fai `/reload` o esci a metà, l'accesso successivo finisce il lavoro, e nulla si conta due volte.
-- Un secondo accesso non importa nulla: ciò che è già stato importato è consumato.
+- Un secondo accesso non importa di nuovo nulla: ciò che è già stato importato è consumato.
+- Una quest di cui il gioco non dice ancora il **livello** resta per dopo, così dà i suoi punti pieni e non il minimo: l'addon lo chiede al gioco una volta a ogni accesso e la importa quando il livello arriva, con una riga breve in chat. Lo stesso vale per una **professione** che il gioco mostra tardi.
 
 ## Ricette e flight path
 
@@ -32,4 +33,4 @@ Il gioco mostra le tue ricette solo con la **finestra della professione** aperta
 
 ## Cosa puoi controllare
 
-`/azp stats` mostra i tuoi punti per categoria dopo l'import, e `/azp stats <categoria>` gli ultimi eventi di una, segnati come importati quando vengono da qui (vedi [[Comandi|Commands-it]]). `/azp debug` ha una sezione *Backfill* con le parti già fatte e il numero di attività importate; non contiene nomi di personaggi o di reami.
+`/azp stats` mostra i tuoi punti per categoria dopo l'import, e `/azp stats <categoria>` gli ultimi eventi di una, segnati come importati quando vengono da qui (vedi [[Comandi|Commands-it]]). `/azp debug` ha una sezione *Backfill* con le parti già fatte, il numero di attività importate e quante quest aspettano ancora il loro livello; non contiene nomi di personaggi o di reami.

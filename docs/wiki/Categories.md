@@ -72,7 +72,7 @@ While you are boosted these give nothing, and the reward stays used.
 
 ### Areas and zones
 
-An area counts at the moment the game tells you that you discovered it. Walking through an area you had already explored gives nothing (what you explored before is [[imported once|Getting-Started]]). A whole zone is complete when every one of its areas has counted.
+An area counts at the moment the game tells you that you discovered it, also if you run on across a border or are in a cave with its own map. Walking through an area you had already explored gives nothing (what you explored before is [[imported once|Getting-Started]]). A whole zone is complete when every one of its areas has counted.
 
 ### Flight paths
 
@@ -105,7 +105,7 @@ Points come only when you **turn a quest in** and when you **reach a new standin
 | Become Revered | 600 | Once per faction |
 | Become Exalted | 1,500 | Once per faction |
 
-If the game does not tell the addon the level of a quest, the turn-in is worth the minimum: 10 (20 for an elite one).
+If the game does not tell the addon the level of a quest, the turn-in is worth the minimum: 10 (20 for an elite one). A quest done before the addon was installed waits for its level instead (see [[Getting Started|Getting-Started]]).
 
 **Example.** A level 40 quest is worth 60, or 120 if it is elite. For a character of level 55 it is 15 levels below, so the 60 become 4. A character of level 30 who turns in a level 30 quest while grouped with a level 45 gets nothing; the level 45, for whom the quest is 15 levels below, gets 3.
 

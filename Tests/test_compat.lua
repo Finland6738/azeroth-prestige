@@ -52,6 +52,8 @@ local function accessors()
 		{ "Professions.List", C.Professions.List }, { "Professions.Recipes", C.Professions.Recipes },
 		{ "Professions.OwnWindow", C.Professions.OwnWindow }, { "Professions.OpenLine", C.Professions.OpenLine },
 		{ "Text.Matches", function() return C.Text.Matches("ERR_ZONE_EXPLORED", "Discovered: Somewhere") end },
+		{ "Text.Captures", function() return C.Text.Captures("ERR_ZONE_EXPLORED", "Discovered: Somewhere") end },
+		{ "Text.MessageName", function() return C.Text.MessageName(901) end },
 		{ "Time.Precise", C.Time.Precise }, { "PvP.LifetimeHK", C.PvP.LifetimeHK },
 		-- M3.8
 		{ "Unit.Speed", function() return C.Unit.Speed("player") end }, { "Cinematic.Playing", C.Cinematic.Playing },
@@ -338,6 +340,73 @@ describe("the accessors", function()
 		deepEq(NS.Compat.Quests.InLog(), {})
 	end)
 
+	-- `quests` quests, each under its own header, and `more` headers at the top (#87).
+	local function longLog(quests, more)
+		local list = {}
+		for _ = 1, more or 0 do list[#list + 1] = { header = true, questID = 0 } end
+		for i = 1, quests do
+			list[#list + 1] = { header = true, questID = 0 }
+			list[#list + 1] = { questID = 7000 + i, objectives = { { numFulfilled = i % 5, numRequired = 9 } } }
+		end
+		Mock.quests.Set(list)
+	end
+	local function size(t)
+		local n = 0
+		for _ in pairs(t) do n = n + 1 end
+		return n
+	end
+
+	it("read every row of a log full of headers", function()
+		longLog(25, 20)
+		local Quests = NS.Compat.Quests
+		local ids, whole = Quests.InLog()
+		eq(#ids, 25)
+		eq(whole, true)
+		eq(size(Quests.Progress()), 25)
+		eq(Quests.Progress()[7025], 0)
+		eq(Quests.Progress()[7024], 4)
+	end)
+
+	it("take the limit of the log from the client, with a generous minimum", function()
+		local Quests = NS.Compat.Quests
+		longLog(120)   -- 240 rows
+		local ids, whole = Quests.InLog()
+		eq(#ids, Quests.MIN_ROWS / 2, "25 quests to accept: the minimum")
+		eq(whole, false, "the rest was not read")
+		Mock.quests.max = 120
+		ids, whole = Quests.InLog()
+		eq(#ids, 120)
+		eq(whole, true)
+		eq(size(Quests.Progress()), 120)
+		Mock.HideReturns("C_QuestLog.GetMaxNumQuestsCanAccept")
+		eq(#Quests.InLog(), Quests.MIN_ROWS / 2, "a secret limit: the minimum")
+		C_QuestLog.GetMaxNumQuestsCanAccept = nil
+		eq(#Quests.InLog(), Quests.MIN_ROWS / 2, "no limit: the minimum")
+	end)
+
+	it("say when a quest of the log was not read", function()
+		local Quests = NS.Compat.Quests
+		Mock.quests.Set{ { header = true, questID = 0 }, { questID = 812 }, { questID = 813 } }
+		eq(select(2, Quests.InLog()), true)
+		local info, entries = C_QuestLog.GetInfo, C_QuestLog.GetNumQuestLogEntries
+		C_QuestLog.GetInfo = function(i)
+			local row = info(i)
+			if i == 2 then row.questID = Mock.SECRET end
+			return row
+		end
+		local ids, whole = Quests.InLog()
+		deepEq(ids, { 813 })
+		eq(whole, false, "a secret id")
+		C_QuestLog.GetInfo = info
+		C_QuestLog.GetNumQuestLogEntries = function() return 2, 2 end
+		ids, whole = Quests.InLog()
+		deepEq(ids, { 812 })
+		eq(whole, false, "fewer rows than quests: a closed header hides some")
+		C_QuestLog.GetNumQuestLogEntries = function() return 3 end
+		eq(select(2, Quests.InLog()), true, "the client does not say how many quests there are")
+		C_QuestLog.GetNumQuestLogEntries = entries
+	end)
+
 	it("read the instance", function()
 		local inside, kind = NS.Compat.Instance.Info()
 		eq(inside, false)
@@ -572,6 +641,40 @@ describe("the accessors of the trackers (M2.2, all 🔍)", function()
 		isNil(C.Text.Matches("ERR_NEWTAXIPATH", Mock.SECRET))
 		ERR_NEWTAXIPATH = "Nuovo percorso di volo scoperto!"
 		eq(C.Text.Matches("ERR_NEWTAXIPATH", "Nuovo percorso di volo scoperto!"), true, "the locale's own text")
+	end)
+
+	it("match a format with the client's grammar sequences, resolved or not", function()   -- #95
+		C = NS.Compat
+		ERR_ZONE_EXPLORED_XP = "Discovered %s: %d |4point:points; of experience"
+		eq(C.Text.Matches("ERR_ZONE_EXPLORED_XP", "Discovered The Old Mill: 1 point of experience"), true)
+		eq(C.Text.Matches("ERR_ZONE_EXPLORED_XP", "Discovered The Old Mill: 55 points of experience"), true)
+		eq(C.Text.Matches("ERR_ZONE_EXPLORED_XP", "Discovered The Old Mill: 55 |4point:points; of experience"), true)
+		eq(C.Text.Matches("ERR_ZONE_EXPLORED_XP", "Discovered The Old Mill: many points of experience"), false)
+		ERR_ZONE_EXPLORED = "Decouverte |2 %s."
+		eq(C.Text.Matches("ERR_ZONE_EXPLORED", "Decouverte d'Arathi."), true)
+		eq(C.Text.Matches("ERR_ZONE_EXPLORED", "Decouverte de Foo."), true)
+		eq(C.Text.Matches("ERR_ZONE_EXPLORED", "Decouverte de Foo"), false)
+		ERR_ZONE_EXPLORED = "Opened |3-6(%s) (%d |4a:b:c;)"
+		eq(C.Text.Matches("ERR_ZONE_EXPLORED", "Opened The Mill (3 b)"), true)
+		ERR_ZONE_EXPLORED = "%s|1A;B; found"
+		eq(C.Text.Matches("ERR_ZONE_EXPLORED", "The MillB found"), true)
+		eq(C.Text.Pattern("a|4b"), "^a|4b$", "a sequence that does not close is plain text")
+	end)
+
+	it("give the name of a message type, and what a message says", function()   -- #95, #79
+		C = NS.Compat
+		Mock.gameMessages[77] = "ERR_ZONE_EXPLORED"
+		eq(C.Text.MessageName(77), "ERR_ZONE_EXPLORED")
+		isNil(C.Text.MessageName(78))
+		isNil(C.Text.MessageName(nil))
+		isNil(C.Text.MessageName("x"))
+		isNil(C.Text.MessageName(Mock.SECRET))
+		deepEq(C.Text.Captures("ERR_ZONE_EXPLORED", "Discovered: The Old Mill"), { "The Old Mill" })
+		deepEq(C.Text.Captures("ERR_ZONE_EXPLORED_XP", "Discovered The Old Mill: 12 experience gained"),
+			{ "The Old Mill", "12" })
+		isNil(C.Text.Captures("ERR_ZONE_EXPLORED", "Something else"))
+		isNil(C.Text.Captures("ERR_ZONE_EXPLORED", Mock.SECRET))
+		isNil(C.Text.Captures("NO_SUCH_STRING", "x"))
 	end)
 
 	it("read the precise clock and the lifetime kills", function()
@@ -968,10 +1071,13 @@ local CASES = {
 		{ "C_QuestLog.GetInfo", missing = '{}', raises = '{}', secret = '{}' },
 		{ "C_QuestLog.GetQuestObjectives", missing = '{}', raises = '{}', secret = '{}' },
 		{ "*", missing = '{}', raises = '{}', secret = '{}' }, },
-	{ "Quests.InLog", "base", '{1=812}',
-		{ "C_QuestLog.GetNumQuestLogEntries", missing = '{}', raises = '{}', secret = '{}', only = { [1] = '{}' } },
-		{ "C_QuestLog.GetInfo", missing = '{}', raises = '{}', secret = '{}' },
-		{ "*", missing = '{}', raises = '{}', secret = '{}' }, },
+	{ "Quests.InLog", "base", '{1=812}, true',
+		{ "C_QuestLog.GetNumQuestLogEntries", missing = '{}, false', raises = '{}, false', secret = '{}, false',
+			only = { [1] = '{}, false' } },
+		{ "C_QuestLog.GetInfo", missing = '{}, false', raises = '{}, false', secret = '{}, false' },
+		{ "C_QuestLog.GetMaxNumQuestsCanAccept", missing = '{1=812}, true', raises = '{1=812}, true',
+			secret = '{1=812}, true' },
+		{ "*", missing = '{}, false', raises = '{}, false', secret = '{}, false' }, },
 	{ "Quests.Traits", "base", '{elite=true,frequency=0,l=30,repeatable=false,tag=81}',
 		{ "C_QuestLog.GetQuestDifficultyLevel", missing = '{elite=true,frequency=0,repeatable=false,tag=81}',
 			raises = '{elite=true,frequency=0,repeatable=false,tag=81}',
@@ -1067,6 +1173,10 @@ local CASES = {
 		{ "C_TradeSkillUI.GetBaseProfessionInfo", missing = 'nil', raises = 'nil', secret = 'nil' }, },
 	{ "Text.Matches", "base", 'true',
 		{ "ERR_ZONE_EXPLORED", missing = 'nil', secret = 'nil' }, },
+	{ "Text.Captures", "base", '{1="Somewhere"}',
+		{ "ERR_ZONE_EXPLORED", missing = 'nil', secret = 'nil' }, },
+	{ "Text.MessageName", "base", '"ERR_ZONE_EXPLORED"',
+		{ "GetGameMessageInfo", missing = 'nil', raises = 'nil', secret = 'nil' }, },
 	{ "PvP.LifetimeHK", "base", '12',
 		{ "GetPVPLifetimeStats", missing = 'nil', raises = 'nil', secret = 'nil', only = { [1] = 'nil' } }, },
 	{ "Cinematic.Playing", "base", 'false',

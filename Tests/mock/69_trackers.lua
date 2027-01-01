@@ -7,8 +7,8 @@
 -- IsQuestFlaggedCompleted / GetAllCompletedQuestIDs / RequestLoadQuestByID, C_Map.GetBestMapForUnit /
 -- GetPlayerMapPosition / GetMapWorldSize, C_MapExplorationInfo.GetExploredAreaIDsAtPosition / GetExploredMapTextures,
 -- CreateVector2D, GetTaxiMapID, C_TaxiMap.GetAllTaxiNodes / GetTaxiNodesForMap, GetProfessions, GetProfessionInfo,
--- C_TradeSkillUI.GetAllRecipeIDs / GetRecipeInfo, GetPVPLifetimeStats, and the global strings ERR_ZONE_EXPLORED,
--- ERR_ZONE_EXPLORED_XP, ERR_NEWTAXIPATH (their English text).
+-- C_TradeSkillUI.GetAllRecipeIDs / GetRecipeInfo, GetPVPLifetimeStats, GetGameMessageInfo, and the global strings
+-- ERR_ZONE_EXPLORED, ERR_ZONE_EXPLORED_XP, ERR_NEWTAXIPATH (their English text).
 -- Dump: every function is in api.json (the signatures of GetInstanceInfo, C_RaidLocks, C_Map, C_MapExplorationInfo and
 -- C_TaxiMap come from it); the global strings and CreateVector2D are FrameXML. How Forever answers is the probe's to
 -- say (assumptions I1-I22, all 🔍): this mock answers as the specification assumes, nothing more.
@@ -23,12 +23,21 @@
 --   Mock.questData  = { [812] = { l = 30, elite = true, tag = 81, repeatable = false, frequency = 0 } }
 --   Mock.completed  = { [812] = true }; Mock.TurnIn(questID, xp, money) flags it, removes it from the log and fires
 --                   QUEST_TURNED_IN(questID, xp, money)
+--   Mock.questLoads = { questID, ... }   the quests asked with RequestLoadQuestByID; the answer comes only when the test
+--                   sends it: Mock.LoadQuest(questID, data, success) sets Mock.questData[questID] = data (if given) and
+--                   fires QUEST_DATA_LOAD_RESULT(questID, success ~= false)
 --   Mock.map        = { best = 9411, x = 0.5, y = 0.5, sizes = { [9411] = { 3200, 2133 } },
---                       explored = { [9411] = { 90362 } }, overlays = { [9411] = { 1001 } } }
+--                       explored = { [9411] = { 90362 } }, overlays = { [9411] = { 1001 } },
+--                       on = { [9410] = { 0.3, 0.6 } } }   the player's position on other maps that hold the current one
+--                   An explored area answers on the whole map, or only inside its rectangle where the map has
+--                   rectangles (Mock.map.rects, 71_content.lua), as in the client.
 --   Mock.Discover(areaID, name) adds the area to the explored ones of the current map and fires
---                   UI_INFO_MESSAGE(0, ERR_ZONE_EXPLORED with the name)
+--                   UI_INFO_MESSAGE(its type, ERR_ZONE_EXPLORED with the name)
+--   Mock.gameMessages = { [901] = "ERR_ZONE_EXPLORED", ... }   the name GetGameMessageInfo gives to a message type (the
+--                   numbers are made up); none for the others
 --   Mock.taxi       = { open = nil, nodes = { [9414] = { { nodeID = 23, state = 1 } } }, known = { [9414] = { 23 } } }
---   Mock.OpenTaxi(mapID) fires TAXIMAP_OPENED; Mock.LearnTaxi(mapID, nodeID) fires UI_INFO_MESSAGE(0, ERR_NEWTAXIPATH)
+--   Mock.OpenTaxi(mapID) fires TAXIMAP_OPENED; Mock.LearnTaxi(mapID, nodeID) fires UI_INFO_MESSAGE(its type,
+--                   ERR_NEWTAXIPATH)
 --   Mock.professions = { { skillLine = 9171, rank = 225, max = 300 }, ... } (up to five: prof1, prof2, archaeology,
 --                   fishing, cooking); Mock.SkillUp(i, rank) fires SKILL_LINES_CHANGED
 --   Mock.recipes    = { open = false, list = { [92329] = true } }  (recipeID -> learned), line = the skill line of the
@@ -61,6 +70,15 @@ Mock.professions, Mock.recipes, Mock.pvp = S.professions, S.recipes, S.pvp
 ERR_ZONE_EXPLORED = "Discovered: %s"
 ERR_ZONE_EXPLORED_XP = "Discovered %s: %d experience gained"
 ERR_NEWTAXIPATH = "New flight path discovered!"
+
+local EXPLORED, EXPLORED_XP, NEW_PATH = 901, 902, 903
+Mock.gameMessages = { [EXPLORED] = "ERR_ZONE_EXPLORED", [EXPLORED_XP] = "ERR_ZONE_EXPLORED_XP",
+	[NEW_PATH] = "ERR_NEWTAXIPATH" }
+
+function GetGameMessageInfo(gameErrorIndex)
+	if type(gameErrorIndex) ~= "number" then error("bad argument #1 to 'GetGameMessageInfo'", 2) end
+	return Mock.gameMessages[gameErrorIndex]
+end
 
 -- Instances ----------------------------------------------------------------------------------------------------------
 function Mock.EnterInstance(details)
@@ -181,6 +199,11 @@ end
 Mock.questLoads = {}
 function C_QuestLog.RequestLoadQuestByID(questID) Mock.questLoads[#Mock.questLoads + 1] = questID end
 
+function Mock.LoadQuest(questID, data, success)
+	if data then S.questData[questID] = data end
+	Mock.Fire("QUEST_DATA_LOAD_RESULT", questID, success ~= false)
+end
+
 function Mock.TurnIn(questID, xp, money)
 	S.completed[questID] = true
 	if inLog(questID) then Mock.quests.Remove(questID) end
@@ -192,7 +215,10 @@ C_Map = C_Map or {}
 function C_Map.GetBestMapForUnit(unit) if isPlayer(unit) then return S.map.best end end
 
 function C_Map.GetPlayerMapPosition(mapID, unit)
-	if not isPlayer(unit) or W.instance or mapID ~= S.map.best or not S.map.x then return nil end
+	if not isPlayer(unit) or W.instance then return nil end
+	local there = S.map.on and S.map.on[mapID]
+	if there then return { x = there[1], y = there[2] } end
+	if mapID ~= S.map.best or not S.map.x then return nil end
 	return { x = S.map.x, y = S.map.y }
 end
 
@@ -226,7 +252,7 @@ function Mock.Discover(areaID, name)
 	local mapID = S.map.best or error("Mock.Discover: no current map (Mock.map.best)", 2)
 	S.map.explored[mapID] = S.map.explored[mapID] or {}
 	table.insert(S.map.explored[mapID], areaID)
-	Mock.Fire("UI_INFO_MESSAGE", 0, ERR_ZONE_EXPLORED:format(name or ("Area " .. areaID)))
+	Mock.Fire("UI_INFO_MESSAGE", EXPLORED, ERR_ZONE_EXPLORED:format(name or ("Area " .. areaID)))
 end
 
 -- Flight paths -------------------------------------------------------------------------------------------------------
@@ -262,7 +288,7 @@ end
 function Mock.LearnTaxi(mapID, nodeID)
 	S.taxi.known[mapID] = S.taxi.known[mapID] or {}
 	table.insert(S.taxi.known[mapID], nodeID)
-	Mock.Fire("UI_INFO_MESSAGE", 0, ERR_NEWTAXIPATH)
+	Mock.Fire("UI_INFO_MESSAGE", NEW_PATH, ERR_NEWTAXIPATH)
 end
 
 -- Professions --------------------------------------------------------------------------------------------------------

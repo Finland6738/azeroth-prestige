@@ -29,6 +29,7 @@ Delver.WIPES_TO_LEARN = 5          -- DEL_WIPE_LEARN, Q16
 Delver.PRESENCE = 0.5              -- §8.3: the share of the encounter the player has to be present for
 Delver.LOST_KILL_MAX_AGE = 3600    -- an open encounter older than this is not recovered
 Delver.LOST_CHECK_DELAY = 5        -- the second look at the lockout after entering the world
+Delver.REPEAT_WINDOW = 30          -- an end without its start, this soon after the kill of the same boss, is the same kill
 Delver.BOSS_UNITS = 5              -- boss1 .. boss5
 local LOST_TAG = "delver.lost"
 
@@ -142,6 +143,16 @@ local function runFor(state, instanceID, difficulty, raid, encounterID, t)
 	run.lock = run.lock or lock
 	run.b = t
 	return run
+end
+
+-- true when the end of an encounter whose start was not seen only repeats a kill of the open run: the client told it
+-- twice, or the lockout had already told it. Later than REPEAT_WINDOW it is another kill, after a reset.
+local function repeated(state, enc, at, encounterID, t)
+	if enc and enc.e == encounterID then return false end
+	local run = openRun(state)
+	if not run or run.i ~= at.instanceID or run.d ~= at.difficultyID then return false end
+	local boss = run.bosses[encounterID]
+	return type(boss) == "table" and finite(boss.t) and t - boss.t <= Delver.REPEAT_WINDOW
 end
 
 -- The "BOOST:*" of the first boss of the run that has one, nil for a clean run (span.bossVoid, §8.6.2).
@@ -313,11 +324,14 @@ end
 local function onEnd(tracker, encounterID, _, _, _, success)
 	local state = tracker:State()
 	local enc = openEncounter(state)
-	state.enc = nil   -- the pull is over, and a second ENCOUNTER_END finds nothing to count
 	local id, result = whole(encounterID), whole(success)
+	local at = here()
+	if id and at and repeated(state, enc, at, id, serverNow()) then
+		return tracker:Skip("REPEAT")   -- the run, and the pull of another boss already started, stay as they are
+	end
+	state.enc = nil   -- the pull is over
 	if not id or not result then return tracker:Skip("SECRET") end
 	if result ~= 0 and result ~= 1 then return tracker:Skip("NO_DATA") end
-	local at = here()
 	if not at then return tracker:Skip("ELSEWHERE") end
 	if enc and enc.e ~= id then enc = nil end
 	if enc and enc.i ~= at.instanceID then return tracker:Skip("ELSEWHERE") end

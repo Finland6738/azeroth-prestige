@@ -66,6 +66,7 @@ Compat.API = {
 	{ id = "Quests.Progress", path = "C_QuestLog.GetNumQuestLogEntries", note = "🔍 V6" },
 	{ id = "Quests.Progress", path = "C_QuestLog.GetInfo", note = "🔍 V6" },
 	{ id = "Quests.Progress", path = "C_QuestLog.GetQuestObjectives", note = "🔍 V6" },
+	{ id = "Quests.Progress", path = "C_QuestLog.GetMaxNumQuestsCanAccept", note = "the limit of the rows 🔍 V6" },
 	{ id = "Reputation.Standings", path = "C_Reputation.GetNumFactions", note = "collapsed headers hide rows 🔍" },
 	{ id = "Reputation.Standings", path = "C_Reputation.GetFactionDataByIndex", note = "collapsed headers hide rows 🔍" },
 	{ id = "Reputation.Reactions", path = "C_Reputation.GetNumFactions", note = "🔍 I10" },
@@ -103,6 +104,7 @@ Compat.API = {
 	{ id = "Unit.BossLevel", path = "UnitLevel", note = "boss1..boss5 🔍 I5" },
 	{ id = "Quests.InLog", path = "C_QuestLog.GetNumQuestLogEntries", note = "🔍 V6" },
 	{ id = "Quests.InLog", path = "C_QuestLog.GetInfo", note = "🔍 V6" },
+	{ id = "Quests.InLog", path = "C_QuestLog.GetMaxNumQuestsCanAccept", note = "the limit of the rows 🔍 V6" },
 	{ id = "Quests.Traits", path = "C_QuestLog.GetQuestDifficultyLevel", note = "🔍 I8" },
 	{ id = "Quests.Traits", path = "C_QuestLog.GetQuestTagInfo", note = "🔍 I7" },
 	{ id = "Quests.Traits", path = "C_QuestLog.IsRepeatableQuest", note = "🔍 I7" },
@@ -133,6 +135,7 @@ Compat.API = {
 	{ id = "Text.Matches", path = "ERR_ZONE_EXPLORED", absent = true, note = "a FrameXML global string 🔍 I12" },
 	{ id = "Text.Matches", path = "ERR_ZONE_EXPLORED_XP", absent = true, note = "a FrameXML global string 🔍 I12" },
 	{ id = "Text.Matches", path = "ERR_NEWTAXIPATH", absent = true, note = "a FrameXML global string 🔍 I13" },
+	{ id = "Text.MessageName", path = "GetGameMessageInfo", note = "the name of a message type 🔍 I12, I13" },
 	{ id = "Time.Precise", path = "debugprofilestop" },
 	{ id = "PvP.LifetimeHK", path = "GetPVPLifetimeStats" },
 	-- M2.10: the development export of the content tables (Core/Export.lua, SPEC-03 §7.12.8, SPEC-11 Q29, all 🔍)
@@ -606,15 +609,25 @@ end
 
 local Quests = {}
 Compat.Quests = Quests
-Quests.MAX = 50   -- more rows than the quest log can hold (25 quests and their headers)
+Quests.MIN_ROWS = 200   -- the rows of the log are read at least up to here (25 quests, each with a header, are 50)
+
+-- The rows of the quest log to read, whether they are all of them, and how many quests the client says it holds (nil when
+-- it does not say). The limit only guards against an absurd answer: twice the quests the client lets a player accept, for
+-- the headers 🔍 V6.
+local function logRows()
+	local rows, quests = first("C_QuestLog.GetNumQuestLogEntries")
+	local most = int((first("C_QuestLog.GetMaxNumQuestsCanAccept"))) or 0
+	local limit = math.max(2 * most, Quests.MIN_ROWS)
+	rows = num(rows)
+	return min(rows or 0, limit), rows ~= nil and rows <= limit, int(quests)
+end
 
 -- The progress of every quest in the log: { [questID] = the objectives fulfilled, each finished objective counting one
 -- more }. A quest whose id, or an objective whose numbers, are secret or unreadable is left out (its progress is not
 -- known) 🔍 V6. Headers are skipped.
 function Quests.Progress()
 	local out = {}
-	local n = num(first("C_QuestLog.GetNumQuestLogEntries")) or 0
-	for i = 1, min(n, Quests.MAX) do
+	for i = 1, (logRows()) do
 		local info = first("C_QuestLog.GetInfo", i)
 		local id = num(field(info, "questID"))
 		if id and id > 0 and field(info, "isHeader") ~= true then
@@ -633,18 +646,20 @@ function Quests.Progress()
 	return out
 end
 
--- The ids of the quests in the log, in its order: headers and unreadable ids are left out 🔍 V6.
+-- The ids of the quests in the log, in its order: headers and unreadable ids are left out 🔍 V6. The second result is
+-- true when the whole log was read: every row was a header or a quest with an id, and no quest the client counts is
+-- missing (a row past the limit, or hidden under a closed header). Without it, a quest that is not listed may be there.
 function Quests.InLog()
 	local out = {}
-	local n = num(first("C_QuestLog.GetNumQuestLogEntries")) or 0
-	for i = 1, min(n, Quests.MAX) do
+	local n, whole, quests = logRows()
+	for i = 1, n do
 		local info = first("C_QuestLog.GetInfo", i)
-		local questID = num(field(info, "questID"))
-		if questID and questID > 0 and questID == floor(questID) and field(info, "isHeader") ~= true then
-			out[#out + 1] = questID
+		if field(info, "isHeader") ~= true then
+			local questID = id(field(info, "questID"))
+			if questID then out[#out + 1] = questID else whole = false end
 		end
 	end
-	return out
+	return out, whole and not (quests and #out < quests)
 end
 
 -- The traits of a quest: { l, elite, tag, repeatable, frequency }, each nil when unreadable (🔍 I7, I8); nil when none
@@ -1039,17 +1054,24 @@ local Text = {}
 Compat.Text = Text
 local PATTERNS = {}   -- global name -> { format, pattern }
 
--- The Lua pattern of a format string of the client: the magic characters escaped, %s and %d (also %1$s) as captures.
-function Text.Pattern(format)
-	if type(format) ~= "string" or format == "" then return nil end
-	local out = format:gsub("[%^%$%(%)%.%[%]%*%+%-%?]", "%%%0")
-	out = out:gsub("%%%d?%%?%$?([sd])", function(kind) return kind == "d" and "(%d+)" or "(.+)" end)
-	return "^" .. out .. "$"
+-- The grammar sequences of the client's strings, which it may resolve before it shows them: |4one:many; (plural),
+-- |1a;b; (particle) and "|2 " (article) become any text, |3-6(%s) (declension) what it holds.
+local function withoutGrammar(format)
+	format = format:gsub("|3%-%d+(%b())", function(inside) return inside:sub(2, -2) end)
+	return (format:gsub("|4[^;]*;", "\1"):gsub("|1[^;]*;[^;]*;", "\1"):gsub("|2 ", "\1"))
 end
 
--- true when text follows the format of the client's global string (ERR_ZONE_EXPLORED, ERR_ZONE_EXPLORED_XP,
--- ERR_NEWTAXIPATH, 🔍 I12, I13), false when not; nil when the string or the text is not readable.
-function Text.Matches(globalName, text)
+-- The Lua pattern of a format string of the client: the magic characters escaped, %s and %d (also %1$s) as captures,
+-- the grammar sequences as any text.
+function Text.Pattern(format)
+	if type(format) ~= "string" or format == "" then return nil end
+	local out = withoutGrammar(format):gsub("[%^%$%(%)%.%[%]%*%+%-%?]", "%%%0")
+	out = out:gsub("%%%d?%%?%$?([sd])", function(kind) return kind == "d" and "(%d+)" or "(.+)" end)
+	return "^" .. out:gsub("\1", ".-") .. "$"
+end
+
+-- The pattern of a global string, nil when text or the string is not readable.
+local function patternOf(globalName, text)
 	if type(globalName) ~= "string" or Safe.IsSecret(text) or type(text) ~= "string" then return nil end
 	local format = Safe.Find(globalName)
 	if Safe.IsSecret(format) or type(format) ~= "string" or format == "" then return nil end
@@ -1058,7 +1080,29 @@ function Text.Matches(globalName, text)
 		cached = { format = format, pattern = Text.Pattern(format) }
 		PATTERNS[globalName] = cached
 	end
-	return text:find(cached.pattern) ~= nil
+	return cached.pattern
+end
+
+-- true when text follows the format of the client's global string (ERR_ZONE_EXPLORED, ERR_ZONE_EXPLORED_XP,
+-- ERR_NEWTAXIPATH, 🔍 I12, I13), false when not; nil when the string or the text is not readable.
+function Text.Matches(globalName, text)
+	local pattern = patternOf(globalName, text)
+	if not pattern then return nil end
+	return text:find(pattern) ~= nil
+end
+
+-- What the %s and %d of the client's global string are in text, in their order: { "The Old Mill" }; nil when text does
+-- not follow the string or is not readable.
+function Text.Captures(globalName, text)
+	local pattern = patternOf(globalName, text)
+	if not pattern or not text:find(pattern) then return nil end
+	return { text:match(pattern) }
+end
+
+-- The name of a message type of UI_INFO_MESSAGE ("ERR_ZONE_EXPLORED"), the same in every language; nil when unknown.
+function Text.MessageName(errorType)
+	if Safe.IsSecret(errorType) or not id(errorType) then return nil end
+	return str((first("GetGameMessageInfo", errorType)))
 end
 
 Compat.PvP = {}

@@ -24,7 +24,8 @@ Everything imported is worth **100% of its points**: a quest done at a low level
 - About **15 seconds after you log in**, and only out of combat and outside dungeons and raids: in combat it waits and goes on afterwards.
 - It works in small pieces, a little in each frame, so a character with thousands of quests does not freeze the game.
 - If you `/reload` or log out in the middle, the next login finishes the job, and nothing is counted twice.
-- A second login imports nothing: everything already imported is used.
+- A second login imports nothing again: everything already imported is used.
+- A quest whose **level** the game does not tell yet is left for later, so that it gives its full points and not the minimum: the addon asks the game for it once at each login, and imports it when the level comes, with a short line in the chat. The same happens to a **profession** the game shows late.
 
 ## Recipes and flight paths
 
@@ -32,4 +33,4 @@ The game shows your recipes only with the **profession window** open, and some f
 
 ## What you can check
 
-`/azp stats` shows your points by category after the import, and `/azp stats <category>` the latest events of one, marked as imported when they come from here (see [[Commands]]). `/azp debug` has a *Backfill* section with the parts already done and the number of imported activities; it holds no character or realm name.
+`/azp stats` shows your points by category after the import, and `/azp stats <category>` the latest events of one, marked as imported when they come from here (see [[Commands]]). `/azp debug` has a *Backfill* section with the parts already done, the number of imported activities and how many quests still wait for their level; it holds no character or realm name.

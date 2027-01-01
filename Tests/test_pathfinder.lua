@@ -265,7 +265,7 @@ describe("a discovery", function()
 		eq(points(), 2 * 25)
 	end)
 
-	it("reads again the point of the message, not where the player went", function()
+	it("reads again the point of the message, and where the player is now (#79)", function()
 		local asked = {}
 		local real = C_MapExplorationInfo.GetExploredAreaIDsAtPosition
 		C_MapExplorationInfo.GetExploredAreaIDsAtPosition = function(mapID, point)
@@ -276,7 +276,140 @@ describe("a discovery", function()
 		message(ERR_ZONE_EXPLORED:format("There"))
 		Mock.map.x = 0.75
 		Mock.Advance(2.5)
-		deepEq(asked, { 0.25, 0.25, 0.25 })
+		deepEq(asked, { 0.25, 0.25, 0.75, 0.25, 0.75 })
+	end)
+
+	-- A1 is the left half of the zone, A2 the right one: an explored area answers only inside its rectangle.
+	local function halves()
+		Mock.map.rects[ZONE] = { { a = A1, x1 = 0, y1 = 0, x2 = 0.5, y2 = 1 }, { a = A2, x1 = 0.5001, y1 = 0, x2 = 1, y2 = 1 } }
+		Mock.areaNames[A1], Mock.areaNames[A2] = "Old Mill", "New Ford"
+	end
+
+	it("finds the area the player walks into when the point of the message is still outside (#79)", function()
+		halves()
+		crossing(ZONE, { A1 })
+		Mock.Advance(P().BASELINE_DELAY + 1)
+		local when = GetServerTime()
+		stand(ZONE, 0.499, 0.5)
+		Mock.Discover(A2, "New Ford")
+		eq(count(), 0, "the point still belongs to the old area")
+		Mock.map.x = 0.51
+		Mock.Advance(3)
+		local ev = only("PAT_AREA")
+		eq(ev.k, "area:" .. A2)
+		eq(ev.t, when, "the time of the message")
+		crossing(ZONE)
+		Mock.Advance(10)
+		message(ERR_ZONE_EXPLORED:format("New Ford"))
+		Mock.Advance(10)
+		eq(count(), 1)
+	end)
+
+	it("finds it also when the map has no baseline yet, and when the baseline is read meanwhile", function()
+		halves()
+		stand(ZONE, 0.51, 0.5, { A1 })
+		Mock.Fire("ZONE_CHANGED")   -- the baseline of this point comes in 5 s
+		Mock.Advance(4)
+		Mock.map.x = 0.499
+		Mock.Discover(A2, "New Ford")
+		Mock.Advance(0.5)
+		Mock.map.x = 0.52
+		Mock.Advance(5)
+		at("area:" .. A2)
+	end)
+
+	it("never records an area already explored because the player walked on into it (#79)", function()
+		halves()
+		stand(ZONE, 0.6, 0.5, { A1 })
+		message(ERR_ZONE_EXPLORED:format("New Ford"))   -- its area does not show yet
+		Mock.map.x = 0.4                                  -- and the player is back in the old one
+		Mock.Advance(5)
+		eq(count(), 0)
+		Mock.areaNames[A1] = nil
+		Mock.map.x = 0.6
+		message(ERR_ZONE_EXPLORED:format("New Ford"))
+		Mock.map.x = 0.4
+		Mock.Advance(5)
+		eq(count(), 0, "without its name nobody can tell")
+	end)
+
+	it("judges a discovery found later by the state at the message (#79)", function()
+		halves()
+		stand(ZONE, 0.499, 0.5, {})
+		helper()
+		Mock.Discover(A2, "New Ford")
+		Mock.Advance(1.2)
+		Mock.group.Leave()
+		Mock.map.x = 0.6
+		Mock.Advance(2)
+		eq(only("PAT_AREA").why, "BOOST:G")
+		alone()
+		stand(ZONE, 0.501, 0.5)
+		Mock.map.x = 0.50005   -- between the two: nothing shows here
+		Mock.Discover(A1, "Old Mill")
+		Mock.Advance(1.2)
+		helper()
+		Mock.map.x = 0.4
+		Mock.Advance(2)
+		isNil(at("area:" .. A1).why)
+		eq(points(), 25)
+	end)
+
+	it("reads the map above a small map, at the message and later (#79)", function()
+		local CAVE = 9499
+		Mock.maps[ZONE] = { name = "Zone", type = 3, parent = CONTINENT }
+		Mock.maps[CAVE] = { name = "Cave", type = 5, parent = ZONE }
+		halves()
+		stand(CAVE, 0.5, 0.5, {})
+		Mock.map.on = { [ZONE] = { 0.7, 0.5 } }
+		Mock.map.explored[ZONE] = { A1, A2 }
+		message(ERR_ZONE_EXPLORED:format("New Ford"))
+		eq(only("PAT_AREA").k, "area:" .. A2)
+		Mock.map.explored[ZONE] = { A2 }
+		Mock.map.on[ZONE] = { 0.50005, 0.5 }
+		message(ERR_ZONE_EXPLORED:format("Old Mill"))
+		Mock.map.on[ZONE] = { 0.3, 0.5 }
+		Mock.map.explored[ZONE] = { A1, A2 }
+		Mock.Advance(3)
+		eq(count(), 2)
+		at("area:" .. A1)
+		-- an area of the map above that the message does not name is not a discovery
+		Mock.areaNames[A3] = "Third"
+		Mock.map.rects[ZONE] = nil
+		Mock.map.explored[ZONE] = { A3 }
+		message(ERR_ZONE_EXPLORED:format("Something else"))
+		Mock.Advance(5)
+		eq(count(), 2)
+	end)
+
+	it("does not read the map above a zone (#79)", function()
+		Mock.maps[ZONE] = { name = "Zone", type = 3, parent = CONTINENT }
+		Mock.areaNames[A1] = "Old Mill"
+		stand(ZONE, 0.5, 0.5, {})
+		Mock.map.on = { [CONTINENT] = { 0.5, 0.5 } }
+		Mock.map.explored[CONTINENT] = { A1 }
+		message(ERR_ZONE_EXPLORED:format("Old Mill"))
+		Mock.Advance(5)
+		eq(count(), 0)
+	end)
+
+	it("knows the message by its type, whatever its text (#95)", function()
+		Mock.gameMessages[77], Mock.gameMessages[78] = "ERR_ZONE_EXPLORED", "ERR_ZONE_EXPLORED_XP"
+		stand(ZONE, 0.5, 0.5, { A1 })
+		Mock.Fire("UI_INFO_MESSAGE", 77, "Neue Gegend!")
+		eq(only("PAT_AREA").k, "area:" .. A1)
+		stand(ZONE, 0.5, 0.5, { A1, A2 })
+		Mock.Fire("UI_INFO_MESSAGE", 78, Mock.SECRET)
+		eq(count(), 2)
+		eq(skipped().SECRET, nil)
+		stand(ZONE, 0.5, 0.5, { A3 })
+		Mock.Fire("UI_INFO_MESSAGE", Mock.SECRET, ERR_ZONE_EXPLORED:format("Third"))
+		eq(count(), 3, "the text, when the type is not readable")
+		GetGameMessageInfo = nil
+		stand(ZONE, 0.5, 0.5, { A4 })
+		Mock.Fire("UI_INFO_MESSAGE", 77, ERR_ZONE_EXPLORED:format("Fourth"))
+		eq(count(), 4, "the text, without the client's function")
+		eq(tracker().counts.errors, 0)
 	end)
 
 	it("ignores another message and skips a secret one", function()
@@ -464,6 +597,14 @@ describe("a flight path", function()
 		Mock.OpenTaxi(9424)
 		eq(count(), 0)
 		deepEq(saved().taxi[9424], { [50] = true, [51] = true })
+	end)
+
+	it("knows the message of a new path by its type (#95)", function()
+		Mock.gameMessages[79] = "ERR_NEWTAXIPATH"
+		nodes({ node(23, 1), node(25, 0) })
+		Mock.Fire("UI_INFO_MESSAGE", 79, "Neuer Flugpunkt")
+		open()
+		eq(only("PAT_FLIGHT").k, "node:25")
 	end)
 
 	it("gives the node just learned even on the first visit", function()

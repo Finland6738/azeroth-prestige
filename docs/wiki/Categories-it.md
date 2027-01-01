@@ -72,7 +72,7 @@ Mentre sei boostato queste cose non danno nulla, e la ricompensa resta consumata
 
 ### Aree e zone
 
-Un'area conta nel momento in cui il gioco ti dice che l'hai scoperta. Passare in un'area che avevi già esplorato non dà nulla (ciò che avevi esplorato prima [[si importa una volta|Getting-Started-it]]). Un'intera zona è completa quando tutte le sue aree sono state contate.
+Un'area conta nel momento in cui il gioco ti dice che l'hai scoperta, anche se prosegui di corsa oltre un confine o sei in una grotta con una mappa propria. Passare in un'area che avevi già esplorato non dà nulla (ciò che avevi esplorato prima [[si importa una volta|Getting-Started-it]]). Un'intera zona è completa quando tutte le sue aree sono state contate.
 
 ### Flight path
 
@@ -105,7 +105,7 @@ I punti arrivano solo quando **consegni una quest** e quando **raggiungi un nuov
 | Raggiungi Revered | 600 | Una volta per fazione |
 | Raggiungi Exalted | 1.500 | Una volta per fazione |
 
-Se il gioco non comunica all'addon il livello di una quest, la consegna vale il minimo: 10 (20 per una elite).
+Se il gioco non comunica all'addon il livello di una quest, la consegna vale il minimo: 10 (20 per una elite). Una quest fatta prima di installare l'addon aspetta invece il suo livello (vedi [[Primi passi|Getting-Started-it]]).
 
 **Esempio.** Una quest di livello 40 vale 60, o 120 se è elite. Per un personaggio di livello 55 è 15 livelli sotto, quindi i 60 diventano 4. Un personaggio di livello 30 che consegna una quest di livello 30 in gruppo con un livello 45 non ottiene nulla; il livello 45, per cui la quest è 15 livelli sotto, ne ottiene 3.
 

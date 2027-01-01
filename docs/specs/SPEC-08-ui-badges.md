@@ -86,7 +86,7 @@ Lookup: `charKey` → `ProfileStore`. Se il dato è assente non si mostra nulla.
 - **Una domanda per apertura** ([D-61](SPEC-00-vision-scope.md)): `Sync:Want(key, 2)`. Girare le pagine non chiede; per richiedere si riapre.
 - **Che cosa si vede.** Subito ciò che si ha: i rank (`peak`) dal beacon; i PP, `vr` e la distribuzione dalla testata; contatori, settimane, confermati e alt dal dettaglio. Il dettaglio di prima non si mostra se oggi il proprietario non lo condivide. I testimoni si contano in una riga (quanti interpellati hanno detto sì).
 - **Confermati** (✅ Q39): boss, data e ora, nome del testimone, e se quel testimone ha detto sì anche a noi. Nessuna altra data: le timeline non ne hanno, e "Ultima" c'è solo per le regole presenti fra gli ultimi eventi inviati.
-- **Profilo segnato**: una frase neutra ("Questo profilo non ha superato tutti i controlli automatici: i numeri potrebbero non essere esatti."), mai un'accusa ([SPEC-05 §11.5](SPEC-05-ledger-trust.md)).
+- **Profilo segnato**: una frase neutra ("Alcuni di questi numeri non corrispondono a quelli che l'addon si aspetta: sono mostrati come ricevuti."), mai un'accusa ([SPEC-05 §11.5](SPEC-05-ledger-trust.md)).
 - **Impostazioni**: le card Badge, Rete e Privacy di [ui-style §5.6](ui-style.md). Nessuna voce nasconde il proprio badge agli altri (D-58).
 
 ### 14.5 Grafica

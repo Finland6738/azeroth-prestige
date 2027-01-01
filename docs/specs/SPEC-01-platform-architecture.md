@@ -838,6 +838,7 @@ Delver.WIPES_TO_LEARN = 5                    -- DEL_WIPE_LEARN, Q16
 Delver.PRESENCE = 0.5                        -- §8.3
 Delver.LOST_KILL_MAX_AGE = 3600              -- encounter aperto oltre il quale una kill non vista si scarta
 Delver.LOST_CHECK_DELAY = 5                  -- secondo controllo del lockout dopo PLAYER_ENTERING_WORLD
+Delver.REPEAT_WINDOW = 30                    -- una fine senza inizio, così presto dopo la kill dello stesso boss, è la stessa kill
 Delver.BOSS_UNITS = 5                        -- boss1..boss5, riserva del livello (§7.12.7)
 Delver.Eligible(enc, now) -> ok, reason      -- puro: enc = { start, i, at, afk, afkFrom }: i = istanza all'inizio, at =
                                              -- istanza alla fine, afk = secondi AFK chiusi, afkFrom = AFK in corso;
@@ -857,6 +858,7 @@ Pathfinder.SECRET_RANGE = 500   Pathfinder.SECRET_HZ = 1   Pathfinder.COARSE_EVE
 Pathfinder.Distance(x1, y1, x2, y2, w, h) -> yard   -- puro: coordinate normalizzate della stessa mappa
 Pathfinder.NEW_TAXI_WINDOW = 5               -- secondi tra ERR_NEWTAXIPATH e la lettura dei nodi
 Pathfinder.AREA_RETRIES = { 1, 1 }   .BASELINE_DELAY = 5   -- riletture di una scoperta; attesa della linea di base
+Pathfinder.MAX_CLIMB = 3                     -- mappe sopra una mappa piccola in cui si cerca l'area nominata, fino alla zona
 Pathfinder.CURRENT_STATE = 0   .KNOWN_STATES = { [0], [1] }   -- Enum.FlightPathState (🔍 I13)
 Pathfinder.ZoneComplete(uiMapID) -> bool     -- tutte le aree di Data/Zones consumate da PAT_AREA
 Pathfinder.ContinentComplete(uiMapID) -> bool   -- tutte le sue zone consumate da PAT_ZONE_FULL
@@ -869,9 +871,12 @@ Artisan.tracker                              -- il tracker "artisan"; timer: art
 
 Backfill.DELAY = 15   Backfill.SLICE_MS = 4   Backfill.SLICE_ITEMS = 50   -- §17
 Backfill.SOURCES = { "quests", "reputation", "skills", "areas", "taxi", "recipes", "hk" }   -- "legacy" dopo M0.9
-Backfill.RETRY = 5   Backfill.QUEST_WAIT = 5   Backfill.LATE_DELAY = 7   Backfill.TL = 2   -- M2.7
+Backfill.RETRY = 5   Backfill.LATE_DELAY = 7   Backfill.TL = 2   -- M2.7
+Backfill.QUEST_REQUESTS = 5   .QUEST_WAIT = 5   .QUEST_WAIT_MAX = 30   .QUEST_POLL = 0.5   .QUEST_LATE = 2   -- quest senza
+                                             -- livello: richieste per frame, attesa senza risposte e in tutto, controllo, ritardo
 Backfill:Status() -> { started, finished, done = { [source] = t }, events, points, welcomed, hk, late = { [source] = n },
-                       running, slices, longest }   -- copia di CharDB.trackers.bf più lo stato della sessione
+                       running, slices, longest, noLevel }   -- copia di CharDB.trackers.bf più lo stato della sessione;
+                                             -- noLevel = quest completate lasciate da fare perché senza livello (Q26)
 Backfill:Run(now)                            -- avvia o riprende (al CORE_READY + DELAY); idempotente; senza una chiave del
                                              -- personaggio aspetta CHARACTER_REGISTERED (L.3b)
 ```
@@ -890,7 +895,10 @@ Compat.Instance.DungeonLevels(lfgID) -> min, max | nil       -- GetLFGDungeonInf
 Compat.Unit.IsAFK(unit)  .IsDeadOrGhost(unit)  .OnTaxi(unit)  -- nil se secret
 Compat.Unit.BossLevel(i) -> level | nil                      -- UnitLevel("boss<i>"), solo un numero > 0 (riserva di L)
 Compat.Quests.Traits(questID) -> { l, elite, tag, repeatable, frequency } | nil
-Compat.Quests.InLog() -> { questID, ... }                    -- le quest del registro, senza le intestazioni (M2.4)
+Compat.Quests.InLog() -> { questID, ... }, whole             -- le quest del registro, senza le intestazioni (M2.4);
+                                                             -- whole: false se una riga o una quest è rimasta fuori
+Compat.Quests.MIN_ROWS = 200                                 -- il minimo del limite di righe lette (il doppio di
+                                                             -- GetMaxNumQuestsCanAccept, se è di più); anche per Progress
 Compat.Reputation.Reactions() -> { [factionID] = 1..8 }      -- lo standing (`reaction`), non il valore (M2.4)
 Compat.Quests.IsCompleted(questID) -> bool | nil  .AllCompleted() -> list | nil  .RequestLoad(questID) -> bool
 Compat.Map.Best() -> uiMapID | nil   .Position(mapID) -> x, y | nil   .WorldSize(mapID) -> w, h | nil
@@ -906,7 +914,10 @@ Compat.Professions.OwnWindow() -> bool                       -- false: finestra 
 Compat.Professions.OpenLine() -> skillLineID | nil           -- GetBaseProfessionInfo().professionID (M2.6)
 Compat.Text.Matches(globalName, text) -> bool | nil          -- il testo segue il formato della stringa globale
                                                              -- (ERR_ZONE_EXPLORED, ERR_ZONE_EXPLORED_XP, ERR_NEWTAXIPATH)
-Compat.Text.Pattern(format) -> pattern | nil                 -- il pattern Lua del formato (%s, %d, %1$s catturati)
+Compat.Text.Pattern(format) -> pattern | nil                 -- il pattern Lua del formato (%s, %d, %1$s catturati; le
+                                                             -- sequenze grammaticali |1 |2 |3 |4 valgono ogni testo)
+Compat.Text.Captures(globalName, text) -> { ... } | nil      -- ciò che nel testo sta al posto di %s e %d
+Compat.Text.MessageName(errorType) -> name | nil             -- GetGameMessageInfo: "ERR_ZONE_EXPLORED", in ogni lingua
 Compat.Time.Precise() -> ms                                  -- debugprofilestop: le fette del backfill
 Compat.PvP.LifetimeHK() -> n | nil                           -- GetPVPLifetimeStats: salvato dal backfill per M5
 ```
@@ -1188,7 +1199,7 @@ Ledger:Near(t, seconds) -> iteratore di eventi   Ledger:Confirm(ev, witness, tl)
 | Polling posizione (segreti) | 1 Hz, solo fuori dalle istanze e solo se un segreto non consumato è entro 500 yard; il controllo largo che lo decide gira ai cambi di zona e ogni 10 s, solo su una mappa con segreti non consumati ([SPEC-03 §7.12.4](SPEC-03-activity-catalog.md)) |
 | Scansione anti-boost (A1, A2) | 2 Hz, solo in combattimento, fuori dalle istanze e con livello del giocatore ≤ 50 |
 | Tracker di M2 | Solo eventi di gioco, nessun timer permanente; i tratti delle quest del log si rileggono al più una volta al secondo (`ns.Timers`, chiave `adventurer.scan`) |
-| Backfill | Parte 15 s dopo il login, a fette di al più 4 ms o 50 voci per frame, fuori dal combattimento e dalle istanze ([SPEC-03 §7.12.6](SPEC-03-activity-catalog.md)) |
+| Backfill | Parte 15 s dopo il login, a fette di al più 4 ms o 50 voci per frame, con al più 5 richieste di dati di quest per frame, fuori dal combattimento e dalle istanze ([SPEC-03 §7.12.6](SPEC-03-activity-catalog.md)) |
 
 ## 19. Compatibilità e policy
 

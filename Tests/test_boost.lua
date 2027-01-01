@@ -796,6 +796,20 @@ describe("the quest and reputation flags", function()
 			{ questID = 813, level = 25, objectives = { { numRequired = 5 }, { numRequired = 1 } } } }
 	end
 
+	it("sees the progress of a quest past row 50 of the log (#87)", function()
+		local list = {}
+		for i = 1, 30 do
+			list[#list + 1] = { header = true, questID = 0 }
+			list[#list + 1] = { questID = 900 + i, level = 25, objectives = { { numRequired = 8 } } }
+		end
+		Mock.quests.Set(list)
+		Mock.group.Set{ members = { { level = 60 } } }
+		Mock.quests.Progress(930, 1, 3)
+		Mock.Advance(2)
+		truthy(NS.Boost:QuestTainted(930))
+		falsy(NS.Boost:QuestTainted(929))
+	end)
+
 	it("an objective advanced while BOOSTED flags the quest; the turn-in later is voided", function()
 		quests()
 		Mock.group.Set{ members = { { level = 45 } } }

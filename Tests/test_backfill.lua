@@ -162,7 +162,7 @@ describe("the import of the first start", function()
 		falsy(has("st:c02"), "90820 is not completed")
 	end)
 
-	it("asks the client for a quest without a level, then records it at the minimum (Q26)", function()
+	it("asks the client for a quest without a level, and leaves it to do when none comes (Q26, #72)", function()
 		content()
 		Mock.completed[QUEST_NOLEVEL] = true
 		Mock.completed[QUEST_LOW] = true
@@ -172,9 +172,13 @@ describe("the import of the first start", function()
 		falsy(has("q:" .. QUEST_NOLEVEL), "waiting for its data")
 		deepEq(Mock.questLoads, { QUEST_NOLEVEL })
 		settle(10)
-		local ev = at("q:" .. QUEST_NOLEVEL, "ADV_QUEST")
-		isNil(ev.c.l)
-		eq(ev.pp, 10, "the minimum of ADV_QUEST")
+		falsy(has("q:" .. QUEST_NOLEVEL), "its key is free")
+		falsy(NS.Ledger:IsConsumed("ADV_QUEST", "q:" .. QUEST_NOLEVEL))
+		isNil(bf().done.quests)
+		truthy(bf().done.hk, "the other sources are done")
+		falsy(B():Status().running)
+		eq(B():Status().noLevel, 1)
+		eq(welcomes(), 1)
 	end)
 
 	it("uses the level that the loaded quest data gives", function()
@@ -184,6 +188,139 @@ describe("the import of the first start", function()
 		Mock.questData[QUEST_NOLEVEL] = { l = 40 }   -- QUEST_DATA_LOAD_RESULT: the client knows it now
 		settle(10)
 		eq(at("q:" .. QUEST_NOLEVEL).pp, 60)
+	end)
+
+	it("asks for a few quests in a frame, each once (#72)", function()
+		for q = 1, 200 do Mock.completed[100000 + q] = true end
+		local most, n, real = 0, {}, C_QuestLog.RequestLoadQuestByID
+		C_QuestLog.RequestLoadQuestByID = function(questID)
+			local frame = GetTime()
+			n[frame] = (n[frame] or 0) + 1
+			most = math.max(most, n[frame])
+			real(questID)
+		end
+		settle(60)
+		eq(#Mock.questLoads, 200)
+		eq(most, B().QUEST_REQUESTS)
+		local asked = {}
+		for _, questID in ipairs(Mock.questLoads) do
+			falsy(asked[questID], "asked twice")
+			asked[questID] = true
+		end
+		falsy(B():Status().running)
+		eq(B():Status().noLevel, 200)
+	end)
+
+	it("takes the level as soon as the client says it is loaded, and then goes on (#72)", function()
+		content()
+		for q = 1, 20 do Mock.completed[100000 + q] = true end
+		Mock.Advance(15.9)
+		eq(#Mock.questLoads, 20)
+		for q = 1, 19 do Mock.LoadQuest(100000 + q, { l = 20 }) end
+		Mock.LoadQuest(100020, nil, false)   -- the client has no such quest: nothing more to wait for
+		Mock.Advance(1.5)
+		eq(count("ADV_QUEST"), 19)
+		eq(at("q:100001").pp, 30)
+		eq(at("q:100001").src, "BF")
+		eq(welcomes(), 1, "no wait of 5 seconds")
+		isNil(bf().done.quests)
+		eq(B():Status().noLevel, 1)
+	end)
+
+	it("gives the real points to a quest whose level comes after 8 seconds, with a short line (#72)", function()
+		content()
+		Mock.completed[QUEST_NOLEVEL] = true
+		Mock.completed[QUEST_LOW] = true
+		Mock.questData[QUEST_LOW] = { l = 20 }
+		Mock.Advance(15 + 8)
+		eq(welcomes(), 1)
+		falsy(has("q:" .. QUEST_NOLEVEL))
+		Mock.LoadQuest(QUEST_NOLEVEL, { l = 40 })
+		settle(10)
+		local ev = at("q:" .. QUEST_NOLEVEL, "ADV_QUEST")
+		eq(ev.pp, 60)
+		eq(ev.c.pl, 40)
+		eq(ev.src, "BF")
+		eq(lateLines(), 1)
+		eq(bf().late.quests, 1)
+		truthy(bf().done.quests, "nothing is left to do")
+		eq(bf().events, #ledger())
+		Mock.LoadQuest(QUEST_NOLEVEL, { l = 50 })
+		settle(10)
+		eq(count("ADV_QUEST"), 2, "once")
+	end)
+
+	it("tries once in a session, whatever the client keeps saying (#72)", function()
+		content()
+		Mock.completed[QUEST_NOLEVEL] = true
+		settle(40)
+		local slices = B():Status().slices
+		for _ = 1, 50 do
+			Mock.LoadQuest(QUEST_NOLEVEL)
+			Mock.LoadQuest(777)
+			Mock.Fire("QUEST_DATA_LOAD_RESULT", Mock.SECRET, true)
+			Mock.Fire("QUEST_DATA_LOAD_RESULT", QUEST_NOLEVEL, Mock.SECRET)
+			Mock.Advance(2)
+		end
+		eq(#Mock.questLoads, 1)
+		truthy(B():Status().slices - slices <= 2, "slices: " .. B():Status().slices - slices)
+		eq(count(), 0)
+		eq(lateLines(), 0)
+		eq(B():Status().noLevel, 1)
+	end)
+
+	it("imports the quest at a later start, once the level is known, and only once (#72)", function()
+		content()
+		Mock.completed[QUEST_NOLEVEL] = true
+		settle(40)
+		Mock.Relog(3600)
+		content()
+		settle(40)
+		eq(#Mock.questLoads, 1, "asked again in the new session")
+		eq(count(), 0)
+		Mock.Relog(3600)
+		content()
+		Mock.Advance(15.5)
+		Mock.LoadQuest(QUEST_NOLEVEL, { l = 40 })
+		settle(10)
+		eq(at("q:" .. QUEST_NOLEVEL).pp, 60)
+		truthy(bf().done.quests)
+		eq(welcomes(), 1)
+		eq(lateLines(), 1)
+		NS.Ledger:Compact(GetServerTime() + 90 * 86400)
+		eq(count(), 0, "compacted")
+		local points = NS.Ledger:Points().ADV
+		bf().done.quests = nil                                  -- a second import of everything
+		Mock.Reload()
+		content()
+		settle(40)
+		eq(count(), 0)
+		eq(NS.Ledger:Points().ADV, points)
+	end)
+
+	it("does not wait when the client cannot be asked (#72)", function()
+		content()
+		C_QuestLog.RequestLoadQuestByID = nil
+		Mock.completed[QUEST_NOLEVEL] = true
+		settle(20)
+		eq(count(), 0)
+		isNil(bf().done.quests)
+		falsy(B():Status().running, "no request, no wait")
+	end)
+
+	it("does not wait for ever for answers that trickle in (#72)", function()
+		content()
+		for q = 1, 60 do Mock.completed[100000 + q] = true end
+		Mock.Advance(17)
+		for q = 1, 60 do
+			Mock.LoadQuest(100000 + q, { l = 20 })
+			Mock.Advance(4)
+			if q == 12 then eq(welcomes(), 1, "the import went on to the other sources") end
+		end
+		settle(10)
+		eq(count("ADV_QUEST"), 60)
+		truthy(bf().done.quests)
+		eq(welcomes(), 1)
 	end)
 
 	it("imports every standing from Friendly to the current one, and nothing below Friendly", function()
@@ -432,6 +569,8 @@ describe("new content in a later version (SPEC-03 §7.12.6)", function()
 
 	it("imports the areas, zones, flight paths and storylines that a later version adds, once, with a short line", function()
 		veteran()
+		Mock.questData[QUEST_DATA] = { l = 30, elite = true }   -- no table yet: the client says everything (Q26)
+		Mock.questData[QUEST_REP] = { l = 30, repeatable = true }
 		settle()                                                -- v0.3.0: the tables are empty
 		eq(count("PAT_AREA"), 0)
 		eq(count("ADV_STORY"), 0)
@@ -467,6 +606,22 @@ describe("new content in a later version (SPEC-03 §7.12.6)", function()
 			seen[ev.r .. ev.k] = true
 		end
 		deepEq(AzerothPrestigeCharDB.bad or {}, {}, "nothing set aside by the recompute")
+	end)
+
+	it("imports with its level a quest the client never gave one, when a later version lists it", function()
+		veteran()
+		settle()
+		falsy(has("q:" .. QUEST_DATA), "no level anywhere: left to do (Q26)")
+		isNil(bf().done.quests)
+		Mock.Relog(3600)
+		content()
+		Mock.questData[QUEST_REP] = { l = 30 }
+		settle()
+		eq(at("q:" .. QUEST_DATA, "ADV_QUEST_ELITE").c.l, 30)
+		falsy(has("q:" .. QUEST_REP), "a repeatable one is never imported")
+		truthy(bf().done.quests)
+		eq(bf().keys.quests, B().ContentKey("quests"))
+		eq(welcomes(), 1, "still one welcome")
 	end)
 
 	it("imports nothing and says nothing at a start with the same content", function()
@@ -576,6 +731,85 @@ describe("late imports (Q27)", function()
 		truthy(has("node:" .. NODE_A))
 		truthy(has("node:" .. NODE_C))
 		falsy(has("node:" .. NODE_B), "unreachable: not known")
+		eq(lateLines(), 1)
+	end)
+
+	it("imports the points of a profession that the client lists late, once (#74)", function()
+		content()
+		settle(40)
+		truthy(bf().done.skills, "no profession: done")
+		Mock.professions[1] = { skillLine = SMITH, rank = 5, max = 75 }
+		Mock.Fire("SKILL_LINES_CHANGED")
+		eq(count("ART_SKILL"), 0, "the tracker only takes its baseline")
+		Mock.SkillUp(1, 6)
+		eq(count("ART_SKILL"), 1)
+		isNil(at("sk:9171:6").src, "a live point")
+		Mock.Advance(B().LATE_DELAY + 2)
+		eq(count("ART_SKILL"), 6)
+		for point = 1, 5 do eq(at("sk:9171:" .. point).src, "BF") end
+		eq(bf().late.skills, 5)
+		eq(lateLines(), 1)
+		eq(NS.Ledger:Points().ART, 30)
+		Mock.SkillUp(1, 7)
+		Mock.Advance(20)
+		eq(count("ART_SKILL"), 7)
+		eq(lateLines(), 1)
+		NS.Ledger:Compact(GetServerTime() + 90 * 86400)
+		Mock.Reload()
+		content()
+		Mock.Fire("SKILL_LINES_CHANGED")
+		settle(40)
+		eq(count("ART_SKILL"), 0, "all compacted, none again")
+		eq(NS.Ledger:Points().ART, 35)
+	end)
+
+	it("imports the maximum of a profession listed late", function()
+		content()
+		settle(40)
+		Mock.professions[2] = { skillLine = MINE, rank = 300, max = 300 }
+		Mock.Fire("SKILL_LINES_CHANGED")
+		settle(30)
+		eq(count("ART_SKILL"), 300)
+		eq(at("skm:9172", "ART_SKILL_MAX").src, "BF")
+	end)
+
+	it("leaves the skills to do while a profession is at rank 0, and imports it at the next start (#74)", function()
+		content()
+		Mock.professions[1] = { skillLine = SMITH, rank = 0, max = 75 }
+		Mock.professions[2] = { skillLine = MINE, rank = 2, max = 75 }
+		settle(40)
+		eq(count("ART_SKILL"), 2, "the others are imported")
+		isNil(bf().done.skills)
+		Mock.Relog(3600, function() Mock.world.trackers.professions[1].rank = 4 end)
+		content()
+		settle(40)
+		eq(count("ART_SKILL"), 6)
+		truthy(bf().done.skills)
+		eq(welcomes(), 1)
+		eq(lateLines(), 1)
+	end)
+
+	it("leaves a late source to do while the character has no key", function()
+		content()
+		Mock.professions[1] = { skillLine = SMITH, rank = 0, max = 75 }
+		settle(40)
+		local real = NS.Config.MyCharKey
+		NS.Config.MyCharKey = function() return nil end
+		Mock.SkillUp(1, 4)
+		Mock.Advance(B().LATE_DELAY + 2)
+		NS.Config.MyCharKey = real
+		eq(count("ART_SKILL"), 0)
+		isNil(bf().done.skills)
+	end)
+
+	it("imports it in the same session too, when the client fills the rank in", function()
+		content()
+		Mock.professions[1] = { skillLine = SMITH, rank = 0, max = 75 }
+		settle(40)
+		Mock.SkillUp(1, 4)
+		Mock.Advance(B().LATE_DELAY + 2)
+		eq(count("ART_SKILL"), 4)
+		truthy(bf().done.skills)
 		eq(lateLines(), 1)
 	end)
 

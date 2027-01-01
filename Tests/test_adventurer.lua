@@ -361,6 +361,41 @@ describe("the traits saved while a quest is in the log", function()
 		isNil(saved().log[ELITE])
 	end)
 
+	it("keeps at the login the traits of a quest past row 50 of the log", function()   -- #87
+		accept(QUEST, { l = 31, elite = true })
+		local list = { { questID = REPEAT, level = 30, title = "First", objectives = {} } }
+		for _ = 1, 60 do list[#list + 1] = { questID = 0, header = true, title = "Zone", objectives = {} } end
+		list[#list + 1] = Mock.quests.list[1]
+		Mock.quests.list = list
+		Mock.questData[QUEST] = { elite = true }
+		Mock.quests.list[62].level = 0   -- the client no longer says the level
+		Mock.Reload()
+		deepEq(saved().log[QUEST], { l = 31, e = true, rp = false })
+		turnIn(QUEST)
+		eq(only("ADV_QUEST_ELITE").c.l, 31)
+	end)
+
+	it("drops nothing while a quest of the log was not read, and cleans at the first whole reading", function()   -- #87
+		local log = { [ELITE] = { l = 30 }, [REPEAT] = { l = 33, rp = true } }   -- saved by an earlier session
+		AzerothPrestigeCharDB.trackers.adventurer = { log = log }
+		local info = C_QuestLog.GetInfo
+		C_QuestLog.GetInfo = function(i)
+			local row = info(i)
+			if row and row.questID == REPEAT then row.questID = Mock.SECRET end
+			return row
+		end
+		Mock.quests.Set({ { questID = QUEST, level = 30 }, { questID = REPEAT, level = 33 } })
+		Mock.Advance(A().SCAN_DELAY + 0.1)
+		notNil(saved().log[QUEST])
+		notNil(saved().log[REPEAT], "in the log, only not readable")
+		notNil(saved().log[ELITE], "nobody knows yet")
+		C_QuestLog.GetInfo = info
+		Mock.Fire("QUEST_LOG_UPDATE")
+		Mock.Advance(A().SCAN_DELAY + 0.1)
+		eq(saved().log[REPEAT].rp, true)
+		isNil(saved().log[ELITE], "gone unseen")
+	end)
+
 	it("forgets the traits of an earlier time when the quest is taken again", function()
 		accept(QUEST, { l = 30, elite = true })
 		abandon(QUEST)

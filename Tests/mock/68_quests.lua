@@ -1,8 +1,8 @@
 -- Mock client, part 7c: the quest log and the reputation list. New in Azeroth Prestige (step M1.9).
 --
 -- Imitates: C_QuestLog.GetNumQuestLogEntries, C_QuestLog.GetInfo, C_QuestLog.GetQuestObjectives, C_QuestLog.IsOnQuest,
--- C_Reputation.GetNumFactions, C_Reputation.GetFactionDataByIndex; the events QUEST_LOG_UPDATE,
--- UNIT_QUEST_LOG_CHANGED("player") and UPDATE_FACTION.
+-- C_QuestLog.GetMaxNumQuestsCanAccept, C_Reputation.GetNumFactions, C_Reputation.GetFactionDataByIndex; the events
+-- QUEST_LOG_UPDATE, UNIT_QUEST_LOG_CHANGED("player") and UPDATE_FACTION.
 -- Dump: C_QuestLog and C_Reputation are api.json namespaces with these functions (QuestInfo, QuestObjectiveInfo,
 -- FactionData). Whether the quest log answers in the same way on Forever is probe check V6; the reputation list shows
 -- only the rows of expanded headers (not mocked: every row is shown).
@@ -10,6 +10,7 @@
 -- Configure (kept across Mock.Reload):
 --   Mock.quests.Set{ { questID = 812, level = 30, objectives = { { numFulfilled = 0, numRequired = 8 } } }, ... }
 --                   the quests in the log (a header row has header = true); fires QUEST_LOG_UPDATE
+--   Mock.quests.max = 25   the quests a player can accept (GetMaxNumQuestsCanAccept): headers are more rows
 --   Mock.quests.Progress(questID, objective, n)   numFulfilled of that objective becomes n (finished when it reaches
 --                   numRequired); fires UNIT_QUEST_LOG_CHANGED("player") and QUEST_LOG_UPDATE
 --   Mock.quests.Remove(questID)                   turned in or abandoned; fires QUEST_LOG_UPDATE
@@ -70,6 +71,8 @@ function C_QuestLog.GetNumQuestLogEntries()
 	for _, q in ipairs(quests.list) do if not q.header then n = n + 1 end end
 	return #quests.list, n
 end
+
+function C_QuestLog.GetMaxNumQuestsCanAccept() return quests.max or 25 end
 
 function C_QuestLog.GetInfo(index)
 	local q = quests.list[index]
