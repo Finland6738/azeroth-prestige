@@ -1,6 +1,6 @@
 # 0020. Shared code comes from azeroth-lib and the kit, embedded in the package
 
-- Status: Accepted (the owner's decision; the adoption began on 2026-12-31 with *Bus* in L.1, and the kit does not exist yet). Amends points 2 and 3 of [ADR 0013](0013-reuse-azeroth-accord-and-unspoken-foundations.md) and point 1 of [ADR 0016](0016-interface-follows-the-ecosystem-style.md)
+- Status: Accepted (the owner's decision; the adoption began on 2026-12-31 with *Bus* in L.1, and the kit enters before M5). Amends points 2 and 3 of [ADR 0013](0013-reuse-azeroth-accord-and-unspoken-foundations.md) and point 1 of [ADR 0016](0016-interface-follows-the-ecosystem-style.md)
 - Date: 2026-12-26
 
 ## Context
@@ -56,3 +56,10 @@ The plan said "not now, to look at again when M4 brings long work". Step M4.4 br
 - **Taken, with step M4.4:** *Jobs*, for the eviction alone: at most 4 ms of a frame, shared with the other addons that use the library, and only out of combat. The other way was one more copy of the code that cuts the import of the past.
 - **Not changed:** the import (`Trackers/Backfill.lua`) keeps its own slices. It works, and moving it is not part of M4.
 - Its frame is hidden while no work waits, so nothing runs with the switch `network` off.
+
+## Amendment: the kit enters before M5, and the Prestige theme gives way (2027-01-01)
+
+The owner asked for the kit before M5 (D-59, [SPEC-00](../specs/SPEC-00-vision-scope.md)). The steps are in the [plan](../roadmap/K-azeroth-kit.md).
+
+- **When:** after the kit's gate and its first release, and in the turn of Prestige ([Q43](../specs/SPEC-11-risks-open-questions.md)). Until then points 3 and 4 hold: our copies are valid.
+- **Point 5 changes for the theme.** It said that the Prestige theme stays here. On 2026-12-27 the owner decided, in the kit, that the family has the same three themes and that Comet takes the place of *Prestige* ([azeroth-kit ADR 0002](https://github.com/Finland6738/azeroth-kit/blob/main/docs/adr/0002-one-look-for-the-whole-family.md)). It happens with step K.3. Ranks, badges, emblems and celebrations stay here.
