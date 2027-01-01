@@ -1,0 +1,233 @@
+# S — The structure of the code
+
+> **Planned, not started: the owner opens it** ([Q46](../specs/SPEC-11-risks-open-questions.md)). Asked by the owner on 2027-01-01 ([D-64](../specs/SPEC-00-vision-scope.md)). No step here is "the next step" until then.
+
+**Goal:** the code that stays ours is in parts of one job each, each part uses only what is under it, and a check says so when it is no longer true. A design pattern is used where it answers a problem named here, not for its own sake.
+
+**Exit criterion:** the check of the layers passes with a short written list of exceptions; the files named below hold one job each; the same recorded play gives the same points, the same saved data and the same messages before and after every step.
+
+**Release:** none of its own. **The player sees no change.**
+
+**When:** S.1 to S.8 do not touch the interface and can be done while Prestige waits for its turn with [the kit](K-azeroth-kit.md). S.9 comes after K.8 and before K.9, so that the evaluation of the modules looks at the finished structure. S.10 closes it, before M5.1: the trackers, the leaderboards and the relays of M5 and M6 are then written once, in the right place.
+
+Written on 2027-01-01 from `c590b1f`. The code was read and measured on the computer; nothing was changed and nothing was tried in the game. **Each step counts again before it starts.**
+
+## What is good already, and stays
+
+The code was not built without a design. These patterns are in place and work: no step replaces them.
+
+| Pattern | The problem it answers | Where |
+|---|---|---|
+| Gateway (one door) | the game's functions change, are missing or answer secret values | `Core/Compat.lua`, over azeroth-lib's *Safe* |
+| Observer | something happened and several parts want to know | `Core/EventBus.lua`, over azeroth-lib's *Bus* |
+| Registry | a part adds itself and the list does not know it beforehand | `Trackers.Register`, `Router:On`, `MainFrame.AddView` and `AddPage`, the words of `/azp` in `Core/Init.lua` |
+| Rules as data | the points change by version, and every client must count the same | `Data/Ruleset_v1.lua`, `Domain/Ruleset.lua` ([ADR 0003](../adr/0003-points-recomputed-from-events.md)) |
+| Event log | points that can always be counted again from what happened | `Domain/Ledger.lua` |
+| Pure core | rules that can be tested without the game | `Domain/Scoring.lua`, the first half of `Domain/Boost.lua` |
+| Model and view apart | what to show can be tested without a window | `UI/OtherProfile.lua`, which draws nothing |
+| One place for a dangerous rule | a protected frame must not be touched in a fight | `Badges/Overlay.lua` |
+| Work in slices | a long job must not stop the game | azeroth-lib's *Jobs*; `Trackers/Backfill.lua` has its own ([L.10](L-azeroth-lib.md)) |
+
+## What is wrong
+
+78 files and about 20,500 lines of code, without comments and empty lines. The sizes of files below include comments.
+
+| # | Problem | Evidence | Why it matters | Step |
+|---|---|---|---|---|
+| 1 | **Nothing checks who may use whom** | `tools/check_addon.py` checks the order in which files load, not what they name | a wrong dependency is found only by who reads the code | S.1 |
+| 2 | **Names that go up** | `Core` names `Data` and `Domain` on 15 lines (`Commands.lua`), `UI` on 2 (`Init.lua`) and `Trackers` on 2 (`Export.lua`). `Domain` names `Network` on 16 (`ProfileStore.lua` reads `Codec`), while `Network` names `Domain` on 19 | the lower part cannot be tested or moved without the higher one; modules (K.9) need the opposite | S.3 |
+| 3 | **Circles among what is shown** | `Badges` and `Celebrations` open the window by name (5 and 3 lines), `UI` names `Badges` on 10 | a page that the player could untick one day would leave broken calls | S.3 |
+| 4 | **One file with every call to the game** | `Core/Compat.lua`: 1,484 lines, about 20 subjects, and the file changed most often (31 commits since November 2026) | every tracker of M5 adds to it | S.4 |
+| 5 | **The saved data has five jobs in one file** | `Core/Config.lua`, 1,037 lines: defaults and rules, validation, load and migrations, reading and writing, the identity of the character. 24 commits | a change to a setting is made beside the code that saves everybody's points | S.5 |
+| 6 | **So has the ledger** | `Domain/Ledger.lua`, 1,140 lines: event ids, windows and caps, promotions, append, recompute, compaction, reading, the summary for the network | M5 adds capped rules, M6 adds the head and the weeks | S.6 |
+| 7 | **The anti-boost rule and its eyes are together** | `Domain/Boost.lua`, 824 lines: a pure core, then about 500 lines that read the game | other players repeat the rule (A19): what they repeat must not be able to read this client | S.7 |
+| 8 | **The profiles of others, and the questions to them** | `Domain/ProfileStore.lua`, 820 lines (the lines saved, plausibility, arrival, reading, eviction); `Network/Sync.lua`, 740 (our profile, beacons, questions, answers, witnesses) | M6 puts relays, leaderboards and consensus on both | S.8 |
+| 9 | **Small helpers copied, with different meanings** | `finite` in 9 files, one of which also refuses secret values; `serverNow` in 8, in more than one form; `copy` in 5; `whole` in 4, with three meanings; `sortedKeys` in 4 | a line moved from one file to another can change meaning, and no error appears | S.2 |
+| 10 | **Long functions** | 9 over 100 lines, of about 2,200. Five are components that leave with the kit (`DataTable` 388, `Tabs` 273, `Sheet` 176, `Segmented` 122, `Select` 108) | four are left: `Stage:Play` 156, `ProfileView.BuildStatistics` 130, `Rites.Play` 120, `Ruleset.Validate` 107 | S.9 |
+
+## What is left alone, and why
+
+- **`Ruleset.Validate`**: long, but a plain list of checks that runs only in the tests.
+- **`Trackers/Backfill.lua`**: 715 lines about one thing. Its slices are the question of [L.10](L-azeroth-lib.md).
+- **The widgets and the pages**: the kit replaces the first ([K.4 to K.6](K-azeroth-kit.md)), and the pages are drawn again with it. Separating them now would be done twice.
+- **`Data/`**: tables, no logic.
+- **The form of the saved data and of the messages**: not touched by any step.
+
+**Not wanted:** classes for things of which there is one (a table with functions is enough in Lua 5.1), inheritance, a container that builds every part, a layer that only passes calls on, a second event bus, and a pattern that adds code without taking a problem away.
+
+## The layers
+
+Proposed; S.1 writes them in an ADR. A part uses only what is **under** it. What a lower part needs from a higher one is registered by the higher one, or told with an event of the bus.
+
+| | Layer | What it holds |
+|---|---|---|
+| 6 | Commands and development tools | `/azp`, the export of the contents |
+| 5 | What the player sees | pages, celebrations, badges on the frames of the game: they reach each other only by registry or event |
+| 4 | Look | theme (the kit's, after K.3) and the pictures of the badges |
+| 3 | Ears | `Trackers` and `Network`; neither names the other, and it is so today |
+| 2 | Domain | ledger, scoring, anti-boost, profiles, attestations, and the written form of a profile (`Codec`) |
+| 1 | Data | rulesets, ladder, contents |
+| 0 | Core | the door to the game, events, timers, saved data, log |
+
+## Rules of the steps
+
+1. One step, one session, one pull request. No other step that changes code is open meanwhile.
+2. **The same behaviour.** No feature, no fix and no new text here. What looks like a bug becomes an issue.
+3. **The same points, saved data and messages**, proved with the comparison of S.1 and not believed. No new schema, no new ruleset.
+4. **The same names on `ns`.** A part that moves keeps its name and its functions, so who uses it and the tests do not change.
+5. Code is moved first and changed after, in separate commits while the step is written.
+6. A file is cut where a job ends, not at a number of lines. The first lines of a new file say its one job.
+7. A new file is listed in the XML of its folder, in the order of its layer. It needs a restart of the game, not a `/reload`: the release notes say it once.
+8. The tests of every module touched pass before and after with the same expectations. A test changes only where it names a file that moved, and the pull request lists each one. The full suite stays for `v1.0.0` ([D-57](../specs/SPEC-00-vision-scope.md)).
+
+## With the other plans
+
+| Work | Order |
+|---|---|
+| Bugs and issues on the same files | **before** the step that moves the file: [#101](https://github.com/Finland6738/azeroth-prestige/issues/101) and [#127](https://github.com/Finland6738/azeroth-prestige/issues/127) before S.6, [#70](https://github.com/Finland6738/azeroth-prestige/issues/70) before S.5 if the owner has decided it |
+| L.9 and L.10 | independent; L.10 not together with S.2 |
+| The kit, K.1 to K.8 | if its turn comes, the open step is finished and S stops; it goes on after K.8. K.2 moves the tests to the kit's mock client, so a step of S is never open during it |
+| K.9, modules | after S.9 |
+| M4.12, M4.13, M5 | after S.10 |
+
+## Steps
+
+| Step | Title | Pattern | Use / risk | Model | Effort |
+|---|---|---|---|---|---|
+| S.1 | The safety net: layers checked, behaviour compared | characterization tests | high / low | Opus | high |
+| S.2 | One home for the small helpers | – | medium / low | Sonnet | medium |
+| S.3 | No name goes up | registry, observer | high / low | Opus | high |
+| S.4 | *Compat* in parts, one door | gateway | medium / low | Sonnet | high |
+| S.5 | The saved data by job | one job for each file | medium / medium | Opus | high |
+| S.6 | The ledger by job | one job for each file, pure core | high / **high** | Opus | high |
+| S.7 | The anti-boost: the rule and its eyes | pure core and adapter | high / medium | Opus | high |
+| S.8 | The profiles of others and the questions | repository, one job for each file | high / medium | Opus | high |
+| S.9 | What the kit left: pages and celebrations | model and view apart | medium / low | Sonnet | high |
+| S.10 | The rules, written for who adds code | – | high / low | Sonnet | medium |
+
+S.1 is first, always. S.2 to S.4 are small and independent. S.6 comes after S.2 and S.5, when the net has been proved on less delicate files. **If only some are wanted, the best for their cost are S.1, S.3, S.6 and S.8**: they are the parts on which M5 and M6 build.
+
+### S.1 — The safety net: layers checked, behaviour compared
+- Branch: `step/s-1-net`
+- Model: Opus · high
+- Depends on: the owner opens the plan
+- Spec: SPEC-01 §9.2 and §9.6
+- Scope: no file of the addon changes. (a) A check beside `tools/check_addon.py`: who names whom by the layers above, and a function of the game that should go through `Compat` called elsewhere; making a frame stays free. What breaks the rule today goes in a list with its reason, and the list can only become shorter. (b) A tool that plays the same recorded sequence, with the same clock, on two versions of the code and compares the points, the saved data, the messages sent and the answers of `/azp`: a character from nothing, one with a long history, one with data of each older schema, a boost, two players who meet. (c) The ADR of the layers.
+- Done when:
+  - [ ] A name that goes up, added on purpose, fails the check; a self-test shows it.
+  - [ ] A point, a saved field and a message changed on purpose are each found by the comparison.
+  - [ ] The check runs in under ten seconds with the other local checks, the comparison in about a minute.
+- Tests: the self-tests, `check_docs.py`, `check_addon.py`.
+- Docs: the ADR and its index, SPEC-01, CONTRIBUTING, CHANGELOG.
+- Real client: nothing.
+
+### S.2 — One home for the small helpers
+- Branch: `step/s-2-helpers`
+- Model: Sonnet · medium
+- Depends on: S.1
+- Scope: one file in `Core/` for what problem 9 lists; each file keeps a local name, for speed. What differs gets a different name: the number that refuses secret values, and the three meanings of `whole`. What azeroth-lib already has is used from there.
+- Done when:
+  - [ ] No helper of problem 9 is written twice, and two meanings never share a name.
+- Tests: the files that use them; the comparison of S.1.
+- Docs: SPEC-01 §9.7, CHANGELOG.
+- Real client: nothing.
+
+### S.3 — No name goes up
+- Branch: `step/s-3-no-name-up`
+- Model: Opus · high
+- Depends on: S.1
+- Scope: `Commands.lua` and `Export.lua` leave `Core` for the top layer; the registry of the words of `/azp` stays where it is. `Codec.lua` goes under the domain: it is pure, and names only `Core` and `Data`. Who wants a page opened asks for it by its id, without knowing the window; with the page missing, the answer is a clear "no". The same for the channel's name that `Badges/Chat.lua` reads from `Network`.
+- Done when:
+  - [ ] The list of exceptions of S.1 is empty, or each line left has a reason the owner has seen.
+  - [ ] The messages are the same, byte by byte.
+  - [ ] A page missing on purpose breaks no badge, no celebration and no command.
+- Tests: commands, export, codec, profile store, badges, celebrations, main window; the comparison of S.1.
+- Docs: SPEC-01 §9.3 and §9.7, CHANGELOG.
+- Real client: a page opened from the menu of a player and from the summary of the celebrations.
+
+### S.4 — *Compat* in parts, one door
+- Branch: `step/s-4-compat`
+- Model: Sonnet · high
+- Depends on: S.1
+- Scope: one file for each subject in `Core/Compat/` (player, groups and units, instances, quests and reputation, maps and flight, professions, time, sound, chat and channels, frames and menus). `ns.Compat` stays the only name, with the same functions; `Compat.API` stays one list, filled by the parts.
+- Done when:
+  - [ ] The functions of `ns.Compat` and the list of the API are the same before and after.
+  - [ ] No part names another but the common one, and secret values are met in one place.
+- Tests: compat, mock, every tracker; the comparison of S.1.
+- Docs: SPEC-01 §9.3, CHANGELOG.
+- Real client: `/azp debug` gives the same lines.
+
+### S.5 — The saved data by job
+- Branch: `step/s-5-saved-data`
+- Model: Opus · high
+- Depends on: S.2
+- Scope: the jobs of problem 5 in files of their own; `ns.Config` keeps every function. Each migration is one function with its number, in a list. The code that repairs data touches nothing but the data it is given.
+- Done when:
+  - [ ] Data of every older schema, and damaged data, load with the same result as before.
+  - [ ] The identity of the character behaves as [ADR 0021](../adr/0021-the-character-key-keeps-its-form-and-waits-for-the-client.md) says.
+- Tests: config, identity, settings, ledger, privacy; the comparison of S.1.
+- Docs: SPEC-01 §9.7, SPEC-04, CHANGELOG.
+- Real client: a login with the data of `v0.3.0` (checklist).
+
+### S.6 — The ledger by job
+- Branch: `step/s-6-ledger`
+- Model: Opus · high
+- Depends on: S.2, S.5
+- Spec: SPEC-02, SPEC-04 §10.3 to §10.8
+- Scope: the jobs of problem 6 in files of their own. The arithmetic (ids, windows, caps, points, compaction, summary) becomes pure: it receives the events and the time, and reads neither the game nor the settings. What is left in `Ledger.lua` is the door: it records, saves and tells. The cost of a login and of an event is written before and after, and neither gets worse.
+- Done when:
+  - [ ] Points, peaks, promotions, digest and summary are the same on every sequence of S.1, and on events that arrive in another order.
+  - [ ] The pure parts are tested without the mock client.
+- Tests: ledger, scoring, ladder, boost, every tracker, attestation, sync, profile, history; the comparison of S.1.
+- Docs: SPEC-01 §9.7, SPEC-04, CHANGELOG.
+- Real client: the history and the points of a real character before and after (checklist).
+
+### S.7 — The anti-boost: the rule and its eyes
+- Branch: `step/s-7-boost`
+- Model: Opus · high
+- Depends on: S.1
+- Spec: SPEC-02 §8.6, SPEC-05
+- Scope: the pure core in a file that cannot reach the client; what looks at the group, the auras and the nameplates in another. `ns.Boost` keeps every function.
+- Done when:
+  - [ ] The file of the rule names no other part but *Safe*, and the check of S.1 enforces it.
+  - [ ] Every verdict is the same as before.
+- Tests: boost, boost indicator, ledger, adventurer, attestation; the comparison of S.1.
+- Docs: SPEC-01 §9.7, CHANGELOG.
+- Real client: nothing new.
+
+### S.8 — The profiles of others and the questions
+- Branch: `step/s-8-profiles`
+- Model: Opus · high
+- Depends on: S.3
+- Spec: SPEC-04 §10.3, SPEC-05 §11.5, SPEC-06 §12.3
+- Scope: `ProfileStore` by job: how a line is written and read, what is believed, what stays when there is no room, and the door. `Sync` by job: what we say, what we ask, what we answer. The plausibility checks become a list with their numbers, so M6 adds one without touching the others. [D-61](../specs/SPEC-00-vision-scope.md) does not change: data is asked only when it is needed.
+- Done when:
+  - [ ] The simulator gives the same messages in the same order, and the same store at the end.
+  - [ ] The cost of reading a full store is not higher than before.
+- Tests: codec, profile store, attestation, sync, simulator with `--long`; the comparison of S.1.
+- Docs: SPEC-01 §9.19, CHANGELOG.
+- Real client: nothing new; the network is off.
+
+### S.9 — What the kit left: pages and celebrations
+- Branch: `step/s-9-pages`
+- Model: Sonnet · high
+- Depends on: S.3, K.8
+- Scope: the pages and the celebrations counted again. The pages are drawn again in K.5 and K.6, which already keep what to show apart from how: this step finishes what was left, and gives names to the phases of `Stage:Play` and `Rites.Play`.
+- Done when:
+  - [ ] What each page shows is tested without a window.
+  - [ ] The previews of each page and of each celebration are the same before and after.
+- Tests: the views and the celebrations touched.
+- Docs: SPEC-08, SPEC-09, CHANGELOG.
+- Real client: each page and one celebration of each level (checklist).
+
+### S.10 — The rules, written for who adds code
+- Branch: `docs/s-10-rules`
+- Model: Sonnet · medium
+- Depends on: the steps above
+- Scope: in SPEC-01 the layers, the table of the patterns with an example from the code for each, and *where does my code go* for the usual cases: a new tracker, a new call to the game, a new saved field, a new message, a new page, a new check on the profiles. The numbers of [What is wrong](#what-is-wrong) counted again beside the old ones.
+- Done when:
+  - [ ] Each case names the files to touch and the test to write.
+  - [ ] The files that M5.1 and M6.1 will add have their place.
+- Tests: `check_docs.py`.
+- Docs: SPEC-01, CONTRIBUTING, M5 and M6 where they name a file that moved, CHANGELOG.
+- Real client: nothing.

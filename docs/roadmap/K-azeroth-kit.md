@@ -45,6 +45,7 @@ The order depends on when the refactor of Prestige starts:
 | M4.11 | no | the owner brought it forward ([D-63](../specs/SPEC-00-vision-scope.md)): the wait may be long, and much of it is not drawing. Its controls in Settings move to the kit in K.5, the page of another player in K.6 |
 | M4.12 and M4.13 | **yes, after K.9** | the checklist is written on the final interface, and the release closes the milestone |
 | Bugs and issues that are not about the interface | no | they fill the wait |
+| [The structure of the code](S-code-structure.md), S.1 to S.8 | no | no interface in them; they start only if the owner opens them. S.9 comes after K.8 |
 | Interface issues | yes, after K.8 | the kit may have closed some of them already |
 | M5 | **yes** | D-59 |
 
@@ -84,6 +85,7 @@ With every component it is about 4 MB. K.1 reads which families Prestige needs a
 4. No setting is lost but the theme that gives way.
 5. Something missing is asked of the kit. It is not copied here.
 6. A correction or an issue found on the way goes into an issue, not into the step.
+7. A page that is drawn again (K.5, K.6) keeps what to show apart from how to draw it, as `UI/OtherProfile.lua` does: the plan of [the structure](S-code-structure.md) asks it, so that no page is done twice.
 
 ## Steps
 
