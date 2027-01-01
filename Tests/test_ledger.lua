@@ -401,6 +401,281 @@ describe("recompute", function()
 	end)
 end)
 
+-- Counts the full recomputes and the LEDGER_RECOMPUTED events from now on.
+local function recomputes()
+	local seen = { full = 0, events = 0 }
+	local real = L().Recompute
+	L().Recompute = function(...)
+		seen.full = seen.full + 1
+		return real(...)
+	end
+	NS.Bus:On("LEDGER_RECOMPUTED", function() seen.events = seen.events + 1 end)
+	return seen
+end
+
+-- pp and why of every event, the points and the categories kept above what the ledger gives.
+local function outcome()
+	local out = { points = L():Points(), peak = L():Peak(), lowered = NS.Config.Copy(L().lowered) }
+	for i, ev in ipairs(char().ledger) do out[i] = { ev.id, ev.pp, tostring(ev.why) } end
+	return out
+end
+
+describe("an event added out of order in a window (issues 84, 98 and 99)", function()
+	local function sale(t, gold, buyer) return fake("MER_AH_SALE", "buyer:" .. (buyer or "B"), t, { gd = gold, pl = 60, gmx = 60 }) end
+
+	it("40 sales of the same second on a ledger of 2 000 events: no full recompute, the points of a full one", function()
+		local now = GetServerTime()
+		for i = 1, 2000 do assert(L():Append(fake("DEL_BOSS", "enc:" .. (i % 40), now - 2001 + i, boss(10)), now)) end
+		local seen = recomputes()
+		for i = 1, 40 do
+			local ev = sale(now, i, "B" .. (i % 7))
+			ev.id = ("%016x"):format(i * 7919 % 1009)   -- as a hash: in no order
+			assert(L():Append(ev, now))
+		end
+		eq(seen.full, 0)
+		eq(#char().ledger, 2040)
+		local before = outcome()
+		truthy(before.points.MER > 0)
+		L():Recompute()
+		deepEq(outcome(), before)
+	end)
+
+	it("is what a full recompute gives, event by event: DR, perKey, maxCount, cap, day and week, voids", function()
+		local now = GetServerTime()
+		local real = L().Recompute
+		local rng = 7
+		local function random(n)
+			rng = (rng * 1103515245 + 12345) % 2147483648
+			return math.floor(rng / 65536) % n
+		end
+		local rules = { "MER_AH_SALE", "MER_AH_BUYER", "MER_TRADE", "VAN_DUEL_WIN", "ART_CRAFT", "VAN_DUEL_NEWOPP" }
+		for i = 1, 300 do
+			local r = rules[1 + random(#rules)]
+			local subject = r == "VAN_DUEL_NEWOPP" and ("opp:N" .. i) or ("x:" .. random(4))
+			local ev = fake(r, subject, now + random(3 * DAY), { gd = random(500), pl = 60, gmx = 60 })
+			ev.id = ("%08x%08x"):format(random(30000), i)
+			if random(9) == 0 then ev.why = "BOOST:G" end
+			assert(L():Append(ev, now + 3 * DAY))
+			local before = outcome()
+			real(L())
+			deepEq(outcome(), before, "event " .. i)
+		end
+		eq(#char().ledger, 300)
+		local before = outcome()
+		Mock.Reload()
+		deepEq(outcome(), before)
+	end)
+
+	it("keeps the stored points next to a compacted part, as a full recompute does", function()
+		NS.Ledger.MAX_EVENTS = 4
+		local now = GetServerTime()
+		local day = now - 20 * DAY + 36000
+		for i = 0, 3 do assert(L():Append(fake("VAN_DUEL_WIN", "opp:" .. FOE, day + i * 120, boss()), now)) end
+		for i = 1, 2 do assert(L():Append(fake("DEL_BOSS", "enc:" .. i, now - i * 60, boss()), now)) end
+		eq(L():Compact(now), 2)
+		local seen = recomputes()
+		assert(L():Append(fake("VAN_DUEL_WIN", "opp:" .. FOE, day + 300, boss()), now))
+		eq(seen.full, 0)
+		local before = outcome()
+		L():Recompute()
+		deepEq(outcome(), before)
+	end)
+
+	it("the later events of the window get their new points, and one LEDGER_RECOMPUTED says so", function()
+		local now = GetServerTime()
+		local seen = recomputes()
+		for i = 1, 3 do L():Record("VAN_DUEL_WIN", "opp:" .. FOE, { o = FOE }, { t = now + i * 600 }) end
+		eq(seen.events, 0)
+		L():Record("VAN_DUEL_WIN", "opp:" .. FOE, { o = FOE }, { t = now })
+		eq(seen.full, 0)
+		eq(seen.events, 1)
+		local ledger = char().ledger
+		deepEq({ ledger[1].pp, ledger[2].pp, ledger[3].pp, ledger[4].pp }, { 15, 11, 7, 0 })
+		eq(ledger[4].why, "LIMIT")
+		eq(char().points.VAN, 33)
+	end)
+
+	it("accepted (issue 98): an earlier and cheaper sale may add nothing; the total stays, and says so again", function()
+		local now = GetServerTime()
+		assert(L():Append(sale(now + 600, 99999), now))
+		eq(char().points.MER, 55)
+		assert(L():Append(sale(now, 0), now))
+		deepEq({ char().ledger[1].pp, char().ledger[2].pp }, { 5, 41 })
+		eq(char().points.MER, 55, "46 from the ledger: what was earned stays")
+		deepEq(L().lowered, { "MER" })
+		Mock.Reload()
+		eq(char().points.MER, 55)
+		deepEq(L().lowered, { "MER" })
+		-- a sale after them counts in full on top of what was kept
+		assert(L():Append(sale(now + 1200, 99, "C"), now))
+		eq(char().points.MER, 80)
+		Mock.Reload()
+		eq(char().points.MER, 80)
+	end)
+end)
+
+describe("an event of the far future in the saved data (issue 99)", function()
+	local function future(r, k, c) return fake(r, k, GetServerTime() + 20 * DAY, c) end
+
+	it("stays with its points, and a new craft takes the short way", function()
+		for _, ev in ipairs({ future("DEL_BOSS", "enc:1", boss()), future("ART_CRAFT", "rc:1", { pl = 60, gmx = 60 }) }) do
+			char().ledger[#char().ledger + 1] = ev
+		end
+		Mock.Reload()
+		eq(#char().ledger, 2)
+		eq(char().points.DEL, 60)
+		eq(char().points.ART, 2)
+		contains(table.concat(NS.Config.issues, "\n"), "char.ledger: 2 event(s) more than a day in the future, kept")
+		local seen = recomputes()
+		for i = 1, 5 do
+			eq(L():Record("ART_CRAFT", "rc:1#" .. i, {}).pp, ({ 2, 1, 1, 0, 0 })[i])
+			Mock.StepClock(1)
+		end
+		eq(seen.full, 0)
+		eq(seen.events, 0)
+		eq(char().points.ART, 2 + 4)
+		eq(#char().ledger, 7)
+		eq(char().ledger[7].t, future("DEL_BOSS").t - 5, "still the last ones, with their own time")
+		local before = outcome()
+		L():Recompute()
+		deepEq(outcome(), before)
+		Mock.Reload()
+		deepEq(outcome(), before)
+		eq(#char().bad, 0)
+	end)
+end)
+
+describe("an event this version cannot score (issue 76)", function()
+	local function withRuleset2(fn)
+		NS.Rulesets[2] = assert(NS.Ruleset.Derive(1, 2, { rules = { DEL_NEW = { cat = "DEL", boost = "instant",
+			points = function() return 40 end } } }))
+		if fn then fn() end
+		NS.Rulesets[2] = nil
+	end
+
+	for _, why in ipairs({ "BOOST:G", "ALT" }) do
+		it("keeps " .. why .. " through a version that does not know its ruleset, and after it", function()
+			local now = GetServerTime()
+			withRuleset2(function()
+				assert(L():Append(fake("DEL_BOSS", "enc:1", now, boss(), { rv = 2, why = why }), now))
+			end)
+			for _ = 1, 2 do
+				L():Recompute()
+				eq(char().ledger[1].why, why)
+				eq(char().ledger[1].pp, 0)
+			end
+			withRuleset2(function() L():Recompute() end)
+			eq(char().ledger[1].why, why)
+			eq(char().ledger[1].pp, 0)
+			eq(char().points.DEL, 0)
+		end)
+
+		it("keeps " .. why .. " on a rule that this version does not know", function()
+			local now = GetServerTime()
+			assert(L():Append(fake("DEL_NOPE", "x:1", now, boss(), { why = why }), now))
+			eq(char().ledger[1].why, why, "already when it is added")
+			L():Recompute()
+			eq(char().ledger[1].why, why)
+		end)
+	end
+
+	it("without a void it keeps its points: they are not written to 0, and the digest is the same", function()
+		local now = GetServerTime()
+		withRuleset2(function()
+			assert(L():Append(fake("DEL_BOSS", "enc:1", now, boss(), { rv = 2 }), now))
+			assert(L():Append(fake("DEL_NEW", "x:1", now + 1, {}, { rv = 2 }), now))
+			eq(char().points.DEL, 100)
+		end)
+		local digest = L():Digest()
+		local seen = bus("LEDGER_RECOMPUTED")
+		L():Recompute()
+		deepEq({ char().ledger[1].pp, char().ledger[2].pp }, { 60, 40 })
+		isNil(char().ledger[1].why)
+		deepEq(L().lowered, {})
+		deepEq(seen, {})
+		deepEq(L():Digest(), digest)
+		Mock.Reload()                          -- a whole session without ruleset 2
+		eq(char().points.DEL, 100)
+		eq(char().ledger[2].pp, 40)
+		deepEq(L().lowered, {})
+	end)
+
+	it("an event added as unknown is scored by the version that knows it", function()
+		local now = GetServerTime()
+		assert(L():Append(fake("DEL_NEW", "x:1", now, {}, { rv = 2 }), now))
+		eq(char().ledger[1].why, "UNKNOWN_RV")
+		L():Recompute()
+		eq(char().ledger[1].why, "UNKNOWN_RV")
+		withRuleset2(function() L():Recompute() end)
+		isNil(char().ledger[1].why)
+		eq(char().points.DEL, 40)
+	end)
+end)
+
+describe("the turn-ins of a repeatable quest (issue 97)", function()
+	local QUEST = { l = 30, pl = 30, gmx = 30 }
+	local function turnIn(t, id, rule) return L():Record(rule or "ADV_QUEST", ("qr:%d@%d"):format(id or 814, t), QUEST, { t = t }) end
+	local function keys() return L():Size().oneTime end
+
+	it("300 of them use no one-time key and share one aggregate; the totals stay", function()
+		local now = GetServerTime()
+		for i = 1, 300 do assert(turnIn(now + i * 60)) end
+		eq(char().points.ADV, 300 * 45)
+		eq(keys(), 0)
+		Mock.StepClock(40 * DAY)
+		eq(L():Compact(GetServerTime()), 300)
+		deepEq(char().compact, { ["ADV_QUEST:qr:814"] = { n = 300, pp = 13500, pv = 0, t1 = now + 60, t2 = now + 18000 } })
+		eq(L():Recompute().ADV, 13500)
+		Mock.Reload()
+		eq(L():Points().ADV, 13500)
+		eq(keys(), 0)
+		deepEq(L().lowered, {})
+	end)
+
+	it("the same one told twice is refused: now, after a /reload and after the compaction", function()
+		local t = GetServerTime()
+		local k = "qr:814@" .. t
+		falsy(L():IsConsumed("ADV_QUEST", k))
+		assert(turnIn(t))
+		truthy(L():IsConsumed("ADV_QUEST", k))
+		falsy(L():IsConsumed("ADV_QUEST_ELITE", k))
+		for _ = 1, 2 do
+			eq(select(2, turnIn(t)), "DUP")
+			eq(select(2, L():Append(fake("ADV_QUEST", k, t + 5, QUEST))), "ONCE", "the same turn-in with another id")
+			truthy(L():IsConsumed("ADV_QUEST", k))
+			Mock.Reload()
+		end
+		assert(turnIn(t + 1), "another turn-in")
+		Mock.StepClock(40 * DAY)
+		eq(L():Compact(GetServerTime()), 2)
+		for _ = 1, 2 do
+			truthy(L():IsConsumed("ADV_QUEST", k))
+			eq(select(2, turnIn(t)), "STALE")
+			eq(select(2, L():Append(fake("ADV_QUEST", k, GetServerTime(), QUEST))), "STALE", "told with the time of now")
+			eq(select(2, L():Append(fake("ADV_QUEST", k, GetServerTime(), QUEST, { src = "BF" }))), "STALE")
+			Mock.Reload()
+		end
+		eq(char().points.ADV, 90)
+		assert(turnIn(GetServerTime()), "and a new one still counts")
+	end)
+
+	it("the keys and the aggregates saved before stay as they are", function()
+		local t = GetServerTime()
+		assert(turnIn(t))
+		char().oneTime["ADV_QUEST:qr:814@" .. t] = t
+		char().oneTime["ADV_QUEST:qr:814@5"] = 5
+		char().compact["ADV_QUEST:qr:814@5"] = { n = 1, pp = 45, pv = 0, t1 = 5, t2 = 5 }
+		for _ = 1, 2 do
+			Mock.Reload()
+			eq(keys(), 2)
+			eq(L():Size().compact, 1)
+			eq(char().points.ADV, 90)
+			truthy(L():IsConsumed("ADV_QUEST", "qr:814@5"))
+			eq(select(2, turnIn(t)), "DUP")
+		end
+	end)
+end)
+
 describe("compaction (SPEC-04 §10.3)", function()
 	it("moves the events older than 30 days into compact, and the totals stay identical", function()
 		local now = GetServerTime()

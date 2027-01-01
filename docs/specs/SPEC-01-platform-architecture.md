@@ -513,7 +513,7 @@ Ruleset.ResolveDeclarations()                -- le versioni { rv, base, changes 
 Ruleset.FAMILIES   Ruleset.BOOST   Ruleset.WINDOWS   -- gli elenchi di SPEC-04 §10.7 (famiglie di §8.2 con le loro regole)
 ```
 
-Una regola sconosciuta o una `rv` sconosciuta danno 0 punti e una riga di `Log.Warn`, mai un errore; l'evento resta nel ledger. `Data/` si carica prima di `Domain/`, perciò un file `Data/Ruleset_v<N>.lua` non può chiamare `Ruleset.Derive`: registra la dichiarazione `{ rv = N, base = M, changes = … }` e `Domain/Ruleset.lua` la risolve quando si carica (una dichiarazione che non si risolve viene tolta e finisce nel log). Le regole non dipendono dagli switch di `Core/Features.lua`: gli switch accendono i tracker, e un ricalcolo dà lo stesso risultato in ogni build.
+Una regola sconosciuta o una `rv` sconosciuta danno 0 punti e una riga di `Log.Warn`, mai un errore; l'evento resta nel ledger, e uno già salvato tiene i punti che aveva ([SPEC-04 §10.8](SPEC-04-data-model.md)). `Data/` si carica prima di `Domain/`, perciò un file `Data/Ruleset_v<N>.lua` non può chiamare `Ruleset.Derive`: registra la dichiarazione `{ rv = N, base = M, changes = … }` e `Domain/Ruleset.lua` la risolve quando si carica (una dichiarazione che non si risolve viene tolta e finisce nel log). Le regole non dipendono dagli switch di `Core/Features.lua`: gli switch accendono i tracker, e un ricalcolo dà lo stesso risultato in ogni build.
 
 #### 9.7.12 `Core/Hash.lua` (M1.8)
 
@@ -534,7 +534,8 @@ Ledger.BUCKET = 60   Ledger.HORIZON = 30 giorni   Ledger.MAX_EVENTS = 5000   Led
 Ledger.COMPACT_DELAY = 10   Ledger.COMPACT_EVERY = 1 giorno            -- SPEC-04 §10.3
 Ledger.EventId(charKey, ruleId, k, t, once) -> 16 hex | nil  -- SPEC-04 §10.5; nil se manca una parte o il bit
 Ledger.Subject(k) -> string                  -- la parte di k prima di "#" ("" per nil)
-Ledger.Key(ruleId, k) -> "ruleId:soggetto"   -- la chiave di oneTime, di compact e del DR
+Ledger.Key(ruleId, k) -> "ruleId:soggetto"   -- la chiave di oneTime, di compact e del DR (compact
+                                             -- senza "@<t>" per un turn-in ripetibile, SPEC-04 §10.1)
 Ledger.CategoryOf(ruleId) -> cat | nil       -- il prefisso del ruleId
 Ledger.DayIndex(date) -> dy                  -- giorni dal 1970-01-01 della data { year, month, day }; nil se non valida
 Ledger.WeekIndex(dy) -> wk                   -- settimana che inizia il lunedì (Q23): floor((dy + 3) / 7)
@@ -550,14 +551,15 @@ Ledger:Record(ruleId, k, c, opts) -> ev | nil, reason
 Ledger:Append(ev, now) -> ok, reason         -- un evento completo (test, backfill); now facoltativo (orizzonte);
                                              -- reason: "DUP" | "ONCE" | "READONLY" | "STALE" | "BAD_EVENT" | "NOT_LOADED"
 Ledger:Recompute(opts) -> points             -- da compact + ledger; non abbassa mai points né peak (SPEC-04 §10.6, §10.8);
-                                             -- opts = { t, allowLower } (allowLower solo per ClearSim)
+                                             -- opts = { allowLower } (solo per ClearSim)
 Ledger:Compact(now) -> moved                 -- SPEC-04 §10.3; 0, "READONLY" in sola lettura
 Ledger:ScheduleCompaction(now)               -- il timer "ledger" di §10.3
 Ledger:ClearSim() -> removed | nil, reason   -- solo build di sviluppo (Q22): toglie gli eventi SIM, libera le loro
                                              -- chiavi una tantum e ricalcola con allowLower; "NOT_DEV" | "READONLY"
 Ledger:Points()   Ledger:Peak()              -- copie
 Ledger:GP() -> gp, n
-Ledger:IsConsumed(ruleId, subject) -> bool   -- già nel set oneTime
+Ledger:IsConsumed(ruleId, subject) -> bool   -- già nel set oneTime; un turn-in ripetibile: nel ledger, o
+                                             -- non più recente dell'ultimo evento compattato
 Ledger:Iterate(filter) -> iteratore          -- eventi dal più recente; filter = { cat, ruleId, why } (why = false: contati)
 Ledger:Size() -> { events, compact, oneTime, bad }
 Ledger:Digest(yield) -> { n, h } | nil       -- SPEC-04 §10.8, per blocchi di giorni; yield (facoltativo): quello di un
@@ -569,7 +571,7 @@ Ledger:DebugLines()
 Ledger.rejected   Ledger.lowered   Ledger.lastCompact   -- contatori della sessione per /azp debug
 ```
 
-Dopo ogni aggiunta accettata in fondo al ledger: `LEDGER_APPENDED`, poi `POINTS_CHANGED` per la categoria (se i punti cambiano), poi `PROMOTION` per la categoria e per il Global se il loro `peak` sale: **un evento per ognuno**, dallo step di prima a quello nuovo, anche quando salta più step. Un evento aggiunto prima di eventi già presenti fa girare `Recompute` solo se ha una finestra (una famiglia limitata, ordine `(t, id)`): fuori da ogni finestra non cambia il DR né i cap di nessun altro, e i punti si sommano come in fondo (M2.7: il backfill aggiunge migliaia di eventi una tantum nello stesso secondo). Il ricalcolo emette `POINTS_CHANGED` e `PROMOTION` per quello che cambia. Ogni rifiuto emette `LEDGER_REJECTED`. In sola lettura `Record` e `Append` rispondono `READONLY` e non contano nulla; il giocatore lo legge una volta per sessione (`WARN_READ_ONLY`).
+Dopo ogni aggiunta accettata in fondo al ledger: `LEDGER_APPENDED`, poi `POINTS_CHANGED` per la categoria (se i punti cambiano), poi `PROMOTION` per la categoria e per il Global se il loro `peak` sale: **un evento per ognuno**, dallo step di prima a quello nuovo, anche quando salta più step. Un evento aggiunto prima di eventi già presenti nella **sua finestra** (una famiglia limitata, ordine `(t, id)`) fa ricalcolare solo quelli, mai tutto il ledger ([SPEC-04 §10.8](SPEC-04-data-model.md)); in ogni altro caso non cambia il DR né i cap di nessun altro, e i punti si sommano come in fondo (M2.7: il backfill aggiunge migliaia di eventi una tantum nello stesso secondo). Il ricalcolo emette `POINTS_CHANGED` e `PROMOTION` per quello che cambia. Ogni rifiuto emette `LEDGER_REJECTED`. In sola lettura `Record` e `Append` rispondono `READONLY` e non contano nulla; il giocatore lo legge una volta per sessione (`WARN_READ_ONLY`).
 
 #### 9.7.14 `Domain/Boost.lua` (M1.9)
 
@@ -693,7 +695,7 @@ Regole: nome in `UPPER_SNAKE`, nella forma `<AREA>_<FATTO>` al passato; argoment
 | `LEDGER_REJECTED` | `reason`, `ruleId` | `Ledger` | nessuno in M1 (i contatori di `/azp debug` sono in `Ledger.rejected`) |
 | `POINTS_CHANGED` | `cat`, `old`, `new` | `Ledger` | UI (M3) |
 | `PROMOTION` | `cat` (o `"GP"`), `fromStep`, `toStep`, `t`, `src` | `Ledger` | celebrazioni (M3), `Sync` (M4.5, solo con `network` acceso), `Overlay` (M4.9, solo con `badges` acceso, un momento dopo: i `peak` si stanno ancora aggiornando); uno per categoria e uno per il Global, anche per un salto di più step; `src = "BF"` quando la promozione nasce da un evento del backfill (M2.7), che le celebrazioni saltano |
-| `LEDGER_RECOMPUTED` | `points` | `Ledger:Recompute` | UI (M3), `Overlay` (M4.9, solo con `badges` acceso); solo quando il ricalcolo ha cambiato qualcosa (punti, `peak`, `pp` salvati) |
+| `LEDGER_RECOMPUTED` | `points` | `Ledger:Recompute`, e un evento aggiunto fuori ordine nella sua finestra | UI (M3), `Overlay` (M4.9, solo con `badges` acceso); solo quando il ricalcolo ha cambiato qualcosa (punti, `peak`, `pp` salvati) |
 | `PROFILE_CHANGED` | `charKey` | `ProfileStore` (M4.4, solo con `network` acceso) | Badge e pagine (M4.8 e dopo): il profilo di un altro giocatore è nuovo o cambiato; al più uno al secondo per profilo. Anche `Attestation` (M4.6), quando un testimone di quel profilo dice sì |
 | `LEDGER_WITNESSED` | `id`, `tl` | `Attestation` (M4.6, solo con `network` acceso) | Profilo: un evento è stato confermato ed è salito a questo livello; punti e rank sono gli stessi |
 | `LEDGER_COMPACTED` | `moved` | `Ledger:Compact` | nessuno in M1 (`Ledger.lastCompact`) |

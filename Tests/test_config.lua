@@ -336,6 +336,70 @@ describe("a damaged schema", function()
 			falsy(C():IsReadOnly())
 		end)
 	end
+
+	for _, value in ipairs({ "2", -1, 1.5 }) do
+		it("does not move the peaks again with schema " .. tostring(value) .. " (issue 92)", function()
+			local points = { DEL = NS.Ladder.Threshold(3) }
+			T.boot(function(M)
+				M.SetSavedVariables{ AzerothPrestigeCharDB = { schema = value, points = points, peak = { DEL = 3, PAT = 50, GP = 2 } } }
+			end)
+			for _ = 1, 2 do
+				eq(AzerothPrestigeCharDB.schema, 2)
+				eq(AzerothPrestigeCharDB.peak.DEL, 3)
+				eq(AzerothPrestigeCharDB.peak.PAT, 50)
+				eq(AzerothPrestigeCharDB.peak.GP, 2)
+				eq(AzerothPrestigeCharDB.points.DEL, points.DEL)
+				falsy(C():IsReadOnly())
+				if C().found.char == 0 then contains(issuesText(), "AzerothPrestigeCharDB: damaged schema, treated as 0") end
+				Mock.Reload()
+			end
+			eq(C().issueCount, 0, "the second load finds nothing to do")
+		end)
+	end
+
+	it("the recompute at login still raises a peak that the points have passed", function()
+		local points = { DEL = NS.Ladder.Threshold(9) }
+		T.boot(function(M)
+			M.SetSavedVariables{ AzerothPrestigeCharDB = { schema = "2", points = points, peak = { DEL = 3 } } }
+		end)
+		eq(AzerothPrestigeCharDB.peak.DEL, 9)
+	end)
+
+	it("data with no schema at all is old data: its peaks move to the new ladder", function()
+		T.boot(function(M) M.SetSavedVariables{ AzerothPrestigeCharDB = { points = { DEL = 9 }, peak = { DEL = 3 } } } end)
+		eq(AzerothPrestigeCharDB.peak.DEL, C().PEAK_MAP_2[3])
+	end)
+end)
+
+describe("events of the future in the saved ledger (issue 99)", function()
+	local function load(ahead)
+		local now = GetServerTime()
+		T.boot(function(M)
+			M.SetSavedVariables{ AzerothPrestigeCharDB = { schema = 2, ledger = {
+				{ id = "00000000000000a1", t = now + ahead, r = "DEL_BOSS", k = "enc:1", c = { l = 60, pl = 60, gmx = 60 }, pp = 60, rv = 1, tl = 1 },
+			}, points = { DEL = 60 } } }
+		end)
+		return now + ahead
+	end
+
+	it("more than a day ahead: kept as it is, with a line in the report, at every load", function()
+		local t = load(20 * 86400)
+		for _ = 1, 2 do
+			eq(#AzerothPrestigeCharDB.ledger, 1)
+			eq(AzerothPrestigeCharDB.ledger[1].t, t)
+			eq(AzerothPrestigeCharDB.points.DEL, 60)
+			eq(#AzerothPrestigeCharDB.bad, 0)
+			eq(C().issueCount, 1)
+			contains(issuesText(), "char.ledger: 1 event(s) more than a day in the future, kept")
+			Mock.Reload()
+		end
+	end)
+
+	it("a few seconds ahead: a clock that drifts, nothing to say", function()
+		load(30)
+		eq(#AzerothPrestigeCharDB.ledger, 1)
+		eq(C().issueCount, 0)
+	end)
 end)
 
 describe("a newer schema (fake 99)", function()

@@ -44,6 +44,7 @@ Config.SCOPES = { "account", "char" }   -- the load order: the account first, th
 Config.CATEGORIES = { "VAN", "DEL", "PAT", "ADV", "DIP", "ART", "MER", "STE" }
 Config.MAX_STEP = 104       -- 26 material ranks x 4 divisions (SPEC-02 §6.3)
 Config.MAX_BAD = 100        -- entries kept in char.bad (SPEC-04 §10.3)
+Config.CLOCK_DRIFT = 86400  -- seconds a saved event may be in the future before the report says so
 Config.MAX_ISSUES = 50      -- Config.issues keeps the first ones; the rest are only counted
 
 local function categories(value)
@@ -233,8 +234,9 @@ local function mapPeak(v, key)
 	return mathMax(Config.PEAK_MAP_2[old], v)
 end
 
--- Migrations (SPEC-04 §10.6): Config.migrations[scope][n](db, now) brings a table from schema n - 1 to n. Each step is
--- pure (no game API, no other module, the time only as the argument) and idempotent. Schema 1 is the first one: data
+-- Migrations (SPEC-04 §10.6): Config.migrations[scope][n](db, now, damaged) brings a table from schema n - 1 to n. Each
+-- step is pure (no game API, no other module, the time only as the argument) and idempotent. `damaged` = the saved schema
+-- cannot be read: the data may be of any schema, so a step leaves what may be new already. Schema 1 is the first one: data
 -- without a schema counts as 0 and only needs the defaults and the validation, so step 1 changes nothing. Step 2
 -- (M2.11) moves the peaks to the ladder of 104 steps; points, ledger and one-time keys stay as they are, and the
 -- recompute at login gives the same points (SPEC-04 §10.6 points 6 and 9).
@@ -242,10 +244,12 @@ Config.migrations = {
 	account = { [1] = function(db, now) end, [2] = function(db, now) end },
 	char = {
 		[1] = function(db, now) end,
-		[2] = function(db, now)
+		[2] = function(db, now, damaged)
 			-- The step marks its own result, so a second run changes nothing (idempotent): the runner sets 2 as well.
 			if db.schema == 2 then return end
-			if type(db.peak) == "table" then
+			-- With a damaged schema the peaks may be on the new ladder: moved again they would be ranks nobody earned. They
+			-- stay, and the recompute at login raises them to the rank of the points.
+			if type(db.peak) == "table" and not damaged then
 				for k, v in pairs(db.peak) do db.peak[k] = mapPeak(v, k) end
 			end
 			db.schema = 2
@@ -431,6 +435,10 @@ local function sanitizeLedger(db, now)
 	end
 	if moved > 0 then issue(("char.ledger: %d broken event(s) set aside in char.bad"):format(moved)) end
 	if holes then issue("char.ledger: gaps in the list closed, the order kept") end
+	-- A wrong clock, or a file edited by hand. The time may be in the event's id (SPEC-04 §10.5), so it is not corrected.
+	local ahead = 0
+	for _, ev in ipairs(ledger) do if ev.t > now + Config.CLOCK_DRIFT then ahead = ahead + 1 end end
+	if ahead > 0 and now > 0 then issue(("char.ledger: %d event(s) more than a day in the future, kept"):format(ahead)) end
 end
 
 -- oneTime: ["ruleId:subject"] = time. A used key is never freed (SPEC-11 Q13): a bad time becomes 0, still used.
@@ -593,14 +601,14 @@ function Config.Lowered(before, after)
 	return nil
 end
 
--- Runs the steps from + 1 .. target on `db` (a copy). Returns true, or false and the reason.
-local function migrate(scope, db, from, target, now)
+-- Runs the steps from + 1 .. target on `db` (a copy); `damaged` as above. Returns true, or false and the reason.
+local function migrate(scope, db, from, target, now, damaged)
 	local steps = Config.migrations[scope] or {}
 	local before = scope == "char" and copy(db) or nil
 	for n = from + 1, target do
 		local step = steps[n]
 		if type(step) ~= "function" then return false, "step " .. n .. " is missing" end
-		local ok, err = pcall(step, db, now)
+		local ok, err = pcall(step, db, now, damaged)
 		if not ok then return false, "step " .. n .. " failed: " .. tostring(err):sub(1, 100) end
 		db.schema = n
 	end
@@ -628,7 +636,8 @@ local function loadScope(scope, now)
 		work = raw
 	else
 		local version = schemaOf(raw)
-		if version == nil then
+		local damaged = version == nil
+		if damaged then
 			issue(var .. ": damaged schema, treated as 0")
 			version = 0
 		elseif raw.schema == nil then
@@ -643,7 +652,7 @@ local function loadScope(scope, now)
 			work = copy(raw)
 		elseif version < target then
 			local trial = copy(raw)
-			local ok, why = migrate(scope, trial, version, target, now)
+			local ok, why = migrate(scope, trial, version, target, now, damaged)
 			if ok then
 				-- every step worked: the result goes back into the same table, which keeps its identity
 				for k in pairs(raw) do raw[k] = nil end

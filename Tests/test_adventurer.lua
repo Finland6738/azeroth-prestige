@@ -265,6 +265,21 @@ describe("daily and repeatable quests", function()
 		eq(ev.c.l, 30)
 	end)
 
+	it("the same turn-in told twice pays once, also as elite and after a /reload, with no one-time key (issue 97)", function()
+		complete(REPEAT, { l = 30, repeatable = true })
+		Mock.questData[REPEAT].elite = true
+		for _ = 1, 2 do
+			Mock.Fire("QUEST_TURNED_IN", REPEAT, 0, 0)
+			eq(#ledger(), 1)
+			eq(points(), 45)
+			isNil(next(AzerothPrestigeCharDB.oneTime))
+			Mock.Reload()
+		end
+		Mock.StepClock(60)
+		Mock.Fire("QUEST_TURNED_IN", REPEAT, 0, 0)
+		eq(#ledger(), 2, "another turn-in")
+	end)
+
 	it("adds nothing for an event repeated in the same second", function()
 		complete(REPEAT, { l = 30, repeatable = true })
 		Mock.Fire("QUEST_TURNED_IN", REPEAT, 0, 0)

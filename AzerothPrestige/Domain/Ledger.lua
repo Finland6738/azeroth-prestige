@@ -11,7 +11,10 @@
 -- What stays in memory (rebuilt from the saved data at Start, after a /reload too):
 --   ids        the eventIds of the ledger (duplicates are dropped: "DUP")
 --   counters   per rule and window: the counted events, the PP counted and the events per subject (DR, perKey,
---              maxCount, cap of SPEC-04 §10.7 step 5 and 6)
+--              maxCount, cap of SPEC-04 §10.7 step 5 and 6), and the window's events in the order of the ledger
+--   totals     per category, the PP that compact and the ledger give: what a full recompute finds
+--   repeats    the one-time keys of the turn-ins of repeatable quests that are in the ledger: their subject has the
+--              time in it, so they are not saved in oneTime
 --   watermark  the time of the newest compacted event: an event at or before it could be a compacted duplicate,
 --              so it is refused ("STALE"), and the recompute keeps the stored pp of the events up to KEEP after it,
 --              whose windows may have lost events to the compaction
@@ -95,9 +98,22 @@ function Ledger.Subject(k)
 	return (k:match("^([^#]*)"))
 end
 
--- The key of the oneTime set, of compact and of the DR: "ruleId:subject".
+-- The key of the oneTime set and of the DR, and of compact but for a repeat: "ruleId:subject".
 function Ledger.Key(ruleId, k)
 	return tostring(ruleId) .. ":" .. Ledger.Subject(k)
+end
+
+-- A one-time subject that ends with "@<time>" can come again at another time: a turn-in of a repeatable quest
+-- ("qr:812@1764200000", SPEC-03 §7.4). Returns the time and the subject without it, or nil.
+local function repeatOf(k)
+	local what, t = Ledger.Subject(k):match("^(.+)@(%d+)$")
+	if t then return tonumber(t), what end
+end
+
+-- The key of an event in compact: all the repeats of a subject share one.
+local function aggregateKey(ev)
+	local _, what = repeatOf(ev.k)
+	return Ledger.Key(ev.r, what or ev.k)
 end
 
 -- Days since 1970-01-01 of a date { year, month, day } (days from civil, proleptic Gregorian). nil for a bad date.
@@ -137,7 +153,8 @@ end
 ---------------------------------------------------------------------------------------------------------------------
 -- The chain of SPEC-04 §10.7 with the windows
 ---------------------------------------------------------------------------------------------------------------------
-local state = { db = nil, ids = {}, counters = {}, watermark = nil, revision = 0, levels = 0, days = {} }
+local state = { db = nil, ids = {}, counters = {}, totals = {}, repeats = {}, watermark = nil, revision = 0, levels = 0,
+	days = {} }
 Ledger.rejected = {}     -- reason -> count, this session
 Ledger.lowered = {}      -- the categories the last recompute found lower than saved (kept)
 Ledger.lastCompact = nil -- { at, moved }
@@ -174,7 +191,18 @@ local function windowKey(ev, rule)
 	return ev.r .. "|" .. rule.window .. "|" .. index
 end
 
-local function newCounter() return { counted = 0, used = 0, keys = {} } end
+local function newCounter() return { counted = 0, used = 0, keys = {}, events = {} } end
+
+-- The counter of the window `key` in `counters`, made when missing; nil outside every window.
+local function counterOf(counters, key)
+	if not key then return nil end
+	local counter = counters[key]
+	if not counter then
+		counter = newCounter()
+		counters[key] = counter
+	end
+	return counter
+end
 
 -- Counts a counted event (why nil) in its window.
 local function count(counter, ev)
@@ -185,18 +213,40 @@ local function count(counter, ev)
 	counter.keys[subject] = (counter.keys[subject] or 0) + 1
 end
 
--- pp and why of an event by the chain, given the counter of its window (nil outside the limited families).
+-- pp and why of an event by the chain, given the counter of its window (nil outside the limited families). A void
+-- decided when the event was added cannot be decided again, so no reason of the ruleset replaces it.
 local function score(ev, rule, counter)
 	local raw, why = ns.Ruleset.Points(ev.rv, ev.r, ev.c)
-	if why then return 0, why end
+	local void = isVoid(ev.why) and ev.why or nil
+	if why then return 0, void or why end
 	local k = constantsOf(ev.rv)
-	local s = { voidWhy = isVoid(ev.why) and ev.why or nil, dr = k.dr, gap = k.gap }
+	local s = { voidWhy = void, dr = k.dr, gap = k.gap }
 	if counter then
 		s.occurrence = 1 + (counter.keys[Ledger.Subject(ev.k)] or 0)
 		s.counted = counter.counted
 		s.capUsed = counter.used
 	end
 	return ns.Scoring.EventPoints(rule, raw, ev.c, s)
+end
+
+-- Scores a saved event again and counts it in its window. The stored pp and why stay when this version does not know the
+-- event's ruleset or rule (a version that knows it gave them), and up to `frozenUntil`: the window may have lost events
+-- to the compaction. Returns pp, and whether the event was written again (never with `ro`).
+local function rescore(ev, rule, counter, frozenUntil, ro)
+	local pp, why = ev.pp, ev.why
+	local unknown = not rule and finite(pp)
+	if not unknown and not (frozenUntil and ev.t <= frozenUntil) then pp, why = score(ev, rule, counter) end
+	pp = finite(pp) and pp > 0 and mathFloor(pp) or 0
+	local changed = not ro and (pp ~= ev.pp or why ~= ev.why)
+	if changed then
+		ev.pp, ev.why = pp, why
+		touch(dayOf(ev))
+	end
+	if counter then
+		count(counter, { k = ev.k, pp = pp, why = why })
+		counter.events[#counter.events + 1] = ev
+	end
+	return pp, changed
 end
 
 -- Sorts the ledger by (t, id) when it is not sorted (data edited by hand, an old file). Returns true when sorted now.
@@ -219,21 +269,45 @@ local function watermarkOf(db)
 	return w
 end
 
+local function frozenOf(watermark) return watermark and (watermark + Ledger.KEEP) or nil end
+
+-- The PP of compact per category.
+local function compactTotals(db)
+	local totals = {}
+	for _, cat in ipairs(ns.Ladder.CATEGORIES) do totals[cat] = 0 end
+	for key, agg in pairs(db.compact) do
+		local cat = categoryOf(type(key) == "string" and key:match("^([^:]+)") or nil)
+		if cat and type(agg) == "table" and finite(agg.pp) and agg.pp > 0 then
+			totals[cat] = totals[cat] + mathFloor(agg.pp)
+		end
+	end
+	return totals
+end
+
+local function setIndex(db, ids, counters, totals, repeats, watermark)
+	if state.db ~= db then state.days, state.aggregates = {}, nil end
+	state.db, state.ids, state.counters, state.totals, state.repeats = db, ids, counters, totals, repeats
+	state.watermark = watermark
+	touch()
+end
+
 -- The in-memory indexes from the saved data, without scoring (the stored pp and why count as they are).
 local function buildIndex(db)
 	ensureSorted(db.ledger)
-	local ids, counters = {}, {}
+	local ids, counters, totals, repeats = {}, {}, compactTotals(db), {}
 	for _, ev in ipairs(db.ledger) do
 		ids[ev.id] = true
-		local key = windowKey(ev, ruleOf(ev))
-		if key then
-			counters[key] = counters[key] or newCounter()
-			count(counters[key], ev)
+		local rule = ruleOf(ev)
+		local counter = counterOf(counters, windowKey(ev, rule))
+		if counter then
+			count(counter, ev)
+			counter.events[#counter.events + 1] = ev
 		end
+		if rule and rule.once and repeatOf(ev.k) then repeats[Ledger.Key(ev.r, ev.k)] = true end
+		local cat = rule and rule.cat or categoryOf(ev.r)
+		if cat and finite(ev.pp) and ev.pp > 0 then totals[cat] = totals[cat] + mathFloor(ev.pp) end
 	end
-	if state.db ~= db then state.days, state.aggregates = {}, nil end
-	state.db, state.ids, state.counters, state.watermark = db, ids, counters, watermarkOf(db)
-	touch()
+	setIndex(db, ids, counters, totals, repeats, watermarkOf(db))
 end
 
 local function ensureIndex(db)
@@ -305,10 +379,37 @@ local function rememberPeaks(db)
 	db.dev = dev
 end
 
+-- The saved points after a recompute, from state.totals: a category that comes out lower keeps the saved value (logged,
+-- Ledger.lowered) unless `allowLower`. Then the peaks, and LEDGER_RECOMPUTED when something changed here or `changed`.
+local function settle(db, t, changed, allowLower)
+	local changes = {}
+	Ledger.lowered = {}
+	for _, cat in ipairs(ns.Ladder.CATEGORIES) do
+		local old, new = db.points[cat] or 0, state.totals[cat]
+		if new < old and not allowLower then
+			Ledger.lowered[#Ledger.lowered + 1] = cat
+			note("Warn", "recompute: %s would go from %d to %d PP, the saved value stays", cat, old, new)
+		elseif new ~= old then
+			db.points[cat] = new
+			changes[#changes + 1] = { cat, old, new }
+		end
+	end
+	if allowLower then
+		for cat, step in pairs(truePeaks(db, db.points)) do db.peak[cat] = step end
+	end
+	for _, change in ipairs(changes) do emit("POINTS_CHANGED", change[1], change[2], change[3]) end
+	local rose = promote(db, t)
+	touch()   -- as in `append`
+	local points = copy(db.points)
+	-- Only when something changed: a login with nothing to fix stays quiet.
+	if changed or #changes > 0 or rose or allowLower then emit("LEDGER_RECOMPUTED", copy(points)) end
+	return points
+end
+
 ---------------------------------------------------------------------------------------------------------------------
 -- Append and Record
 ---------------------------------------------------------------------------------------------------------------------
--- The position of `ev` in the sorted ledger (binary search on (t, id)).
+-- The position of `ev` in the sorted ledger, or in the events of a window (binary search on (t, id)).
 local function position(ledger, ev)
 	local lo, hi = 1, #ledger + 1
 	while lo < hi do
@@ -318,14 +419,29 @@ local function position(ledger, ev)
 	return lo
 end
 
--- The counter of the window of `ev` from the events before position `pos` (for an event added out of order).
-local function scanCounter(ledger, pos, key)
+-- Puts `e` before later events of its window `key`. Their DR, limits and cap change, and nothing else in the ledger does:
+-- only they are scored again, with the result of a full recompute. Returns true when one of them was written again.
+local function insertInWindow(e, rule, key)
+	local events = state.counters[key].events
+	local pos = position(events, e)
 	local counter = newCounter()
 	for i = 1, pos - 1 do
-		local other = ledger[i]
-		if windowKey(other, ruleOf(other)) == key then count(counter, other) end
+		count(counter, events[i])
+		counter.events[i] = events[i]
 	end
-	return counter
+	e.pp, e.why = score(e, rule, counter)
+	count(counter, e)
+	counter.events[pos] = e
+	local frozen, cat = frozenOf(state.watermark), rule.cat
+	local total, rewritten = state.totals[cat] + e.pp, false
+	for i = pos, #events do
+		local ev = events[i]
+		local old = finite(ev.pp) and ev.pp > 0 and mathFloor(ev.pp) or 0
+		local pp, changed = rescore(ev, ruleOf(ev), counter, frozen)
+		total, rewritten = total + pp - old, rewritten or changed
+	end
+	state.counters[key], state.totals[cat] = counter, total
+	return rewritten
 end
 
 -- Adds a complete event; returns the stored event, or nil and the reason.
@@ -347,9 +463,12 @@ local function append(ev, now)
 
 	if state.ids[e.id] then return reject("DUP", e) end
 	local onceKey = rule and rule.once and Ledger.Key(e.r, e.k) or nil
-	if onceKey and db.oneTime[onceKey] ~= nil then return reject("ONCE", e) end
-	local backfill = e.src == "BF" and rule and rule.once and rule.backfill
-	if not backfill and (e.t < now - Ledger.HORIZON or (state.watermark and e.t <= state.watermark)) then
+	if onceKey and (db.oneTime[onceKey] ~= nil or state.repeats[onceKey]) then return reject("ONCE", e) end
+	-- A repeat is not in oneTime: once it is compacted, its own time says that it may have been counted.
+	local again = onceKey and repeatOf(e.k)
+	local backfill = e.src == "BF" and onceKey and not again and rule.backfill
+	if not backfill and (e.t < now - Ledger.HORIZON
+		or (state.watermark and mathMin(e.t, again or e.t) <= state.watermark)) then
 		return reject("STALE", e)
 	end
 	if rule and rule.family and not epoch(e.c.dy) then e.c.dy = mathFloor(e.t / DAY) end
@@ -360,43 +479,45 @@ local function append(ev, now)
 	e.pp = nil
 	local ledger = db.ledger
 	if e.src == "SIM" then rememberPeaks(db) end
-	local last = ledger[#ledger]
-	local atEnd = last == nil or before(last, e)
 	local key = windowKey(e, rule)
-	if atEnd then
-		local counter = key and state.counters[key]
-		if key and not counter then
-			counter = newCounter()
-			state.counters[key] = counter
-		end
-		e.pp, e.why = score(e, rule, counter)
-		ledger[#ledger + 1] = e
-		count(counter, e)
+	local counter = counterOf(state.counters, key)
+	local last = counter and counter.events[#counter.events]
+	local late = last ~= nil and not before(last, e)   -- there are later events in its window
+	local cat = rule and rule.cat or categoryOf(e.r)
+	local rewritten
+	if late then
+		rewritten = insertInWindow(e, rule, key)
 	else
-		local pos = position(ledger, e)
-		e.pp, e.why = score(e, rule, key and scanCounter(ledger, pos, key) or nil)
-		tinsertAt(ledger, pos, e)
+		e.pp, e.why = score(e, rule, counter)
+		if counter then
+			count(counter, e)
+			counter.events[#counter.events + 1] = e
+		end
+		if cat then state.totals[cat] = state.totals[cat] + e.pp end
 	end
+	tinsertAt(ledger, position(ledger, e), e)
 	state.ids[e.id] = true
-	if onceKey then db.oneTime[onceKey] = e.t end   -- consumed even when voided (Q13)
+	-- consumed even when voided (Q13)
+	if again then state.repeats[onceKey] = true elseif onceKey then db.oneTime[onceKey] = e.t end
 	db.rv = ns.Ruleset.Current() or e.rv
 	touch(dayOf(e))
 
 	if ns.Timers and not ns.Timers:Waiting("ledger") then Ledger:ScheduleCompaction(now) end
 	emit("LEDGER_APPENDED", e)
-	if atEnd or not key then
-		-- At the end, or outside every window: no other event's DR or cap changes, so the points just add up (the
-		-- backfill adds thousands of one-time events in the same second, in the order of their ids).
-		local cat = rule and rule.cat or categoryOf(e.r)
+	if late then
+		-- The later events of the window may have lost more than this one gives (an early and cheap sale takes the full
+		-- value from a dear one): then the saved total stays and the event adds nothing. Accepted (SPEC-04 §10.8).
+		settle(db, e.t, rewritten)
+	else
+		-- Outside every window, or after all the events of its own: no other event's DR or cap changes, so the points just
+		-- add up, wherever the event is in the ledger (the backfill adds thousands of one-time events in the same second,
+		-- in the order of their ids; an event of the future stays the last one, issue 99).
 		if cat and e.pp > 0 then
 			local old = db.points[cat] or 0
 			db.points[cat] = old + e.pp
 			emit("POINTS_CHANGED", cat, old, db.points[cat])
 			promote(db, e.t, cat, e.src == "BF" and "BF" or nil)
 		end
-	else
-		-- Added before later events of its window: their DR and caps change, so the whole chain runs again.
-		Ledger:Recompute({ t = e.t })
 	end
 	touch()   -- a listener of these events may have read a summary with the event and without its points or its rank
 	return e
@@ -467,8 +588,8 @@ end
 
 -- Recomputes the points from compact and the ledger, in (t, id) order, with the chain of every event and its own rv.
 -- The events up to KEEP after the newest compacted one keep their stored pp (their windows may have lost events to
--- the compaction); the others get their pp and why again. A duplicate id, or a second event of a consumed one-time
--- key, goes to char.bad. A category that comes out lower than saved keeps the saved value (logged, Ledger.lowered),
+-- the compaction), and so do those whose ruleset or rule this version does not know; the others get their pp and why
+-- again. A duplicate id, or a second event of a consumed one-time key, goes to char.bad. A category that comes out lower than saved keeps the saved value (logged, Ledger.lowered),
 -- unless opts.allowLower (Ledger:ClearSim only). Peaks only rise, with PROMOTION. LEDGER_RECOMPUTED only when
 -- something changed. In read-only mode nothing is written: the points are only returned. Returns a copy of them.
 function Ledger:Recompute(opts)
@@ -480,18 +601,10 @@ function Ledger:Recompute(opts)
 	local ledger = db.ledger
 	if not ro then ensureSorted(ledger) end
 
-	local totals = {}
-	for _, cat in ipairs(ns.Ladder.CATEGORIES) do totals[cat] = 0 end
-	for key, agg in pairs(db.compact) do
-		local cat = categoryOf(type(key) == "string" and key:match("^([^:]+)") or nil)
-		if cat and type(agg) == "table" and finite(agg.pp) and agg.pp > 0 then
-			totals[cat] = totals[cat] + mathFloor(agg.pp)
-		end
-	end
-
+	local totals = compactTotals(db)
 	local watermark = watermarkOf(db)
-	local frozenUntil = watermark and (watermark + Ledger.KEEP) or nil
-	local ids, counters, onceSeen, kept, removed, rewritten = {}, {}, {}, {}, 0, 0
+	local frozen = frozenOf(watermark)
+	local ids, counters, onceSeen, repeats, kept, removed, rewritten, unknown = {}, {}, {}, {}, {}, 0, 0, 0
 	for _, ev in ipairs(ledger) do
 		local rule = ruleOf(ev)
 		local onceKey = rule and rule.once and Ledger.Key(ev.r, ev.k) or nil
@@ -504,27 +617,17 @@ function Ledger:Recompute(opts)
 		else
 			ids[ev.id] = true
 			if onceKey then onceSeen[onceKey] = true end
-			local key = windowKey(ev, rule)
-			local counter
-			if key then
-				counter = counters[key] or newCounter()
-				counters[key] = counter
-			end
-			local pp, why = ev.pp, ev.why
-			if not (frozenUntil and ev.t <= frozenUntil) then
-				pp, why = score(ev, rule, counter)
-			end
-			pp = finite(pp) and pp > 0 and mathFloor(pp) or 0
-			if not ro and (pp ~= ev.pp or why ~= ev.why) then
-				ev.pp, ev.why = pp, why
-				rewritten = rewritten + 1
-				touch(dayOf(ev))
-			end
-			count(counter, { k = ev.k, pp = pp, why = why })
+			local pp, changed = rescore(ev, rule, counterOf(counters, windowKey(ev, rule)), frozen, ro)
+			if changed then rewritten = rewritten + 1 end
+			if not rule then unknown = unknown + 1 end
 			local cat = rule and rule.cat or categoryOf(ev.r)
 			if cat then totals[cat] = totals[cat] + pp end
 			kept[#kept + 1] = ev
-			if onceKey and not ro and db.oneTime[onceKey] == nil then db.oneTime[onceKey] = ev.t end
+			if onceKey and repeatOf(ev.k) then
+				repeats[onceKey] = true
+			elseif onceKey and not ro and db.oneTime[onceKey] == nil then
+				db.oneTime[onceKey] = ev.t
+			end
 		end
 	end
 	if ro then return totals end
@@ -535,34 +638,9 @@ function Ledger:Recompute(opts)
 		note("Warn", "recompute: %d duplicate event(s) set aside in char.bad", removed)
 	end
 	if rewritten > 0 then note("Info", "recompute: %d event(s) scored again", rewritten) end
-	if state.db ~= db then state.days, state.aggregates = {}, nil end
-	state.db, state.ids, state.counters, state.watermark = db, ids, counters, watermark
-	touch()
-
-	local changes = {}
-	Ledger.lowered = {}
-	for _, cat in ipairs(ns.Ladder.CATEGORIES) do
-		local old, new = db.points[cat] or 0, totals[cat]
-		if new < old and not opts.allowLower then
-			Ledger.lowered[#Ledger.lowered + 1] = cat
-			note("Warn", "recompute: %s would go from %d to %d PP, the saved value stays", cat, old, new)
-		elseif new ~= old then
-			db.points[cat] = new
-			changes[#changes + 1] = { cat, old, new }
-		end
-	end
-	if opts.allowLower then
-		for cat, step in pairs(truePeaks(db, db.points)) do db.peak[cat] = step end
-	end
-	for _, change in ipairs(changes) do emit("POINTS_CHANGED", change[1], change[2], change[3]) end
-	local rose = promote(db, epoch(opts.t) and opts.t or now)
-	touch()   -- as in `append`
-	local points = copy(db.points)
-	-- Only when something changed: a login with nothing to fix stays quiet.
-	if removed > 0 or rewritten > 0 or #changes > 0 or rose or opts.allowLower then
-		emit("LEDGER_RECOMPUTED", copy(points))
-	end
-	return points
+	if unknown > 0 then note("Warn", "recompute: %d event(s) of a ruleset or rule unknown to this version", unknown) end
+	setIndex(db, ids, counters, totals, repeats, watermark)
+	return settle(db, now, removed > 0 or rewritten > 0, opts.allowLower)
 end
 
 ---------------------------------------------------------------------------------------------------------------------
@@ -570,7 +648,8 @@ end
 ---------------------------------------------------------------------------------------------------------------------
 -- Moves into compact the events older than HORIZON and, while more than MAX_EVENTS remain, the oldest ones, never
 -- those of the last KEEP. SIM events are never compacted (Ledger:ClearSim must find them, Q22). Each moved event adds
--- n = 1, its pp, its pp to pv when tl >= 2, and widens t1 / t2 of its "ruleId:subject". The totals do not change.
+-- n = 1, its pp, its pp to pv when tl >= 2, and widens t1 / t2 of its "ruleId:subject"; the turn-ins of a repeatable quest
+-- share the one of the quest ("ADV_QUEST:qr:812"). The totals do not change.
 -- Returns the number of events moved (0 and "READONLY" | "NOT_LOADED" when nothing can be written).
 function Ledger:Compact(now)
 	local db = charDB()
@@ -586,7 +665,7 @@ function Ledger:Compact(now)
 	for _, ev in ipairs(ledger) do
 		local move = ev.src ~= "SIM" and (ev.t < old or (excess > 0 and ev.t < recent))
 		if move then
-			local key = Ledger.Key(ev.r, ev.k)
+			local key = aggregateKey(ev)
 			local agg = db.compact[key]
 			if type(agg) ~= "table" then
 				agg = { n = 0, pp = 0, pv = 0, t1 = ev.t, t2 = ev.t }
@@ -662,10 +741,17 @@ function Ledger:GP()
 	return ns.Scoring.GlobalPrestige(db and db.points or {})
 end
 
--- true when the one-time key ruleId:subject is consumed.
+-- true when the one-time key ruleId:subject is consumed. A repeat is when it is in the ledger, or so old that it may have
+-- been compacted.
 function Ledger:IsConsumed(ruleId, subject)
 	local db = charDB()
-	return db ~= nil and db.oneTime[tostring(ruleId) .. ":" .. tostring(subject or "")] ~= nil
+	if not db then return false end
+	local key = tostring(ruleId) .. ":" .. tostring(subject or "")
+	if db.oneTime[key] ~= nil then return true end
+	local t = repeatOf(subject)
+	if not t then return false end
+	ensureIndex(db)
+	return state.repeats[key] == true or (state.watermark ~= nil and t <= state.watermark)
 end
 
 -- The summaries of the compacted events, in key order: { ruleId, cat, n, pp, t1, t2 } (a copy). A summary with
