@@ -18,6 +18,7 @@ local SAME = { ADDON_TITLE = true, STATS_EVENT = true, STATS_EVENT_VOID = true, 
 for _, id in ipairs(RANKS) do SAME["RANK_" .. id] = true end
 -- UI_SUMMARY, UI_TIP_GLOBAL: "Global", "Global Prestige" and "GP" are names (M3.4).
 SAME.UI_SUMMARY, SAME.UI_TIP_GLOBAL = true, true
+SAME.BADGE_TOOLTIP = true   -- "Prestige: %s": the addon's name for the line, in every language
 -- UI_PROFILE_GP, UI_PROFILE_PP, UI_STATS_SHARE, UI_STATS_COL_PP: units, placeholders and punctuation;
 -- UI_PROFILE_COL_RANK: "Rank" is the Italian word too (M3.5).
 for _, key in ipairs({ "UI_PROFILE_GP", "UI_PROFILE_PP", "UI_STATS_SHARE", "UI_STATS_COL_PP", "UI_PROFILE_COL_RANK" }) do

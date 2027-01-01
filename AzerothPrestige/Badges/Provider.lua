@@ -5,8 +5,8 @@
 -- The files are drawn by tools/make_badges.py, which owns their names; tools/check_addon.py checks that every one of
 -- them exists. A rank is a step 1..104 (Ladder.StepInfo) or the id of an apex rank ("LEGEND"); a category is one of
 -- Ladder.CATEGORIES or "GLOBAL". A function never raises: a wrong input gives nil and a code ("BAD_STEP", "BAD_APEX",
--- "BAD_CATEGORY"), and while the switches "ui" and "celebrations" are both off every function gives nil, "OFF"
--- (ADR 0017: the badges of the other surfaces come with M4).
+-- "BAD_CATEGORY"), and while the switches "ui", "celebrations" and "badges" are all off every function gives nil,
+-- "OFF" (ADR 0017: "badges" is the switch of the surfaces of M4).
 --
 -- Options (all optional): size = the points the picture is shown at (up to 16 the 16 px file is used), highContrast
 -- (absent: the saved setting, M3.7) =
@@ -40,7 +40,7 @@ local CATEGORIES = { [Provider.GLOBAL] = "Global" }   -- a proper name, like the
 for _, id in ipairs(Ladder.CATEGORIES) do CATEGORIES[id] = Ladder.CATEGORY_NAMES[id] end
 
 function Provider.Enabled()
-	return Features.On("ui") or Features.On("celebrations")
+	return Features.On("ui") or Features.On("celebrations") or Features.On("badges")
 end
 
 -- size in points (nil: the large picture), high contrast

@@ -60,6 +60,14 @@ local function accessors()
 		{ "Player.ShownName", C.Player.ShownName }, { "Player.Identified", C.Player.Identified },
 		{ "Player.Class", C.Player.Class }, { "Player.Race", C.Player.Race }, { "Player.RaceID", C.Player.RaceID },
 		{ "Unit.Name", function() return C.Unit.Name("party1") end },
+		-- M4.8
+		{ "Unit.NameParts", function() return C.Unit.NameParts("player") end },
+		{ "Tooltip.OnUnit", function() return C.Tooltip.OnUnit(function() end) end },
+		{ "Tooltip.Unit", function() return C.Tooltip.Unit(GameTooltip) end },
+		{ "Tooltip.AddLine", function() return C.Tooltip.AddLine(GameTooltip, "a line") end },
+		{ "Menu.Modify", function() return C.Menu.Modify("MENU_UNIT_SELF", function() end) end },
+		{ "Menu.Who", function() return C.Menu.Who({ unit = "party1", name = "Ally", server = "Far" }) end },
+		{ "Menu.AddButton", function() return C.Menu.AddButton(MenuRoot, "a button", function() end) end },
 		{ "Instance.DungeonInfo", function() return C.Instance.DungeonInfo(55) end },
 		{ "Instance.Name", function() return C.Instance.Name(9002) end },
 		{ "Quests.Title", function() return C.Quests.Title(812) end },
@@ -652,6 +660,8 @@ local function world(name)
 	Mock.SetPanel("left", "CharacterFrame")
 	Mock.ShowFrame("WorldMapFrame")
 	Mock.cursor = { 10, 20 }
+	GameTooltip.GetUnit = function() return "Ally", "mouseover" end
+	MenuRoot = { CreateDivider = function() end, CreateButton = function() end }
 	Mock.chat.AddChannel("General")
 	Mock.chat.AddChannel("Known")
 	Mock.social.guild, Mock.social.friends = { "Member-One" }, { "Friend-One" }
@@ -858,6 +868,27 @@ local CASES = {
 		{ "UnitLevel", missing = 'nil', raises = 'nil', secret = 'nil' }, },
 	{ "Unit.Name", "base", '"Ally"',
 		{ "UnitName", missing = 'nil', raises = 'nil', secret = 'nil', only = { [1] = 'nil' } }, },
+	{ "Unit.NameParts", "base", '"Testchar"',
+		{ "UnitName", missing = 'nil', raises = 'nil', secret = 'nil', only = { [1] = 'nil' } }, },
+	{ "Unit.NameParts", "forever", '"Testchar", "Ashgrove"',
+		{ "UnitName", missing = 'nil', raises = 'nil', secret = 'nil', only = { [1] = 'nil' } },
+		{ "UnitFullName", missing = '"Testchar"', raises = '"Testchar"', secret = 'nil',
+			only = { [1] = 'nil', [2] = 'nil' } }, },
+	{ "Tooltip.OnUnit", "base", 'true',
+		{ "TooltipDataProcessor.AddTooltipPostCall", missing = 'false', raises = 'false', secret = 'true' },
+		{ "Enum.TooltipDataType.Unit", missing = 'false', secret = 'false' }, },
+	{ "Tooltip.Unit", "base", '"mouseover"',
+		{ "GameTooltip.GetUnit", missing = 'nil', raises = 'nil', secret = 'nil', only = { [1] = '"mouseover"',
+			[2] = 'nil' } }, },
+	{ "Tooltip.AddLine", "base", 'true',
+		{ "GameTooltip.AddLine", missing = 'false', raises = 'false', secret = 'true' }, },
+	{ "Menu.Modify", "base", 'true',
+		{ "Menu.ModifyMenu", missing = 'false', raises = 'false', secret = 'true' }, },
+	-- reads only the context it is given
+	{ "Menu.Who", "base", '"party1", "Ally", "Far"' },
+	{ "Menu.AddButton", "base", 'true',
+		{ "MenuRoot.CreateDivider", missing = 'true', raises = 'true', secret = 'true' },
+		{ "MenuRoot.CreateButton", missing = 'false', raises = 'false', secret = 'true' }, },
 	{ "Unit.IsPlayer", "base", 'true',
 		{ "UnitIsPlayer", missing = 'nil', raises = 'nil', secret = 'nil' }, },
 	{ "Unit.IsUnit", "base", 'true',
@@ -1238,7 +1269,9 @@ describe("the API list", function()
 			next = true, rawget = true, rawset = true, setmetatable = true, getmetatable = true, assert = true,
 			format = true, string = true, table = true, math = true,
 			-- locals the files make from the math library (the client has globals of the same names)
-			min = true, max = true, floor = true, ceil = true }
+			min = true, max = true, floor = true, ceil = true,
+			-- and of the table and math libraries, with `log` as a name of the witness log (Domain/Attestation.lua)
+			abs = true, tinsert = true, tremove = true, log = true }
 		-- UI/ and the celebration views of Celebrations/ (M3.9) draw with the client's widget API (SPEC-01 §9.7.16);
 		-- game data, timers, sounds and the combat lockdown still go through Compat.
 		local widgetApi = { CreateFrame = true, CreateFont = true, UIParent = true, UISpecialFrames = true,

@@ -14,6 +14,7 @@
 --        known, "FULL" no room, "HEAD" the sections of a head that is not the stored one, "RELAY" who cannot be a relay,
 --        "FIRST" first hand data is known, "LOWER" second hand that lowers, "DISAGREE" second hand unlike the one known
 --   ProfileStore:Get(key) -> a copy, nil when unknown (fields: publicOf, below)
+--   ProfileStore:Shown(key) -> peak, fc | nil   for a badge (M4.8), without a copy: read it, never change it
 --   ProfileStore:State(key) -> stale, shares | nil   without a copy: whether the head is missing or not the one of the last
 --                                               beacon, and whether the owner shares the detail; nil when unknown
 --   ProfileStore:Count()   :Evict(now) -> true when it runs or waits   .Stats()   :DebugLines()
@@ -567,6 +568,14 @@ function ProfileStore:State(key)
 	local entry = started and Config.IsCharKey(key) and read(key)
 	if not entry then return nil end
 	return entry.profile.stale, floor(entry.profile.fl / ns.Codec.FLAG_DETAIL) % 2 == 1
+end
+
+-- What a badge needs of the last beacon: the peaks and the category in evidence (1..8, 0 = the highest); nil when
+-- unknown. The table is the store's own, to read and never to change: a tooltip asks many times a second, so no copy.
+function ProfileStore:Shown(key)
+	local entry = started and Config.IsCharKey(key) and read(key)
+	if not entry then return nil end
+	return entry.profile.peak, entry.profile.fc
 end
 
 function ProfileStore:Count() return count end

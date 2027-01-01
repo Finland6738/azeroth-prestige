@@ -154,7 +154,11 @@ Config.SETTING_DEFAULTS = {
 	["sound.on"] = true, ["sound.channel"] = "SFX", ["sound.set"] = "discreet", ["sound.apex"] = true,
 	["net.channel"] = true,   -- M4.3: the channel of the realm (Q42); its control comes with M4.11
 	["net.detail"] = true,    -- M4.5: who opens my profile sees counters, last events and best weeks (Q39); same
+	["badge.mode"] = "both",  -- M4.8: which badges this screen shows of others (SPEC-08 §14.3); its control is M4.11
 }
+-- "both": the Global and the category in evidence; a category id: only that category, for everybody.
+Config.BADGE_MODES = { "both", "global", "none" }
+for _, cat in ipairs(Config.CATEGORIES) do Config.BADGE_MODES[#Config.BADGE_MODES + 1] = cat end
 do
 	local function rule(key, def)
 		def.optional = true
@@ -179,6 +183,8 @@ do
 	rule("net", { type = "table" })
 	rule("net.channel", { type = "boolean" })
 	rule("net.detail", { type = "boolean" })
+	rule("badge", { type = "table" })
+	rule("badge.mode", { type = "string", values = Config.BADGE_MODES })
 end
 
 for _, cat in ipairs(Config.CATEGORIES) do
@@ -680,11 +686,28 @@ function Config:Get(path)
 	return node
 end
 
+-- The parts of each short path asked for: a setting is read on surfaces that are built many times a second (M4.8), and
+-- reading it must make no table.
+local settingParts = {}
+
 -- The value of an account setting by its short path ("cel.duration"): the saved one, else its default.
 function Config:Setting(key)
-	local value = self:Get("account.settings." .. tostring(key))
-	if value == nil then return Config.SETTING_DEFAULTS[key] end
-	return value
+	local parts = settingParts[key]
+	if not parts then
+		parts = split(tostring(key))
+		settingParts[key] = parts
+	end
+	local node = Config.db.account
+	node = node and node.settings
+	for i = 1, #parts do
+		if type(node) ~= "table" then
+			node = nil
+			break
+		end
+		node = node[parts[i]]
+	end
+	if node == nil then return Config.SETTING_DEFAULTS[key] end
+	return node
 end
 
 -- Validated write of a setting: only below "account.settings." or "char.settings.", and only a path with a rule in

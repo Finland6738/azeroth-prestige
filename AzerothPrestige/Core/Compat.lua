@@ -52,6 +52,8 @@ Compat.API = {
 	{ id = "Group.Units", path = "GetNumGroupMembers" },
 	{ id = "Unit.IsPlayer", path = "UnitIsPlayer" },
 	{ id = "Unit.Name", path = "UnitName", note = "the helper of the boost indicator (M3.4), shown to the player only" },
+	{ id = "Unit.NameParts", path = "UnitName", note = "the key of another player for a badge (M4.8) 🔍 V13" },
+	{ id = "Unit.NameParts", path = "UnitFullName", note = "where UnitName gives no second part 🔍 V13" },
 	{ id = "Unit.IsUnit", path = "UnitIsUnit", note = "🔍 V21" },
 	{ id = "Unit.InMyGroup", path = "UnitInParty" },
 	{ id = "Unit.InMyGroup", path = "UnitInRaid" },
@@ -169,6 +171,10 @@ Compat.API = {
 	{ id = "Friends.Size", path = "C_FriendList.GetNumFriends", note = "🔍" },
 	{ id = "Friends.Name", path = "C_FriendList.GetFriendInfoByIndex", note = "with the surname? 🔍" },
 	{ id = "Channel.Hide", path = "ChatFrame1", absent = true, note = "a FrameXML frame, and ChatFrame2 to ChatFrame10" },
+	-- M4.8: the tooltips and the menus of units are FrameXML, not in the dump 🔍 V13
+	{ id = "Tooltip.OnUnit", path = "TooltipDataProcessor.AddTooltipPostCall", absent = true, note = "FrameXML 🔍 V13" },
+	{ id = "Tooltip.OnUnit", path = "Enum.TooltipDataType.Unit", absent = true, note = "FrameXML 🔍 V13" },
+	{ id = "Menu.Modify", path = "Menu.ModifyMenu", absent = true, note = "FrameXML 🔍 V13" },
 }
 
 ---------------------------------------------------------------------------------------------------------------------
@@ -396,6 +402,21 @@ end
 
 function Unit.IsPlayer(unit)
 	return bool(first("UnitIsPlayer", unit))
+end
+
+-- The two parts of another player's name, as the client gives them: the name and the realm, or on a client without
+-- realms the surname 🔍; the second is nil when there is none. Nothing at all when a part is secret. Without tables:
+-- a tooltip asks many times a second.
+function Unit.NameParts(unit)
+	local state, name, second = Safe.Call("UnitName", unit)
+	if state ~= "ok" or not str(name) then return nil end
+	if str(second) then return name, second end
+	if not Player.Realm() then   -- UnitFullName gives the surname where UnitName does not (seen for the player only)
+		local full, _, surname = Safe.Call("UnitFullName", unit)
+		if full == "secret" then return nil end
+		if full == "ok" and str(surname) then return name, surname end
+	end
+	return name
 end
 
 -- Whether two tokens are the same unit; nil when the answer is secret 🔍 V21.
@@ -1157,6 +1178,55 @@ function Compat.Guild.Member(i) return str((first("GetGuildRosterInfo", i))) end
 function Compat.Friends.Size() return id((first("C_FriendList.GetNumFriends"))) or 0 end
 
 function Compat.Friends.Name(i) return str(field(first("C_FriendList.GetFriendInfoByIndex", i), "name")) end
+
+---------------------------------------------------------------------------------------------------------------------
+-- The tooltips and the menus of units (M4.8, Badges/) 🔍 V13: only the game's official ways to add to them
+---------------------------------------------------------------------------------------------------------------------
+Compat.Tooltip, Compat.Menu = {}, {}
+
+-- Has fn(tooltip, data) called after the game has filled the tooltip of a unit. false when the client has no such way.
+function Compat.Tooltip.OnUnit(fn)
+	local add, kind = Safe.Find("TooltipDataProcessor.AddTooltipPostCall"), Safe.Find("Enum.TooltipDataType.Unit")
+	if type(add) ~= "function" or kind == nil then return false end
+	return (Safe.Call(add, kind, fn)) == "ok"
+end
+
+-- The unit token a tooltip shows; nil when there is none, or it is secret.
+function Compat.Tooltip.Unit(tooltip)
+	local get = field(tooltip, "GetUnit")
+	if type(get) ~= "function" then return nil end
+	local state, _, unit = Safe.Call(get, tooltip)
+	if state ~= "ok" and state ~= "secret" then return nil end
+	return str(unit)
+end
+
+-- One more line of text, in the colour the game gives it; `wrap` for a long one.
+function Compat.Tooltip.AddLine(tooltip, text, wrap)
+	local add = field(tooltip, "AddLine")
+	if type(add) ~= "function" then return false end
+	return (Safe.Call(add, tooltip, text, nil, nil, nil, wrap == true)) == "ok"
+end
+
+-- Has fn(owner, rootDescription, contextData) called each time the menu `tag` opens. false when the client has no such
+-- way.
+function Compat.Menu.Modify(tag, fn)
+	local modify = Safe.Find("Menu.ModifyMenu")
+	if type(modify) ~= "function" then return false end
+	return (Safe.Call(modify, tag, fn)) == "ok"
+end
+
+-- Who a menu is about: the unit token, the name and the server of its context; each nil when absent or secret.
+function Compat.Menu.Who(context)
+	return str(field(context, "unit")), str(field(context, "name")), str(field(context, "server"))
+end
+
+-- A divider and one button at the end of a menu.
+function Compat.Menu.AddButton(root, text, fn)
+	local divider, button = field(root, "CreateDivider"), field(root, "CreateButton")
+	if type(button) ~= "function" then return false end
+	if type(divider) == "function" then Safe.Call(divider, root) end
+	return (Safe.Call(button, root, text, fn)) == "ok"
+end
 
 ---------------------------------------------------------------------------------------------------------------------
 -- The error handler and plain frames (Core/Diagnostics.lua)

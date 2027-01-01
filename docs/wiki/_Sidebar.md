@@ -11,6 +11,7 @@
 - [[History|History]]
 - [[Settings|Settings]]
 - [[Celebrations|Celebrations]]
+- [[Badges|Badges]]
 
 **Reference**
 - [[About and credits|About]]
@@ -28,4 +29,5 @@
 - [[Cronologia|History-it]]
 - [[Impostazioni|Settings-it]]
 - [[Celebrazioni|Celebrations-it]]
+- [[Badge|Badges-it]]
 - [[Informazioni e crediti|About-it]]

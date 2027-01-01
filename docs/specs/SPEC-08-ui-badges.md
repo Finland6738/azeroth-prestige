@@ -48,6 +48,15 @@ Per gli altri giocatori i livelli 1 e 2 sono disponibili quando si ha la loro te
 
 Lookup: `charKey` → `ProfileStore`. Se il dato è assente non si mostra nulla. Un badge non chiede mai dati a un altro giocatore ([D-61](SPEC-00-vision-scope.md)): gli basta l'ultimo annuncio ricevuto ([SPEC-06 §12.2.1](SPEC-06-network-protocol.md)).
 
+**Fatto in M4.8** (tooltip e menu; switch `badges` e `network` spenti). Dove la specifica taceva:
+
+- **Che rank.** Il rank di materiale è il `peak` (non scende mai, [SPEC-02 §6.6](SPEC-02-progression-scoring.md)): di un altro giocatore quello dell'ultimo `HEL`, del proprio quello del ledger. Un apex richiede un posto, che arriva con M6: fino ad allora un badge è sempre un rank di materiale, anche oltre la soglia di Challenger.
+- **La categoria in evidenza** è quella scelta dal proprietario (`fc`), altrimenti quella con lo step più alto; a parità la prima nell'ordine della ladder.
+- **Chiave del viewer**: `account.settings.badge.mode` = `both` (predefinito), `global`, `none` o l'id di una categoria. La legge solo `Badges/Viewer.lua`, che userà anche M4.9 e M4.10.
+- **Proprio personaggio**: dal ledger. Un altro personaggio del proprio account non è mai nello store, quindi non ha badge.
+- **Profilo segnato `flagged`** ([SPEC-05 §11.5](SPEC-05-ledger-trust.md)): il badge si mostra come gli altri; il segno riguarda classifiche e apex.
+- **Menu**: "Apri profilo Prestige" c'è nei menu dei giocatori (sé, giocatore, nemico, gruppo, raid, amico, gilda; bersaglio e focus solo con l'unità di un giocatore) **solo se c'è una pagina che si può aprire**. Oggi solo il proprio personaggio ne ha una (la scheda Profilo); la pagina di un altro arriva con M4.11. Aprire il profilo di un altro chiede il profilo intero (`Sync:Want(key, 2)`, D-61). "Dai una Commendation" arriva con M5.
+
 ### 14.5 Grafica
 
 - ✅ **Badge piccoli in stile material design** (D-47): ogni rank ha un'**icona originale** disegnata dagli strumenti del progetto (`tools/make_badges.py`, M3.3), mai presa da un set di icone di terzi. Sono **104 icone di materiale** (26 rank × 4 divisioni: l'icona guadagna dettaglio a ogni divisione) e **9 icone apex** senza divisioni. Texture 64×64 (`.tga`, potenza di 2), con una versione da 16 px per la chat. Le emoji del brief sono solo riferimento: i font WoW non le rendono.

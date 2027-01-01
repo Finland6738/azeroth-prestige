@@ -163,10 +163,17 @@
 - Spec: SPEC-08 §14.3-§14.4 (tooltip, menu)
 - Scope: `Badges/Tooltip.lua` (`TooltipDataProcessor.AddTooltipPostCall`, the "Prestige:" line and the "what it measures" line), `Badges/UnitMenu.lua` ("Open Prestige profile"), the viewer's badge mode setting. A badge shows what the last beacon said and never asks for data; opening the profile does (D-61).
 - Done when:
-  - [ ] Secret unit names are skipped silently; the viewer's mode is respected.
+  - [x] Secret unit names are skipped silently; the viewer's mode is respected.
+- The entry *Open Prestige profile* calls `UnitMenu.Page(key)`: it is shown only when that gives a page. Today only the character playing has one (the Profile tab); M4.11 completes the function for the others.
+- *Done:* `Badges/Viewer.lua`, `Tooltip.lua`, `UnitMenu.lua`, the key `account.settings.badge.mode` (no schema change), `ProfileStore:Shown`, the accessors `Compat.Tooltip`, `Compat.Menu` and `Compat.Unit.NameParts`. A badge reads the peaks of the last beacon and asks nothing; one's own ranks come from the ledger; a tooltip built again makes no new table, for which `Config:Setting` no longer splits its path at each call. The wiki page *Badges* is new. The tooltip and menu APIs are FrameXML and not in the dump: the mock (`Tests/mock/77`) imitates what we assume. Nothing is sent: `network` and `badges` stay off.
 - Tests: `test_badges_tooltip.lua`.
 - Docs: wiki *Badges* (both languages), CHANGELOG.
-- Real client: tooltips and menu (checklist).
+- Real client, for the checklist of M4.12:
+  - the two lines appear on the tooltip of another player with the addon (world, group, friend and enemy), once, with the icons, also after the tooltip has been open for a while; nothing on a creature; no Lua error and no "action blocked" in combat, in a dungeon and in a battleground;
+  - the unit of the tooltip is given by `GameTooltip:GetUnit`, and `UnitName` (or `UnitFullName`) gives the surname of **another** player, so that the key is the one of their beacon: otherwise nothing shows;
+  - the entry is in one's own unit menu and opens the Profile page, and using other entries of that menu (target, focus, whisper, leave group) raises no taint error; which of the menus in `UnitMenu.TAGS` exist;
+  - the menu of a chat name gives `name` and `server` in the form we read (with M4.11);
+  - with high contrast the icons are the `_hc` ones; in Italian the lines are in Italian.
 
 ### M4.9 — Badges on nameplates, target, focus and group frames
 - Branch: `step/m4-9-plates-frames`
@@ -197,7 +204,7 @@
 - Model: Sonnet · medium
 - Depends on: M4.10
 - Spec: SPEC-08 §14.6 (Rete, Privacy), §14.2 (other players), SPEC-06 §12.7, Q21, Q39, Q40, Q42
-- Scope: settings for the realm channel (on by default; its text says who no longer sees the badge; the relays come with M6), the traffic level and detailed profile sharing (on by default), public alts opt-in per character; the Profile tab for another player (levels 1-2 always, 3 with their digest); `/azp privacy`; the trial warning.
+- Scope: settings for the realm channel (on by default; its text says who no longer sees the badge; the relays come with M6), the traffic level and detailed profile sharing (on by default), public alts opt-in per character; the control of the viewer's badge mode (`account.settings.badge.mode`, its key and default are of M4.8); `UnitMenu.Page(key)` for another player, so that their unit menu gets *Open Prestige profile*; the Profile tab for another player (levels 1-2 always, 3 with their digest); `/azp privacy`; the trial warning.
 - Done when:
   - [ ] Every privacy switch changes what is sent, proved by the simulator.
 - Tests: `test_privacy_settings.lua`.

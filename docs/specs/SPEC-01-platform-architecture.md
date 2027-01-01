@@ -911,7 +911,7 @@ Fatto in M2.2: tutti questi accessori sono in `Core/Compat.lua` con le loro voci
 ### 9.13 `Badges/Provider.lua` (M3.3)
 
 Modulo `ns.Badges`, puro (nessun frame, evento o API del gioco), caricato da `Badges\Badges.xml` dopo i tracker. Risponde
-solo con lo switch `ui` o `celebrations` acceso, altrimenti `nil, "OFF"`. Un rank è uno step 1–104 o l'id di un apex; una
+solo con lo switch `ui`, `celebrations` o `badges` acceso, altrimenti `nil, "OFF"`. Un rank è uno step 1–104 o l'id di un apex; una
 categoria è una di `Ladder.CATEGORIES` o `"GLOBAL"`; `opts = { size = punti a schermo, highContrast = booleano }`.
 
 ```lua
@@ -928,6 +928,23 @@ Badges.AllTextures()                   -- { { path, pixels }, ... }: ogni textur
 
 Errori: `"BAD_STEP"`, `"BAD_APEX"`, `"BAD_CATEGORY"`. I nomi dei file sono di `tools/make_badges.py`; l'estensione degli
 strati è `Badges.LAYER_EXT`, uguale a `LAYER_EXT` dello strumento (`tools/check_badges.py` lo controlla).
+
+**Le superfici (M4.8, switch `badges`).** Tre moduli di `Badges\`, caricati dopo il provider:
+
+```lua
+Viewer.Mode()                    -- "both" | "global" | "none" | id di categoria (account.settings.badge.mode)
+Viewer.Shown(key)                -- rankGlobal, categoria, rankCategoria; nil per chi non si conosce. Senza tabelle
+Viewer.KeyOfUnit(unit)           -- charKey di un giocatore, o nil (creatura, segreto, solo il nome)
+Viewer.KeyOfName(name, server)   -- charKey di chi il client nomina senza un'unità
+Viewer.IsMine(key)
+Tooltip.Line(global, categoria, rank, altoContrasto)   -- la riga "Prestige: …" e quella che la spiega
+Tooltip.Show(tooltip)            -- la post call di TooltipDataProcessor
+UnitMenu.Page(key)               -- fn che apre la pagina di quel giocatore, o nil (M4.11 la completa)
+UnitMenu.Open(key)               -- chiede il profilo intero (non per sé) e apre la pagina
+ProfileStore:Shown(key)          -- peak, fc dell'ultimo annuncio, senza copia: da leggere soltanto
+```
+
+Tooltip e menu si toccano solo da `Compat` (`Compat.Tooltip`, `Compat.Menu`, `Compat.Unit.NameParts`): post call e `Menu.ModifyMenu`, senza sostituire nulla (🔍 V13, sono FrameXML e non sono nel dump).
 
 ### 9.14 Il guscio dell'interfaccia (M3.4)
 

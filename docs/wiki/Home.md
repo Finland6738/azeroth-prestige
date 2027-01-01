@@ -47,4 +47,5 @@ The addon speaks **English** (the default) and **Italian**, and more languages c
 - [[History|History]]
 - [[Settings]]
 - [[Celebrations]]
+- [[Badges]]
 - [[About and credits|About]]

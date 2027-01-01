@@ -139,6 +139,11 @@ L["FAMILY_ASCENSION"] = "Eternal Ascension"
 
 -- Badges (M3.3): the label of the historic seal of an apex rank held before (SPEC-08 §14.5)
 L["BADGE_EX"] = "Ex-%s"
+L["BADGE_TOOLTIP"] = "Prestige: %s"
+L["BADGE_TIP_BOTH"] = "Ranks earned by playing. Global: every activity together. %s: %s."
+L["BADGE_TIP_GLOBAL"] = "Rank earned by playing, from every activity together."
+L["BADGE_TIP_CATEGORY"] = "Rank earned by playing. %s: %s."
+L["MENU_OPEN_PROFILE"] = "Open Prestige profile"
 
 -- Why an event gives 0 points
 L["WHY_BOOST_G"] = "a group member is 10 or more levels above you"

@@ -47,4 +47,5 @@ L'addon parla **inglese** (di default) e **italiano**, e altre lingue si potrann
 - [[Cronologia|History-it]]
 - [[Impostazioni|Settings-it]]
 - [[Celebrazioni|Celebrations-it]]
+- [[Badge|Badges-it]]
 - [[Informazioni e crediti|About-it]]
