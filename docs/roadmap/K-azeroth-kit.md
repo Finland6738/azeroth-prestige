@@ -24,7 +24,7 @@ Written on 2027-01-01 from Prestige `cc975d8` and the kit's `main` at `e0948af`,
 ## What has to be true first
 
 1. **The kit's gate is passed** ([its step K4.1](https://github.com/Finland6738/azeroth-kit/blob/main/docs/roadmap/K4-addons.md)): checked in the game by the owner, approved, and released at a tag. On 2027-01-01 its 55 components are written and it has no tag.
-2. **It is the turn of Prestige.** The kit enters Threatwarden, then Accord, then Unspoken, and only then Prestige. Whether Prestige keeps that place is [Q43](../specs/SPEC-11-risks-open-questions.md); until the owner decides, it does.
+2. **It is the turn of Prestige.** The kit enters Threatwarden, then Accord, then Unspoken, and only then Prestige. The owner confirmed that place on 2027-01-01 ([Q43](../specs/SPEC-11-risks-open-questions.md)).
 3. **The owner says yes** to the first pull request, as the kit asks for each addon.
 
 These are decided in the kit's repository: nobody works on the kit from here. What Prestige misses in it is asked there, and enters with a new tag.
