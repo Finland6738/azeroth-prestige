@@ -14,6 +14,7 @@ local function with(switches)
 		M.SetServerTime(NOW)
 		M.player.guild = "The Guild"
 		M.player.realm, M.player.surname = "", "Ashgrove"   -- WoW Forever
+		M.world.afterLoad = function(ns) ns.Sync.Start = function() end end   -- its beacons and questions: test_sync.lua
 	end)
 end
 

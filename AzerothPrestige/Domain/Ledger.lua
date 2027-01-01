@@ -1,7 +1,7 @@
 -- Ledger: the append-only list of Prestige events of the character, with idempotent ids, the one-time keys, the
 -- day and week windows of the limited families, the compaction, the full recompute, the peaks that never go down,
--- the promotions and the digest for the network (SPEC-01 §9.7.13, SPEC-02 §8.1, §8.2, §8.4, SPEC-04 §10.1, §10.3,
--- §10.5, §10.7, SPEC-05 §11.2, ADR 0003). Lua 5.1. New in Azeroth Prestige.
+-- the promotions, and for the network the digest and the summary (SPEC-01 §9.7.13, SPEC-02 §8.1, §8.2, §8.4, SPEC-04
+-- §10.1, §10.3, §10.5, §10.7, §10.8, SPEC-05 §11.2, ADR 0003). Lua 5.1. New in Azeroth Prestige.
 --
 -- The saved data is AzerothPrestigeCharDB (Core/Config.lua): ledger, compact, oneTime, points, peak, rv. The core is
 -- pure: the functions take the time as an argument and never call the game. Only Record (for the trackers) and
@@ -15,16 +15,18 @@
 --   watermark  the time of the newest compacted event: an event at or before it could be a compacted duplicate,
 --              so it is refused ("STALE"), and the recompute keeps the stored pp of the events up to KEEP after it,
 --              whose windows may have lost events to the compaction
+--   days, aggregates, digest, summary   what the network reads, kept until it changes (M4.5); `revision` says when
 --
 -- Points never go down (SPEC-04 §10.6 point 6): a recompute that finds less than the saved value keeps the saved
--- value and logs it. The only exception is Ledger:ClearSim (/azp sim clear, development builds only, SPEC-11 Q22).
+-- value and logs it. The only exception is Ledger:ClearSim (/azp sim clear, development builds only, SPEC-11 Q22). The
+-- peaks of before the first SIM event are kept in the CharDB's `dev` table: ClearSim and the network need the true ones.
 local _, ns = ...
 local Ledger = {}
 ns.Ledger, ns.modules = Ledger, ns.modules or {}
 ns.modules.Ledger = Ledger
 
 local type, pairs, ipairs, tostring = type, pairs, ipairs, tostring
-local mathFloor, huge = math.floor, math.huge
+local mathFloor, mathMax, mathMin, huge = math.floor, math.max, math.min, math.huge
 local concat, tsort, tinsertAt = table.concat, table.sort, table.insert
 
 local DAY = 86400
@@ -134,10 +136,19 @@ end
 ---------------------------------------------------------------------------------------------------------------------
 -- The chain of SPEC-04 §10.7 with the windows
 ---------------------------------------------------------------------------------------------------------------------
-local state = { db = nil, ids = {}, counters = {}, watermark = nil, digest = nil }
+local state = { db = nil, ids = {}, counters = {}, watermark = nil, revision = 0, days = {} }
 Ledger.rejected = {}     -- reason -> count, this session
 Ledger.lowered = {}      -- the categories the last recompute found lower than saved (kept)
 Ledger.lastCompact = nil -- { at, moved }
+
+-- The ledger changed: on this UTC day, or only in a part that is in no day (nil).
+local function touch(day)
+	state.revision = state.revision + 1
+	state.digest, state.summary = nil, nil
+	if day then state.days[day] = nil end
+end
+
+local function dayOf(ev) return mathFloor(ev.t / DAY) end
 
 local constants = {}     -- rv -> { dr, gap }
 local function constantsOf(rv)
@@ -219,7 +230,9 @@ local function buildIndex(db)
 			count(counters[key], ev)
 		end
 	end
-	state.db, state.ids, state.counters, state.watermark, state.digest = db, ids, counters, watermarkOf(db), nil
+	if state.db ~= db then state.days, state.aggregates = {}, nil end
+	state.db, state.ids, state.counters, state.watermark = db, ids, counters, watermarkOf(db)
+	touch()
 end
 
 local function ensureIndex(db)
@@ -263,6 +276,32 @@ local function reject(reason, ev, detail)
 		detail and (" (" .. detail .. ")") or "")
 	emit("LEDGER_REJECTED", reason, ruleId)
 	return nil, reason
+end
+
+-- The peaks without the SIM events: what they were before the first one (absent in the data of an older build), or the
+-- steps of the points without them when those are higher.
+local function truePeaks(db, points)
+	local Ladder = ns.Ladder
+	local before = type(db.dev) == "table" and type(db.dev.peak) == "table" and db.dev.peak or {}
+	local out = {}
+	for _, cat in ipairs(Ladder.CATEGORIES) do out[cat] = Ladder.StepOf(points[cat]) or 1 end
+	out.GP = Ladder.StepOf(ns.Scoring.GlobalPrestige(points), true) or 1
+	for cat, step in pairs(out) do
+		local was = before[cat]
+		if epoch(was) and was > step then out[cat] = was end
+		-- never above the saved one: nobody can have a rank that they do not see
+		if finite(db.peak[cat]) and out[cat] > db.peak[cat] then out[cat] = db.peak[cat] end
+	end
+	return out
+end
+
+-- Before the first SIM event: the peaks that are true.
+local function rememberPeaks(db)
+	local dev = type(db.dev) == "table" and db.dev or {}   -- Core/Export.lua keeps something there too
+	if dev.peak ~= nil then return end
+	for _, ev in ipairs(db.ledger) do if ev.src == "SIM" then return end end
+	dev.peak = copy(db.peak)
+	db.dev = dev
 end
 
 ---------------------------------------------------------------------------------------------------------------------
@@ -319,6 +358,7 @@ local function append(ev, now)
 	e.why = isVoid(e.why) and e.why or nil
 	e.pp = nil
 	local ledger = db.ledger
+	if e.src == "SIM" then rememberPeaks(db) end
 	local last = ledger[#ledger]
 	local atEnd = last == nil or before(last, e)
 	local key = windowKey(e, rule)
@@ -339,7 +379,7 @@ local function append(ev, now)
 	state.ids[e.id] = true
 	if onceKey then db.oneTime[onceKey] = e.t end   -- consumed even when voided (Q13)
 	db.rv = ns.Ruleset.Current() or e.rv
-	state.digest = nil
+	touch(dayOf(e))
 
 	if ns.Timers and not ns.Timers:Waiting("ledger") then Ledger:ScheduleCompaction(now) end
 	emit("LEDGER_APPENDED", e)
@@ -455,7 +495,10 @@ function Ledger:Recompute(opts)
 		local onceKey = rule and rule.once and Ledger.Key(ev.r, ev.k) or nil
 		if ids[ev.id] or (onceKey and onceSeen[onceKey]) then
 			removed = removed + 1
-			if not ro then setAside(db, ids[ev.id] and "DUP" or "ONCE", ev, now) end
+			if not ro then
+				setAside(db, ids[ev.id] and "DUP" or "ONCE", ev, now)
+				touch(dayOf(ev))
+			end
 		else
 			ids[ev.id] = true
 			if onceKey then onceSeen[onceKey] = true end
@@ -473,6 +516,7 @@ function Ledger:Recompute(opts)
 			if not ro and (pp ~= ev.pp or why ~= ev.why) then
 				ev.pp, ev.why = pp, why
 				rewritten = rewritten + 1
+				touch(dayOf(ev))
 			end
 			count(counter, { k = ev.k, pp = pp, why = why })
 			local cat = rule and rule.cat or categoryOf(ev.r)
@@ -489,7 +533,9 @@ function Ledger:Recompute(opts)
 		note("Warn", "recompute: %d duplicate event(s) set aside in char.bad", removed)
 	end
 	if rewritten > 0 then note("Info", "recompute: %d event(s) scored again", rewritten) end
-	state.db, state.ids, state.counters, state.watermark, state.digest = db, ids, counters, watermark, nil
+	if state.db ~= db then state.days, state.aggregates = {}, nil end
+	state.db, state.ids, state.counters, state.watermark = db, ids, counters, watermark
+	touch()
 
 	local changes = {}
 	Ledger.lowered = {}
@@ -504,9 +550,7 @@ function Ledger:Recompute(opts)
 		end
 	end
 	if opts.allowLower then
-		local Ladder = ns.Ladder
-		for _, cat in ipairs(Ladder.CATEGORIES) do db.peak[cat] = Ladder.StepOf(db.points[cat]) or 1 end
-		db.peak.GP = Ladder.StepOf(ns.Scoring.GlobalPrestige(db.points), true) or 1
+		for cat, step in pairs(truePeaks(db, db.points)) do db.peak[cat] = step end
 	end
 	for _, change in ipairs(changes) do emit("POINTS_CHANGED", change[1], change[2], change[3]) end
 	local rose = promote(db, epoch(opts.t) and opts.t or now)
@@ -553,6 +597,7 @@ function Ledger:Compact(now)
 			if not finite(agg.t2) or ev.t > agg.t2 then agg.t2 = ev.t end
 			moved = moved + 1
 			excess = excess - 1
+			state.days[dayOf(ev)], state.aggregates = nil, nil
 		else
 			kept[#kept + 1] = ev
 		end
@@ -571,8 +616,8 @@ end
 -- SIM events (SPEC-11 Q22)
 ---------------------------------------------------------------------------------------------------------------------
 -- Development builds only (/azp sim clear, M1.10): removes the SIM events, frees the one-time keys they consumed and
--- recomputes. The one case where points and peaks may go down. Returns the number removed, or nil and "NOT_DEV" |
--- "READONLY" | "NOT_LOADED".
+-- recomputes. The one case where points and peaks may go down, to what they would be without those events. Returns the
+-- number removed, or nil and "NOT_DEV" | "READONLY" | "NOT_LOADED".
 function Ledger:ClearSim()
 	if not (ns.Config and ns.Config.DEV) then return nil, "NOT_DEV" end
 	local db = charDB()
@@ -591,6 +636,7 @@ function Ledger:ClearSim()
 	for i = #db.ledger, 1, -1 do db.ledger[i] = nil end
 	for i, ev in ipairs(kept) do db.ledger[i] = ev end
 	self:Recompute({ allowLower = true })
+	if type(db.dev) == "table" then db.dev.peak = nil end
 	note("Info", "removed %d SIM event(s)", removed)
 	return removed
 end
@@ -669,33 +715,228 @@ function Ledger:Size()
 	return { events = #(db.ledger or {}), compact = size(db.compact), oneTime = size(db.oneTime), bad = #(db.bad or {}) }
 end
 
--- The digest for the network (M4.1 fixes the wire format, SPEC-06): n = the events (SIM left out) plus the keys of
--- compact; h = Hash.Short (16 hex) of "id:pp" of every event in (t, id) order, then "key:n:pp" of every aggregate in
--- key order, one per line. SIM events never enter it (Q22). nil without the bit library.
-function Ledger:Digest()
+---------------------------------------------------------------------------------------------------------------------
+-- For the network (M4.5, SPEC-04 §10.8)
+---------------------------------------------------------------------------------------------------------------------
+-- Digest and Summary read the whole ledger, thousands of events. With `yield`, the one of a job of azeroth-lib's Jobs, they
+-- call it between two pieces of work, and start again when the ledger changed meanwhile; what was finished stays.
+Ledger.PIECE = 100       -- lines hashed, or events looked at, in one piece of work
+Ledger.RECENT = 40       -- events of Summary().recent
+
+-- A function that gives way, and true when the ledger has changed since it was made.
+local function pauseOf(yield)
+	local revision = state.revision
+	return function()
+		if yield then yield() end
+		return state.revision ~= revision
+	end
+end
+
+-- Hash.Fast of lines joined by "\n", in pieces: add(line), and close() -> { n = lines, b = 8 hex digits }.
+local function newBlock()
+	local block = { n = 0, parts = {} }
+	local function hash()
+		if not block.parts[1] then return end
+		block.h = ns.Hash.Fast((block.h and "\n" or "") .. concat(block.parts, "\n"), block.h)
+		block.parts = {}
+	end
+	function block.add(line)
+		block.n = block.n + 1
+		block.parts[#block.parts + 1] = line
+		if #block.parts < Ledger.PIECE then return false end
+		hash()
+		return true      -- a piece of work is done
+	end
+	function block.close()
+		hash()
+		local h = block.h or 0
+		return { n = block.n, b = ("%04x%04x"):format(mathFloor(h / 65536), h % 65536) }
+	end
+	return block
+end
+
+-- The first event at or after the time t.
+local function firstFrom(ledger, t)
+	local lo, hi = 1, #ledger + 1
+	while lo < hi do
+		local mid = mathFloor((lo + hi) / 2)
+		if ledger[mid].t < t then lo = mid + 1 else hi = mid end
+	end
+	return lo
+end
+
+-- The keys of compact, in one go: a table that may get new keys cannot be walked in pieces.
+local function keysOf(compact)
+	local keys, n = {}, 0
+	for key in pairs(compact) do
+		n = n + 1
+		keys[n] = key
+	end
+	return keys, n
+end
+
+-- The same in order, nil when the ledger changed. In pieces too: one sort of 10 000 texts would be seen.
+local function sortedKeys(compact, pause)
+	local keys, count = keysOf(compact)
+	local runs = {}
+	for first = 1, mathMax(count, 1), Ledger.PIECE do
+		local run = {}
+		for i = first, mathMin(first + Ledger.PIECE - 1, count) do run[#run + 1] = keys[i] end
+		tsort(run)
+		runs[#runs + 1] = run
+		if pause() then return nil end
+	end
+	while #runs > 1 do
+		local merged = {}
+		for i = 1, #runs, 2 do
+			local a, b = runs[i], runs[i + 1]
+			if b then
+				local out, x, y = {}, 1, 1
+				for n = 1, #a + #b do
+					if b[y] == nil or (a[x] ~= nil and a[x] < b[y]) then out[n], x = a[x], x + 1
+					else out[n], y = b[y], y + 1 end
+					if n % Ledger.PIECE == 0 and pause() then return nil end
+				end
+				a = out
+			end
+			merged[#merged + 1] = a
+		end
+		runs = merged
+	end
+	return runs[1]
+end
+
+-- The blocks that are missing, then the last text; nil when the ledger changed meanwhile.
+local function digestOf(db, pause)
+	local ledger, days, lines, n = db.ledger, state.days, {}, 0
+	local at = 1
+	while ledger[at] do
+		local day = dayOf(ledger[at])
+		local block = days[day]
+		local stop = firstFrom(ledger, (day + 1) * DAY)
+		if not block then
+			local new = newBlock()
+			for i = at, stop - 1 do
+				local ev = ledger[i]
+				if ev.src ~= "SIM" and new.add(ev.id .. ":" .. tostring(ev.pp or 0)) and pause() then return nil end
+			end
+			block = new.close()
+			days[day] = block
+			if pause() then return nil end
+		end
+		if block.n > 0 then   -- a day of SIM events alone is not told
+			n = n + block.n
+			lines[#lines + 1] = ("%d:%d:%s"):format(day, block.n, block.b)
+		end
+		at = stop
+	end
+	local block = state.aggregates
+	if not block then
+		local keys = sortedKeys(db.compact, pause)
+		if not keys then return nil end
+		local new = newBlock()
+		for _, key in ipairs(keys) do
+			local agg = db.compact[key]
+			if new.add(key .. ":" .. tostring(agg.n) .. ":" .. tostring(agg.pp)) and pause() then return nil end
+		end
+		block = new.close()
+		state.aggregates = block
+	end
+	if block.n > 0 then lines[#lines + 1] = ("c:%d:%s"):format(block.n, block.b) end
+	local h = ns.Hash.Short(concat(lines, "\n"), 16)
+	return { n = n + block.n, h = h }
+end
+
+-- The digest of the ledger, { n, h }: whether two profiles come from the same one. n = the events plus the keys of compact;
+-- h = Hash.Short (16 hex) of one line for each UTC day, "day:events:block", and "c:keys:block" for compact; a block is
+-- Hash.Fast of its lines, "id:pp" in (t, id) order and "key:n:pp" in key order. A new event hashes its day again and
+-- nothing else. SIM events never enter it (Q22). nil without the bit library.
+function Ledger:Digest(yield)
 	local db = charDB()
 	if not db then return nil end
-	ensureIndex(db)
-	if state.digest then return copy(state.digest) end
-	local parts, n = {}, 0
-	for _, ev in ipairs(db.ledger) do
-		if ev.src ~= "SIM" then
-			n = n + 1
-			parts[#parts + 1] = ev.id .. ":" .. tostring(ev.pp or 0)
+	while true do
+		ensureIndex(db)
+		local digest = state.digest or digestOf(db, pauseOf(yield))
+		if digest then
+			state.digest = digest
+			return digest.h and copy(digest) or nil
 		end
 	end
-	local keys = {}
-	for key in pairs(db.compact) do keys[#keys + 1] = key end
-	tsort(keys)
-	for _, key in ipairs(keys) do
-		local agg = db.compact[key]
-		parts[#parts + 1] = key .. ":" .. tostring(agg.n) .. ":" .. tostring(agg.pp)
-	end
-	local h = ns.Hash.Short(concat(parts, "\n"), 16)
-	if not h then return nil end
-	state.digest = { n = n + #keys, h = h }
-	return copy(state.digest)
 end
+
+local function whole(v) return finite(v) and v > 0 and mathFloor(v) or 0 end
+
+local function summaryOf(db, pause)
+	local out = { rules = {}, covered = {}, weeks = {}, recent = {}, points = {} }
+	local sim = {}
+	for _, cat in ipairs(ns.Ladder.CATEGORIES) do out.covered[cat], sim[cat] = 0, 0 end
+	local function add(ruleId, cat, n, pp)
+		local r = out.rules[ruleId]
+		if not r then
+			r = { n = 0, pp = 0 }
+			out.rules[ruleId] = r
+		end
+		r.n, r.pp = r.n + n, r.pp + pp
+		out.covered[cat] = out.covered[cat] + pp
+	end
+	local ledger = db.ledger
+	for i = #ledger, 1, -1 do
+		local ev = ledger[i]
+		local cat, pp = categoryOf(ev.r), whole(ev.pp)
+		if cat and ev.src == "SIM" then
+			sim[cat] = sim[cat] + pp
+		elseif cat and pp > 0 then
+			add(ev.r, cat, 1, pp)
+			local c = type(ev.c) == "table" and ev.c or {}
+			if ev.src ~= "BF" then
+				local week = Ledger.WeekIndex(epoch(c.dy) and c.dy or dayOf(ev))
+				out.weeks[week] = (out.weeks[week] or 0) + pp
+			end
+			if #out.recent < Ledger.RECENT then
+				out.recent[#out.recent + 1] = { r = ev.r, dy = dayOf(ev), pp = pp, pl = c.pl, gmx = c.gmx, tl = ev.tl or 1 }
+			end
+		end
+		if i % Ledger.PIECE == 0 and pause() then return nil end
+	end
+	local keys, n = keysOf(db.compact)
+	if pause() then return nil end
+	for i = 1, n do
+		local key, agg = keys[i], db.compact[keys[i]]
+		local ruleId = type(key) == "string" and key:match("^([^:]+)")
+		local cat, pp = categoryOf(ruleId), type(agg) == "table" and whole(agg.pp) or 0
+		if cat and pp > 0 then add(ruleId, cat, whole(agg.n), pp) end
+		if i % Ledger.PIECE == 0 and pause() then return nil end
+	end
+	for _, cat in ipairs(ns.Ladder.CATEGORIES) do out.points[cat] = mathMax(whole(db.points[cat]) - sim[cat], 0) end
+	out.gp = ns.Scoring.GlobalPrestige(out.points)
+	out.simulated = false
+	for _, pp in pairs(sim) do out.simulated = out.simulated or pp > 0 end
+	out.peak = out.simulated and truePeaks(db, out.points) or copy(db.peak)
+	return out
+end
+
+-- What the network tells of the ledger, always without the SIM events (Q22):
+--   points, gp, peak   those the player sees, less what the SIM events gave; simulated = true when they gave something
+--   covered            the PP that events and aggregates explain, per category
+--   rules              ruleId -> { n, pp }: the events that gave points, those of compact too
+--   weeks              week -> PP, of the events not imported and not compacted yet
+--   recent             the newest RECENT events that gave points: { r, dy (UTC day), pp, pl, gmx, tl }
+-- The tables are kept: read them, never change them.
+function Ledger:Summary(yield)
+	local db = charDB()
+	if not db then return nil end
+	while true do
+		ensureIndex(db)
+		local summary = state.summary or summaryOf(db, pauseOf(yield))
+		if summary then
+			state.summary = summary
+			return summary
+		end
+	end
+end
+
+-- True while Digest and Summary have nothing to read again.
+function Ledger:IsRead() return state.db == charDB() and state.digest ~= nil and state.summary ~= nil end
 
 function Ledger:DebugLines()
 	local db = charDB()
@@ -761,9 +1002,13 @@ function Ledger:Start()
 	state.db = nil
 	buildIndex(db)
 	self:Recompute()
+	state.recounted = true
 	self:ScheduleCompaction(serverNow())
 	return true
 end
+
+-- True after the recompute of the login: before it the points may be those of another version of the addon.
+function Ledger:IsRecounted() return state.recounted == true end
 
 ns.OnEnable(function() Ledger:Start() end)
 

@@ -1,0 +1,1026 @@
+-- Network/Sync.lua (M4.5, SPEC-06 §12.2, §12.3, §12.7): the player's own profile, the beacons, the questions and the answers.
+-- Two clients run in turns (T.newClient, Tests/lib/harness.lua) and `run` carries the messages from one to the other.
+
+local NOW = 1798761600   -- 2027-01-01 00:00 UTC, a Friday
+local DAY = 86400
+local PREFIX = "AZPRES"
+local CATS = { "VAN", "DEL", "PAT", "ADV", "DIP", "ART", "MER", "STE" }
+local OFF = { delver = false, adventurer = false, pathfinder = false, artisan = false, backfill = false, ui = false,
+	celebrations = false }
+local ALICE, BOB = "Testchar-Ashgrove", "Bob-Stormrage"
+local A, B = ALICE .. "-Forever", BOB .. "-Forever"
+
+local function config(features)
+	return function(M)
+		M.features = { network = true }
+		for name, on in pairs(OFF) do M.features[name] = on end
+		for name, on in pairs(features or {}) do M.features[name] = on end
+		M.SetServerTime(NOW)
+		M.player.guild = "Dawn"
+		M.player.realm, M.player.surname = "", "Ashgrove"
+	end
+end
+
+local function char() return AzerothPrestigeCharDB end
+local function rates() return NS.Sync.RATES end
+local function minutes(t) return math.floor((t - 1767225600) / 60) end
+local function now() return GetServerTime() end
+
+-- What this client sent, without the pieces of a long message but the first: { kind, dist, target, text, time }.
+local function sent(kind, dist)
+	local out = {}
+	for _, e in ipairs(Mock.chat.SentWithPrefix(PREFIX)) do
+		local k = e.message:match("^1(%u%u%u)") or e.message:match("^.1(%u%u%u)")
+		if k and (kind == nil or k == kind) and (dist == nil or e.chatType == dist) then
+			out[#out + 1] = { kind = k, dist = e.chatType, target = e.target, text = e.message, time = e.time }
+		end
+	end
+	return out
+end
+local function beacons(dist)
+	local out = {}
+	for i, e in ipairs(sent("HEL", dist)) do out[i] = assert(NS.Codec.Decode(e.text, now() + DAY)).data end
+	return out
+end
+
+---------------------------------------------------------------------------------------------------------------------
+-- Two clients
+---------------------------------------------------------------------------------------------------------------------
+-- both = { { client, sender, told }, ... }: how many of its messages were carried already.
+local both
+
+local function carry(from)
+	local list, new = Mock.chat.SentWithPrefix(PREFIX), {}
+	for i = from.told + 1, #list do new[#new + 1] = list[i] end
+	from.told = #list
+	for _, to in ipairs(both) do
+		if to ~= from and new[1] then
+			T.switchTo(to.client)
+			for _, e in ipairs(new) do
+				if e.chatType ~= "WHISPER" or e.target == to.sender then
+					Mock.chat.Receive(PREFIX, e.message, e.chatType, from.sender)
+				end
+			end
+		end
+	end
+end
+
+local function run(seconds)
+	local here = T.client()
+	for _ = 1, seconds do
+		for _, one in ipairs(both) do
+			T.switchTo(one.client)
+			Mock.Advance(1, 0.5)
+			carry(one)
+		end
+	end
+	T.switchTo(here)
+end
+
+-- The client of the test is Alice; Bob is booted beside her. `as` runs fn in the game of one of the two.
+local function meet(alice)
+	T.boot(alice)
+	both = { { client = T.client(), sender = ALICE, told = 0 } }
+	local bob = T.newClient(function(M)
+		M.player.name, M.player.surname, M.player.guid = "Bob", "Stormrage", "Player-1-0000B002"
+		M.SetSavedVariables{}
+	end)
+	both[2] = { client = bob, sender = BOB, told = 0 }
+	T.switchTo(both[1].client)
+end
+local function as(who, fn)
+	local here = T.client()
+	T.switchTo(both[who == ALICE and 1 or 2].client)
+	fn()
+	eq(#Mock.errors, 0)
+	T.switchTo(here)
+end
+
+---------------------------------------------------------------------------------------------------------------------
+-- One client, and players who are only messages
+---------------------------------------------------------------------------------------------------------------------
+local function each(value, global)
+	local t = {}
+	for _, cat in ipairs(CATS) do t[cat] = value end
+	if global then t.GP = value end
+	return t
+end
+local function name(i) return ("P%s-Stormrage"):format(string.char(97 + math.floor(i / 26), 97 + i % 26)) end
+local function hear(sender, hash, dist, more)
+	local hel = { v = minutes(now()), rv = 1, gp = 0, peak = each(1, true), fc = 0, vr = 0, h = hash or 9, fl = 2,
+		av = { 0, 4, 0 } }
+	for k, v in pairs(more or {}) do hel[k] = v end
+	truthy(Mock.chat.Receive(PREFIX, assert(NS.Codec.Encode("HEL", 0, hel)), dist or "GUILD", sender))
+end
+local function asks(sender, want, seq)
+	truthy(Mock.chat.Receive(PREFIX, assert(NS.Codec.Encode("PRQ", seq or 1, { want = want })), "WHISPER", sender))
+end
+-- Answers the last question to this player, with an honest empty profile.
+local function answer(sender)
+	local list = sent("PRQ")
+	for i = #list, 1, -1 do
+		if list[i].target == sender then
+			local seq = assert(NS.Codec.Decode(list[i].text, now())).seq
+			local data = { key = sender .. "-Forever", v = minutes(now()), rv = 1, cr = now(), pts = each(0), peak = each(1, true),
+				gp = 0, fc = 0, vr = 0, vrc = each(0), cls = 8, race = 1, lvl = 10, fac = "A", gld = "", fl = 2, av = { 0, 4, 0 },
+				dn = 0, dh = "0123456789abcdef", sections = { S = {}, E = {}, K = {} } }
+			truthy(Mock.chat.Receive(PREFIX, assert(NS.Codec.Encode("PRF", seq, data)), "WHISPER", sender))
+			return data
+		end
+	end
+	error("no question to " .. sender, 2)
+end
+local function sentTo(sender, kind)
+	local n = 0
+	for _, e in ipairs(sent(kind)) do if e.target == sender then n = n + 1 end end
+	return n
+end
+-- The profile as another player gets it: the text of the whole, read again.
+local function told(want)
+	local got
+	local real = NS.Net.Send
+	NS.Net.Send = function(_, kind, data, _, _, seq)
+		if kind == "PRF" then got = assert(NS.Codec.Encode(kind, seq, data)) end
+		return true
+	end
+	asks("Zed-Stormrage", want or 2)
+	Mock.Advance(1)
+	NS.Net.Send = real
+	return assert(NS.Codec.Decode(assert(got, "no answer"), now())).data, got
+end
+
+describe("with the switch network off", function()
+	before_boot(config({ network = false }))
+
+	it("nothing is built, sent, timed or saved", function()
+		local read = 0
+		for _, what in ipairs({ "Digest", "Summary" }) do NS.Ledger[what] = function() read = read + 1 end end
+		NS.Ledger:Record("DEL_PROGRESS", "raid:1", { g = 40 })
+		Mock.group.Set{ members = { { name = "Ally" } } }
+		NS.Config:Set("account.settings.net.detail", false)
+		Mock.Advance(1200, 1)
+		eq(read, 0)
+		eq(#Mock.chat.attempts, 0)
+		isNil(char().profileVersion)
+		isNil(char().profileHash)
+		for _, key in ipairs({ "net.beacon", "net.ask" }) do falsy(NS.Timers:Waiting(key)) end
+		deepEq({ NS.Sync:Want(B, 2) }, { false, "OFF" })
+		deepEq(NS.Sync:DebugLines(), {})
+		eq(NS.Bus:Count("PROMOTION"), 0)
+	end)
+end)
+
+describe("two clients", function()
+	before_boot(config())
+
+	it("see each other's badge, ask for the head alone, and for the whole when a profile is opened", function()
+		meet()
+		NS.Ledger:Record("DEL_PROGRESS", "raid:1", { g = 40 })
+		run(50)
+		for who, key in pairs({ [ALICE] = B, [BOB] = A }) do
+			as(who, function()
+				local p = NS.ProfileStore:Get(key)
+				notNil(p, who)
+				falsy(p.stale)
+				falsy(p.flagged)
+				eq(p.src, 1)
+				isNil(p.sections, "nobody opened it")
+				eq(#sent("PRQ"), 1)
+				eq(NS.Codec.Decode(sent("PRQ")[1].text, now()).data.want, 1)
+			end)
+		end
+		as(BOB, function()
+			local p = NS.ProfileStore:Get(A)
+			eq(p.gp, 5000)
+			eq(p.head.pts.DEL, 5000)
+			eq(p.head.gld, "Dawn")
+			eq(p.head.race, 2)
+			eq(p.head.cls, 1)
+			eq(p.head.lvl, 60)
+			eq(p.head.fac, "H")
+			deepEq({ NS.Sync:Want(A, 1) }, { false, "FRESH" })
+			deepEq({ NS.Sync:Want(A, 2) }, { true })
+		end)
+		run(6)
+		as(BOB, function()
+			local p = NS.ProfileStore:Get(A)
+			deepEq(p.sections.S, { { r = "DEL_PROGRESS", n = 1, pp = 5000, pv = 0 } })
+			deepEq(p.sections.E, { { s = 1, dy = NOW / DAY, pp = 5000, pl = 60, gmx = 60, tl = 1 } })
+			deepEq(p.sections.K, { { wk = NS.Ledger.WeekIndex(NOW / DAY), pp = 5000 } })
+			falsy(p.flagged)
+			deepEq({ NS.Sync:Want(A, 2) }, { false, "FRESH" }, "opened again at once: what came is good")
+		end)
+	end)
+
+	it("a new rank is seen after seconds, and the head follows", function()
+		meet()
+		run(50)
+		NS.Ledger:Record("DEL_PROGRESS", "raid:1", { g = 40 })
+		run(75)
+		as(BOB, function()
+			local p = NS.ProfileStore:Get(A)
+			eq(p.head.pts.DEL, 5000)
+			falsy(p.stale)
+			eq(p.peak.DEL, NS.Ladder.StepOf(5000))
+		end)
+	end)
+end)
+
+---------------------------------------------------------------------------------------------------------------------
+-- An honest profile passes every check of another computer
+---------------------------------------------------------------------------------------------------------------------
+describe("an honest profile is never flagged:", function()
+	before_boot(config())
+
+	-- Alice as `alice` and `play` make her; Bob opens her profile. Returns it, as he has it.
+	local function seen(alice, play)
+		meet(alice)
+		if play then play() end
+		run(50)
+		local p
+		as(BOB, function()
+			truthy(NS.Sync:Want(A, 2))
+			run(8)
+			p = NS.ProfileStore:Get(A)
+			notNil(p and p.sections, "the whole came")
+			falsy(p.stale)
+			eq(NS.ProfileStore.Stats().rewritten, 0)
+		end)
+		return p
+	end
+	local function clean(p) falsy(p.flagged, "check C" .. tostring(p.why)) end
+
+	it("a new character", function()
+		local p = seen()
+		clean(p)
+		eq(p.gp, 0)
+		deepEq(p.sections.S, {})
+		eq(p.vr, 0)
+	end)
+
+	it("one with an imported history, and days of play", function()
+		local p = seen(nil, function()
+			local L = NS.Ledger
+			for i = 1, 300 do L:Record("PAT_AREA", "area:" .. i, nil, { src = "BF" }) end
+			for i = 1, 400 do L:Record("ADV_QUEST", "q:" .. i, { l = 30 }, { src = "BF" }) end
+			for i = 1, 30 do L:Record("PAT_FLIGHT", "node:" .. i, nil, { src = "BF" }) end
+			for i = 1, 20 do L:Record("DEL_BOSS", "enc:" .. i, { l = 60 }) end
+		end)
+		clean(p)
+		eq(p.sections.S[1].r == "PAT_AREA" or p.sections.S[1].r == "ADV_QUEST", true)
+		eq(#p.sections.E, 40)
+	end)
+
+	it("one of the old ladder, whose peaks are above today's points", function()
+		local p = seen(function(M)
+			M.SetSavedVariables{ AzerothPrestigeCharDB = T.fixture("char_schema_1") }
+		end)
+		clean(p)
+		eq(p.head.pts.PAT, 300000)
+		eq(p.peak.GP, 69)
+		eq(p.head.cr, NS.Codec.FIRST_START, "no profile can say that it began before the addon")
+	end)
+
+	it("one whose saved points are a little above the recount", function()
+		local p = seen(nil, function()
+			NS.Ledger:Record("DEL_PROGRESS", "raid:1", { g = 40 })
+			char().points.DEL = 5400
+			NS.Ledger:Recompute()
+			deepEq(NS.Ledger.lowered, { "DEL" })
+		end)
+		clean(p)
+		eq(p.head.pts.DEL, 5400, "the points the player sees")
+	end)
+
+	it("one with a compacted ledger", function()
+		local p = seen(nil, function()
+			for i = 1, 60 do
+				NS.Ledger:Append({ id = ("c%015x"):format(i), t = NOW - 20 * DAY + i, r = "DEL_BOSS", k = "enc:" .. i % 7, rv = 1,
+					c = { l = 60, pl = 60, gmx = 60 } }, NOW - 20 * DAY)
+			end
+			eq(NS.Ledger:Compact(NOW + 11 * DAY), 60)
+			char().createdAt = NOW - 25 * DAY
+			NS.Ledger:Record("DEL_BOSS", "enc:99", { l = 60 })
+		end)
+		clean(p)
+		deepEq(p.sections.S, { { r = "DEL_BOSS", n = 61, pp = 61 * 60, pv = 0 } })
+		eq(#p.sections.E, 1)
+		eq(p.head.dn, 7 + 1)
+	end)
+
+	it("one played in a party with somebody of an unknown or a far higher level", function()
+		local p = seen(nil, function()
+			NS.Ledger:Append({ id = "a000000000000001", t = NOW, r = "DEL_BOSS", k = "enc:1", rv = 1, c = { l = 60, pl = 60 } }, NOW)
+			NS.Ledger:Append({ id = "a000000000000002", t = NOW, r = "DEL_BOSS", k = "enc:2", rv = 1,
+				c = { l = 60, pl = 60, gmx = -1 } }, NOW)
+		end)
+		clean(p)
+		eq(p.sections.E[1].gmx, 4095)
+		eq(p.sections.E[2].gmx, 0)
+	end)
+
+	it("one of a development build, with simulated points: they are not in it", function()
+		local p = seen(nil, function()
+			NS.Ledger:Record("DEL_BOSS", "enc:1", { l = 60 })
+			for i = 1, 20 do NS.Ledger:Record("DEL_PROGRESS", "sim:" .. i, { g = 40 }, { src = "SIM", tl = 0 }) end
+			NS.Ledger:Record("PAT_FLIGHT", "sim:node", nil, { src = "SIM", tl = 0 })
+			truthy(char().points.DEL > 50000)
+		end)
+		clean(p)
+		eq(p.head.pts.DEL, 60)
+		eq(p.head.pts.PAT, 0)
+		eq(p.gp, 60)
+		eq(p.peak.DEL, 1)
+		eq(p.peak.GP, 1)
+		deepEq(p.sections.S, { { r = "DEL_BOSS", n = 1, pp = 60, pv = 0 } })
+		eq(#p.sections.E, 1)
+		eq(p.sections.K[1].pp, 60)
+		eq(p.head.dn, 1)
+		-- and when they are cleared nothing of what the others know goes down
+		local v = char().profileVersion
+		NS.Ledger:ClearSim()
+		run(70)
+		as(BOB, function()
+			NS.Sync:Want(A, 2)
+			run(10)
+			clean(NS.ProfileStore:Get(A))
+		end)
+		eq(char().profileVersion, v, "the same profile")
+	end)
+
+	it("but one with points that nothing explains says so itself (C7, A6)", function()
+		local p = seen(function(M)
+			M.SetSavedVariables{ AzerothPrestigeCharDB = { schema = 2, points = { DEL = 100000 }, createdAt = NOW - 30 * DAY } }
+		end)
+		truthy(p.flagged)
+		eq(p.why, 8, "the counters do not add up")
+		as(BOB, function()
+			eq(math.floor(p.fl / 4) % 2, 1, "and the beacon alone says it")
+		end)
+	end)
+end)
+
+---------------------------------------------------------------------------------------------------------------------
+-- What leaves (§12.7)
+---------------------------------------------------------------------------------------------------------------------
+describe("what leaves this computer", function()
+	before_boot(config())
+
+	it("is the head of §12.2.3 and nothing else, with every field", function()
+		NS.Ledger:Record("DEL_BOSS", "enc:1234", { l = 60 })
+		NS.Config.rules["char.settings.featuredCategory"] = { type = "string", optional = true }
+		char().settings.featuredCategory = "PAT"
+		Mock.Advance(60)
+		local data = told(1)
+		deepEq(data, { key = A, v = char().profileVersion, rv = 1, cr = NOW, pts = NS.Ledger:Points(), peak = NS.Ledger:Peak(),
+			gp = 60, fc = 3, vr = 0, vrc = each(0), cls = 1, race = 2, lvl = 60, fac = "H", gld = "Dawn", fl = 2,
+			av = { 0, 0, 0 }, dn = 1, dh = NS.Ledger:Digest().h, sections = {} })
+		local hel = beacons()[1]
+		eq(hel.h, NS.Codec.HeadHash(data), "the beacon has the hash of this head")
+		deepEq({ hel.v, hel.rv, hel.gp, hel.fc, hel.vr, hel.fl }, { data.v, 1, 60, 3, 0, 2 })
+		eq(char().profileHash, hel.h)
+	end)
+
+	it("never has an old name, another character, a context, an hour, a voided or a simulated event", function()
+		local chars = AzerothPrestigeDB.myChars
+		chars["Oldname-Ashgrove-Forever"] = { guid = "Player-1-0000A001", firstSeen = 1, lastSeen = 1, publicAlt = true, renamedTo = A }
+		chars["Secretalt-Ashgrove-Forever"] = { guid = "Player-1-0000A002", firstSeen = 1, lastSeen = 1, publicAlt = false }
+		chars["Publicalt-Ashgrove-Forever"] = { guid = "Player-1-0000A003", firstSeen = 1, lastSeen = 1, publicAlt = true }
+		chars[A].publicAlt = false
+		local L = NS.Ledger
+		L:Append({ id = "a000000000000001", t = NOW - 3 * DAY + 45296, r = "DEL_BOSS", k = "enc:4711", rv = 1,
+			c = { l = 60, pl = 60, gmx = 60 }, w = { "Witness-Stormrage-Forever" } }, NOW)
+		L:Record("VAN_DUEL_WIN", "opp:Foe-Stormrage-Forever", { o = "Foe-Stormrage-Forever" })
+		L:Record("VAN_DUEL_WIN", "opp:Secretalt-Ashgrove-Forever", { o = "Secretalt-Ashgrove-Forever" })
+		L:Record("DEL_BOSS", "enc:777", { l = 60 }, { why = "BOOST:G" })
+		L:Record("PAT_FLIGHT", "sim:node", nil, { src = "SIM" })
+		Mock.Advance(60)
+		local data, text = told(2)
+		eq(#data.sections.E, 2, "two events that counted")
+		for _, ev in ipairs(data.sections.E) do
+			local fields = {}
+			for field in pairs(ev) do fields[#fields + 1] = field end
+			table.sort(fields)
+			deepEq(fields, { "dy", "gmx", "pl", "pp", "s", "tl" })
+		end
+		eq(data.sections.E[2].dy, NOW / DAY - 3)
+		isNil(data.sections.A, "this character is not public: its link stays hidden")
+		isNil(data.sections.W, "the attestations are M4.6")
+		asks("Yan-Stormrage", 2)
+		NS.Ledger:Record("DEL_PROGRESS", "raid:31", { g = 40 })
+		Mock.Advance(1200, 1)
+		truthy(#sent("PRF") >= 1)
+		for _, e in ipairs(Mock.chat.attempts) do text = text .. "\n" .. e.message end
+		for _, word in ipairs({ "Oldname", "Secretalt", "Publicalt", "Foe", "Witness", "4711", "777", "opp:", "enc:", "node",
+			"raid:", "BOOST", "ALT", "SIM", "sim", "Player%-", "PAT_FLIGHT" }) do
+			falsy(text:find(word), word)
+		end
+		falsy(text:find(NS.Codec.WriteNumber(NOW - 3 * DAY + 45296, 6), 1, true), "the moment of an event")
+	end)
+
+	it("has the alts that are public, when this character is too, and no name of before", function()
+		local chars = AzerothPrestigeDB.myChars
+		for i = 1, 12 do
+			chars[("Alt%s-Ashgrove-Forever"):format(string.char(96 + i))] = { firstSeen = 1, lastSeen = 1, publicAlt = true }
+		end
+		chars["Hidden-Ashgrove-Forever"] = { firstSeen = 1, lastSeen = 1, publicAlt = false }
+		chars["Before-Ashgrove-Forever"] = { firstSeen = 1, lastSeen = 1, publicAlt = true, renamedTo = A }
+		chars["broken"] = { firstSeen = 1, lastSeen = 1, publicAlt = true }
+		chars[A].publicAlt = true
+		Mock.Advance(1)
+		local data = told(2)
+		eq(#data.sections.A, 10)
+		eq(data.sections.A[1], "Alta-Ashgrove-Forever")
+		eq(data.sections.A[10], "Altj-Ashgrove-Forever")
+		chars[A].publicAlt = false
+		Mock.Advance(125)
+		isNil(told(2).sections.A, "at once")
+		isNil(told(1).sections.A)
+	end)
+
+	it("with the detail off is the head alone, and the beacon says it", function()
+		NS.Ledger:Record("DEL_BOSS", "enc:1", { l = 60 })
+		notNil(told(2).sections.S)
+		eq(NS.Config.SETTING_DEFAULTS["net.detail"], true, "Q39")
+		Mock.Advance(1)
+		NS.Config:Set("account.settings.net.detail", false)
+		Mock.Advance(1)
+		asks("Yan-Stormrage", 2)
+		Mock.Advance(1)
+		local list = sent("PRF")
+		eq(#list, 1)
+		truthy(#list[1].text <= 249, "at once, and not with the next profile")
+		Mock.Advance(125)
+		local data = told(2)
+		deepEq(data.sections, {})
+		eq(data.fl, 0)
+		Mock.Advance(1100, 1)
+		local hel = beacons("GUILD")
+		eq(hel[#hel].fl, 0)
+	end)
+
+	it("a guild that cannot be written, an unknown faction and a build without a number do not stop it", function()
+		T.boot(function(M) M.player.guild, M.player.faction = ("g"):rep(97), "Neutral" end)
+		Mock.Advance(1)
+		local data = told(1)
+		eq(data.gld, "")
+		eq(data.fac, "N")
+		deepEq(data.av, { 0, 0, 0 })
+		NS.addon.Version = function() return "1.23.456-beta2" end
+		Mock.Advance(61)
+		deepEq(told(2).av, { 1, 23, 63 })
+	end)
+end)
+
+---------------------------------------------------------------------------------------------------------------------
+-- When there is a profile at all, and its version
+---------------------------------------------------------------------------------------------------------------------
+describe("the profile", function()
+	before_boot(config())
+
+	it("waits until the client has said who the player is, and then leaves soon", function()
+		T.boot(function(M) M.player.late = { name = true } end)
+		Mock.Advance(300, 1)
+		falsy(NS.Compat.Player.Identified())
+		eq(#Mock.chat.attempts, 0)
+		asks("Zed-Stormrage", 2)
+		Mock.Advance(5)
+		eq(#Mock.chat.attempts, 0)
+		isNil(char().profileVersion)
+		contains(table.concat(NS.Sync:DebugLines(), "\n"), "none (WAIT)")
+		Mock.player.late = nil
+		NS.Config:UpdateCharacter()
+		Mock.Advance(20)
+		eq(#sent("HEL", "GUILD"), 1)
+		eq(#sent("HEL", "CHANNEL"), 1)
+	end)
+
+	it("waits for the recompute of the login, and is never that of data we may not write", function()
+		NS.Ledger.IsRecounted = function() return false end
+		Mock.Advance(60)
+		eq(#Mock.chat.attempts, 0)
+		T.boot(function(M) M.SetSavedVariables{ AzerothPrestigeCharDB = { schema = 99, points = { DEL = 5 } } } end)
+		asks("Zed-Stormrage", 1)
+		Mock.Advance(300, 1)
+		eq(#Mock.chat.attempts, 0)
+		eq(NS.Sync.Stats().ignored.READONLY, 1)
+	end)
+
+	it("waits for the class, the race and the level, and a trial account tells nothing", function()
+		T.boot(function(M) M.player.raceId = nil end)
+		Mock.Advance(60)
+		eq(#Mock.chat.attempts, 0)
+		Mock.player.raceId = 5
+		Mock.Advance(90)
+		eq(#sent("HEL", "GUILD"), 1)
+		T.boot(function(M) M.player.trial = true end)
+		asks("Zed-Stormrage", 2)
+		hear(BOB)
+		Mock.Advance(1200, 1)
+		eq(#Mock.chat.attempts, 0)
+		notNil(NS.ProfileStore:Get(B), "but it receives")
+	end)
+
+	it("is built at most once a minute, whoever asks, and the ledger is read in pieces", function()
+		local calls = {}
+		for _, what in ipairs({ "Digest", "Summary" }) do
+			local real = NS.Ledger[what]
+			NS.Ledger[what] = function(self, yield)
+				calls[#calls + 1] = what .. " " .. type(yield)
+				return real(self, yield)
+			end
+		end
+		for i = 1, 40 do asks(name(i), 1) end
+		Mock.Advance(30)
+		eq(NS.Sync.Stats().built, 1)
+		deepEq({ calls[1], calls[2] }, { "Digest function", "Summary function" })
+		for i = 41, 70 do asks(name(i), 1) Mock.Advance(4) end
+		truthy(NS.Sync.Stats().built <= 3)
+		eq(#sent("PRF"), 70)
+	end)
+
+	it("an event that comes while the ledger is read is in the profile, and is not read in one go", function()
+		for i = 1, 400 do NS.Ledger:Record("DEL_BOSS", "enc:" .. i, { l = 60 }) end
+		local whole = {}
+		for _, what in ipairs({ "Digest", "Summary" }) do
+			local real = NS.Ledger[what]
+			NS.Ledger[what] = function(self, yield)
+				whole[#whole + 1] = yield == nil and not NS.Ledger:IsRead() and what or nil
+				local late = yield and what == "Summary" and not whole.late
+				return real(self, late and function()
+					if not whole.late then
+						whole.late = true
+						NS.Ledger:Record("PAT_FLIGHT", "node:1")
+					end
+					yield()
+				end or yield)
+			end
+		end
+		asks("Zed-Stormrage", 1)
+		Mock.Advance(1)
+		truthy(whole.late)
+		eq(#whole, 0)
+	end)
+
+	it("without a digest there is none, and nothing waits for it for ever", function()
+		NS.Hash.Short = function() return nil end
+		asks("Zed-Stormrage", 1)
+		Mock.Advance(1)
+		eq(NS.Sync.Stats().ignored.HASH, 1)
+		eq(NS.Sync.Stats().built, 0)
+	end)
+
+	it("is told in a fight too, and a job that fails does not stop the next", function()
+		Mock.Advance(6)   -- ChatThrottleLib holds back after the login
+		Mock.SetCombat(true)
+		asks("Zed-Stormrage", 1)
+		Mock.Advance(1)
+		eq(#sent("PRF"), 1)
+		Mock.SetCombat(false)
+		Mock.Advance(61)
+		local real = NS.Ledger.Digest
+		NS.Ledger.Digest = function() error("ours") end
+		asks("Yan-Stormrage", 1)
+		Mock.Advance(1)
+		eq(#sent("PRF"), 1)
+		eq(NS.Sync.Stats().ignored.ERROR, 1)
+		NS.Ledger.Digest = real
+		asks("Wes-Stormrage", 1)
+		Mock.Advance(1)
+		eq(#sent("PRF"), 2)
+	end)
+
+	it("has a version that rises when it changes, and at each login", function()
+		Mock.Advance(45)
+		local v = char().profileVersion
+		eq(v, minutes(NOW))
+		Mock.Advance(1100, 1)
+		eq(beacons("GUILD")[2].v, v, "nothing changed")
+		NS.Ledger:Record("DEL_PROGRESS", "raid:1", { g = 40 })
+		Mock.Advance(70)
+		v = char().profileVersion
+		eq(v, beacons("GUILD")[3].v)
+		truthy(v > minutes(NOW))
+		Mock.Reload()
+		Mock.Advance(45)
+		truthy(char().profileVersion > v, "the others may know a later one than the saved one")
+	end)
+
+	it("never has a version that the others refuse", function()
+		char().profileVersion = minutes(NOW) + 5000   -- of a clock that was wrong
+		Mock.Advance(45)
+		eq(char().profileVersion, minutes(now()))
+		T.boot()
+		char().profileVersion = minutes(NOW) + 1439
+		Mock.Advance(45)
+		eq(char().profileVersion, minutes(NOW) + 1440)
+		T.boot()
+		char().profileVersion = "x"
+		Mock.Advance(45)
+		eq(char().profileVersion, minutes(now()))
+		T.boot(function(M) M.SetServerTime(1767225600 - 50) end)
+		Mock.Advance(45)
+		eq(char().profileVersion, 1)
+	end)
+end)
+
+---------------------------------------------------------------------------------------------------------------------
+-- The beacons
+---------------------------------------------------------------------------------------------------------------------
+describe("the beacons", function()
+	before_boot(config())
+
+	-- The seconds from the login of the beacons of a place.
+	local start
+	local function times(dist)
+		local out = {}
+		for i, e in ipairs(sent("HEL", dist)) do out[i] = e.time - start end
+		return out
+	end
+	before_boot(function(M) start = M.clock.now end)
+	local function between(v, low, high, what)
+		truthy(v and v >= low - 1 and v <= high + 1, ("%s: %s is not in %d-%d"):format(what or "", tostring(v), low, high))
+	end
+
+	it("go to guild and channel 10 to 40 s after the login, then every 12 to 18 minutes", function()
+		for _ = 1, 4 do
+			T.boot()
+			Mock.Advance(3 * 18 * 60 + 60, 1)
+			for _, dist in ipairs({ "GUILD", "CHANNEL" }) do
+				local at = times(dist)
+				between(at[1], 10, dist == "GUILD" and 40 or 50, dist)
+				for i = 2, #at do between(at[i] - at[i - 1], 720, 1080, dist) end
+				truthy(#at >= 4)
+			end
+			eq(#sent("HEL"), #sent("HEL", "GUILD") + #sent("HEL", "CHANNEL"), "no group, no beacon there")
+		end
+	end)
+
+	it("one that cannot leave because the channel is not joined leaves as soon as it is", function()
+		T.boot(function(M) M.chat.joinIgnored = true end)
+		Mock.Advance(60, 1)
+		eq(#sent("HEL", "GUILD"), 1)
+		eq(#sent("HEL", "CHANNEL"), 0)
+		Mock.chat.joinIgnored = false
+		Mock.Advance(70, 1)   -- the third try of Discovery
+		eq(#sent("HEL", "CHANNEL"), 1)
+		eq(#sent("HEL", "GUILD"), 1, "the others do not go again")
+	end)
+
+	it("with no channel at all tries slowly, and with the setting off not at all", function()
+		T.boot(function(M) M.chat.joinIgnored = true end)
+		local tries = 0
+		local real = NS.Discovery.Target
+		NS.Discovery.Target = function() tries = tries + 1 return real() end
+		Mock.Advance(1800, 1)
+		truthy(tries < 20, tries)
+		NS.Config:Set("account.settings.net.channel", false)
+		Mock.Advance(600, 1)
+		tries = 0
+		Mock.Advance(1800, 1)
+		eq(tries, 0)
+		Mock.chat.joinIgnored = false
+		NS.Config:Set("account.settings.net.channel", true)
+		Mock.Advance(20)
+		eq(#sent("HEL", "CHANNEL"), 1, "switched on again")
+	end)
+
+	it("follow the interval of the channel, also when it changes after the plan", function()
+		Mock.Advance(60)
+		eq(#sent("HEL", "CHANNEL"), 1)
+		NS.Discovery.Interval = function() return 60 end
+		Mock.Advance(40 * 60, 2)
+		eq(#sent("HEL", "CHANNEL"), 1)
+		truthy(#sent("HEL", "GUILD") >= 3)
+		Mock.Advance(40 * 60, 2)
+		eq(#sent("HEL", "CHANNEL"), 2)
+	end)
+
+	it("without a guild none goes there, and one joined later is told", function()
+		T.boot(function(M) M.player.guild = nil end)
+		Mock.Advance(600, 1)
+		for _, e in ipairs(Mock.chat.attempts) do ne(e.chatType, "GUILD") end
+		Mock.player.guild = "Dawn"
+		Mock.Advance(1080, 1)
+		truthy(#sent("HEL", "GUILD") >= 1)
+	end)
+
+	it("a promotion goes out some seconds after the last one, with the new rank, and the next not within a minute", function()
+		Mock.Advance(120)
+		Mock.chat.ClearSent()
+		start = GetTime()
+		NS.Ledger:Record("DEL_PROGRESS", "raid:1", { g = 40 })
+		Mock.Advance(3)
+		NS.Ledger:Record("DEL_PROGRESS", "raid:2", { g = 40 })
+		Mock.Advance(8)
+		eq(#times("GUILD"), 1)
+		between(times("GUILD")[1], 8, 8)
+		eq(beacons("GUILD")[1].gp, NS.Ledger:GP())
+		eq(beacons("GUILD")[1].peak.DEL, NS.Ladder.StepOf(10000))
+		eq(#times("CHANNEL"), 1)
+		NS.Ledger:Record("DEL_PROGRESS", "raid:3", { g = 40 })
+		Mock.Advance(70)
+		eq(#times("GUILD"), 2)
+		eq(beacons("GUILD")[2].peak.DEL, NS.Ladder.StepOf(15000))
+		between(times("GUILD")[2] - times("GUILD")[1], 60, 62)
+		eq(beacons("GUILD")[2].gp, NS.Ledger:GP())
+	end)
+
+	it("a promotion just after a beacon waits until the profile can have it", function()
+		Mock.Advance(45)
+		eq(#sent("HEL", "GUILD"), 1)
+		NS.Ledger:Record("DEL_PROGRESS", "raid:1", { g = 40 })
+		Mock.Advance(65)
+		eq(#sent("HEL", "GUILD"), 2)
+		eq(beacons("GUILD")[2].gp, 5000)
+	end)
+
+	it("a promotion of simulated points says nothing, and the next beacon still comes in time", function()
+		Mock.Advance(120)
+		NS.Ledger:Record("DEL_PROGRESS", "sim:1", { g = 40 }, { src = "SIM" })
+		Mock.Advance(120)
+		eq(#sent("HEL", "GUILD"), 1)
+		Mock.Advance(1000, 1)
+		eq(#sent("HEL", "GUILD"), 2)
+	end)
+
+	it("a group hears us when we enter and when somebody does, never twice in a minute", function()
+		Mock.Advance(120)
+		start = GetTime()
+		Mock.group.Set{ members = { { name = "Ally" } } }
+		Mock.Advance(12)
+		eq(#times("PARTY"), 1)
+		between(times("PARTY")[1], 3, 10)
+		Mock.Fire("GROUP_ROSTER_UPDATE")
+		Mock.group.Set{ members = { { name = "Ally" }, { name = "Other" } } }
+		Mock.Advance(30)
+		eq(#times("PARTY"), 1)
+		Mock.Advance(40)
+		eq(#times("PARTY"), 2)
+		between(times("PARTY")[2] - times("PARTY")[1], 60, 62)
+		Mock.group.Set{ members = { { name = "Ally" } } }
+		Mock.Advance(90)
+		eq(#times("PARTY"), 2, "who leaves is no reason")
+		Mock.group.instance = true
+		Mock.group.Set{ members = { { name = "X" }, { name = "Y" }, { name = "Z" } } }
+		Mock.Advance(12)
+		eq(#times("INSTANCE_CHAT"), 1)
+		Mock.group.Leave()
+		Mock.Advance(1200, 1)
+		eq(#times("INSTANCE_CHAT"), 1)
+		eq(#times("GUILD"), 2, "the other places go on as planned")
+	end)
+
+	it("one lost in a long fight leaves when the lockdown ends", function()
+		Mock.Advance(5)
+		Mock.chat.lockdown = true
+		Mock.Advance(900, 1)
+		eq(#sent(), 0)
+		Mock.chat.lockdown = false
+		Mock.Advance(70, 1)
+		eq(#sent("HEL", "GUILD"), 1)
+		eq(#sent("HEL", "CHANNEL"), 1)
+	end)
+
+	it("one that the client refuses is tried more and more slowly", function()
+		Mock.chat.forceResult = 9
+		Mock.Advance(1800, 1)
+		truthy(#Mock.chat.attempts >= 10 and #Mock.chat.attempts <= 30, #Mock.chat.attempts)
+	end)
+end)
+
+---------------------------------------------------------------------------------------------------------------------
+-- The questions
+---------------------------------------------------------------------------------------------------------------------
+describe("the questions", function()
+	before_boot(config())
+
+	-- The most messages of a kind in any `seconds` seconds.
+	local function most(list, seconds)
+		local best = 0
+		for i, e in ipairs(list) do
+			local n = 0
+			for j = i, #list do if list[j].time < e.time + seconds - 0.01 then n = n + 1 end end
+			best = math.max(best, n)
+		end
+		return best
+	end
+
+	it("200 hashes at once: one every 2 s, 15 open at most", function()
+		Mock.Advance(60)
+		for i = 1, 200 do hear(name(i), i) end
+		local highest = 0
+		for _ = 1, 120 do
+			Mock.Advance(1, 0.5)
+			highest = math.max(highest, NS.Sync.Stats().open)
+		end
+		local list = sent("PRQ")
+		truthy(#list >= 45 and #list <= 61, #list)
+		eq(most(list, 2), 1)
+		truthy(most(list, 60) <= 30)
+		eq(highest, 15)
+		eq(list[1].target, name(1))
+		eq(list[2].target, name(200), "the last one heard goes first")
+		-- each player once, as nobody answers
+		Mock.Advance(700, 1)
+		for i = 1, 200 do truthy(sentTo(name(i), "PRQ") <= 1) end
+		eq(NS.Sync.Stats().failed.TIMEOUT, #sent("PRQ") - NS.Sync.Stats().open)
+	end)
+
+	it("200 hashes of the channel: one every 10 s, and a badge or a profile goes before", function()
+		Mock.Advance(60)
+		for i = 1, 200 do hear(name(i), i, "CHANNEL") end
+		Mock.Advance(31, 0.5)
+		eq(#sent("PRQ"), 4)
+		truthy(NS.Sync:Want(name(7) .. "-Forever", 1))
+		truthy(NS.Sync:Want(name(8) .. "-Forever", 2))
+		Mock.Advance(4, 0.5)
+		local list = sent("PRQ")
+		eq(#list, 6)
+		eq(list[6].target == name(7) or list[5].target == name(7), true)
+		eq(sentTo(name(8), "PRQ"), 1)
+		Mock.Advance(60, 0.5)
+		eq(most(sent("PRQ"), 2), 1)
+	end)
+
+	it("the same hash again asks nothing, a new one asks", function()
+		Mock.Advance(60)
+		hear(BOB, 5)
+		eq(#sent("PRQ"), 1)
+		local data = answer(BOB)
+		falsy(NS.ProfileStore:Get(B).stale)
+		local hash = NS.Codec.HeadHash(data)
+		Mock.Advance(600, 1)
+		hear(BOB, hash)
+		Mock.Advance(60)
+		eq(sentTo(BOB, "PRQ"), 1)
+		hear(BOB, hash + 1)
+		Mock.Advance(5)
+		eq(sentTo(BOB, "PRQ"), 2)
+	end)
+
+	it("who answered is not asked again before they would answer: 30 s the head, 2 minutes the whole", function()
+		Mock.Advance(60)
+		hear(BOB, 5)
+		answer(BOB)
+		hear(BOB, 6, nil, { v = minutes(now()) + 1 })
+		Mock.Advance(25)
+		eq(sentTo(BOB, "PRQ"), 1)
+		Mock.Advance(10)
+		eq(sentTo(BOB, "PRQ"), 2)
+		truthy(NS.Sync:Want(B, 2))
+		Mock.Advance(5)
+		eq(sentTo(BOB, "PRQ"), 2, "one question at a time for each player")
+		answer(BOB)
+		Mock.Advance(5)
+		eq(sentTo(BOB, "PRQ"), 3)
+		eq(NS.Codec.Decode(sent("PRQ")[3].text, now()).data.want, 2)
+	end)
+
+	it("who does not answer is left alone for 10 minutes", function()
+		Mock.Advance(60)
+		hear(BOB, 5)
+		Mock.Advance(40)
+		deepEq({ NS.Sync:Want(B, 2) }, { false, "SILENT" })
+		hear(BOB, 6)
+		Mock.Advance(500, 1)
+		eq(sentTo(BOB, "PRQ"), 1)
+		Mock.Advance(120, 1)
+		hear(BOB, 7)
+		Mock.Advance(5)
+		eq(sentTo(BOB, "PRQ"), 2)
+	end)
+
+	it("a question that our own lockdown kept is not their fault", function()
+		Mock.Advance(60)
+		Mock.chat.lockdown = true
+		hear(BOB, 5)
+		Mock.Advance(130)
+		eq(NS.Sync.Stats().failed.EXPIRED, 1)
+		Mock.chat.lockdown = false
+		deepEq({ NS.Sync:Want(B, 1) }, { true })
+		Mock.Advance(6)
+		eq(sentTo(BOB, "PRQ"), 1)
+	end)
+
+	it("only those heard in the last 20 minutes, and never one of ours", function()
+		Mock.Advance(60)
+		deepEq({ NS.Sync:Want(B, 2) }, { false, "UNHEARD" })
+		deepEq({ NS.Sync:Want(A, 2) }, { false, "MINE" })
+		deepEq({ NS.Sync:Want("Bob", 2) }, { false, "KEY" })
+		for _, level in ipairs({ 0, 3, "1", false }) do deepEq({ NS.Sync:Want(B, level) }, { false, "LEVEL" }) end
+		hear(BOB, 5)
+		answer(BOB)
+		Mock.Advance(19 * 60, 2)
+		truthy(NS.Sync:Want(B, 2))
+		Mock.Advance(3)
+		eq(sentTo(BOB, "PRQ"), 2)
+		answer(BOB)
+		Mock.Advance(21 * 60, 2)
+		deepEq({ NS.Sync:Want(B, 2) }, { false, "UNHEARD" })
+	end)
+
+	it("of a player who keeps the detail for themself only the head is asked", function()
+		Mock.Advance(60)
+		hear(BOB, 5, "CHANNEL", { fl = 0 })
+		NS.Sync:Want(B, 2)
+		Mock.Advance(5)
+		for _, e in ipairs(sent("PRQ")) do eq(NS.Codec.Decode(e.text, now()).data.want, 1) end
+	end)
+
+	it("keeps 200 players at most, and those who matter stay", function()
+		Mock.Advance(60)
+		Mock.chat.lockdown = true
+		for i = 1, 30 do hear(name(i), i) end
+		for i = 31, 400 do hear(name(i), i, "CHANNEL") end
+		eq(NS.Sync.Stats().wanted, 200)
+		Mock.chat.lockdown = false
+		Mock.Advance(150, 1)
+		local near = 0
+		for i = 1, 30 do near = near + sentTo(name(i), "PRQ") end
+		eq(near, 30)
+	end)
+end)
+
+---------------------------------------------------------------------------------------------------------------------
+-- The answers
+---------------------------------------------------------------------------------------------------------------------
+describe("the answers", function()
+	before_boot(config())
+
+	local function pieces()
+		local n = {}
+		for _, e in ipairs(Mock.chat.SentWithPrefix(PREFIX)) do
+			if e.chatType == "WHISPER" then n[#n + 1] = e end
+		end
+		return n
+	end
+	local function play()
+		for _, id in ipairs(NS.Ruleset.RuleIds(1)) do
+			local c = {}
+			for k, v in pairs(NS.Ruleset.Rule(1, id).sample or {}) do c[k] = v end
+			for i = 1, 3 do NS.Ledger:Record(id, "x:" .. i, c) end
+		end
+		Mock.Advance(20)
+	end
+
+	it("have the number of their question, and go only to who asked", function()
+		Mock.Advance(20)
+		asks(BOB, 1, 77)
+		Mock.Advance(1)
+		local list = sent("PRF")
+		eq(#list, 1)
+		eq(list[1].target, BOB)
+		eq(list[1].dist, "WHISPER")
+		eq(NS.Codec.Decode(list[1].text, now()).seq, 77)
+	end)
+
+	it("one player: a head every 30 s and a whole every 2 minutes, however often they ask", function()
+		play()
+		for i = 1, 100 do   -- 20 questions a minute: under the limit of the Router
+			asks(BOB, i % 2 + 1, i)
+			Mock.Advance(3)
+		end
+		local heads, wholes = 0, 0
+		for _, e in ipairs(sent("PRF")) do
+			if e.target == BOB then
+				if e.text:find("^1PRF") then heads = heads + 1 else wholes = wholes + 1 end
+			end
+		end
+		truthy(heads >= 8 and heads <= 10, heads)
+		eq(wholes, 3)
+		truthy(NS.Sync.Stats().ignored.OFTEN > 80)
+	end)
+
+	it("everybody together: 50 pieces a minute", function()
+		play()
+		for round = 1, 3 do
+			for i = 1, 180 do asks(name(i), 2, i) end
+			Mock.Advance(70)
+		end
+		local list, highest = pieces(), 0
+		truthy(#list > 50)
+		for i, e in ipairs(list) do
+			local n = 0
+			for j = i, #list do if list[j].time < e.time + 59 then n = n + 1 end end
+			highest = math.max(highest, n)
+		end
+		truthy(highest <= 50, highest)
+		truthy(highest > 40, highest)
+		truthy(NS.Sync.Stats().ignored.MANY > 300)
+	end)
+
+	it("the report has numbers and no name", function()
+		Mock.Advance(60)
+		hear(BOB, 5)
+		asks("Zed-Stormrage", 2)
+		Mock.Advance(5)
+		local text = table.concat(NS.Net:DebugLines(), "\n")
+		contains(text, "my profile: version ")
+		contains(text, "beacons: CHANNEL 1, GUILD 1; next: GUILD in ")
+		contains(text, "questions: 1 asked, 0 answered, 1 open, 0 waiting")
+		contains(text, "answers: 1 sent, ignored: none")
+		for _, word in ipairs({ "Bob", "Zed", "Stormrage", "Testchar" }) do falsy(text:find(word, 1, true), word) end
+		for _, line in ipairs(NS.Timers:DebugLines()) do falsy(line:find("Bob", 1, true)) end
+	end)
+end)

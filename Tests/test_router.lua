@@ -12,6 +12,7 @@ local function boot(realm)
 		M.features = { network = true, delver = false, adventurer = false, pathfinder = false, artisan = false,
 			backfill = false, ui = false, celebrations = false }
 		M.SetServerTime(NOW)
+		M.world.afterLoad = function(ns) ns.Sync.Start = function() end end   -- it would ask and answer: test_sync.lua
 		if realm then
 			WOW_PROJECT_ID = WOW_PROJECT_MAINLINE
 		else

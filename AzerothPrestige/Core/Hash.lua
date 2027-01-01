@@ -140,10 +140,11 @@ end
 
 -- A fast 32-bit hash for the network digests (M4), NOT cryptographic: h = (h * 33 + byte) mod 4294967291 (the largest
 -- prime below 2^32), plain arithmetic only, exact in Lua's doubles. Digests only steer which records to exchange.
+-- `from` (optional) goes on from the hash of the text before: Fast(b, Fast(a)) == Fast(a .. b).
 local FAST_MOD = 4294967291
-function Hash.Fast(s)
+function Hash.Fast(s, from)
 	if type(s) ~= "string" then s = tostring(s) end
-	local h = 5381
+	local h = from or 5381
 	local n = #s
 	local i = 1
 	while i <= n do

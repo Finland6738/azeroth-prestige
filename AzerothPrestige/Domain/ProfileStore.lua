@@ -14,6 +14,8 @@
 --        known, "FULL" no room, "HEAD" the sections of a head that is not the stored one, "RELAY" who cannot be a relay,
 --        "FIRST" first hand data is known, "LOWER" second hand that lowers, "DISAGREE" second hand unlike the one known
 --   ProfileStore:Get(key) -> a copy, nil when unknown (fields: publicOf, below)
+--   ProfileStore:State(key) -> stale, shares | nil   without a copy: whether the head is missing or not the one of the last
+--                                               beacon, and whether the owner shares the detail; nil when unknown
 --   ProfileStore:Count()   :Evict(now) -> true when it runs or waits   .Stats()   :DebugLines()
 --
 -- Saved in AzerothPrestigeDB.profiles[key], which is there only after the first profile (ADR 0017). The line has the
@@ -559,6 +561,12 @@ function ProfileStore:Get(key)
 		profile.sections, profile.sectionsV = Config.Copy(detail.sections), detail.v
 	end
 	return profile
+end
+
+function ProfileStore:State(key)
+	local entry = started and Config.IsCharKey(key) and read(key)
+	if not entry then return nil end
+	return entry.profile.stale, floor(entry.profile.fl / ns.Codec.FLAG_DETAIL) % 2 == 1
 end
 
 function ProfileStore:Count() return count end

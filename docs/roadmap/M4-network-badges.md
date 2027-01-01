@@ -93,11 +93,18 @@
 - Spec: SPEC-06 §12.2-§12.3, §12.7; SPEC-04 §10.8
 - Scope: `Ledger:Digest()` by blocks of days first ([#128](https://github.com/Finland6738/azeroth-prestige/issues/128)). `Network/Sync.lua`: the self-profile builder with `profileVersion`, which publishes only the current key and never an entry with `renamedTo`; `HEL` at login, every 15 min with jitter, at each promotion and in a new group; `PRQ` for the head when another hash is seen and for the whole when a profile is opened, with the rates of §12.2.8; `PRF` in answer.
 - Done when:
-  - [ ] Two mock clients exchange profiles; rate limits hold under a burst of 200 hashes.
-  - [ ] One new event hashes only its day again, and the digest equals the one computed from scratch.
+  - [x] Two mock clients exchange profiles; rate limits hold under a burst of 200 hashes.
+  - [x] One new event hashes only its day again, and the digest equals the one computed from scratch.
+- *Done:* the digest by days and `Ledger:Summary`, both read in pieces by a job; `Network/Sync.lua`; `Compat.Player.RaceID`; the setting `net.detail` (on when installed, Q39; its control is M4.11); four lines of `/azp debug`. An honest profile passes every check on another mock client: new, imported, of the old ladder, a little above the recount, compacted, with simulated points. The specification was incomplete in some places, now written: the version also rises at the first profile of a session, or a crash would make a player's beacons refused as old; the questions that only the channel causes are slower; a beacon that cannot leave is tried again after seconds; the alts leave only from a character that is public too; simulated points are taken away from what is told. `/azp sim clear` lowered the peaks of a character of the old ladder: it gives back the true ones now. `vr` is 0, "not known yet", until M4.6. Nothing is sent: `network` and `badges` stay off.
 - Tests: `test_sync.lua`, `test_ledger.lua` (the digest).
 - Docs: CHANGELOG.
-- Real client: two clients (checklist).
+- Real client, for the checklist of M4.12:
+  - two players of one guild, then two who share only the channel: within a minute from the login each has the other's head (`/azp debug`, *Network*: `beacons`, `questions … answered`; *Profiles*: none `flagged`);
+  - a promotion reaches the other player in about a minute at most, and a new member of the group sees us within 10 s;
+  - class, race and level are there at the first beacon (`my profile: version …`, not `none (WAIT)` nor a `FIELD`), and the key is the one with the surname: a profile refused with `KEY` at the other player says it is not;
+  - the group: whether `GROUP_ROSTER_UPDATE` and the number of members can be read inside an instance;
+  - no stutter when the profile is built, on a character with a long history, in a fight too;
+  - with "detailed profile" off the other player gets the head alone; the question to a player who just left writes no yellow line in the chat.
 
 ### M4.6 — Attestations and the verified ratio
 - Branch: `step/m4-6-attestations`

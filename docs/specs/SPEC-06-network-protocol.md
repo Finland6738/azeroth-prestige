@@ -158,7 +158,8 @@ Totale **7 byte**. La versione già nota non viaggia: chi chiede sa già da `HEL
 
 - La riga di `S` che `E` nomina deve esserci **nello stesso messaggio**, altrimenti `E` è malformata. Chi scrive lascia fuori gli eventi di una regola che non sta tra le 64.
 - `E` porta il **giorno**, non l'ora, e mai il contextKey: dice quanto e che cosa si gioca, non quando si è in linea. Gli eventi importati portano lo stesso livello nei due campi, come nel ledger.
-- In `A` va solo un alt con `publicAlt` acceso e **mai una voce con `renamedTo`**: un nome vecchio non si pubblica come attuale.
+- In `A` va solo un alt con `publicAlt` acceso e **mai una voce con `renamedTo`**: un nome vecchio non si pubblica come attuale. La sezione parte **solo se è pubblico anche il personaggio che gioca** (M4.5): altrimenti il suo profilo direbbe di chi è, cosa che nessuno ha scelto. Al più 10, in ordine alfabetico, e si leggono al momento di rispondere: spegnere l'interruttore vale subito.
+- `vr`, `vrc` e i PP verificati di `S` valgono **0 finché M4.6 non c'è**: 0 vuol dire "non ancora noto". La fiducia di una riga di `E` è quella salvata nel ledger.
 - In `W` vanno gli eventi confermati più recenti, uno per testimone finché si può.
 - Totale: 6 + 288 + 5 × 4 + 5 200 + 6 = **5 520 byte**, 23 pezzi. Il caso tipico (20 regole, 40 eventi, 10 conferme) è di circa 1 800 byte, 8 pezzi.
 
@@ -195,17 +196,25 @@ Totale **7 byte**. Lo 0 non è un'accusa: il registro dura 90 giorni, e chi ha r
 - Il profilo si ricostruisce quando cambia qualcosa (punti, livello, gilda, categoria in evidenza, impostazioni) **e** qualcuno deve leggerlo (un `HEL` o una risposta), al più una volta ogni 60 s.
 - Se l'hash `h` è diverso dall'ultimo salvato, la versione sale: `v = max(v salvata + 1, minuti dal 2026-01-01 00:00 UTC)`. Così cresce sempre, anche per chi ha perso i dati salvati: la versione nuova è comunque più alta di quella che gli altri ricordano. `N4` basta per 31 anni.
 - Si salvano `profileVersion` e `profileHash` ([SPEC-04 §10.1](SPEC-04-data-model.md)).
+- **La versione sale anche al primo profilo di ogni sessione**, con lo stesso hash (M4.5). Dopo un crash, o su un secondo computer, la versione salvata è più vecchia di quella che gli altri ricordano: con lo stesso hash resterebbe indietro, e ogni `HEL` verrebbe scartato come vecchio fino al prossimo cambiamento. Costa nulla: l'hash è uguale, e nessuno chiede di nuovo la testata.
+- Una `v` salvata che sta più di 1 440 minuti avanti viene da un orologio sbagliato, e tutti la rifiuterebbero: si riparte dai minuti di adesso.
+- **Quando un profilo non c'è**: finché il client non ha detto chi è il giocatore, la sua classe, la sua razza e il suo livello; prima del ricalcolo del login; con i dati del personaggio in sola lettura (sono di una versione più nuova, o la migrazione non è riuscita: i numeri potrebbero voler dire altro); con un account trial. Fino ad allora non parte nulla, e una domanda resta senza risposta.
+- **Il ledger si legge a pezzi** in un lavoro di *Jobs*, anche in combattimento (1 ms per fotogramma): così nessun profilo blocca un fotogramma.
+- **Punti simulati** (Q22, solo build di sviluppo): si **tolgono** da punti, GP, `peak`, sezioni e digest ([SPEC-04 §10.8](SPEC-04-data-model.md)). Tacere finché ci sono non andrebbe: chi passa poi a una versione di rilascio non può più cancellarli, e tacerebbe per sempre.
 
 #### 12.2.8 Frequenze
+
+Stanno tutte in `Sync.RATES` (`Network/Sync.lua`), tranne quelle di `ATT`, `ATQ` e `ATA`, che arrivano con M4.6.
 
 | Che cosa | Regola |
 | --- | --- |
 | Primo `HEL` | tra 10 e 40 s dopo il login, a caso |
 | `HEL` periodico | ogni 15 min ± 20% su gilda, canale e gruppo, se ci sono |
-| `HEL` per una promozione | 5 s dopo l'ultima, mai due entro 60 s |
+| `HEL` per una promozione | 5 s dopo l'ultima, mai due entro 60 s, e non prima che il profilo si possa rifare (60 s dal precedente): altrimenti direbbe il rank di prima. Se non è cambiato nulla che gli altri vedano (una promozione simulata) non parte |
+| `HEL` che non può partire (canale non ancora unito, lockdown più lungo della vita in coda, rifiuto del client) | si riprova dopo 5 s, poi 10, 20… fino a 300 |
 | `HEL` per un gruppo | una volta per gruppo, a caso tra 3 e 10 s dopo l'ingresso, e quando entra qualcuno, mai due entro 60 s |
-| `PRQ` | 1 ogni 2 s, 30 al minuto, una sola in attesa per giocatore. Senza risposta in 30 s (testata) o 120 s (completo) il giocatore non si richiede per 10 min |
-| `PRF` in risposta | 50 pezzi al minuto in tutto; per lo stesso giocatore una testata ogni 30 s e un completo ogni 2 min. Oltre, la domanda si ignora |
+| `PRQ` | 1 ogni 2 s, 30 al minuto, una sola in attesa per giocatore e 15 in tutto. Quelli nati **solo da un `HEL` del canale**: 1 ogni 10 s. Senza risposta in 30 s (testata) o 120 s (completo), o con un rifiuto del client, il giocatore non si richiede per 10 min; una domanda rimasta ferma per il nostro lockdown non conta. Dopo una risposta si aspettano i tempi della riga sotto. In fila al più 200 giocatori |
+| `PRF` in risposta | 50 pezzi al minuto in tutto; per lo stesso giocatore una testata ogni 30 s e un completo ogni 2 min. Oltre, la domanda si ignora. Il limite totale si guarda per primo: così chi chiede in massa non riempie nemmeno la memoria |
 | `ATQ` | al più 3 per profilo aperto, 1 ogni 10 s |
 | `ATA` in risposta | 6 al minuto per giocatore, 30 in tutto |
 | `ATT` | 2 s dopo l'ultimo evento della stessa kill |
@@ -218,7 +227,9 @@ La media resta sotto 1 messaggio al secondo ([§17](SPEC-01-platform-architectur
 - **Budget di traffico:** con 10 000 utenti attivi e un `HEL` ogni 15 min arrivano circa 11 messaggi al secondo, 530 byte al secondo.
 - **Intervallo adattivo:** ogni client misura i messaggi del canale negli ultimi 5 minuti. Sopra 20 al secondo l'intervallo del canale passa da 15 a 30 min, poi a 60; torna indietro quando, con l'intervallo più corto, starebbe sotto 16. Un passo alla volta, e mai due in 5 minuti: cambiano anche gli altri, e l'effetto si vede solo dopo. Nei primi 5 minuti si divide per il tempo misurato, almeno 60 s. Nessun timer: si guarda quando arriva un messaggio e quando si chiede l'intervallo. Gilda e gruppo restano a 15.
 - **Sharding** (`AzPrestige1..4` per hash del nome): resta una **riserva**, con una costante di build (`Discovery.SHARDS = 1`). Aiuta solo se il canale ha un tetto di membri: chi vuole vedere tutti dovrebbe ascoltare tutti i canali, quindi il traffico in arrivo non scende; e se ogni client decidesse da solo, il reame si dividerebbe. La scelta viene dai numeri di M4.7 e da V4.
-- **Lazy fetch:** se un tooltip o una nameplate mostra un giocatore sentito negli ultimi 20 minuti, e la testata salvata manca o ha un hash diverso da quello del suo `HEL`, parte un `PRQ` con `want = 1`. Il tooltip passa davanti alle nameplate. Il profilo completo (`want = 2`) si chiede solo **aprendo** il profilo di quel giocatore.
+- **Lazy fetch:** quando la testata salvata di un giocatore manca, o ha un hash diverso da quello del suo `HEL`, parte un `PRQ` con `want = 1`. Lo fa partire il `HEL` stesso (M4.5), e un tooltip o una nameplate lo porta avanti (M4.8). In fila passa prima il profilo aperto, poi il badge mostrato, poi chi si è sentito in gilda o in gruppo, per ultimo chi si è sentito solo sul canale; a parità, chi è arrivato più tardi. Il profilo completo (`want = 2`) si chiede solo **aprendo** il profilo di quel giocatore, e diventa `want = 1` se il suo `HEL` dice che il dettaglio non è condiviso.
+- **Perché il canale è più lento:** con 10 000 giocatori quasi ogni `HEL` ha un hash nuovo, e 30 domande al minuto con altrettante risposte passerebbero il budget di 1 messaggio al secondo. Chi sta sul canale senza essere in vista può aspettare.
+- **Solo chi si è sentito da poco:** negli ultimi 4/3 dell'intervallo del canale (20 minuti con quello normale). Chi tace da più tempo può essere uscito.
 - **Mai un whisper a chi non si è mai sentito**, e mai a un nome costruito da noi: il destinatario è il testo del mittente dell'ultimo messaggio ricevuto in questa sessione. Un whisper a chi è uscito può far scrivere al gioco una riga gialla in chat 🔍.
 
 ### 12.4 Merge dei profili
@@ -291,7 +302,7 @@ Ciò che non si può impedire, e si dichiara: un client modificato può mandare 
 | PP, rank, GP, categoria in evidenza, `vr`, data di inizio con l'addon, digest, versione dell'addon | sì | `HEL` e testata |
 | Totali per regola, ultimi 40 eventi con il giorno, settimane migliori | sì, **spegnibile** | sezioni, con "Condividi il profilo dettagliato" ([Q39](SPEC-11-risks-open-questions.md)) |
 | Nomi di chi ha confermato i miei eventi (al più 10), con evento e ora | sì, **spegnibile** | sezione `W`, con la stessa impostazione |
-| I miei alt | **no**, salvo scelta | sezione `A`, un personaggio alla volta (`publicAlt`, spento) |
+| I miei alt | **no**, salvo scelta | sezione `A`, un personaggio alla volta (`publicAlt`, spento), e solo dal profilo di un personaggio anch'esso pubblico (§12.2.3) |
 | "Ero a quel boss" | sì | `ATT`, solo al gruppo |
 | Con chi ho fatto un boss | solo a chi lo chiede con nome, boss e ora giusti | `ATA`; spento con il dettaglio |
 | GUID, account, BattleTag, gli altri personaggi, i nomi vecchi (`renamedTo`) | **mai** | — |
@@ -300,6 +311,7 @@ Ciò che non si può impedire, e si dichiara: un client modificato può mandare 
 | Impostazioni, rapporto di `/azp debug`, profili di altri (fino a `RLY`, M6) | **mai** | — |
 
 - **Il badge non si nasconde** (✅ [D-58](SPEC-00-vision-scope.md), Q40): i rank sono come una patente, chi usa l'addon li mostra. Nessuna impostazione ferma l'invio di rank e punti a gilda e gruppo. Ognuno sceglie solo quali badge vedere **sul proprio schermo** ([§14.3](SPEC-08-ui-badges.md)).
+- **Il dettaglio spento** vale subito, anche per un profilo costruito un attimo prima. Ciò che è già arrivato ad altri resta nella loro sessione.
 - **Canale del reame** (✅ [Q42](SPEC-11-risks-open-questions.md)): si può spegnere (predefinito acceso). Spento, il client esce dal canale e non ci manda né riceve `HEL`: gilda e gruppo vedono ancora il badge, gli altri giocatori no. L'impostazione lo dice.
 - **Q21, applicata come proposta**: nessun comando "dimentica il mio profilo". Ciò che è uscito resta nelle cache degli altri; `/azp privacy` lo dice.
 

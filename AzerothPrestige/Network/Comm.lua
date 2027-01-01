@@ -3,10 +3,12 @@
 -- ended. Ours is the queue before it, written after the library's page "Send-Queue" (ADR 0020, the library has no module
 -- for it): nothing is handed over while the chat is locked, or while the client does not say whether it is.
 --
---   Net:Send(type, data, dist, target, seq) -> true | false, reason      a beacon, an attestation, an answer
+--   Net:Send(type, data, dist, target, seq, done) -> true | false, reason      a beacon, an attestation, an answer
 --       dist     GUILD, PARTY, RAID, INSTANCE_CHAT, WHISPER, CHANNEL (the channel of the realm: no target)
 --       target   of a WHISPER: the text of a sender that Router has heard in this session, never a name made by us
 --       seq      of an answer (PRF, ATA): the number of its question
+--       done(how)   optional, once, for a message that came to the queue: nil when it left, else why it did not
+--                (REPLACED, EXPIRED, FULL, NO_TARGET, TRIAL, REFUSED, FAILED); it may be called before Send returns
 --   Net:Ask(type, data, sender, timeout, done) -> true | false, reason   a question (PRQ, ATQ), by whisper
 --       done(data, info)   the answer, with info = { sender, dist, seq, from }; or done(nil, reason): "TIMEOUT", or why the
 --                          question did not leave. Once, always. The `timeout` seconds begin when the question has left
@@ -270,10 +272,11 @@ local function prepare(kind, data, dist, target, seq)
 	return { type = kind, text = text, dist = dist, target = target, key = keyOf(kind, text, dist, target) }
 end
 
-function Net:Send(kind, data, dist, target, seq)
+function Net:Send(kind, data, dist, target, seq, done)
 	if started and Net.ANSWER[kind or ""] then return false, "QUESTION" end
 	local item, why = prepare(kind, data, dist, target, seq)
 	if not item then return false, why end
+	item.done = type(done) == "function" and done or nil
 	enqueue(item)
 	if item.ended and item.ended ~= "SENT" then return false, item.ended end
 	return true
@@ -409,6 +412,7 @@ function Net:DebugLines()
 	}
 	for _, line in ipairs(ns.Router:DebugLines()) do lines[#lines + 1] = line end
 	for _, line in ipairs(ns.Discovery:DebugLines()) do lines[#lines + 1] = line end
+	for _, line in ipairs(ns.Sync:DebugLines()) do lines[#lines + 1] = line end
 	return lines
 end
 

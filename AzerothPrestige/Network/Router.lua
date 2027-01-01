@@ -7,7 +7,7 @@
 --   Router:On(type, fn) -> true | false, reason       fn(data, from, { sender, dist, seq }); one function for each type. The
 --                                             answers (PRF, ATA) go to the `done` of their question instead (Net:Ask)
 --   Router.Heard(sender) -> charKey | nil     the key, when this exact text was the sender of a good message in this session
---   Router.SenderOf(charKey) -> sender | nil  the text a whisper to that player goes to
+--   Router.SenderOf(charKey) -> sender, at | nil   the text a whisper to that player goes to, and when they were heard last
 --   Router.Stats()   Router:DebugLines()
 --
 --   reasons of a message thrown away: SECRET, TEXT (not a text), NAME (the sender is no key), BUDGET, CHANNEL (this type
@@ -47,6 +47,7 @@ local DISTS = { GUILD = true, CHANNEL = true, PARTY = true, RAID = true, INSTANC
 local handlers = {}
 local senders, senderCount = {}, 0          -- key -> { start, last, messages, bytes, types }
 local recent, before, recentCount = {}, {}, 0   -- key -> the text of its sender, in two generations
+local recentAt, beforeAt = {}, {}               -- and when it was heard
 local stats = { accepted = {}, refused = {}, echo = 0 }
 local minute = { at = 0, now = {}, last = {} }   -- messages by channel: in this minute and in the one before
 
@@ -67,17 +68,22 @@ local function isEcho(sender, key)
 end
 
 -- Two generations instead of a list in order of age: when the recent one is full it becomes the one before, which is lost.
-local function remember(key, sender)
+local function remember(key, sender, now)
 	if recent[key] == nil then
-		if recentCount >= Router.ADDRESSES then recent, before, recentCount = {}, recent, 0 end
+		if recentCount >= Router.ADDRESSES then
+			recent, before, recentCount = {}, recent, 0
+			recentAt, beforeAt = {}, recentAt
+		end
 		recentCount = recentCount + 1
 	end
-	recent[key] = sender
+	recent[key], recentAt[key] = sender, now
 end
 
 function Router.SenderOf(key)
 	if Safe.IsSecret(key) or type(key) ~= "string" then return nil end
-	return recent[key] or before[key]
+	if recent[key] then return recent[key], recentAt[key] end
+	if before[key] then return before[key], beforeAt[key] end
+	return nil
 end
 
 function Router.Heard(sender)
@@ -167,7 +173,7 @@ local function take(text, dist, sender)
 		fn = ns.Net:Accept(kind, from, message.seq)
 		if not fn then return "UNASKED" end
 	end
-	remember(from, sender)
+	remember(from, sender, now)
 	count(stats.accepted, kind)
 	if not fn then return nil end
 	local info = { sender = sender, dist = dist, seq = message.seq, from = from }

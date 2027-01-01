@@ -40,6 +40,7 @@ Compat.API = {
 	{ id = "Player.Faction", path = "UnitFactionGroup" },
 	{ id = "Player.Class", path = "UnitClass", note = "the profile (M3.5)" },
 	{ id = "Player.Race", path = "UnitRace", note = "the profile (M3.5)" },
+	{ id = "Player.RaceID", path = "UnitRace", note = "the profile of the network (M4.5)" },
 	{ id = "Client.Guild", path = "GetGuildInfo", note = "azeroth-lib's Client, the profile (M3.5)" },
 	{ id = "Player.IsTrial", path = "IsTrialAccount" },
 	{ id = "Player.IsTrial", path = "IsVeteranTrialAccount" },
@@ -269,6 +270,12 @@ end
 -- The race name in the client's language, nil when unknown.
 function Player.Race()
 	return str(first("UnitRace", "player"))
+end
+
+-- The number of the race, nil when unknown.
+function Player.RaceID()
+	local values = call("UnitRace", "player")
+	return values and num(values[3]) or nil
 end
 
 -- "A" or "H", nil when unknown (or neutral).

@@ -156,7 +156,8 @@ end
 --   opts.setups    functions called with Mock after the mock client is built, before the addon loads
 --   opts.isReload  second argument of PLAYER_ENTERING_WORLD
 -- Mock.world.beforeWorld, a function a test or a setup leaves there, runs once between PLAYER_LOGIN and
--- PLAYER_ENTERING_WORLD.
+-- PLAYER_ENTERING_WORLD. Mock.world.afterLoad, a function(ns), runs at every boot when the addon's files are loaded and
+-- before ADDON_LOADED: a test of one module puts there what keeps another one quiet.
 function H.boot(opts)
 	opts = opts or {}
 	local world = opts.carry and Mock.world or {}
@@ -232,6 +233,8 @@ function H.boot(opts)
 		ns.Features[name] = on
 	end
 
+	if world.afterLoad then world.afterLoad(ns) end
+
 	Mock.savedText = savedForCharacter()
 	for name, text in pairs(Mock.savedText) do E[name] = deserialize(text) end
 
@@ -275,6 +278,29 @@ function H.relog(away, change)
 	Mock.StepClock(away or 0)
 	if change then change() end
 	H.boot({ carry = true })
+end
+
+-- Two clients in one test (M4.5). Everything of a client is in E and Mock, whose functions never keep another table: so a
+-- client is put aside by keeping what the two tables hold, and comes back when that is put in them again. Each one has its
+-- own clock, chat, group and saved data; who carries the messages from one to the other is the test.
+--   local first = T.client()             the client that runs, as a handle
+--   local second = T.newClient(setup)    boots another one, with the setups of the test and this one; it runs now
+--   T.switchTo(first)                    the other one waits, this one runs
+local running
+local function putAside()
+	running.E, running.Mock, running.meta = copyTable(E), copyTable(Mock), getmetatable(E)
+end
+
+function H.switchTo(client)
+	if client == running then return end
+	putAside()
+	setmetatable(E, nil)
+	for k in pairs(E) do rawset(E, k, nil) end
+	for k in pairs(Mock) do Mock[k] = nil end
+	for k, v in pairs(client.E) do rawset(E, k, v) end
+	for k, v in pairs(client.Mock) do Mock[k] = v end
+	setmetatable(E, client.meta)
+	running, client.E, client.Mock = client, nil, nil
 end
 
 -- Test files -------------------------------------------------------------------------------------------------------
@@ -378,6 +404,15 @@ T.boot = function(extraSetup)
 	H.boot({ setups = setups })
 end
 
+T.client = function() return running end
+T.switchTo = H.switchTo
+T.newClient = function(extraSetup)
+	putAside()
+	running = {}
+	T.boot(extraSetup)
+	return running
+end
+
 local function matchesFilter(name)
 	local filter = cfg.filter
 	return filter == "" or name:lower():find(filter:lower(), 1, true) ~= nil
@@ -388,7 +423,7 @@ local function handler(err)
 end
 
 local function runTest(fullName, setups, fn, totals)
-	currentSetups = setups
+	currentSetups, running = setups, {}
 	local ok, failure = xpcall(function()
 		H.boot({ setups = setups })
 		fn()

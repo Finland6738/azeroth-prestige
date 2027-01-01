@@ -50,6 +50,7 @@ describe("loading", function()
 			"AzerothPrestige/Network/Comm.lua",
 			"AzerothPrestige/Network/Router.lua",
 			"AzerothPrestige/Network/Discovery.lua",
+			"AzerothPrestige/Network/Sync.lua",
 		}
 		for name in pairs(order) do falsy(name:find("AceComm%-3%.0%.lua$"), "AceComm is not loaded (ADR 0020)") end
 		local last = 0

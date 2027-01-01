@@ -97,6 +97,7 @@ describe("Hash.Fast", function()
 		eq(H().Fast(""), 5381)
 		eq(H().Fast("abc"), 193485963)
 		eq(H().Fast("The quick brown fox jumps over the lazy dog"), 1035011994)
+		eq(H().Fast(" jumps over the lazy dog", H().Fast("The quick brown fox")), 1035011994, "a text in two parts")
 	end)
 
 	it("stays a whole number below 2^32 for long texts, and depends on every byte", function()

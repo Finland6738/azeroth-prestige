@@ -58,7 +58,7 @@ local function accessors()
 		-- the rest of the functions, for the table of cases below
 		{ "Player.Surname", C.Player.Surname }, { "Player.RealmKey", C.Player.RealmKey },
 		{ "Player.ShownName", C.Player.ShownName }, { "Player.Identified", C.Player.Identified },
-		{ "Player.Class", C.Player.Class }, { "Player.Race", C.Player.Race },
+		{ "Player.Class", C.Player.Class }, { "Player.Race", C.Player.Race }, { "Player.RaceID", C.Player.RaceID },
 		{ "Unit.Name", function() return C.Unit.Name("party1") end },
 		{ "Instance.DungeonInfo", function() return C.Instance.DungeonInfo(55) end },
 		{ "Instance.Name", function() return C.Instance.Name(9002) end },
@@ -177,6 +177,7 @@ describe("the accessors", function()
 		eq(P.Level(), 60)
 		eq(P.MaxLevel(), 60)
 		eq(P.ClassID(), 1)
+		eq(P.RaceID(), 2)
 		eq(P.Faction(), "H")
 		eq(P.IsTrial(), false)
 	end)
@@ -816,6 +817,8 @@ local CASES = {
 			[2] = '"Warrior", nil' } }, },
 	{ "Player.Race", "base", '"Orc"',
 		{ "UnitRace", missing = 'nil', raises = 'nil', secret = 'nil', only = { [1] = 'nil' } }, },
+	{ "Player.RaceID", "base", '2',
+		{ "UnitRace", missing = 'nil', raises = 'nil', secret = 'nil', only = { [3] = 'nil' } }, },
 	{ "Player.Faction", "base", '"H"',
 		{ "UnitFactionGroup", missing = 'nil', raises = 'nil', secret = 'nil', only = { [1] = 'nil' } }, },
 	{ "Player.IsTrial", "base", 'false',

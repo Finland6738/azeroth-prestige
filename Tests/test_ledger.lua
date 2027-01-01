@@ -628,27 +628,228 @@ describe("a migration (Tests/fixtures/char_schema_0.lua)", function()
 	end)
 end)
 
-describe("the digest (for M4)", function()
-	it("counts the events and the aggregates, and hashes ids and points in order; SIM events stay out", function()
+describe("the digest (SPEC-04 §10.8, #128)", function()
+	-- The definition, written again in the simplest way: every line of every block, from the saved data.
+	local function fromScratch()
+		local order, blocks, n, lines = {}, {}, 0, {}
+		for _, ev in ipairs(char().ledger) do
+			if ev.src ~= "SIM" then
+				local day = math.floor(ev.t / DAY)
+				if not blocks[day] then
+					blocks[day] = {}
+					order[#order + 1] = day
+				end
+				table.insert(blocks[day], ev.id .. ":" .. ev.pp)
+				n = n + 1
+			end
+		end
+		local function line(name, list)
+			lines[#lines + 1] = ("%s:%d:%08x"):format(name, #list, NS.Hash.Fast(table.concat(list, "\n")))
+		end
+		for _, day in ipairs(order) do line(tostring(day), blocks[day]) end
+		local keys, list = {}, {}
+		for key in pairs(char().compact) do keys[#keys + 1] = key end
+		table.sort(keys)
+		for _, key in ipairs(keys) do
+			local agg = char().compact[key]
+			list[#list + 1] = key .. ":" .. agg.n .. ":" .. agg.pp
+		end
+		if list[1] then line("c", list) end
+		return { n = n + #keys, h = NS.Hash.Short(table.concat(lines, "\n"), 16) }
+	end
+
+	-- What is hashed by `fn`, as the texts given to Hash.Fast.
+	local function hashed(fn)
+		local real, texts = NS.Hash.Fast, {}
+		NS.Hash.Fast = function(text, from)
+			texts[#texts + 1] = text
+			return real(text, from)
+		end
+		local ok, err = pcall(fn)
+		NS.Hash.Fast = real
+		if not ok then error(err, 0) end
+		return texts
+	end
+
+	local function fill(days, each)
+		local now = GetServerTime()
+		for day = days - 1, 0, -1 do
+			for i = 1, each do
+				assert(L():Append(fake("DEL_BOSS", "enc:" .. i, now - day * DAY + i, boss()), now))
+			end
+		end
+	end
+
+	it("is one line for each day, of the day, its events and their hash; SIM events stay out", function()
 		local now = GetServerTime()
 		local a, b = fake("DEL_BOSS", "enc:1", now, boss()), fake("DEL_BOSS", "enc:2", now + 1, boss())
-		assert(L():Append(a, now))
-		assert(L():Append(b, now))
+		local c = fake("DEL_BOSS", "enc:3", now + DAY, boss())
+		for _, ev in ipairs({ a, b, c }) do assert(L():Append(ev, now)) end
 		local d = L():Digest()
-		eq(d.n, 2)
-		eq(d.h, NS.Hash.Short(a.id .. ":60\n" .. b.id .. ":60", 16))
+		eq(d.n, 3)
+		local function block(text) return ("%08x"):format(NS.Hash.Fast(text)) end
+		eq(d.h, NS.Hash.Short("20454:2:" .. block(a.id .. ":60\n" .. b.id .. ":60") .. "\n20455:1:" .. block(c.id .. ":60"), 16))
 		L():Record("DEL_BOSS", "sim:1", { l = 60 }, { src = "SIM" })
-		deepEq(L():Digest(), d, "a SIM event never enters the digest")
+		L():Record("DEL_BOSS", "sim:2", { l = 60 }, { src = "SIM", t = now + 3 * DAY })
+		deepEq(L():Digest(), d, "a SIM event never enters the digest, nor a day that has only those")
 		Mock.Reload()
 		deepEq(L():Digest(), d)
 		Mock.StepClock(40 * DAY)
-		eq(L():Compact(GetServerTime()), 2)
-		local c = L():Digest()
-		eq(c.n, 2, "two aggregates, no event (the SIM one is left out)")
-		eq(c.h, NS.Hash.Short("DEL_BOSS:enc:1:1:60\nDEL_BOSS:enc:2:1:60", 16))
-		L():Record("DEL_BOSS", "enc:3", { l = 60 })
+		eq(L():Compact(GetServerTime()), 3)
+		c = L():Digest()
+		eq(c.n, 3, "three aggregates, no event (the SIM ones are left out)")
+		eq(c.h, NS.Hash.Short("c:3:" .. block("DEL_BOSS:enc:1:1:60\nDEL_BOSS:enc:2:1:60\nDEL_BOSS:enc:3:1:60"), 16))
+		L():Record("DEL_BOSS", "enc:4", { l = 60 })
 		ne(L():Digest().h, c.h)
-		eq(L():Digest().n, 3)
+		eq(L():Digest().n, 4)
+	end)
+
+	it("an empty ledger has one too", function()
+		deepEq(L():Digest(), { n = 0, h = NS.Hash.Short("", 16) })
+	end)
+
+	it("one new event hashes only its day again", function()
+		fill(10, 30)
+		eq(#hashed(function() L():Digest() end), 10, "ten days; compact is empty")
+		deepEq(hashed(function() L():Digest() end), {}, "nothing changed")
+		local ev = L():Record("DEL_BOSS", "enc:99", { l = 60 })
+		local texts = hashed(function() L():Digest() end)
+		eq(#texts, 1)
+		contains(texts[1], ev.id .. ":60")
+		eq(select(2, texts[1]:gsub("\n", "")), 30, "the 31 events of today")
+		deepEq(L():Digest(), fromScratch())
+		-- and one that comes late, in the middle of the ledger
+		assert(L():Append(fake("DEL_BOSS", "enc:98", GetServerTime() - 5 * DAY, boss()), GetServerTime()))
+		eq(#hashed(function() L():Digest() end), 1)
+		deepEq(L():Digest(), fromScratch())
+	end)
+
+	it("equals the one from scratch after a compaction, which hashes compact again and the days it took", function()
+		fill(20, 20)
+		L():Digest()
+		Mock.StepClock(15 * DAY + 10)
+		eq(L():Compact(GetServerTime()), 4 * 20 + 9, "four whole days and a part of the next one: older than 30 days")
+		eq(#hashed(function() L():Digest() end), 2, "the day that was cut in two, and compact")
+		deepEq(L():Digest(), fromScratch())
+		local d = L():Digest()
+		Mock.Reload()
+		deepEq(L():Digest(), d)
+	end)
+
+	it("equals the one from scratch after a recompute that changes points, or takes an event away", function()
+		fill(6, 20)
+		L():Digest()
+		char().ledger[50].pp = 7          -- edited by hand: the recompute writes the true one again
+		char().ledger[51].id = char().ledger[1].id
+		L():Recompute()
+		eq(#char().ledger, 119)
+		eq(#hashed(function() L():Digest() end), 1, "both on the same day")
+		deepEq(L():Digest(), fromScratch())
+		eq(L():Digest().n, 119)
+	end)
+
+	it("in pieces gives the same, and starts again when the ledger changes meanwhile", function()
+		fill(3, 250)
+		for i = 1, 450 do char().compact[("PAT_AREA:area:%d"):format(i * 7919 % 1000)] = { n = 1, pp = i, pv = 0, t1 = 1, t2 = 2 } end
+		Mock.Reload()
+		local longest, pauses = 0, 0
+		for _, text in ipairs(hashed(function() L():Digest(function() pauses = pauses + 1 end) end)) do
+			longest = math.max(longest, select(2, text:gsub("[^\n]+", "")))
+		end
+		eq(longest, L().PIECE)
+		truthy(pauses > 12, "it gives way while it sorts and while it hashes")
+		deepEq(L():Digest(), fromScratch())
+		Mock.Reload()
+		local calls = 0
+		local d = L():Digest(function()
+			calls = calls + 1
+			if calls == 4 then L():Record("DEL_BOSS", "enc:late", { l = 60 }) end
+		end)
+		eq(d.n, 751 + 450)
+		deepEq(d, fromScratch())
+	end)
+end)
+
+describe("the summary for the network (SPEC-04 §10.8)", function()
+	local function summary() return L():Summary() end
+
+	it("has the events that gave points, those of compact too, and the weeks without the imported ones", function()
+		local now = GetServerTime()
+		assert(L():Append(fake("DEL_BOSS", "enc:1", now, boss()), now))
+		assert(L():Append(fake("DEL_BOSS", "enc:2", now + 1, boss(20), { c = { l = 20, pl = 60, gmx = 60 } }), now))
+		assert(L():Append(fake("PAT_FLIGHT", "node:1", now + 2, { pl = 12, gmx = 12 }, { src = "BF" }), now))
+		local s = summary()
+		eq(s.rules.DEL_BOSS.pp, char().points.DEL)
+		eq(s.covered.DEL, char().points.DEL)
+		eq(s.covered.PAT, char().points.PAT)
+		deepEq(s.weeks, { [L().WeekIndex(20454)] = char().points.DEL })
+		eq(s.recent[1].r, "PAT_FLIGHT")
+		deepEq({ s.recent[1].dy, s.recent[1].pl, s.recent[1].gmx, s.recent[1].tl }, { 20454, 12, 12, 1 })
+		eq(summary(), s, "kept until the ledger changes")
+		Mock.StepClock(40 * DAY)
+		truthy(L():Compact(GetServerTime()) > 0)
+		local later = summary()
+		ne(later, s)
+		deepEq(later.covered, s.covered)
+		deepEq(later.rules, s.rules)
+		deepEq(later.recent, {})
+		deepEq(later.weeks, {})
+	end)
+
+	it("tells the newest events, and no more than RECENT", function()
+		local now = GetServerTime()
+		for i = 1, 60 do assert(L():Append(fake("DEL_BOSS", "enc:" .. i, now + i, boss()), now)) end
+		local s = summary()
+		eq(#s.recent, L().RECENT)
+		eq(s.rules.DEL_BOSS.n, 60)
+	end)
+
+	it("takes the SIM events away from points and peaks (Q22)", function()
+		L():Record("DEL_BOSS", "enc:1", { l = 60 })
+		char().peak.DEL, char().peak.GP = 5, 7      -- of the old ladder: above the points
+		char().dev = { exportID = "abc" }           -- of /azp export content (M2.13): it stays
+		falsy(summary().simulated)
+		deepEq(summary().peak, char().peak)
+		L():Record("DEL_PROGRESS", "sim:raid", { g = 40 }, { src = "SIM" })
+		truthy(char().peak.DEL > 5)
+		for _ = 1, 2 do
+			local s = summary()
+			truthy(s.simulated)
+			eq(s.points.DEL, 60)
+			eq(s.gp, NS.Scoring.GlobalPrestige({ DEL = 60 }))
+			eq(s.peak.DEL, 5)
+			eq(s.peak.GP, 7)
+			eq(s.covered.DEL, 60)
+			isNil(s.rules.DEL_PROGRESS)
+			eq(#s.recent, 1)
+			Mock.Reload()
+		end
+		L():ClearSim()
+		eq(char().peak.DEL, 5, "ClearSim gives back the true peaks")
+		eq(char().peak.GP, 7)
+		deepEq(char().dev, { exportID = "abc" })
+		falsy(summary().simulated)
+		L():Record("PAT_FLIGHT", "sim:node", nil, { src = "SIM" })
+		eq(char().dev.peak.DEL, 5, "and the next time they are kept again")
+	end)
+
+	it("a true promotion counts while SIM events are there", function()
+		L():Record("DEL_PROGRESS", "sim:raid", { g = 40 }, { src = "SIM" })
+		for i = 1, 4 do L():Record("DEL_BOSS", "enc:" .. i, { l = 60 }) end
+		eq(summary().peak.DEL, NS.Ladder.StepOf(240))
+		L():ClearSim()
+		eq(char().peak.DEL, NS.Ladder.StepOf(240))
+	end)
+
+	it("SIM events of an older build, which kept no peaks: the steps of the true points", function()
+		L():Record("DEL_PROGRESS", "sim:raid", { g = 40 }, { src = "SIM" })
+		char().dev = nil
+		L():Record("DEL_BOSS", "sim:x", { l = 60 }, { src = "SIM" })
+		isNil(char().dev, "the peaks are those of the SIM events already")
+		eq(summary().peak.DEL, 1)
+		char().dev = { peak = { DEL = "x", GP = 0 / 0 } }   -- edited by hand
+		L():Record("DEL_BOSS", "enc:1", { l = 60 })
+		eq(summary().peak.DEL, 1)
 	end)
 end)
 

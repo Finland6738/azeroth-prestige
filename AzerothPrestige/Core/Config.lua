@@ -112,6 +112,10 @@ Config.rules = {
 	-- M3.8: the celebrations that wait (Celebrations/Queue.lua, which checks the entries); absent while none does and
 	-- with the switch "celebrations" off, so it has no default (ADR 0017).
 	["char.celebrationQueue"] = { type = "table", optional = true, keepBad = true },
+	-- M4.5: the version of the player's own profile and the hash it had (Network/Sync.lua); absent until the first one and
+	-- with the switch "network" off, so they have no default (ADR 0017).
+	["char.profileVersion"] = { type = "number", optional = true, minimum = 1, maximum = 64 ^ 4 - 1, integer = true },
+	["char.profileHash"] = { type = "number", optional = true, minimum = 0, maximum = 2 ^ 32 - 1, integer = true },
 }
 -- The settings of the interface (ui-style §2), all optional: an absent value is the default of the module that reads
 -- it, so no migration is needed and nothing is written until the player chooses. M3.2: the look and the sort memory.
@@ -145,6 +149,7 @@ Config.SETTING_DEFAULTS = {
 	["cel.duration"] = 7.5, ["cel.skip"] = true,
 	["sound.on"] = true, ["sound.channel"] = "SFX", ["sound.set"] = "discreet", ["sound.apex"] = true,
 	["net.channel"] = true,   -- M4.3: the channel of the realm (Q42); its control comes with M4.11
+	["net.detail"] = true,    -- M4.5: who opens my profile sees counters, last events and best weeks (Q39); same
 }
 do
 	local function rule(key, def)
@@ -169,6 +174,7 @@ do
 	rule("sound.apex", { type = "boolean" })
 	rule("net", { type = "table" })
 	rule("net.channel", { type = "boolean" })
+	rule("net.detail", { type = "boolean" })
 end
 
 for _, cat in ipairs(Config.CATEGORIES) do
