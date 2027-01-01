@@ -301,7 +301,7 @@ Ciò che non si può impedire, e si dichiara: un client modificato può mandare 
 | Nome, livello, classe, razza, fazione, gilda | sì | testata; sono dati che il gioco mostra già |
 | PP, rank, GP, categoria in evidenza, `vr`, data di inizio con l'addon, digest, versione dell'addon | sì | `HEL` e testata |
 | Totali per regola, ultimi 40 eventi con il giorno, settimane migliori | sì, **spegnibile** | sezioni, con "Condividi il profilo dettagliato" ([Q39](SPEC-11-risks-open-questions.md)) |
-| Nomi di chi ha confermato i miei eventi (al più 10), con evento e ora | sì, **spegnibile** | sezione `W`, con la stessa impostazione |
+| Nomi di chi ha confermato i miei eventi (al più 10), con evento, data e ora | sì, **spegnibile** | sezione `W`, con la stessa impostazione (✅ [Q39](SPEC-11-risks-open-questions.md)) |
 | I miei alt | **no**, salvo scelta | sezione `A`, un personaggio alla volta (`publicAlt`, spento), e solo dal profilo di un personaggio anch'esso pubblico (§12.2.3) |
 | "Ero a quel boss" | sì | `ATT`, solo al gruppo |
 | Con chi ho fatto un boss | solo a chi lo chiede con nome, boss e ora giusti | `ATA`; spento con il dettaglio |
