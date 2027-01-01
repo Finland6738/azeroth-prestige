@@ -56,6 +56,40 @@ Non è ancora incluso nessun file audio, quindi le celebrazioni sono silenziose 
 - **Alto contrasto** (spento all'inizio): testi secondari e bordi più marcati, barre di avanzamento più spesse, i badge nella versione ad alto contrasto e *ANNULLATO* scritto sugli eventi senza punti nella [[Cronologia|History-it]].
 - **Riduci effetti** (spento all'inizio): celebrazioni senza particelle, lampi, scosse e onde d'urto. I tempi restano gli stessi.
 
+## Badge, Rete e Privacy
+
+> **Non ancora attive.** Queste tre sezioni compaiono quando si accendono la rete e i badge, in una versione successiva. Oggi nessuna versione le mostra, e non si invia nulla.
+
+**Badge** riguarda i [[badge|Badges-it]]:
+
+| Impostazione | Scelte | All'inizio |
+|---|---|---|
+| Badge degli altri giocatori | Global e categoria, Solo Global, Nessuno, o una categoria per tutti | Global e categoria |
+| Sulle nameplate, Su bersaglio e focus, Sui riquadri di gruppo e incursione, Nei messaggi in chat | accesi, spenti | tutti accesi |
+| Dimensione | da 75% a 175% | 100% |
+| Posto sulle nameplate | Sopra, A sinistra, A destra | Sopra |
+| Opacità | da 30% a 100% | 100% |
+| Categoria mostrata (il tuo badge) | Il rank più alto, o una delle 8 categorie. Si salva per ogni personaggio | Il rank più alto |
+
+Gli altri giocatori vedono sempre il tuo badge: nessuna di queste lo nasconde.
+
+**Rete**:
+
+| Impostazione | Che cosa fa | All'inizio |
+|---|---|---|
+| Canale del reame | Se spento, il tuo badge arriva solo a gilda e gruppo, e tu ricevi solo i loro | acceso |
+| Traffico | **Basso**: il tuo badge è annunciato la metà delle volte, e agli altri non si chiede nulla finché non apri un profilo. Gli altri possono allora chiedere il tuo profilo solo per una parte del tempo | Normale |
+
+Un account di prova legge qui che non può inviare nulla.
+
+**Privacy** (vedi [[Privacy e dati|Privacy-and-Data-it]]):
+
+| Impostazione | Che cosa fa | All'inizio |
+|---|---|---|
+| Condividi il profilo dettagliato | Chi apre il tuo profilo vede anche attività, eventi, settimane e chi ha confermato i tuoi eventi | acceso |
+| Mostra i miei personaggi come alt | Un interruttore per ogni tuo personaggio. Un personaggio è nominato solo se sono accesi sia lui sia quello che stai giocando | tutti spenti |
+| Cosa esce dal mio computer | Come `/azp privacy` | |
+
 ## Debug
 
 - **Livello del log** (all'inizio Avvisi): quali righe del log dell'addon elenca il rapporto diagnostico, da quel livello in su. *Informazioni* e *Tutto* ne elencano di più.

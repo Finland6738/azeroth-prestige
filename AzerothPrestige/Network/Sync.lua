@@ -5,12 +5,17 @@
 -- (PRQ 1) is asked of who is in our group, once, when their beacon there has a hash that is not the one of the head we have;
 -- the whole (PRQ 2) when the player opens that profile. The answer is a PRF. What arrives goes to Domain/ProfileStore.lua,
 -- which judges it. The confirmations (ATT, ATQ, ATA) are decided in Domain/Attestation.lua: here they only leave and arrive.
+-- With the traffic level "low" (setting net.traffic, M4.11) the beacons come half as often and only an opened profile is
+-- asked for.
 --
 --   Sync:Want(key, level) -> true | false, reason   asks a player for the head (1: a page shows them in a list; never for a
 --       badge, which needs only the beacon) or for the whole (2: their profile was opened, and only then). true: the question
 --       waits its turn; what comes is told by PROFILE_CHANGED.
---       reasons: OFF, LEVEL, KEY (not a key), MINE (a character of this account), UNHEARD (not heard lately, so nobody we may
---       write to), FRESH (we have it), SILENT (did not answer a short while ago)
+--       reasons: OFF, LEVEL, KEY (not a key), MINE (a character of this account), TRIAL (this account cannot send),
+--       UNHEARD (not heard lately, so nobody we may write to), LOW (the traffic level: nothing but an opened profile),
+--       FRESH (we have it), SILENT (did not answer a short while ago)
+--   Sync:Asking(key) -> true while a question about this player waits its turn or its answer. Every question ends with
+--       PROFILE_QUESTION_ENDED(key, why): no why when the answer came.
 --   Sync.Stats()   Sync:DebugLines()
 --
 -- What leaves this computer is only what is written in this file, in `assemble`, `alts`, `onWitnessQuestion` and `toWitnesses`:
@@ -35,6 +40,7 @@ Sync.RATES = {
 	BUILD = 60,                     -- a profile is used this long before it is built again
 	FIRST = { 10, 40 },             -- the first beacon, after the login: at random, so that a realm does not speak at once
 	EVERY = 15, JITTER = 0.2,       -- minutes between two beacons (Discovery.Interval on the channel), 20% more or less
+	LOW = 2,                        -- times that interval, with the traffic level "low"
 	PROMOTION = 5,                  -- after the last of some promotions
 	GROUP = { 3, 10 },              -- after entering a group, or when somebody does
 	AGAIN = 60,                     -- between two beacons for a promotion, and between two for a group
@@ -88,6 +94,7 @@ local function blocked()
 end
 
 local function sharesDetail() return Config:Setting("net.detail") ~= false end
+local function isLow() return Config:Setting("net.traffic") == "low" end
 
 local function addonVersion()
 	local a, b, c = tostring(ns.addon:Version()):match("^v?(%d+)%.(%d+)%.(%d+)")
@@ -248,6 +255,7 @@ end
 ---------------------------------------------------------------------------------------------------------------------
 local due, tries = {}, {}              -- a place, or "PROMOTION" -> when; how often in a row it could not leave
 local sentAt, sentV = {}, {}           -- place -> when the last one went, and the version in it
+local atOnce = {}                      -- place -> true: planned by a switch, not to be put off to the next period
 local promotedAt                       -- when the last beacon for a promotion was due
 local groupSize = 0
 local member = {}                      -- key -> true: of the group, asked for the head since we are in it
@@ -274,7 +282,8 @@ local function again(place)
 end
 
 local function minutesOf(place)
-	return place == "CHANNEL" and Discovery.Interval(Compat.Time.Server()) or RATES.EVERY
+	local minutes = place == "CHANNEL" and Discovery.Interval(Compat.Time.Server()) or RATES.EVERY
+	return isLow() and minutes * RATES.LOW or minutes
 end
 
 local function period(place)
@@ -320,11 +329,12 @@ function tick()
 		if due[place] and due[place] <= now then
 			due[place] = nil
 			local early = sentAt[place] and sentAt[place] + minutesOf(place) * 60 * (1 - RATES.JITTER)
-			if place == "CHANNEL" and early and now < early then   -- the channel got busy since this was planned
+			if place == "CHANNEL" and early and now < early and not atOnce[place] then   -- the channel got busy meanwhile
 				due[place] = sentAt[place] + period(place)
 			else
 				places[place] = "due"
 			end
+			atOnce[place] = nil
 		end
 	end
 	if next(places) then
@@ -433,6 +443,7 @@ local function ended(key, want, data, why)
 			if why ~= "TIMEOUT" then member[key] = nil end   -- it never left: their next beacon in the group asks again
 		end
 	end
+	if not wanted[key] then ns.Bus:Emit("PROFILE_QUESTION_ENDED", key, not data and why or nil) end
 	pump()
 end
 
@@ -473,7 +484,8 @@ function pump()
 		end
 		local want = wanted[key]
 		wanted[key] = nil
-		if ask(key, want) then nextAsk = now + RATES.ASK end
+		if ask(key, want) then nextAsk = now + RATES.ASK
+		else ns.Bus:Emit("PROFILE_QUESTION_ENDED", key, "UNSENT") end
 	end
 	pumping = false
 	-- With every question open, or nobody but those asked already, the end of a question comes back here.
@@ -483,6 +495,7 @@ end
 local function want(key, asked, rank)
 	local sender, at = Router.SenderOf(key)
 	if not sender or not isHeard(at) then return false, "UNHEARD" end
+	if rank ~= OPENED and isLow() then return false, "LOW" end
 	local now, r = clock(), rest[key]
 	local stale, shares = ns.ProfileStore:State(key)
 	if asked == 2 and shares == false then asked = 1 end   -- there is no more than the head
@@ -506,7 +519,12 @@ function Sync:Want(key, asked)
 	if asked ~= 1 and asked ~= 2 then return false, "LEVEL" end
 	if not Config.IsCharKey(key) then return false, "KEY" end
 	if Config:IsMyChar(key) then return false, "MINE" end
+	if Compat.Player.IsTrial() == true then return false, "TRIAL" end
 	return want(key, asked, asked == 2 and OPENED or SHOWN)
+end
+
+function Sync:Asking(key)
+	return wanted[key] ~= nil or asking[key] == true
 end
 
 -- Data is asked only when it is needed (D-61): the beacons of the guild and of the channel only tell us something. Of those
@@ -620,12 +638,32 @@ local toWitnesses = {
 ---------------------------------------------------------------------------------------------------------------------
 local events = LibStub("AceEvent-3.0"):Embed({})
 
+-- A new traffic level: what is waiting to be asked and is not of an opened profile goes (with "low"), and the next beacons
+-- of the guild and of the channel move to the new interval.
+local function onTraffic()
+	if isLow() then
+		for key, question in pairs(wanted) do
+			if question.rank ~= OPENED then wanted[key], member[key] = nil, nil end
+		end
+		pump()
+	end
+	for _, place in ipairs({ "GUILD", "CHANNEL" }) do
+		if sentAt[place] and due[place] then due[place] = max(clock() + RATES.RETRY, sentAt[place] + period(place)) end
+	end
+	arm()
+end
+
 local function onConfig(path)
+	-- the category in evidence is in the beacon: told like a promotion, once after the last of some choices
+	if path == "char.settings.featuredCategory" then return onPromotion() end
 	local key = path:match("^account%.settings%.(.+)$")
 	if key == "net" or key == "net.detail" then mine = nil end   -- at once: nobody waits a minute to stop sharing
+	if key == "net" or key == "net.traffic" then onTraffic() end
 	if key == "net" or key == "net.channel" then
-		sentV.CHANNEL, tries.CHANNEL = nil, 0
-		plan("CHANNEL", max(clock() + RATES.RETRY, loginAt + RATES.FIRST[1]))
+		-- at once, not at the next periodic time: a switch turned on and off again and again gives one beacon a minute at most
+		local at = max(clock() + RATES.RETRY, loginAt + RATES.FIRST[1], sentAt.CHANNEL and sentAt.CHANNEL + RATES.AGAIN or 0)
+		atOnce.CHANNEL, sentV.CHANNEL, tries.CHANNEL = true, nil, 0
+		plan("CHANNEL", at)
 	end
 end
 
@@ -642,9 +680,19 @@ local function onRegistered()
 	if soon then arm() end
 end
 
+-- A trial account cannot send addon messages: said once in a session.
+local trialSaid = false
+local function warnTrial()
+	if trialSaid or Compat.Player.IsTrial() ~= true then return end
+	trialSaid = true
+	ns.addon:Print(ns.L["TRIAL_NO_SEND"])
+end
+
 function Sync:Start()
 	if started then return end
 	started, loginAt = true, clock()
+	warnTrial()
+	ns.Bus:On("RESTRICTIONS_CHANGED", function(name) if name == "trial" then warnTrial() end end)
 	Router:On("HEL", onBeacon)
 	Router:On("PRQ", onQuestion)
 	Router:On("ATT", function(data, from) ns.Attestation:Heard(from, data.t, data.k) end)   -- Router.CHANNELS: of a group only

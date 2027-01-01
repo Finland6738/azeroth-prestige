@@ -36,6 +36,10 @@ for _, key in ipairs({ "SET_FONT", "SET_SECONDS", "SET_DEBUG", "SET_PREVIEW_APEX
 end
 -- Celebrations (M3.9): units and placeholders only.
 for _, key in ipairs({ "CEL_PP", "CEL_MORE", "CEL_HALL_LINE" }) do SAME[key] = true end
+-- Badge, privacy and the page of another player (M4.11): words that are the same in both languages, and punctuation.
+for _, key in ipairs({ "SET_BADGE", "SET_PRIVACY", "SET_PERCENT", "UI_OTHER_COL_BOSS", "UI_OTHER_HEADER" }) do
+	SAME[key] = true
+end
 -- THEME_*: the theme names (ui-style §3).
 for _, id in ipairs({ "PRESTIGE", "NEBULA", "AURORA" }) do SAME["THEME_" .. id] = true end
 
@@ -73,6 +77,11 @@ local FAMILIES = {
 		"UNKNOWN_RULE" } },
 	{ "UI_HIST_WHY_", "", { "BOOST_G", "BOOST_A1", "BOOST_A2", "BOOST_A3", "BOOST_A4", "ALT",
 		"CAP", "LIMIT", "OFF", "UNKNOWN_RULE", "OTHER" } },
+	{ "SET_BADGE_MODE_", "", { "BOTH", "GLOBAL", "NONE", "ONE" } },
+	{ "SET_BADGE_SHOW_", "", { "PLATES", "TARGET", "GROUP", "CHAT" } },
+	{ "SET_BADGE_", "", { "ABOVE", "LEFT", "RIGHT" } },
+	{ "SET_NET_TRAFFIC_", "", { "NORMAL", "LOW" } },
+	{ "UI_OTHER_STATE_", "", { "WAITING", "SHOWN", "PRIVATE", "UNHEARD", "NOANSWER", "TRIAL", "GONE" } },
 	{ "UI_HIST_SUBJECT_", "", { "ENC", "INST", "QUEST", "REP", "STORY", "AREA",
 		"ZONE", "CONTINENT", "NODE", "SECRET", "SKILL", "RECIPE" } },
 }

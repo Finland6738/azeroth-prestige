@@ -153,10 +153,11 @@ Config.SETTING_DEFAULTS = {
 	highContrast = false, reduceEffects = false, logLevel = "warn",
 	["cel.duration"] = 7.5, ["cel.skip"] = true,
 	["sound.on"] = true, ["sound.channel"] = "SFX", ["sound.set"] = "discreet", ["sound.apex"] = true,
-	["net.channel"] = true,   -- M4.3: the channel of the realm (Q42); its control comes with M4.11
-	["net.detail"] = true,    -- M4.5: who opens my profile sees counters, last events and best weeks (Q39); same
-	["badge.mode"] = "both",  -- M4.8: which badges this screen shows of others (SPEC-08 §14.3); its control is M4.11
-	-- M4.9 and M4.10: the badges on the frames of the game and in the chat (SPEC-08 §14.6, ui-style §6); controls: M4.11
+	["net.channel"] = true,   -- M4.3: the channel of the realm (Q42)
+	["net.detail"] = true,    -- M4.5: who opens my profile sees counters, last events and best weeks (Q39)
+	["net.traffic"] = "normal",   -- M4.11: "low" sends less and asks less (SPEC-06 §12.2.8)
+	["badge.mode"] = "both",  -- M4.8: which badges this screen shows of others (SPEC-08 §14.3)
+	-- M4.9 and M4.10: the badges on the frames of the game and in the chat (SPEC-08 §14.6, ui-style §6)
 	["badge.size"] = 1, ["badge.position"] = "above", ["badge.opacity"] = 1,
 }
 -- "both": the Global and the category in evidence; a category id: only that category, for everybody.
@@ -167,6 +168,7 @@ Config.BADGE_SURFACES = { "plates", "target", "group", "chat" }
 Config.BADGE_POSITIONS = { "above", "left", "right" }     -- of the nameplate
 Config.BADGE_SIZE_MIN, Config.BADGE_SIZE_MAX = 0.75, 1.75  -- times the size of each surface
 Config.BADGE_OPACITY_MIN = 0.3                             -- to see none there is the mode "none"
+Config.TRAFFIC_LEVELS = { "low", "normal" }
 do
 	local function rule(key, def)
 		def.optional = true
@@ -191,6 +193,7 @@ do
 	rule("net", { type = "table" })
 	rule("net.channel", { type = "boolean" })
 	rule("net.detail", { type = "boolean" })
+	rule("net.traffic", { type = "string", values = Config.TRAFFIC_LEVELS })
 	rule("badge", { type = "table" })
 	rule("badge.mode", { type = "string", values = Config.BADGE_MODES })
 	rule("badge.show", { type = "table" })
@@ -208,6 +211,8 @@ for _, cat in ipairs(Config.CATEGORIES) do
 	Config.rules["char.peak." .. cat] = { type = "number", minimum = 1, maximum = Config.MAX_STEP, integer = true, clamp = true }
 end
 Config.rules["char.peak.GP"] = { type = "number", minimum = 1, maximum = Config.MAX_STEP, integer = true, clamp = true }
+-- M4.11: the category this character's badge shows beside the Global; absent = the one of the highest rank.
+Config.rules["char.settings.featuredCategory"] = { type = "string", optional = true, values = Config.CATEGORIES }
 
 -- Schema 2 (M2.11, map redone by M2.12): the ladder of 22 tiers x 4 divisions (88 steps, +6% per step, v0.1.0)
 -- became 26 material ranks x 4 divisions (104 steps, SPEC-02 §6.3). PEAK_MAP_2[old step] is the lowest step of the
@@ -802,6 +807,15 @@ function Config.KeyOfName(name)
 	return key
 end
 
+-- A key as a screen shows it: "Name-Surname-Forever" is "Name Surname" and "Name-Forever" is "Name"; a key with a realm
+-- stays as it is, and so does anything that is not a key.
+function Config.ShownName(key)
+	if type(key) ~= "string" then return "" end
+	local name, surname = key:match("^([^%-]+)%-([^%-]+)%-Forever$")
+	if name then return name .. " " .. surname end
+	return (key:gsub("%-Forever$", ""))
+end
+
 -- Whether a text has one of the two forms of a character key, and nothing that could be a colour or a link.
 function Config.IsCharKey(key)
 	if type(key) ~= "string" or Safe.IsSecret(key) or key:find("[%z\1-\31\127|]") then return false end
@@ -919,6 +933,37 @@ function Config:IsMyChar(x)
 		if type(entry) == "table" and entry.guid == x then return true end
 	end
 	return false
+end
+
+-- This account's characters as the settings list them (M4.11): { { key, current, publicAlt } }, the one playing first,
+-- then by name. A name of before a rename is not a character any more.
+function Config:OwnCharacters()
+	local account = Config.db.account
+	local list = {}
+	for key, entry in pairs(account and type(account.myChars) == "table" and account.myChars or {}) do
+		if type(entry) == "table" and entry.renamedTo == nil and Config.IsCharKey(key) then
+			list[#list + 1] = { key = key, current = key == Config.myKey, publicAlt = entry.publicAlt == true }
+		end
+	end
+	tsort(list, function(a, b)
+		if a.current ~= b.current then return a.current end
+		return a.key < b.key
+	end)
+	return list
+end
+
+-- Whether one of this account's characters is shown publicly as an alt (SPEC-06 §12.7), chosen one by one. Emits
+-- CONFIG_CHANGED("account.myChars"). Returns true, or false and "NOT_LOADED" | "READONLY" | "BAD_KEY" | "BAD_VALUE".
+function Config:SetPublicAlt(key, on)
+	local account = Config.db.account
+	if not account or type(account.myChars) ~= "table" then return false, "NOT_LOADED" end
+	if Config.readOnly.account then return false, "READONLY" end
+	local entry = Config.IsCharKey(key) and account.myChars[key]
+	if type(entry) ~= "table" or entry.renamedTo ~= nil then return false, "BAD_KEY" end
+	if type(on) ~= "boolean" then return false, "BAD_VALUE" end
+	entry.publicAlt = on
+	if ns.Bus then ns.Bus:Emit("CONFIG_CHANGED", "account.myChars") end
+	return true
 end
 
 -- Once per session, at login: the read-only warning (SPEC-04 §10.6 point 5).

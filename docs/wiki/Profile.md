@@ -8,7 +8,7 @@
 
 > **Status: new in `v0.3.0`.** The Profile tab has not been checked in the real game yet.
 
-The **Profile** tab of the window (see [[Interface Tour|Interface-Tour]]) shows **your own character**. Other players' profiles arrive later. It has three pages: **Overview**, **Titles** and **Statistics**.
+The **Profile** tab of the window (see [[Interface Tour|Interface-Tour]]) shows **your own character**, and later also [[other players|Profile]] (see below, not active yet). It has three pages: **Overview**, **Titles** and **Statistics**.
 
 ## Overview
 
@@ -43,5 +43,17 @@ The roll of every apex title you have held, with its dates. It is **empty** unti
 - **Where your points come from**: how your points are shared among the categories.
 - **A table** of the activities that counted: how many times, how many points and the last time. Click a column title to sort it. Activities that gave no points, for example while boosted, are not counted. In the totals of old activities, the few that gave nothing may be counted among the others.
 - **Best weeks**: the 5 weeks with the most points, with the main category of each. A week starts on Monday. Activities imported from your past and activities old enough to be kept only as totals (about 30 days) are left out.
+
+## The page of another player
+
+> **Not active yet.** It appears when the network is switched on, in a later version. Nothing of it has been tried in the real game.
+
+You open it from the menu of a player (**Open Prestige profile**, see [[Badges]]). It uses the same three pages, with a line at the top: **My profile** takes you back, and beside it are their name and what is happening.
+
+- **At once** you see what the addon already has: their ranks, from the short message their addon announces.
+- **Points** in each category and the distribution arrive when they answer. Opening the page asks them **once**; to ask again, open it again.
+- **Activities, best weeks, confirmed events and alts** arrive only if they [[share their detailed profile|Privacy-and-Data]]. A confirmed event shows the boss, the date and time, who confirmed it and whether that witness said yes to you too. No other dates travel, so their timeline has none.
+
+The line at the top says when they are not sharing, when they have not been heard from lately, when there is no answer, or when your own account cannot ask. A profile that fails one of the [[automatic checks|Trust-and-Verification]] says that its numbers may not be exact. You cannot open a page for a player the addon has never heard from.
 
 [[Back to the home page|Home]]

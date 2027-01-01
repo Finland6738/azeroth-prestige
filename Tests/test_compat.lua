@@ -105,6 +105,9 @@ local function accessors()
 		{ "Guild.Size", C.Guild.Size }, { "Guild.Ask", C.Guild.Ask },
 		{ "Guild.Member", function() return C.Guild.Member(1) end },
 		{ "Friends.Size", C.Friends.Size }, { "Friends.Name", function() return C.Friends.Name(1) end },
+		-- M4.11
+		{ "Creature.Class", function() return C.Creature.Class(1) end },
+		{ "Creature.Race", function() return C.Creature.Race(2) end },
 	}
 end
 
@@ -1021,6 +1024,10 @@ local CASES = {
 		{ "C_Map.GetMapChildrenInfo", missing = 'nil', raises = 'nil', secret = 'nil' }, },
 	{ "Map.AreaName", "base", '"Mill"',
 		{ "C_Map.GetAreaInfo", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Creature.Class", "base", '"Warrior", "WARRIOR"',
+		{ "C_CreatureInfo.GetClassInfo", missing = 'nil, nil', raises = 'nil, nil', secret = 'nil, nil' }, },
+	{ "Creature.Race", "base", '"Orc"',
+		{ "C_CreatureInfo.GetRaceInfo", missing = 'nil', raises = 'nil', secret = 'nil' }, },
 	{ "Journal.Tiers", "base", '1',
 		{ "EJ_GetNumTiers", missing = 'nil', raises = 'nil', secret = 'nil' }, },
 	{ "Journal.SelectTier", "base", 'true',

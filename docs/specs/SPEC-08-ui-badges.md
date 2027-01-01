@@ -55,7 +55,7 @@ Lookup: `charKey` → `ProfileStore`. Se il dato è assente non si mostra nulla.
 - **Chiave del viewer**: `account.settings.badge.mode` = `both` (predefinito), `global`, `none` o l'id di una categoria. La legge solo `Badges/Viewer.lua`, che userà anche M4.9 e M4.10.
 - **Proprio personaggio**: dal ledger. Un altro personaggio del proprio account non è mai nello store, quindi non ha badge.
 - **Profilo segnato `flagged`** ([SPEC-05 §11.5](SPEC-05-ledger-trust.md)): il badge si mostra come gli altri; il segno riguarda classifiche e apex.
-- **Menu**: "Apri profilo Prestige" c'è nei menu dei giocatori (sé, giocatore, nemico, gruppo, raid, amico, gilda; bersaglio e focus solo con l'unità di un giocatore) **solo se c'è una pagina che si può aprire**. Oggi solo il proprio personaggio ne ha una (la scheda Profilo); la pagina di un altro arriva con M4.11. Aprire il profilo di un altro chiede il profilo intero (`Sync:Want(key, 2)`, D-61). "Dai una Commendation" arriva con M5.
+- **Menu**: "Apri profilo Prestige" c'è nei menu dei giocatori (sé, giocatore, nemico, gruppo, raid, amico, gilda; bersaglio e focus solo con l'unità di un giocatore) **solo se c'è una pagina che si può aprire**. Oggi solo il proprio personaggio ne ha una (la scheda Profilo); la pagina di un altro c'è da M4.11 (sotto). Aprire il profilo di un altro chiede il profilo intero (`Sync:Want(key, 2)`, D-61). "Dai una Commendation" arriva con M5.
 
 **Fatto in M4.9** (nameplate, bersaglio e focus, frame compatti di party e raid; switch `badges` e `network` spenti). Nomi e campi dei frame del gioco sono FrameXML e non sono nel dump: sono assunzioni 🔍.
 
@@ -78,6 +78,16 @@ Lookup: `charKey` → `ProfileStore`. Se il dato è assente non si mostra nulla.
 - **Costo**: il testo di ogni icona è tenuto per rank e contrasto, nessuna tabella per messaggio.
 - **Party con i ritratti** (`Badges/PartyFrames.lua`): `PartyFrame.MemberFrame1`…`4`, che il gioco può dare di nuovo quando il gruppo cambia, altrimenti `PartyMemberFrame1`…`4`; il posto *i* mostra `party<i>`. Il badge è un'icona sola sul bordo inferiore del ritratto (`.Portrait`, `.portrait` o `PartyMemberFrame<i>Portrait`), con la regola di `Overlay` per i frame protetti e l'impostazione `badge.show.group` dei frame compatti. Senza frame o senza ritratto non c'è badge, senza errori.
 - **Impostazione** `badge.show.chat` (predefinita accesa); il controllo è di M4.11.
+
+**Fatto in M4.11** (impostazioni di Badge, Rete e Privacy, pagina di un altro giocatore, `/azp privacy`; switch `badges` e `network` spenti). Dove la specifica taceva:
+
+- **Dove sta la pagina.** Nella scheda **Profilo**, con una riga in testa (*Il mio profilo*, nome, stato della richiesta) e le tre pagine di sempre ([ui-style §5.10](ui-style.md)). Chiudere la finestra torna al proprio profilo. La logica sta in `UI/OtherProfile.lua`, che non disegna nulla: la ridisegna il kit.
+- **Quando si può aprire**: `ui` e `network` accesi, la chiave non è un nostro personaggio e di quel giocatore si conserva almeno un `HEL`. Altrimenti la voce di menu non c'è.
+- **Una domanda per apertura** ([D-61](SPEC-00-vision-scope.md)): `Sync:Want(key, 2)`. Girare le pagine non chiede; per richiedere si riapre.
+- **Che cosa si vede.** Subito ciò che si ha: i rank (`peak`) dal beacon; i PP, `vr` e la distribuzione dalla testata; contatori, settimane, confermati e alt dal dettaglio. Il dettaglio di prima non si mostra se oggi il proprietario non lo condivide. I testimoni si contano in una riga (quanti interpellati hanno detto sì).
+- **Confermati** (✅ Q39): boss, data e ora, nome del testimone, e se quel testimone ha detto sì anche a noi. Nessuna altra data: le timeline non ne hanno, e "Ultima" c'è solo per le regole presenti fra gli ultimi eventi inviati.
+- **Profilo segnato**: una frase neutra ("Questo profilo non ha superato tutti i controlli automatici: i numeri potrebbero non essere esatti."), mai un'accusa ([SPEC-05 §11.5](SPEC-05-ledger-trust.md)).
+- **Impostazioni**: le card Badge, Rete e Privacy di [ui-style §5.6](ui-style.md). Nessuna voce nasconde il proprio badge agli altri (D-58).
 
 ### 14.5 Grafica
 
@@ -196,11 +206,11 @@ Ogni asset generato va controllato prima dell'uso: originalità (nessuna somigli
 | Badge | Modalità (§14.3), superfici attive, dimensione, posizione, opacità. Il proprio badge **non si può nascondere** agli altri (✅ D-58) |
 | Celebrazioni | Durata (3–15 s, default 7.5), skip abilitato, condizioni di rinvio ([§15.3](SPEC-09-celebrations.md)), anteprima |
 | Suoni | On/off, canale audio (Master/SFX/Dialog), set suoni (Discreto/Epico), suono per apex on/off |
-| Rete | Partecipa al canale realm on/off (`account.settings.net.channel`, default on, ✅ Q42), rilancio profili on/off, livello traffico (Basso/Normale) |
+| Rete | Partecipa al canale realm on/off (`account.settings.net.channel`, default on, ✅ Q42), rilancio profili on/off, livello traffico (Basso/Normale, `account.settings.net.traffic`, default Normale) |
 | Privacy | Condividi il profilo dettagliato (livello 3) on/off (`account.settings.net.detail`, default on, ✅ Q39), accetta Commendations on/off, accetta inviti a eventi, **mostra pubblicamente i miei alt** (opt-in per personaggio, default off) |
 | Debug | Log level, `/azp stats`, export diagnostico |
 
-M3 consegna Celebrazioni, Suoni, Debug e in più le sezioni **Aspetto** (tema, font, animazioni, effetti, pulsante della minimappa) e **Accessibilità** (alto contrasto, riduci effetti); chiavi, predefiniti e controlli sono in [ui-style.md §2 e §5.6](ui-style.md). Le condizioni di rinvio del combattimento e della schermata di caricamento restano sempre accese (il frame dello skip non può lavorare in combattimento). Badge, Rete e Privacy arrivano con M4: che cosa cambia in rete con ogni interruttore è in [SPEC-06 §12.2.8 e §12.7](SPEC-06-network-protocol.md) (Q39); il rilancio dei profili arriva con M6. Con il canale del reame spento il badge si vede solo in gilda e in gruppo, e la voce lo dice. La Durata, con i quattro livelli di D-49, diventa un fattore sui tempi di [§15.4.1](SPEC-09-celebrations.md) (🟡 Q35).
+M3 consegna Celebrazioni, Suoni, Debug e in più le sezioni **Aspetto** (tema, font, animazioni, effetti, pulsante della minimappa) e **Accessibilità** (alto contrasto, riduci effetti); chiavi, predefiniti e controlli sono in [ui-style.md §2 e §5.6](ui-style.md). Le condizioni di rinvio del combattimento e della schermata di caricamento restano sempre accese (il frame dello skip non può lavorare in combattimento). Badge, Rete e Privacy ci sono da M4.11, con la categoria in evidenza di §14.3 e gli alt; il rilancio dei profili, le Commendations e gli inviti arrivano con i loro passi. Che cosa cambia in rete con ogni interruttore è in [SPEC-06 §12.2.8 e §12.7](SPEC-06-network-protocol.md) (Q39); il rilancio dei profili arriva con M6. Con il canale del reame spento il badge si vede solo in gilda e in gruppo, e la voce lo dice. La Durata, con i quattro livelli di D-49, diventa un fattore sui tempi di [§15.4.1](SPEC-09-celebrations.md) (🟡 Q35).
 
 ## 16. Ricompense
 

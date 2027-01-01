@@ -221,10 +221,17 @@
 - Spec: SPEC-08 §14.6 (Rete, Privacy), §14.2 (other players), SPEC-06 §12.7, Q21, Q39, Q40, Q42
 - Scope: settings for the realm channel (on by default; its text says who no longer sees the badge; the relays come with M6), the traffic level and detailed profile sharing (on by default), public alts opt-in per character; the control of the viewer's badge mode (`account.settings.badge.mode`, its key and default are of M4.8) and of the badges on the frames of the game and in the chat (`badge.show.plates`, `.target`, `.group`, `.chat`, `badge.size`, `.position`, `.opacity`: keys, defaults and limits are of M4.9 and M4.10, [ui-style §2](../specs/ui-style.md); `.group` covers the compact frames and the party portraits); the category a player shows (`char.settings.featuredCategory`, [SPEC-08 §14.3](../specs/SPEC-08-ui-badges.md), [SPEC-04](../specs/SPEC-04-data-model.md)): the code reads it and no step writes it, so M4.11 adds its rule in `Config.rules` (a category id, absent = the highest) and its control; `UnitMenu.Page(key)` for another player, so that their unit menu gets *Open Prestige profile*; the Profile tab for another player (levels 1-2 always, 3 with their digest); `/azp privacy`; the trial warning.
 - Done when:
-  - [ ] Every privacy switch changes what is sent, proved by the simulator.
+  - [x] Every privacy switch changes what is sent, proved by the simulator.
 - Tests: `test_privacy_settings.lua`.
 - Docs: wiki *Privacy and Data* (both languages), *Settings*, CHANGELOG.
 - Real client: the settings.
+- *Done:* the cards Badge, Network and Privacy in `UI/Settings.lua`, each behind its switch; `account.settings.net.traffic`, the rule of `char.settings.featuredCategory`, `Config:SetPublicAlt` (no schema change); `UI/OtherProfile.lua`, which draws nothing, under the Profile tab with today's widgets; `/azp privacy`; the trial warning; the event `PROFILE_QUESTION_ENDED` and `Sync:Asking`, so that the page can say when there is no answer. *Low* traffic doubles the time between two beacons and asks only for an opened profile, without a change of the protocol ([SPEC-06 §12.2.8](../specs/SPEC-06-network-protocol.md)): in the simulator, 78 → 44 beacons and 20 → 0 questions in an hour. A realm channel switched on again now announces within seconds, not at the next periodic time. Nothing is sent: `network` and `badges` stay off.
+- Real client, for the checklist of M4.12:
+  - the three sections of the settings, in the window and in the game's Settings, also in high contrast and at the smallest window;
+  - *Open Prestige profile* in the menu of another player (unit frame and name in the chat): their page, the answer arriving, the button back to one's own;
+  - the menu of a chat name gives `name` and `server` in the form we read;
+  - the names of class and race of another player (`C_CreatureInfo`, an assumption) 🔍;
+  - on a trial account: the warning, and that nothing leaves.
 
 ### M4.12 — M4 in-game checklist
 - Branch: `step/m4-12-checklist`

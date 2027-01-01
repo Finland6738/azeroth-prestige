@@ -467,6 +467,12 @@ function Attestation:Verify(key)
 	pump()
 end
 
+-- Whether the witness of a row of section W of that player's profile said yes, in this session.
+function Attestation:Said(key, row)
+	local of = opened[key]
+	return of ~= nil and of.yes[row.t .. "\31" .. row.k .. "\31" .. row.w] == true
+end
+
 function Attestation:Verified(key)
 	local of = opened[key]
 	if not of then return nil end

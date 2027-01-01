@@ -15,6 +15,7 @@ I comandi si scrivono in chat. `/azp` e `/prestige` sono lo stesso comando, con 
 | `/azp stats <categoria>` | Una categoria con i suoi ultimi eventi, per esempio `/azp stats delver` |
 | `/azp debug` | Un rapporto da copiare in una segnalazione |
 | `/azp celebrate test <livello>` | L'anteprima di una celebrazione |
+| `/azp privacy` | Che cosa esce dal tuo computer (**non ancora attivo**: compare con la rete, vedi [[Privacy e dati|Privacy-and-Data-it]]) |
 
 Un comando che non esiste risponde con un breve messaggio che rimanda a `/azp help`. Le maiuscole non contano (`/azp HELP` funziona).
 

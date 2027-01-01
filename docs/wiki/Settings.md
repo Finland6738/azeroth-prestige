@@ -56,6 +56,40 @@ No sound file ships yet, so the celebrations are silent whatever you choose here
 - **High contrast** (off at first): stronger secondary texts and borders, thicker progress bars, the high contrast version of the badges, and *VOIDED* written on the events that gave no points in [[History|History]].
 - **Reduce effects** (off at first): celebrations without particles, flashes, shakes and shock waves. Their timing stays the same.
 
+## Badge, Network and Privacy
+
+> **Not active yet.** These three sections appear when the network and the badges are switched on, in a later version. No version shows them today, and nothing is sent.
+
+**Badge** is about the [[Badges]]:
+
+| Setting | Choices | At first |
+|---|---|---|
+| Badges of other players | Global and category, Global only, None, or one category for everybody | Global and category |
+| On nameplates, On target and focus, On group and raid frames, In chat messages | on, off | all on |
+| Size | 75% to 175% | 100% |
+| Place on nameplates | Above, Left, Right | Above |
+| Opacity | 30% to 100% | 100% |
+| Category shown (your own badge) | The highest rank, or one of the 8 categories. Saved for each character | The highest rank |
+
+Other players always see your badge: none of these hides it.
+
+**Network**:
+
+| Setting | What it does | At first |
+|---|---|---|
+| Realm channel | When off, only your guild and your group receive your badge, and you receive theirs only | on |
+| Traffic | **Low**: your badge is announced half as often, and nothing is asked of other players until you open a profile. Others can then ask for your profile only part of the time | Normal |
+
+A trial account reads here that it cannot send anything.
+
+**Privacy** (see [[Privacy and Data|Privacy-and-Data]]):
+
+| Setting | What it does | At first |
+|---|---|---|
+| Share your detailed profile | Who opens your profile also sees your activities, events, weeks and who confirmed your events | on |
+| Show my characters as alts | One switch for each of your characters. A character is named only when it and the one you are playing are both on | all off |
+| What leaves my computer | The same as `/azp privacy` | |
+
 ## Debug
 
 - **Log level** (Warnings at first): which lines of the addon's log the diagnostic report lists, from this level up. *Information* and *Everything* list more of them.

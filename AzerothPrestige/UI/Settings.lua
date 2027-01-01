@@ -8,7 +8,10 @@
 --   default, so nothing is written until the player chooses. Settings.Set saves and says SETTINGS_CHANGED(key); whoever
 --   uses a setting reads it again, so it applies without /reload. A new font file is the one thing the client may read
 --   only when it starts.
--- * Cards: Appearance, Celebrations and Sounds (only with the switch "celebrations" on), Accessibility, Debug.
+-- * Cards: Appearance, Badge (only with the switch "badges" on), Celebrations and Sounds (with "celebrations"), Network
+--   and Privacy (with "network"), Accessibility, Debug (M4.11: a card appears with its switch, ADR 0017). Two controls
+--   are not account settings: "featured", this character's category in evidence, and one switch per character of the
+--   account for showing it publicly as an alt (account.myChars).
 -- * One builder, Settings.Build(holder), serves the window and the canvas of the game's Settings window (registered at
 --   login, with its own selector of General and About). With the switch "ui" off nothing is made or registered
 --   (ADR 0017).
@@ -39,8 +42,13 @@ Settings.preview = "material"
 ---------------------------------------------------------------------------------------------------------------------
 -- The model
 ---------------------------------------------------------------------------------------------------------------------
--- The value of a setting ("theme", "cel.wait.map"; "minimap" = the button is shown).
+-- The choice of "featured" that means no category: the one of the highest rank.
+Settings.TOP = "top"
+
+-- The value of a setting ("theme", "cel.wait.map"; "minimap" = the button is shown; "featured" = this character's category
+-- in evidence, Settings.TOP without one).
 function Settings.Get(key)
+	if key == "featured" then return ns.Config:Get("char.settings.featuredCategory") or Settings.TOP end
 	if key == "minimap" then
 		local saved = ns.Config:Get("account.settings.minimap")
 		return not (type(saved) == "table" and saved.hide == true)
@@ -57,6 +65,9 @@ function Settings.Set(key, value)
 		local copy = type(saved) == "table" and ns.Config.Copy(saved) or {}
 		copy.hide = not value
 		ok, why = ns.Config:Set("account.settings.minimap", copy)
+	elseif key == "featured" then
+		if value == Settings.TOP then value = nil end
+		ok, why = ns.Config:Set("char.settings.featuredCategory", value)
 	else
 		ok, why = ns.Config:Set("account.settings." .. key, value)
 	end
@@ -258,6 +269,134 @@ local function sounds(f, card)
 	switchRow(f, card, "sound.apex", L["SET_SOUND_APEX"], L["SET_SOUND_APEX_TIP"])
 end
 
+-- A slider of a fraction, shown as a percentage.
+local function percentRow(f, card, key, label, low, high, step)
+	local row = line(card)
+	row.label = Widgets.Text(row, "body-medium", "text-1", "LEFT")
+	row.label:SetPoint("LEFT", row, "LEFT", 0, 0)
+	row.label:SetText(label)
+	local value = Widgets.Text(row, "Mono", "accent-text", "RIGHT")
+	value:SetPoint("RIGHT", row, "RIGHT", 0, 0)
+	value:SetWidth(56)
+	local function show(v) value:SetText(L["SET_PERCENT"]:format(floor(v * 100 + 0.5))) end
+	local slider = Widgets.Slider(row, { min = low, max = high, step = step, width = 240, value = Settings.Get(key),
+		onChange = function(v, user)
+			v = floor(v * 100 + 0.5) / 100
+			show(v)
+			if user and v ~= Settings.Get(key) then f:Change(key, v) end
+		end })
+	slider:SetPoint("RIGHT", value, "LEFT", -12, 0)
+	f.controls[key] = slider
+	f.binds[#f.binds + 1] = function()
+		slider:Set(Settings.Get(key))
+		show(Settings.Get(key))
+	end
+end
+
+-- A dropdown bound to a setting; choices = { { id, text } }.
+local function selectRow(f, card, key, label, choices, width, tip)
+	local row = line(card)
+	local select = Widgets.Select(row, { width = width or 200, choices = choices, value = Settings.Get(key),
+		onSelect = function(id) f:Change(key, id) end })
+	labelled(row, label, select, tip)
+	f.controls[key] = select
+	f.binds[#f.binds + 1] = function() select:Select(Settings.Get(key), true) end
+	return row
+end
+
+-- What this screen shows of the others' badges, and what the player chooses of their own: the category, nothing else, for a
+-- badge cannot be hidden (D-58).
+local function badges(f, card)
+	local Config, names = ns.Config, ns.Ladder.CATEGORY_NAMES
+	title(card, L["SET_BADGE"])
+	text(card, "label-medium", "text-3", L["SET_BADGE_SEE"], 12)
+	local modes = {}
+	for i, id in ipairs(Config.BADGE_MODES) do
+		modes[i] = { id = id, text = names[id] and L["SET_BADGE_MODE_ONE"]:format(names[id])
+			or L["SET_BADGE_MODE_" .. id:upper()] }
+	end
+	selectRow(f, card, "badge.mode", L["SET_BADGE_MODE"], modes, 220, L["SET_BADGE_MODE_TIP"])
+	for _, surface in ipairs(Config.BADGE_SURFACES) do
+		switchRow(f, card, "badge.show." .. surface, L["SET_BADGE_SHOW_" .. surface:upper()], nil, 4)
+	end
+	percentRow(f, card, "badge.size", L["SET_BADGE_SIZE"], Config.BADGE_SIZE_MIN, Config.BADGE_SIZE_MAX, 0.25)
+	local positions = {}
+	for i, id in ipairs(Config.BADGE_POSITIONS) do positions[i] = { id = id, text = L["SET_BADGE_" .. id:upper()] } end
+	segmentRow(f, card, "badge.position", L["SET_BADGE_POSITION"], positions)
+	percentRow(f, card, "badge.opacity", L["SET_BADGE_OPACITY"], Config.BADGE_OPACITY_MIN, 1, 0.1)
+
+	text(card, "label-medium", "text-3", L["SET_BADGE_OWN"], 16)
+	local choices = { { id = Settings.TOP, text = L["SET_BADGE_FEATURED_TOP"] } }
+	for _, id in ipairs(Config.CATEGORIES) do choices[#choices + 1] = { id = id, text = names[id] } end
+	selectRow(f, card, "featured", L["SET_BADGE_FEATURED"], choices, 220)
+	text(card, "body-small", "text-3", L["SET_BADGE_OWN_NOTE"], 4)
+end
+
+local function network(f, card)
+	title(card, L["SET_NETWORK"])
+	if ns.Compat.Player.IsTrial() == true then
+		f.trialNote = text(card, "body-medium", "warn", L["TRIAL_NO_SEND"], 12)
+	end
+	switchRow(f, card, "net.channel", L["SET_NET_CHANNEL"], nil, 12)
+	text(card, "body-small", "text-3", L["SET_NET_CHANNEL_NOTE"], 4)
+	local levels = {}
+	for i, id in ipairs({ "normal", "low" }) do levels[i] = { id = id, text = L["SET_NET_TRAFFIC_" .. id:upper()] } end
+	segmentRow(f, card, "net.traffic", L["SET_NET_TRAFFIC"], levels)
+	text(card, "body-small", "text-3", L["SET_NET_TRAFFIC_NOTE"], 4)
+end
+
+-- One switch for each character of the account, off until the player turns it on. The rows are made as they are needed.
+local function altList(f, card)
+	local list = CreateFrame("Frame", nil, card)
+	list:SetSize(INNER, ROW)
+	card:Add(list, 4)
+	local rows = {}
+	f.alts = {}
+	local function rowAt(i)
+		local row = CreateFrame("Button", nil, list)
+		row:SetSize(INNER, ROW)
+		row:SetPoint("TOPLEFT", list, "TOPLEFT", 0, -(i - 1) * ROW)
+		row.switch = Widgets.Switch(row, { onChange = function(on)
+			if f.refreshing then return end
+			ns.Config:SetPublicAlt(row.key, on)
+			Settings.Refresh()
+		end })
+		labelled(row, "", row.switch)
+		row:SetScript("OnClick", function() row.switch:Click() end)
+		rows[i] = row
+		return row
+	end
+	local only = text(card, "body-small", "text-3", "", 4)
+	f.binds[#f.binds + 1] = function()
+		local chars = ns.Config:OwnCharacters()
+		f.alts = {}
+		for i, char in ipairs(chars) do
+			local row, name = rows[i] or rowAt(i), ns.Config.ShownName(char.key)
+			row.key = char.key
+			row.label:SetText(char.current and L["SET_ALT_CURRENT"]:format(name) or name)
+			row.switch:SetOn(char.publicAlt, true)
+			row:Show()
+			f.alts[char.key] = row.switch
+		end
+		for i = #chars + 1, #rows do rows[i]:Hide() end
+		list:SetHeight(max(#chars, 1) * ROW)
+		only:SetText(#chars < 2 and L["SET_ALTS_ONE"] or "")
+	end
+end
+
+local function privacy(f, card)
+	title(card, L["SET_PRIVACY"])
+	switchRow(f, card, "net.detail", L["SET_NET_DETAIL"], nil, 12)
+	text(card, "body-small", "text-3", L["SET_NET_DETAIL_NOTE"], 4)
+	text(card, "label-medium", "text-3", L["SET_ALTS"], 16)
+	text(card, "body-small", "text-3", L["SET_ALTS_NOTE"], 4)
+	altList(f, card)
+	local row = line(card, Widgets.HEIGHT.small, 16)
+	f.privacyButton = Widgets.Button(row, { style = "outlined", text = L["SET_PRIVACY_WHAT"], height = Widgets.HEIGHT.small,
+		onClick = function() ns.addon:OnSlashCommand("privacy") end })
+	f.privacyButton:SetPoint("LEFT", row, "LEFT", 0, 0)
+end
+
 local function accessibility(f, card)
 	title(card, L["SET_ACCESSIBILITY"])
 	switchRow(f, card, "highContrast", L["SET_HIGH_CONTRAST"], L["SET_HIGH_CONTRAST_TIP"], 12)
@@ -331,10 +470,14 @@ function Settings.Build(holder)
 		for _, bind in ipairs(self.binds) do bind() end
 		self.refreshing = false
 		local locked = ns.Config:IsReadOnly("account")
-		for _, control in pairs(self.controls) do
-			if control.SetEnabled then control:SetEnabled(not locked) end
+		local charLocked = ns.Config:IsReadOnly("char")
+		for key, control in pairs(self.controls) do
+			local off = locked
+			if key == "featured" then off = charLocked end   -- saved with the character
+			if control.SetEnabled then control:SetEnabled(not off) end
 		end
-		self.readOnly:SetText(locked and L["SET_READ_ONLY"] or "")
+		for _, switch in pairs(self.alts or {}) do switch:SetEnabled(not locked) end
+		self.readOnly:SetText((locked or charLocked and self.controls.featured) and L["SET_READ_ONLY"] or "")
 		self:Layout()
 	end
 
@@ -352,9 +495,14 @@ function Settings.Build(holder)
 		fill(f, card)
 	end
 	add("appearance", appearance)
+	if ns.Features.On("badges") then add("badge", badges) end
 	if ns.Features.On("celebrations") then
 		add("celebrations", celebrations)
 		add("sounds", sounds)
+	end
+	if ns.Features.On("network") then
+		add("network", network)
+		add("privacy", privacy)
 	end
 	add("accessibility", accessibility)
 	add("debug", debugging)
@@ -428,7 +576,9 @@ function Settings.Start()
 	if Settings.started or not ns.Features.On("ui") then return false end
 	Settings.started = true
 	ns.Bus:On("CONFIG_CHANGED", function(path)
-		if path:find("^account%.settings%.") then Settings.Refresh() end
+		if path:find("^account%.settings%.") or path == "account.myChars" or path == "char.settings.featuredCategory" then
+			Settings.Refresh()
+		end
 	end)
 	-- a window of the game's own: after a /reload in combat it waits for the end of the fight
 	ns.Timers:AfterCombat(register, "ui.settings")

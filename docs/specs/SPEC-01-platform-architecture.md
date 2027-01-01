@@ -696,6 +696,7 @@ Regole: nome in `UPPER_SNAKE`, nella forma `<AREA>_<FATTO>` al passato; argoment
 | `POINTS_CHANGED` | `cat`, `old`, `new` | `Ledger` | UI (M3) |
 | `PROMOTION` | `cat` (o `"GP"`), `fromStep`, `toStep`, `t`, `src` | `Ledger` | celebrazioni (M3), `Sync` (M4.5, solo con `network` acceso), `Overlay` (M4.9, solo con `badges` acceso, un momento dopo: i `peak` si stanno ancora aggiornando); uno per categoria e uno per il Global, anche per un salto di più step; `src = "BF"` quando la promozione nasce da un evento del backfill (M2.7), che le celebrazioni saltano |
 | `LEDGER_RECOMPUTED` | `points` | `Ledger:Recompute`, e un evento aggiunto fuori ordine nella sua finestra | UI (M3), `Overlay` (M4.9, solo con `badges` acceso); solo quando il ricalcolo ha cambiato qualcosa (punti, `peak`, `pp` salvati) |
+| `PROFILE_QUESTION_ENDED` | `charKey`, `why` | `Sync` (M4.11, solo con `network` acceso) | Pagina di un altro (`UI/OtherProfile.lua`): la domanda di un profilo è finita e nulla è in fila per quel giocatore; `why` è `nil` con una risposta, altrimenti il motivo (`TIMEOUT`, `REFUSED`, `UNSENT`, `DROPPED`…) |
 | `PROFILE_CHANGED` | `charKey` | `ProfileStore` (M4.4, solo con `network` acceso) | Badge e pagine (M4.8 e dopo): il profilo di un altro giocatore è nuovo o cambiato; al più uno al secondo per profilo. Anche `Attestation` (M4.6), quando un testimone di quel profilo dice sì |
 | `LEDGER_WITNESSED` | `id`, `tl` | `Attestation` (M4.6, solo con `network` acceso) | Profilo: un evento è stato confermato ed è salito a questo livello; punti e rank sono gli stessi |
 | `LEDGER_COMPACTED` | `moved` | `Ledger:Compact` | nessuno in M1 (`Ledger.lastCompact`) |
@@ -950,8 +951,8 @@ Viewer.KeyOfName(name, server)   -- charKey di chi il client nomina senza un'uni
 Viewer.IsMine(key)
 Tooltip.Line(global, categoria, rank, altoContrasto)   -- la riga "Prestige: …" e quella che la spiega
 Tooltip.Show(tooltip)            -- la post call di TooltipDataProcessor
-UnitMenu.Page(key)               -- fn che apre la pagina di quel giocatore, o nil (M4.11 la completa)
-UnitMenu.Open(key)               -- chiede il profilo intero (non per sé) e apre la pagina
+UnitMenu.Page(key)               -- fn che apre la pagina di quel giocatore, o nil (M4.11: propria o OtherProfile)
+UnitMenu.Open(key)               -- la apre; per un altro chiede il profilo intero, una volta
 ProfileStore:Shown(key)          -- peak, fc dell'ultimo annuncio, senza copia: da leggere soltanto
 ```
 
@@ -1005,14 +1006,15 @@ MinimapButton.Click(button)   .Button()   .Broker()
 
 `UI/ProfileView.lua` (`ns.ProfileView`) aggiunge alla vista `profile` le pagine `overview`, `titles` e `stats`
 ([ui-style §5.1–§5.4](ui-style.md)); i dettagli di una categoria si aprono dentro `overview`. Legge solo il
-personaggio locale e si ridisegna quando la pagina si mostra e, con un `ns.Timers:After` di 0,2 s sotto la chiave
-`ui.profile`, quando cambiano i punti.
+personaggio locale, o (da M4.11) il giocatore che `ns.OtherProfile` tiene aperto, e si ridisegna quando la pagina si mostra
+e, con un `ns.Timers:After` di 0,2 s sotto la chiave `ui.profile`, quando cambiano i punti.
 
 ```lua
 ProfileView.Character() -> { name, level, race, className, classFile, guild }
 ProfileView.Standing(pp, global?) -> { pp, step, label, toNext?, nextLabel?, fraction }
 ProfileView.Categories()   .Details(cat)   .Timeline(cat)   .ReachDates(cat)   .Statistics()
 ProfileView.RuleName(ruleId)   .Refresh()
+ProfileView.StandingAt(step, pp?, global?)   .DetailsOf(entry)   .TimelineAt(current, dates)   -- (M4.11)
 Ledger:Aggregates() -> { { ruleId, cat, n, pp, t1, t2 }, ... }
 ```
 
@@ -1139,6 +1141,7 @@ Codec.WriteFields(type, data) -> text | nil, reason, field   -- i campi senza en
 Codec.ReadFields(type, text, at, last) -> data, dopo | nil, reason, field
 Codec.WriteNumber(n, k) -> text | nil   Codec.ReadNumber(text, at, k) -> n | nil
 Sync:Want(key, level) -> ok, reason                   -- 1 per una riga di una pagina, 2 per il profilo aperto; mai per un badge
+Sync:Asking(key) -> bool                              -- (M4.11) una domanda per quel giocatore è in fila o in volo
 Sync.RATES   Sync.Stats()   Sync:DebugLines()
 Attestation.Level(ev) -> 0..3   Attestation.IsCorroborated(ruleId) -> bool
 Attestation.RatioOf(summary) -> { total, [cat] }      -- percentuali intere, da Ledger:Summary()
@@ -1147,6 +1150,7 @@ Attestation.Rows(events) -> righe di W | nil
 Attestation:Heard(from, t, keys)                      -- un ATT; il canale lo ha già controllato Router
 Attestation:Confirms(who, t, k) -> bool               -- la risposta a un ATQ
 Attestation:Verify(key)   :Verified(key) -> { asked, yes } | nil   -- le domande ai testimoni di un profilo aperto
+Attestation:Said(key, row) -> bool                    -- (M4.11) quel testimone ha detto sì a quella riga di W
 Attestation:Start(link)   .Stats()   :DebugLines()   .LIMITS
 Ledger:Near(t, seconds) -> iteratore di eventi   Ledger:Confirm(ev, witness, tl) -> bool   -- M4.6, solo per Attestation
 ```
@@ -1158,7 +1162,7 @@ Ledger:Near(t, seconds) -> iteratore di eventi   Ledger:Confirm(ev, witness, tl)
 - **Caricamento**: `Network\Network.xml` dopo `Domain\Domain.xml`, nell'ordine Codec, Comm, Router, Discovery, Sync. In `embeds.xml`, con M4.3, `ChatThrottleLib.lua` di Ace3 prima di `AzerothLib-Comm-1.0`.
 - **`ProfileStore`** (M4.4). `Detail` riceve tutto il `data` del `PRF`, subito dopo `Head`: le sezioni valgono solo per la testata salvata, e C8 ha bisogno dei `pts`. Ragioni: `OFF` switch spento, `KEY` chiave sbagliata o diversa da quella nei dati, `MINE` un nostro personaggio, `TIME` un'ora o una versione impossibile, `DATA` un campo che non sta nel formato, `OLD` c'è già di più nuovo, `FULL` niente posto, `HEAD` sezioni di un'altra testata, e per `Relay` anche `RELAY` (chi non può fare da relay), `FIRST`, `LOWER`, `DISAGREE`.
 - **Il profilo che dà `Get`**: `key`, `src`, `seen`, i campi dell'ultimo beacon (`v`, `rv`, `gp`, `peak`, `fc`, `vr`, `h`, `fl`, `av`), `head` (i campi della testata, o `nil`), `stale` (la testata manca o non è quella del beacon: è ciò che chiede un `PRQ`), `flagged`, `why` (il numero del controllo), `markedUntil` (fine di un segno di C4–C6), `sections` e `sectionsV` se il dettaglio è arrivato in questa sessione.
-- **`Sync`** (M4.5). Il proprio profilo non è pubblico: si costruisce a pezzi, quindi chi lo usa lo aspetta, e solo `Sync` lo manda. `Want` risponde `true` se il giocatore è in fila; ciò che arriva lo dice `PROFILE_CHANGED`. Ragioni: `OFF`, `LEVEL`, `KEY`, `MINE`, `UNHEARD` (non sentito da poco), `FRESH` (c'è già), `SILENT` (non ha risposto poco fa).
+- **`Sync`** (M4.5). Il proprio profilo non è pubblico: si costruisce a pezzi, quindi chi lo usa lo aspetta, e solo `Sync` lo manda. `Want` risponde `true` se il giocatore è in fila; ciò che arriva lo dice `PROFILE_CHANGED`. Ragioni: `OFF`, `LEVEL`, `KEY`, `MINE`, `UNHEARD` (non sentito da poco), `FRESH` (c'è già), `SILENT` (non ha risposto poco fa); da M4.11 `TRIAL` (il nostro account non può inviare) e `LOW` (traffico "Basso": si chiede solo un profilo aperto).
 - **`Attestation`** (M4.6). Non conosce i messaggi: `Sync:Start` le dà una tabella `link` con tre funzioni, `tell(data, dist, done)` per un `ATT`, `reach(key)` (il giocatore è stato sentito da poco) e `ask(key, data, done)` per un `ATQ`; `Sync` registra `ATT` e `ATQ` presso `Router`, passa i dati e decide se e quante volte rispondere. Parte solo con lo switch `network` acceso. I punti di contatto per M4.11: `Verified(key)` per il profilo di un altro, che si aggiorna con `PROFILE_CHANGED`, e `Ratio` per il proprio.
 - **Una lettura del riassunto durante un evento** (M4.6): `LEDGER_APPENDED`, `POINTS_CHANGED` e `PROMOTION` partono mentre punti e `peak` si stanno ancora aggiornando, e chi leggeva `Ledger:Summary` in quel momento lo lasciava salvato a metà. Ora `Append` e `Recompute` lo buttano via anche alla fine.
 - **La riga salvata ha i campi del `Codec`** (scelta di M4.4): `Codec.lua` è il solo file di `Network/` che `Domain/` può leggere. È un formato, puro, senza stato né messaggi, e averne un secondo uguale in `Domain` li farebbe divergere. L'ordine di caricamento non cambia: `ProfileStore` lo legge quando serve, mai mentre si carica. Un test controlla che non nomini `Net`, `Router`, `Discovery` e `Sync`.
@@ -1166,7 +1170,8 @@ Ledger:Near(t, seconds) -> iteratore di eventi   Ledger:Confirm(ev, witness, tl)
 - `Network/` e `Domain/` non si chiamano in cerchio: `Domain` non sa dei messaggi, e `Sync` e `Router` chiamano `Domain`. `Attestation` riceve e manda attraverso funzioni che `Sync` le dà.
 - **Nuovi eventi del bus**, che ogni step aggiunge a §9.8: `PROFILE_CHANGED(charKey)`, subito e poi al più uno per profilo al secondo, per badge e pagine (M4.4; non quando cambia solo `seen`, né quando un profilo esce); `LEDGER_WITNESSED(id, tl)` quando un evento sale a livello 3 (M4.6).
 - **Nuovi accessori di `Compat`**: `Channel.Join`, `.Leave`, `.Number`, `.Hide` e `Group.Channel` (M4.3, §9.7.5); `Guild.Size`, `.Ask`, `.Member` e `Friends.Size`, `.Name` (M4.4, §9.7.5); `Player.RaceID` (M4.5; `ClassID` c'era già).
-- **Testi**: aree `NET_`, `PRIV_` e `BADGE_`, in entrambe le lingue. Comando nuovo: `/azp privacy` (M4.11).
+- **Testi**: aree `NET_`, `PRIV_` e `BADGE_`, in entrambe le lingue; con M4.11 `SET_BADGE_`, `SET_NET_`, `SET_ALT_`, `PRIVACY_` e `UI_OTHER_`. Comando nuovo: `/azp privacy` (M4.11, solo con `network` acceso).
+- **M4.11** (`UI/OtherProfile.lua`, `ns.OtherProfile`, caricato fra `MainFrame` e `ProfileView`; non disegna nulla): `Can(key)`, `Open(key)`, `Close()`, `Read()` (testata e stato della pagina), `Details(cat)`, `Timeline(cat)`, `Statistics()`, `OnChange(fn)`. In più `Config.ShownName(key)`, `Config:OwnCharacters()`, `Config:SetPublicAlt(key, on)`, `Config.TRAFFIC_LEVELS`, `Commands.PrivacyLines()` e `.Privacy()`, `MainFrame.OnClose(fn)`, e `Compat.Creature.Class(id)`, `.Race(id)` 🔍 (`C_CreatureInfo`).
 - `/azp debug`: le sezioni "Network" (coda, esiti, scarti per motivo, messaggi al minuto per canale, conferme e testimoni in numeri) e "Profiles" (quanti, per `src`, `flagged` per controllo). Mai un nome.
 
 ## 17. Prestazioni e budget

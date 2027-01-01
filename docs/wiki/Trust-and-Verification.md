@@ -41,7 +41,7 @@ Who opens your detailed profile sees how many points are verified and up to 10 c
 - Who opens your detailed profile: up to 10 names of players who confirmed your bosses, with the boss and the time.
 - Who asks with the right name, boss and time: whether you were there together.
 
-The last two follow the setting of the **detailed profile**: with that off, no names leave your computer and no question gets an answer. The verified share itself stays visible with your ranks. The setting will be in the [[Settings|Settings]] when this is switched on.
+The last two follow the setting of the **detailed profile**: with that off, no names leave your computer and no question gets an answer. The verified share itself stays visible with your ranks. The setting is in the [[Settings|Settings]], section **Privacy**, which appears when this is switched on; see [[Privacy and Data|Privacy-and-Data]].
 
 The names of the others stay in your saved data, and never appear in the report of `/azp debug`.
 

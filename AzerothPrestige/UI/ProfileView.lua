@@ -1,5 +1,6 @@
--- ProfileView: the Profile tab of the window, for the local character only (SPEC-08 §14.2, SPEC-11 Q3, ui-style
--- §5.1-§5.4). Lua 5.1. New in Azeroth Prestige.
+-- ProfileView: the Profile tab of the window (SPEC-08 §14.2, SPEC-11 Q3, ui-style §5.1-§5.4): the player's own
+-- profile, and in its place that of the player whose page is open (M4.11, UI/OtherProfile.lua). Lua 5.1. New in Azeroth
+-- Prestige.
 --
 -- * Three pages of the view "profile": Overview (the Global badge and the 8 categories), Titles (the roll of the apex
 --   titles, empty until the switch "apex", M6) and Statistics (counters per rule, best weeks, distribution). A click
@@ -20,7 +21,7 @@ local Ladder, MainFrame = ns.Ladder, ns.MainFrame
 local Client = LibStub("AzerothLib-Client-1.0")
 local ipairs, pairs, type = ipairs, pairs, type
 local floor, min, max = math.floor, math.min, math.max
-local tsort = table.sort
+local tsort, concat = table.sort, table.concat
 
 local DAY = 86400
 ProfileView.REFRESH_DELAY = 0.2
@@ -66,6 +67,21 @@ function ProfileView.Standing(pp, global)
 	return out
 end
 
+-- The standing of a rank known by its step, for another player: the peak of their beacon and, once their head arrived,
+-- their points. Without points there is no next step and no bar.
+function ProfileView.StandingAt(step, pp, global)
+	local out = { pp = pp, step = step, label = stepLabel(step), fraction = 0 }
+	if not pp then return out end
+	if step >= Ladder.STEPS then
+		out.fraction = 1
+		return out
+	end
+	local low, high = Ladder.Threshold(step, global), Ladder.Threshold(step + 1, global)
+	out.toNext, out.nextLabel = max(high - pp, 0), stepLabel(step + 1)
+	out.fraction = max(0, min(1, (pp - low) / (high - low)))
+	return out
+end
+
 -- The 8 categories in the order of the ladder: ProfileView.Standing plus id, name and on (its tracker is switched on).
 function ProfileView.Categories()
 	local points, out = ns.Ledger:Points(), {}
@@ -78,11 +94,9 @@ function ProfileView.Categories()
 	return out
 end
 
--- The details of a category: the standing, the next material rank (the division IV of the following one: nextRank =
--- { name, toNext }) and the next apex threshold above the total (apex = { id, name, toNext }); nil past the last.
-function ProfileView.Details(cat)
-	local entry = ProfileView.Standing(ns.Ledger:Points()[cat])
-	entry.id, entry.name = cat, Ladder.CATEGORY_NAMES[cat]
+-- Adds to a standing with points the next material rank (the division IV of the following one: nextRank = { name,
+-- toNext }) and the next apex threshold above the total (apex = { id, name, toNext }); nil past the last.
+function ProfileView.DetailsOf(entry)
 	local per = #Ladder.DIVISIONS
 	local first = (floor((entry.step - 1) / per) + 1) * per + 1
 	if first <= Ladder.STEPS then
@@ -96,6 +110,13 @@ function ProfileView.Details(cat)
 		end
 	end
 	return entry
+end
+
+-- The details of one of our categories.
+function ProfileView.Details(cat)
+	local entry = ProfileView.Standing(ns.Ledger:Points()[cat])
+	entry.id, entry.name = cat, Ladder.CATEGORY_NAMES[cat]
+	return ProfileView.DetailsOf(entry)
 end
 
 -- When the points of a category first passed the threshold of each step: { [step] = { t, by } }, from the saved
@@ -125,11 +146,9 @@ function ProfileView.ReachDates(cat)
 	return out
 end
 
--- The timeline of a category from the top: the next NEXT_STEPS steps (state "next", with their threshold), the
--- current one ("current") and every step below it ("past"), each reached one with its date when it is known.
-function ProfileView.Timeline(cat)
-	local current = ns.Scoring.Rank(ns.Ledger:Points()[cat] or 0).step
-	local dates = ProfileView.ReachDates(cat)
+-- The timeline of a ladder from the top: the next NEXT_STEPS steps (state "next", with their threshold), the
+-- current one ("current") and every step below it ("past"), each reached one with its date when `dates` has it.
+function ProfileView.TimelineAt(current, dates)
 	local out = {}
 	for step = min(Ladder.STEPS, current + ProfileView.NEXT_STEPS), 1, -1 do
 		local row = { step = step, label = stepLabel(step), threshold = Ladder.Threshold(step),
@@ -138,6 +157,12 @@ function ProfileView.Timeline(cat)
 		out[#out + 1] = row
 	end
 	return out
+end
+
+-- The timeline of one of our categories.
+function ProfileView.Timeline(cat)
+	local current = ns.Scoring.Rank(ns.Ledger:Points()[cat] or 0).step
+	return ProfileView.TimelineAt(current, ProfileView.ReachDates(cat))
 end
 
 -- The name of a rule (RULE_<ID>); a rule this version does not know is never shown by its id.
@@ -301,6 +326,50 @@ local function nextText(entry, global)
 	return text:format(number(entry.toNext), entry.nextLabel)
 end
 
+-- The line above the profile of another player: the way back to our own, their name and where their data stands. A
+-- profile that fails a check (SPEC-05 §11.5) is said with a neutral sentence, never as an accusation.
+local function newHeader(holder)
+	local f = CreateFrame("Frame", nil, holder)
+	f.back = Widgets.Button(f, { style = "tonal", text = L["UI_OTHER_MINE"], icon = "arrow_left", height = 32,
+		onClick = function() ns.OtherProfile.Close() end })
+	f.back:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
+	f.text = paragraph(f, "Small", "text-2")
+	return f
+end
+
+local function headerText(other)
+	local text = L["UI_OTHER_HEADER"]:format(other.name, L["UI_OTHER_STATE_" .. other.state:upper()])
+	if other.flagged then text = text .. " " .. L["UI_OTHER_FLAGGED"] end
+	return text
+end
+
+-- Puts the header of `other` over `body` (nothing for our own) and returns the height it takes.
+local function headerOf(view, holder, body, other, width)
+	local top = 0
+	if other then
+		if not view.header then view.header = newHeader(holder) end
+		local f = view.header
+		f:Show()
+		put(f, holder, 0, 0, width)
+		local x = (f.back:GetWidth() or 120) + 12
+		f.text:SetText(headerText(other))
+		put(f.text, f, x, 4, width - x)
+		top = max(32, (f.text:GetStringHeight() or 0) + 8)
+		f:SetHeight(top)
+		top = top + 8
+	elseif view.header then
+		view.header:Hide()
+	end
+	body:ClearAllPoints()
+	body:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -top)
+	body:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", 0, 0)
+	return top
+end
+
+local function otherProfile()
+	return ns.OtherProfile and ns.OtherProfile.Read() or nil
+end
+
 -- Registers a page: it draws now, again when it is shown or resized, and when the points change while it is visible.
 ProfileView.pages = {}
 local listening = false
@@ -358,9 +427,9 @@ local function buildMe(parent)
 	return c
 end
 
-local function fillMe(c, height)
-	local who = ProfileView.Character()
-	local me = ProfileView.Standing(ns.Ledger:GP(), true)
+local function fillMe(c, height, other)
+	local who = other or ProfileView.Character()
+	local me = other and other.global or ProfileView.Standing(ns.Ledger:GP(), true)
 	local size = height >= 360 and 96 or 64
 	c.badge:Set(ns.Badges.GLOBAL, me.step, size)
 	c.badge:ClearAllPoints()
@@ -372,6 +441,7 @@ local function fillMe(c, height)
 		y = y + h
 	end
 	local name = who.name or L["UI_PROFILE_UNKNOWN"]
+	c.bar:SetShown(me.pp ~= nil)
 	c.name:SetText(who.level and (name .. " · " .. who.level) or name)
 	row(c.name, 18)
 	local identity = who.race or ""
@@ -388,20 +458,24 @@ local function fillMe(c, height)
 	c.dot:SetToken(c.badge.badge.dot)
 	c.dot:ClearAllPoints()
 	c.dot:SetPoint("RIGHT", c.rank, "CENTER", -((c.rank:GetStringWidth() or 0) / 2 + 6), 0)
-	c.gp:SetText(L["UI_PROFILE_GP"]:format(number(me.pp)))
+	c.gp:SetText(me.pp and L["UI_PROFILE_GP"]:format(number(me.pp)) or "")
 	row(c.gp, 16)
 	put(c.bar, c, 16, y + 4)
 	c.bar:SetFraction(me.fraction)
 	y = y + 12
-	c.next:SetText(nextText(me, true))
+	c.next:SetText(me.pp and nextText(me, true) or "")
 	row(c.next, 15)
 	c.vr:SetText(L["UI_PROFILE_VR"])
-	if ns.Features.On("network") then
+	if other then
+		c.vr:SetText(L["UI_PROFILE_VERIFIED"]:format(other.vr .. "%"))
+	elseif ns.Features.On("network") then
 		local function show(ratio) c.vr:SetText(L["UI_PROFILE_VERIFIED"]:format(ratio and ratio.total .. "%" or "—")) end
 		show(ns.Attestation:Ratio(show))   -- the last one known, until the ledger is read again
 	end
 	row(c.vr, 15, 4)
-	c.apex:SetText(L["UI_PROFILE_APEX_SEALS"])
+	local said = other and other.witnesses
+	c.apex:SetText(said and L["UI_OTHER_WITNESSES"]:format(said.yes, said.asked)
+		or not other and L["UI_PROFILE_APEX_SEALS"] or "")
 	row(c.apex, 15)
 end
 
@@ -421,7 +495,9 @@ local function newCategoryCard(parent, onOpen)
 	c.pp = line(body, "Mono", "accent-text")
 	c.bar = Widgets.ThinBar(body, { width = 100 })
 	c.next = line(c, "Small", "text-3")   -- stays readable on a dimmed card
-	c:SetScript("OnClick", function(self) if self.data and self.data.on then onOpen(self.data.id) end end)
+	c:SetScript("OnClick", function(self)
+		if self.data and self.data.on and self.data.pp then onOpen(self.data.id) end
+	end)
 	Widgets.Tooltip.Attach(c, function(self)
 		local d = self.data
 		if not d then return nil end
@@ -450,19 +526,20 @@ local function fillCard(c, data, width, height)
 	put(c.dot, c, x, 21)
 	c.rank:SetText(data.label)
 	put(c.rank, c, x + 12, 18, room - 12)
-	c.pp:SetText(L["UI_PROFILE_PP"]:format(number(data.pp)))
+	-- another player's card without their head has the rank alone: nothing to open yet
+	c.pp:SetText(data.pp and L["UI_PROFILE_PP"]:format(number(data.pp)) or "")
 	put(c.pp, c, x, 32, room)
 	c.bar:ClearAllPoints()
 	c.bar:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", 8, 19)
 	c.bar:SetWidth(width - 16)
 	c.bar:SetFraction(data.fraction)
-	c.bar:SetShown(data.on)
+	c.bar:SetShown(data.on and data.pp ~= nil and height >= 70)
 	c.next:ClearAllPoints()
 	c.next:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", 8, 4)
 	c.next:SetWidth(width - 16)
-	c.next:SetText(data.on and nextText(data) or L["UI_PROFILE_LATER"])
+	c.next:SetText(not data.on and L["UI_PROFILE_LATER"] or data.pp and nextText(data) or "")
 	c.content:SetAlpha(data.on and 1 or Theme.STATE.disabledContent)
-	c:SetEnabled(data.on)
+	c:SetEnabled(data.on and data.pp ~= nil)
 	Widgets.SetState(c.over, Widgets.StateOf(c))
 end
 
@@ -514,6 +591,8 @@ local function buildDetails(parent, onBack)
 	d.back:SetPoint("TOPLEFT", d, "TOPLEFT", 0, 0)
 	d.title = line(d, "TitleLarge", "text-1")
 	d.title:SetPoint("LEFT", d.back, "RIGHT", 12, 0)
+	d.note = line(d, "Small", "text-3", "RIGHT")   -- another player: their dates never travel
+	d.note:SetPoint("TOPRIGHT", d, "TOPRIGHT", 0, -8)
 	local h = newPanel(d)
 	d.header = h
 	h.badge = newLargeBadge(h)
@@ -541,9 +620,10 @@ local function buildDetails(parent, onBack)
 	return d
 end
 
-local function fillDetails(d, cat, width, height)
-	local data = ProfileView.Details(cat)
+local function fillDetails(d, cat, data, width, height, other)
 	d.title:SetText(data.name)
+	d.note:SetText(other and L["UI_OTHER_NO_DATES"] or "")
+	d.note:SetWidth(width - 260)
 	local h = d.header
 	local tall = height >= 360
 	local hh = tall and 128 or 104
@@ -577,9 +657,11 @@ local function fillDetails(d, cat, width, height)
 	local rows = height - top
 	put(d.timeline, d, 0, top)
 	d.timeline:SetSize(TIMELINE_WIDTH, rows)
-	local list = ProfileView.Timeline(cat)
-	d.timeline:SetData(list, d.category == cat)
-	d.category = cat
+	local list
+	if other then list = ns.OtherProfile.Timeline(cat) else list = ProfileView.Timeline(cat) end
+	local shown = (other and other.key or "") .. cat
+	d.timeline:SetData(list, d.category == shown)
+	d.category = shown
 
 	local a = d.apex
 	local aw = width - TIMELINE_WIDTH - GAP
@@ -588,6 +670,7 @@ local function fillDetails(d, cat, width, height)
 	a.threshold:SetText(data.apex
 		and L["UI_PROFILE_APEX_NEXT"]:format(number(data.apex.toNext), data.apex.name)
 		or L["UI_PROFILE_APEX_ALL"])
+	a.roll:SetText(other and L["UI_OTHER_ROLL_EMPTY"] or L["UI_PROFILE_ROLL_EMPTY"])
 	local y = 10
 	for _, part in ipairs({ { a.title, 22 }, { a.threshold, 20 }, { a.position, 20 }, { a.band, 24 }, { a.rollTitle, 20 },
 		{ a.roll, 28 } }) do
@@ -600,8 +683,10 @@ end
 function ProfileView.BuildOverview(holder)
 	local view = {}
 	holder.profile = view
-	view.grid = CreateFrame("Frame", nil, holder)
-	view.grid:SetAllPoints(holder)
+	view.body = CreateFrame("Frame", nil, holder)
+	view.body:SetAllPoints(holder)
+	view.grid = CreateFrame("Frame", nil, view.body)
+	view.grid:SetAllPoints(view.body)
 	view.me = buildMe(view.grid)
 	view.cards = {}
 	for i, id in ipairs(Ladder.CATEGORIES) do
@@ -611,22 +696,33 @@ function ProfileView.BuildOverview(holder)
 
 	local function refresh()
 		local width, height = sizeOf(holder)
+		local other = otherProfile()
+		height = height - headerOf(view, holder, view.body, other, width)
+		-- nothing is kept about them any more: the header alone says so
+		if other and other.state == "gone" then view.category = nil end
+		local data
 		if view.category then
+			if other then data = ns.OtherProfile.Details(view.category) else data = ProfileView.Details(view.category) end
+			if not data then view.category = nil end
+		end
+		if data then
 			view.grid:Hide()
 			view.details:Show()
-			fillDetails(view.details, view.category, width, height)
+			fillDetails(view.details, view.category, data, width, height, other)
 			return
 		end
 		if view.details then view.details:Hide() end
+		if other and other.state == "gone" then return view.grid:Hide() end
 		view.grid:Show()
 		put(view.me, view.grid, 0, 0, LEFT)
 		view.me:SetHeight(height)
-		fillMe(view.me, height)
+		fillMe(view.me, height, other)
 		-- 2 columns of 4: the cards share the height that is there (96 points at most, ui-style §5.1)
 		local gap = 8
 		local cw = floor((width - LEFT - 2 * GAP) / 2)
-		local ch = max(72, min(96, floor((height - 3 * gap) / 4)))
-		for i, data in ipairs(ProfileView.Categories()) do
+		-- (lower under the header of another player's page, where a small card has no bar)
+		local ch = max(other and 60 or 72, min(96, floor((height - 3 * gap) / 4)))
+		for i, data in ipairs(other and other.categories or ProfileView.Categories()) do
 			local card = view.cards[i]
 			put(card, view.grid, LEFT + GAP + ((i - 1) % 2) * (cw + GAP), floor((i - 1) / 2) * (ch + gap))
 			fillCard(card, data, cw, ch)
@@ -635,8 +731,12 @@ function ProfileView.BuildOverview(holder)
 
 	-- The details of a category in place of the grid; false for a category that does not open.
 	function view:Open(cat)
-		if not (ProfileView.TRACKERS[cat] and ns.Features.On(ProfileView.TRACKERS[cat])) then return false end
-		if not self.details then self.details = buildDetails(holder, function() view:Back() end) end
+		if ns.OtherProfile.key then
+			if not ns.OtherProfile.Details(cat) then return false end
+		elseif not (ProfileView.TRACKERS[cat] and ns.Features.On(ProfileView.TRACKERS[cat])) then
+			return false
+		end
+		if not self.details then self.details = buildDetails(self.body, function() view:Back() end) end
 		Widgets.Tooltip.Hide()
 		self.category = cat
 		refresh()
@@ -661,13 +761,17 @@ function ProfileView.BuildTitles(holder)
 	holder.empty:SetWidth(480)
 	holder.empty:SetPoint("TOP", holder.icon, "BOTTOM", 0, -16)
 	-- empty until the apex ranks exist (switch "apex", M6)
-	holder.empty:SetText(L["UI_PROFILE_ROLL_EMPTY"])
+	local function refresh()
+		holder.empty:SetText(ns.OtherProfile.key and L["UI_OTHER_ROLL_EMPTY"] or L["UI_PROFILE_ROLL_EMPTY"])
+	end
+	page("titles", holder, refresh)
 end
 
 ---------------------------------------------------------------------------------------------------------------------
 -- Statistics
 ---------------------------------------------------------------------------------------------------------------------
 local WEEKS_WIDTH, SHARES_HEIGHT = 240, 76
+local SWITCH_HEIGHT = 40       -- the choice between the activities and the confirmations of another player
 
 local function rulesTable(parent)
 	local opts = { pool = 12, memory = "profile.stats", emptyText = L["UI_STATS_EMPTY"] }
@@ -675,22 +779,39 @@ local function rulesTable(parent)
 	return Widgets.DataTable(parent, {
 		{ id = "rule", title = L["UI_STATS_COL_RULE"], flex = 1, text = function(r) return r.name end },
 		{ id = "cat", title = L["UI_STATS_COL_CATEGORY"], width = 90,
-			text = function(r) return Ladder.CATEGORY_NAMES[r.cat] end },
+			text = function(r) return Ladder.CATEGORY_NAMES[r.cat] or "—" end },
 		{ id = "count", title = L["UI_STATS_COL_COUNT"], width = 64, align = "RIGHT", mono = true,
 			text = function(r) return number(r.count) end, value = function(r) return r.count end },
 		{ id = "pp", title = L["UI_STATS_COL_PP"], width = 80, align = "RIGHT", mono = true,
 			token = function() return "accent-text" end,
 			text = function(r) return number(r.pp) end, value = function(r) return r.pp end },
 		{ id = "last", title = L["UI_STATS_COL_LAST"], width = 96, align = "RIGHT", mono = true,
-			text = function(r) return ns.Compat.Time.Date(r.last) end, value = function(r) return r.last end },
+			text = function(r) return r.last and ns.Compat.Time.Date(r.last) or "—" end,
+			value = function(r) return r.last or 0 end },
 	}, opts)
 end
 
-function ProfileView.BuildStatistics(holder)
-	local view = { segments = {}, legend = {}, weeks = {} }
-	holder.stats = view
+-- The confirmed events another player tells about (Q39): the boss, when, and who of the group confirmed it.
+local function confirmedTable(parent)
+	return Widgets.DataTable(parent, {
+		{ id = "boss", title = L["UI_OTHER_COL_BOSS"], flex = 1, text = function(r) return r.boss end },
+		{ id = "t", title = L["UI_OTHER_COL_WHEN"], width = 140, align = "RIGHT", mono = true,
+			text = function(r) return ns.Compat.Time.DateTime(r.t) end, value = function(r) return r.t end },
+		{ id = "who", title = L["UI_OTHER_COL_WHO"], width = 140, text = function(r) return r.who end },
+		{ id = "yes", title = L["UI_OTHER_COL_CHECKED"], width = 72, align = "RIGHT",
+			text = function(r) return r.yes and L["UI_OTHER_YES"] or "—" end,
+			value = function(r) return r.yes and 1 or 0 end },
+	}, { pool = 12, emptyText = L["UI_OTHER_NO_CONFIRMED"] })
+end
+
+function ProfileView.BuildStatistics(parent)
+	local view = { segments = {}, legend = {}, weeks = {}, list = "rules" }
+	parent.stats = view
+	local holder = CreateFrame("Frame", nil, parent)   -- under the header of another player, when there is one
+	holder:SetAllPoints(parent)
+	view.body = holder
 	view.title = line(holder, "H2", "text-1")
-	view.title:SetText(L["UI_STATS_DISTRIBUTION"])
+	view.alts = line(holder, "Small", "text-3", "RIGHT")
 	view.bar = CreateFrame("Frame", nil, holder)
 	view.bar:SetHeight(10)
 	view.track = view.bar:CreateTexture(nil, "BACKGROUND")
@@ -719,11 +840,54 @@ function ProfileView.BuildStatistics(holder)
 		view.weeks[i] = { date = line(card, "Body", "text-1"), detail = line(card, "Small", "text-3") }
 	end
 
+	-- The activities, or the confirmed events of another player.
+	local function tables(other, stats, width, rows)
+		local y = SHARES_HEIGHT
+		local choose = other ~= nil and stats.detail
+		if choose then
+			if not view.choice then
+				view.choice = Widgets.Segmented(holder, { { id = "rules", text = L["UI_OTHER_ACTIVITIES"] },
+					{ id = "confirmed", text = L["UI_OTHER_CONFIRMED"] } }, function(id)
+						if view.list == id then return end
+						view.list = id
+						parent.refresh()
+					end)
+				view.choice:Select(view.list)
+			end
+			put(view.choice, holder, 0, y)
+			y, rows = y + SWITCH_HEIGHT, rows - SWITCH_HEIGHT
+		end
+		if view.choice then view.choice:SetShown(choose) end
+		local confirmed = choose and view.list == "confirmed"
+		local shown = view.table
+		if confirmed then
+			if not view.confirmed then view.confirmed = confirmedTable(holder) end
+			shown = view.confirmed
+		end
+		view.table:SetShown(not confirmed)
+		if view.confirmed then view.confirmed:SetShown(confirmed) end
+		put(shown, holder, 0, y)
+		shown:SetSize(width - WEEKS_WIDTH - GAP, rows)
+		if not confirmed then
+			view.table:SetEmptyText(other and not stats.detail and L["UI_OTHER_NO_DETAIL"] or L["UI_STATS_EMPTY"])
+		end
+		shown:SetData(confirmed and stats.confirmed or stats.rules, true)
+	end
+
 	local function refresh()
-		local width, height = sizeOf(holder)
-		local stats = ProfileView.Statistics()
+		local width, height = sizeOf(parent)
+		local other = otherProfile()
+		height = height - headerOf(view, parent, holder, other, width)
+		if other and other.state == "gone" then return holder:Hide() end
+		holder:Show()
+		local stats
+		if other then stats = ns.OtherProfile.Statistics() else stats = ProfileView.Statistics() end
 		view.data = stats
-		put(view.title, holder, 0, 0, width)
+		local alts = stats.alts and #stats.alts > 0 and L["UI_OTHER_ALTS"]:format(concat(stats.alts, ", ")) or ""
+		view.title:SetText(other and L["UI_OTHER_DISTRIBUTION"] or L["UI_STATS_DISTRIBUTION"])
+		view.alts:SetText(alts)
+		put(view.alts, holder, floor(width / 2), 4, width - floor(width / 2))
+		put(view.title, holder, 0, 0, alts == "" and width or floor(width / 2) - GAP)
 		put(view.bar, holder, 0, 20, width)
 		local x, column = 0, floor(width / 4)
 		for i, share in ipairs(stats.shares) do
@@ -740,9 +904,7 @@ function ProfileView.BuildStatistics(holder)
 			put(key.text, holder, kx + 14, ky, column - 18)
 		end
 		local rows = height - SHARES_HEIGHT
-		put(view.table, holder, 0, SHARES_HEIGHT)
-		view.table:SetSize(width - WEEKS_WIDTH - GAP, rows)
-		view.table:SetData(stats.rules, true)
+		tables(other, stats, width, rows)
 		put(card, holder, width - WEEKS_WIDTH, SHARES_HEIGHT, WEEKS_WIDTH)
 		card:SetHeight(rows)
 		put(card.title, card, 12, 8, WEEKS_WIDTH - 24)
@@ -756,7 +918,9 @@ function ProfileView.BuildStatistics(holder)
 			if fits then
 				row.date:SetText(L["UI_STATS_WEEK"]:format(ns.Compat.Time.Date(w.monday, true)))
 				put(row.date, card, 12, y, WEEKS_WIDTH - 24)
-				row.detail:SetText(L["UI_STATS_WEEK_LINE"]:format(number(w.pp), Ladder.CATEGORY_NAMES[w.cat]))
+				-- another player's week comes without its main category
+				row.detail:SetText(w.cat and L["UI_STATS_WEEK_LINE"]:format(number(w.pp), Ladder.CATEGORY_NAMES[w.cat])
+					or L["UI_PROFILE_PP"]:format(number(w.pp)))
 				put(row.detail, card, 12, y + 16, WEEKS_WIDTH - 24)
 				y = y + 34
 			end
@@ -768,7 +932,16 @@ function ProfileView.BuildStatistics(holder)
 		put(card.note, card, 12, y + 4, WEEKS_WIDTH - 24)
 	end
 
-	page("stats", holder, refresh)
+	page("stats", parent, refresh)
+end
+
+-- Another player's page opened or closed, or what it shows changed.
+if ns.OtherProfile then
+	ns.OtherProfile.OnChange(function(what)
+		local overview = ProfileView.pages.overview
+		if what == "open" and overview then overview.profile.category = nil end
+		ProfileView.Refresh()
+	end)
 end
 
 MainFrame.AddPage("profile", "overview", { label = L["UI_PAGE_OVERVIEW"], order = 10, build = ProfileView.BuildOverview })

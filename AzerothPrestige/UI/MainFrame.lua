@@ -139,6 +139,10 @@ end
 -- Views
 ---------------------------------------------------------------------------------------------------------------------
 MainFrame.views = {}   -- { id, label, icon, order, build, pages = { { id, label, order, build } } }
+MainFrame.closers = {}
+
+-- fn() each time the window is closed.
+function MainFrame.OnClose(fn) MainFrame.closers[#MainFrame.closers + 1] = fn end
 
 local function byOrder(list, entry)
 	local replaced = false
@@ -322,16 +326,21 @@ local function build()
 		self.tabs:Layout()
 		MainFrame:Refresh()
 	end)
-	f:SetScript("OnHide", function(self)
-		-- hidden while it moves or resizes (Esc): it stops there
-		MainFrame.EndMove(self)
-		endSizing(self)
-	end)
 	f:RegisterEvent("UI_SCALE_CHANGED")
 	f:RegisterEvent("DISPLAY_SIZE_CHANGED")
 	f:SetScript("OnEvent", function(self) if self:IsShown() then fit(self) end end)
 	Widgets.CloseOnEscape(MainFrame.NAME)
 	f:Hide()
+	-- set after the Hide of the building, which is not a close
+	f:SetScript("OnHide", function(self)
+		-- hidden while it moves or resizes (Esc): it stops there
+		MainFrame.EndMove(self)
+		endSizing(self)
+		-- closed, not only hidden with the whole interface (Alt-Z)
+		if not self:IsShown() then
+			for _, fn in ipairs(MainFrame.closers) do fn() end
+		end
+	end)
 	place(f)
 	return f
 end

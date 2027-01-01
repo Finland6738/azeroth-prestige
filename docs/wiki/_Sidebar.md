@@ -12,6 +12,7 @@
 - [[Settings|Settings]]
 - [[Celebrations|Celebrations]]
 - [[Badges|Badges]]
+- [[Privacy and Data|Privacy-and-Data]]
 
 **Reference**
 - [[About and credits|About]]
@@ -30,4 +31,5 @@
 - [[Impostazioni|Settings-it]]
 - [[Celebrazioni|Celebrations-it]]
 - [[Badge|Badges-it]]
+- [[Privacy e dati|Privacy-and-Data-it]]
 - [[Informazioni e crediti|About-it]]

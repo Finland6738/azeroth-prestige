@@ -155,7 +155,7 @@ With every component it is about 4 MB. K.1 reads which families Prestige needs a
 - Branch: `step/k-5-window`
 - Model: Sonnet · high
 - Depends on: K.4
-- Scope: `MainFrame.lua`, `Settings.lua` and `About.lua` on the kit's window, navigation and forms, with the sections Badge, Network and Privacy of M4.11. Place and size of the window are kept.
+- Scope: `MainFrame.lua`, `Settings.lua` and `About.lua` on the kit's window, navigation and forms, with the sections Badge, Network and Privacy of M4.11 (and its list of the account's characters). Place and size of the window are kept, and closing it still goes back to one's own profile (`MainFrame.OnClose`).
 - Done when:
   - [ ] Every setting of today is there, reads and writes the same key.
 - Tests: main window, settings, about.
@@ -166,7 +166,7 @@ With every component it is about 4 MB. K.1 reads which families Prestige needs a
 - Branch: `step/k-6-tables`
 - Model: Sonnet · high
 - Depends on: K.5
-- Scope: `ProfileView.lua`, with the page of another player of M4.11, and `HistoryView.lua` on the kit's table, sheet and charts; `DataTable.lua` and `Sheet.lua` deleted. The saved order of the tables is kept.
+- Scope: `ProfileView.lua`, with the page of another player of M4.11 (what it shows comes from `UI/OtherProfile.lua`, which draws nothing and stays as it is), and `HistoryView.lua` on the kit's table, sheet and charts; `DataTable.lua` and `Sheet.lua` deleted. The saved order of the tables is kept.
 - Done when:
   - [ ] Both views show the same numbers as before, with a long history too.
 - Tests: profile, history.

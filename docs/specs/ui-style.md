@@ -74,6 +74,7 @@ perché un valore assente vale il predefinito ([SPEC-04 §10.6](SPEC-04-data-mod
 | `account.settings.sound.apex` | booleano: il suono lungo degli apex | `true` | Suoni | `celebrations` |
 | `account.settings.net.channel` | booleano: il canale del reame (✅ Q42, [SPEC-06 §12.3](SPEC-06-network-protocol.md)); chiave di M4.3, controllo di M4.11 | `true` | Rete (M4.11) | `network` |
 | `account.settings.net.detail` | booleano: il profilo dettagliato va a chi apre il mio profilo (✅ Q39, [SPEC-06 §12.7](SPEC-06-network-protocol.md)); chiave di M4.5, controllo di M4.11 | `true` | Privacy (M4.11) | `network` |
+| `account.settings.net.traffic` | `low`, `normal`: con `low` i `HEL` partono la metà delle volte e si chiede solo un profilo aperto ([SPEC-06 §12.2.8](SPEC-06-network-protocol.md)); M4.11 | `normal` | Rete (M4.11) | `network` |
 | `account.settings.badge.mode` | `both`, `global`, `none` o una categoria (`VAN` … `STE`): quali badge altrui si vedono ([SPEC-08 §14.3](SPEC-08-ui-badges.md)); chiave di M4.8, controllo di M4.11 | `both` | Badge (M4.11) | `badges` |
 | `account.settings.badge.show.plates`, `account.settings.badge.show.target`, `account.settings.badge.show.group`, `account.settings.badge.show.chat` | booleani: i badge sulle nameplate, sui ritratti di bersaglio e focus, sui frame del gruppo (compatti e, da M4.10, con i ritratti), nei messaggi di chat (M4.10); chiavi di M4.9 e M4.10, controlli di M4.11 | `true` | Badge (M4.11) | `badges` |
 | `account.settings.badge.size` | 0.75–1.75: moltiplica la misura di ogni superficie di M4.9 (§6); chiave di M4.9, controllo di M4.11 | 1 | Badge (M4.11) | `badges` |
@@ -81,6 +82,7 @@ perché un valore assente vale il predefinito ([SPEC-04 §10.6](SPEC-04-data-mod
 | `account.settings.badge.opacity` | 0.3–1: l'opacità dei badge di M4.9 (per non vederne c'è la modalità `none`); chiave di M4.9, controllo di M4.11 | 1 | Badge (M4.11) | `badges` |
 | `account.settings.minimap` | tabella di LibDBIcon (`hide`, `minimapPos`) | visibile | Generali | `ui` |
 | `account.settings.logLevel` | `debug`, `info`, `warn`, `error` | `warn` | Debug | `ui` |
+| `char.settings.featuredCategory` | una categoria (`VAN` … `STE`): quella che il proprio badge mostra accanto al Global; assente = il rank più alto. Nel controllo "Il rank più alto" è il valore `top`, che non si salva; M4.11 | assente | Badge (M4.11) | `badges` |
 | `char.settings.window` | `{ x, y, w, h }` dal centro, come Accord | 820 × 560 al centro | — | `ui` |
 | `char.settings.lastView` | `profile`, `history`, `settings`, o `vista:pagina` (`profile:titles`, `settings:about`) | `profile` | — | `ui` |
 | `char.settings.tableSort` | tabella `[chiave] = { id, desc }`: l'ordine scelto nelle tabelle (Accord §9.9) | vuota | — | `ui` |
@@ -92,7 +94,9 @@ caricamento nasconde l'interfaccia ([SPEC-09 §15.3](SPEC-09-celebrations.md)). 
 disattivate, con il motivo nel tooltip.
 
 Le impostazioni di §14.6 che **non** arrivano in M3: Badge (M4, switch `badges`), Rete e Privacy (M4, `network`), la
-scelta di mostrare gli alt (M4). La loro card non compare finché lo switch è spento.
+scelta di mostrare gli alt (M4). La loro card non compare finché lo switch è spento. Le porta M4.11 (§5.6); la scelta
+degli alt non è una chiave di impostazione ma il campo `publicAlt` di ogni personaggio in `account.myChars`
+([SPEC-04 §10.3](SPEC-04-data-model.md)).
 
 **Fatto in M3.2** (switch ancora spento). Sono in `Config.rules`, tutte opzionali (assente = predefinito), le chiavi
 `theme`, `font`, `animations`, `effects` e `char.settings.tableSort`; le altre arrivano con i loro passi. `UI/Theme.lua`,
@@ -239,7 +243,8 @@ Finestra autonoma come Accord §3 (cornice `Theme.Panel` raggio 12, ombra, linea
 ## 5. Le viste di M3
 
 Dati inventati negli esempi (ADR 0014). Ogni testo è una chiave di locale (§11); nessuna vista mostra dati di altri
-giocatori in M3: il Profilo è quello del personaggio locale.
+giocatori in M3: il Profilo è quello del personaggio locale. Da M4.11 la stessa scheda mostra anche il profilo di un
+altro giocatore (§5.10).
 
 ### 5.1 Profilo · Overview (M3.5, Q3)
 
@@ -350,7 +355,16 @@ Sotto-schede **Generali** e **Info** (§5.7). Generali è una colonna di card la
 | **Debug** | Livello del log: menu · *Statistiche* (`/azp stats`) e *Diagnostica* (`/azp debug`): pulsanti contornati |
 
 Nessun pulsante pieno (la pagina non ha un'azione principale, Accord §9.6). Le card Celebrazioni e Suoni compaiono solo con
-`celebrations` acceso. La stessa pagina sta nella finestra delle impostazioni del gioco
+`celebrations` acceso.
+
+Da M4.11 si aggiungono tre card, ognuna con il suo switch: **Badge** (`badges`) dopo Aspetto, **Rete** e **Privacy**
+(`network`) dopo Suoni.
+
+| Card | Controlli |
+|---|---|
+| **Badge** | *Quello che vedi*: modalità (menu, 11 voci) · quattro interruttori per le superfici · Dimensione: slider 75–175%, passo 25 · Posto sulle nameplate: segmentato Sopra / A sinistra / A destra · Opacità: slider 30–100%, passo 10. *Il tuo badge*: categoria mostrata (menu: Il rank più alto e le 8) e una riga che dice che gli altri lo vedono sempre ([D-58](SPEC-00-vision-scope.md)) |
+| **Rete** | Canale del reame: interruttore, con sotto scritto chi non vede più il badge se è spento · Traffico: segmentato Normale / Basso, con che cosa cambia · per un account di prova, l'avviso in `warn` |
+| **Privacy** | Profilo dettagliato: interruttore, con che cosa vede chi apre il profilo · *Alt*: un interruttore per ogni personaggio dell'account (quello in gioco per primo), spenti · pulsante contornato *Cosa esce dal mio computer* (`/azp privacy`) | La stessa pagina sta nella finestra delle impostazioni del gioco
 (`Settings.RegisterCanvasLayoutCategory`), senza la barra del titolo e con il suo selettore delle due pagine.
 
 **Fatto in M3.7** (switch ancora spenti). `UI/Settings.lua`. Rispetto alla tabella:
@@ -390,6 +404,22 @@ addon fan-made non affiliato a Blizzard. **NEBULA non è citata** (Q14). Nessun 
   45 s rimanenti"), aggiornato ogni secondo mentre è aperto.
 - **Avviso all'ingresso nel gruppo**: il toast di Accord §9.12 (in basso a sinistra, anello arancione, icona `warning`)
   con il motivo e il consiglio di §14.8; 10 s invece di 6, perché il testo è lungo.
+
+### 5.10 La pagina di un altro giocatore (M4.11)
+
+Si apre dal menu dell'unità ([SPEC-08 §14.4](SPEC-08-ui-badges.md)) e usa la scheda **Profilo** con le sue tre pagine.
+Con i widget di oggi: nessun widget nuovo e nessuno stile nuovo, perché K.5 e K.6 la ridisegnano con il kit.
+
+- **Riga in testa** (Overview e Statistiche): pulsante tonale *Il mio profilo*, poi nome e stato della richiesta (in corso,
+  mostrato, non condiviso, non sentito da poco, nessuna risposta, account di prova, non si conserva più nulla). Per un
+  profilo che non passa un controllo la riga aggiunge una frase neutra. Chiudere la finestra torna al proprio profilo.
+- **Overview**: colonna sinistra e otto card come per sé. Il rank è il `peak` (quello del badge). Con il solo beacon ci
+  sono i rank senza PP, senza barra, e le card non si aprono. Al posto di "Apex e sigilli": quanti testimoni interpellati
+  hanno detto sì. Le card scendono fino a 60 (sotto 70 senza barra), per far posto alla riga in testa.
+- **Dettagli di una categoria**: la timeline non ha date, e una riga lo dice.
+- **Statistiche**: distribuzione e, con il dettaglio, contatori per regola (ultima data solo se fra gli ultimi eventi),
+  settimane migliori senza categoria principale, e una scelta segmentata *Attività / Confermati*: boss, data e ora,
+  chi ha confermato, e se quel testimone ha detto sì anche a noi. I suoi alt, se li pubblica, accanto al titolo.
 
 ## 6. Badge: misure, pallini e pip
 
@@ -549,6 +579,9 @@ celebrazione **è** un'animazione.
 
 I due switch sono indipendenti: con `celebrations` acceso e `ui` spento le celebrazioni partono con le impostazioni
 predefinite. Entrambi si accendono in M3.12.
+
+Con `network` e `badges` (M4, spenti fino a M4.13) compaiono in più le card Badge, Rete e Privacy (§5.6), la pagina di un
+altro giocatore (§5.10) e il comando `/azp privacy`; `badges` accende anche `network`.
 
 | Passo | Sezioni di questo documento | Sezioni di Accord |
 |---|---|---|

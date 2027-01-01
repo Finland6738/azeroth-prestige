@@ -2,10 +2,10 @@
 -- Prestige.
 --
 --   UnitMenu.Page(key) -> fn | nil     opens the page of that player; nil while there is no page that can open, and then
---                                      there is no entry. Today only the character playing has a page (the Profile tab);
---                                      the page of another player is M4.11, which completes this function
---   UnitMenu.Open(key)                 what the entry does: opening the profile of another player is when their data is
---                                      needed (D-61), so it is asked for, and the page opens
+--                                      there is no entry: the character playing (the Profile tab) and, from M4.11, another
+--                                      player we know something about (UI/OtherProfile.lua)
+--   UnitMenu.Open(key)                 what the entry does. Opening the profile of another player is when their data is
+--                                      needed (D-61): OtherProfile asks for it, once
 --
 -- The menus are changed with Menu.ModifyMenu (Compat.Menu), so nothing of the game's is replaced (no taint). With the
 -- switch "badges" off no menu is changed.
@@ -24,17 +24,20 @@ UnitMenu.TAGS = { "MENU_UNIT_SELF", "MENU_UNIT_PLAYER", "MENU_UNIT_ENEMY_PLAYER"
 local NEEDS_UNIT = { MENU_UNIT_TARGET = true, MENU_UNIT_FOCUS = true }
 
 function UnitMenu.Page(key)
-	if ns.Viewer.IsMine(key) and Features.On("ui") and ns.MainFrame then
-		return function() ns.MainFrame:Open("profile") end
+	if not (Features.On("ui") and ns.MainFrame) then return nil end
+	if ns.Viewer.IsMine(key) then
+		return function()
+			ns.OtherProfile.Close()
+			ns.MainFrame:Open("profile")
+		end
 	end
+	if ns.OtherProfile.Can(key) then return function() ns.OtherProfile.Open(key) end end
 	return nil
 end
 
 function UnitMenu.Open(key)
 	local page = UnitMenu.Page(key)
-	if not page then return end
-	if not ns.Viewer.IsMine(key) then ns.Sync:Want(key, 2) end
-	page()
+	if page then page() end
 end
 
 -- The player a menu is about; nil for a creature and for what cannot be read.

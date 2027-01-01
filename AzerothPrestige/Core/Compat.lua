@@ -42,6 +42,8 @@ Compat.API = {
 	{ id = "Player.Race", path = "UnitRace", note = "the profile (M3.5)" },
 	{ id = "Player.RaceID", path = "UnitRace", note = "the profile of the network (M4.5)" },
 	{ id = "Client.Guild", path = "GetGuildInfo", note = "azeroth-lib's Client, the profile (M3.5)" },
+	{ id = "Creature.Class", path = "C_CreatureInfo.GetClassInfo", note = "the page of another player (M4.11) 🔍" },
+	{ id = "Creature.Race", path = "C_CreatureInfo.GetRaceInfo", note = "the page of another player (M4.11) 🔍" },
 	{ id = "Player.IsTrial", path = "IsTrialAccount" },
 	{ id = "Player.IsTrial", path = "IsVeteranTrialAccount" },
 	{ id = "Client.Locale", path = "GetLocale" },
@@ -940,6 +942,22 @@ function Taxi.KnownOnMap(mapID)
 		if nodeID and field(node, "isUndiscovered") ~= true then out[nodeID] = true end
 	end
 	return out
+end
+
+-- The class and the race of another player, by the numbers their profile carries (M4.11, 🔍): the names in the client's
+-- language and, for the colour, the class file ("WARRIOR"); nil when unknown.
+local Creature = {}
+Compat.Creature = Creature
+
+function Creature.Class(classID)
+	if not id(classID) then return nil end
+	local info = first("C_CreatureInfo.GetClassInfo", classID)
+	return str(field(info, "className")), str(field(info, "classFile"))
+end
+
+function Creature.Race(raceID)
+	if not id(raceID) then return nil end
+	return str(field(first("C_CreatureInfo.GetRaceInfo", raceID), "raceName"))
 end
 
 local Professions = {}

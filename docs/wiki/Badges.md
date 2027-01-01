@@ -52,8 +52,8 @@ From the last short message that player's addon sent to the guild, the group or 
 
 The menu of a player can have **Open Prestige profile**. Opening a profile is when their data is needed, so the addon then asks that player for the details.
 
-For now the entry is only in **your own** menu, where it opens your [[Profile|Profile]]: the page of another player does not exist yet.
+In your own menu it opens your [[Profile|Profile]]. In the menu of another player it is there only when the addon has heard from them, and it opens [[their page|Profile]].
 
 ## Which badges you see
 
-There are four choices: **Global and category in evidence** (the default), **only Global**, **one category for everybody**, or **no badge**. You will also choose where badges appear (nameplates, target and focus, group frames with the party portraits, chat), how large and how transparent they are, and whether they stand above, to the left or to the right of a nameplate. The controls will be in the [[Settings|Settings]] when the badges are switched on.
+There are four choices: **Global and category in evidence** (the default), **only Global**, **one category for everybody**, or **no badge**. You also choose where badges appear (nameplates, target and focus, group frames with the party portraits, chat), how large and how transparent they are, and whether they stand above, to the left or to the right of a nameplate. The controls are in the [[Settings|Settings]], section **Badge**, which appears when the badges are switched on.

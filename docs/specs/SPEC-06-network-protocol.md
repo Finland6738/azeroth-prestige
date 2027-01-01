@@ -220,7 +220,16 @@ Stanno tutte in `Sync.RATES` (`Network/Sync.lua`), tranne quelle di `ATT` e `ATQ
 | `ATA` in risposta | 6 al minuto per giocatore (le domande oltre le scarta `Router`), 30 in tutto. Con il dettaglio spento nessuna risposta, che per chi chiede vale come un "non lo so" |
 | `ATT` | 2 s dopo l'ultimo evento della stessa kill |
 
-La media resta sotto 1 messaggio al secondo ([§17](SPEC-01-platform-architecture.md)); le misure sono in §12.10. Con il traffico "Basso" ([§14.6](SPEC-08-ui-badges.md)) gli intervalli di `HEL` raddoppiano e i `PRQ` partono solo aprendo un profilo.
+La media resta sotto 1 messaggio al secondo ([§17](SPEC-01-platform-architecture.md)); le misure sono in §12.10.
+
+**Traffico "Basso"** (`account.settings.net.traffic`, [§14.6](SPEC-08-ui-badges.md), M4.11). Fa due cose, dentro i limiti della tabella e senza cambiare il protocollo:
+
+- l'intervallo del `HEL` periodico è il doppio (`Sync.RATES.LOW`) su gilda, canale e gruppo: 30 min invece di 15, e il doppio di `Discovery.Interval` sul canale. I `HEL` per una promozione o per l'ingresso in un gruppo restano;
+- non parte nessun `PRQ` se non per un profilo aperto: niente testata del gruppo e niente testata per una riga di pagina (`Sync:Want(key, 1)` risponde `LOW`). Le domande già in fila che non sono di un profilo aperto si tolgono. Le `ATQ` di un profilo aperto restano, come le risposte agli altri.
+
+Il cambio vale subito: il prossimo `HEL` di gilda e canale si sposta al nuovo intervallo dall'ultimo mandato. Un effetto da sapere: si scrive solo a chi si è sentito da poco (§12.3, 4/3 dell'intervallo del canale, **senza** il raddoppio del "Basso": chi chiede non sa il livello dell'altro), quindi chi ha il traffico "Basso" può essere interrogato solo per una parte del tempo.
+
+Il **canale del reame** riacceso annuncia entro 5 s, mai a meno di 60 s dal `HEL` precedente sul canale. La scelta della **categoria in evidenza** parte come un `HEL` per una promozione.
 
 ### 12.3 Discovery su un mega-realm
 
@@ -315,6 +324,9 @@ Ciò che non si può impedire, e si dichiara: un client modificato può mandare 
 | ContextKey degli eventi non confermati, motivi degli eventi a 0 PP, stato anti-boost, eventi `SIM`, `bad` | **mai** | — |
 | Impostazioni, rapporto di `/azp debug`, profili di altri (fino a `RLY`, M6) | **mai** | — |
 
+- **Gli alt** si dichiarano un personaggio alla volta in Impostazioni (M4.11): viaggiano solo se sono accesi sia il personaggio in gioco sia l'altro, solo con il dettaglio, e l'elenco si legge quando parte la risposta, quindi un cambio vale subito.
+- **`/azp privacy`** (M4.11, solo con `network` acceso) dice che cosa esce, che cosa non esce mai e che cosa resta agli altri, con le scelte del momento: canale, dettaglio, alt.
+- **Account di prova**: non possono inviare messaggi degli addon. Lo si dice una volta per sessione, nella card Rete, in `/azp privacy` e nella pagina di un altro.
 - **Il badge non si nasconde** (✅ [D-58](SPEC-00-vision-scope.md), Q40): i rank sono come una patente, chi usa l'addon li mostra. Nessuna impostazione ferma l'invio di rank e punti a gilda e gruppo. Ognuno sceglie solo quali badge vedere **sul proprio schermo** ([§14.3](SPEC-08-ui-badges.md)).
 - **Il dettaglio spento** vale subito, anche per un profilo costruito un attimo prima. Ciò che è già arrivato ad altri resta nella loro sessione.
 - **Canale del reame** (✅ [Q42](SPEC-11-risks-open-questions.md)): si può spegnere (predefinito acceso). Spento, il client esce dal canale e non ci manda né riceve `HEL`: gilda e gruppo vedono ancora il badge, gli altri giocatori no. L'impostazione lo dice.
@@ -359,6 +371,7 @@ Il probe di M0 non è stato eseguito e nessuno step lo aspetta: il gioco si prov
 
 - **Media:** sta sotto 1 messaggio al secondo ([§17](SPEC-01-platform-architecture.md)) con largo margine, anche per il client più attivo.
 - **Convergenza.** Ora vuol dire due cose: in gilda e sul canale tutti hanno il `HEL` più nuovo di tutti; in un gruppo, e per un profilo aperto, anche la testata più nuova. Con 50 client, 5% dei messaggi persi, un lockdown di 20 minuti e chi esce e rientra: il `HEL` più nuovo per tutte le 2 450 coppie entro 1 800 s dal lockdown (si guarda ogni 5 minuti), e 5 minuti dopo che i gruppi si riformano la testata per 199 coppie su 200. Da soli, senza gruppi né profili aperti, nessun `PRQ`.
+- **Traffico "Basso"** (M4.11, `Tests/test_privacy_settings.lua`): in un'ora, 6 client di cui 5 in gruppo, `HEL` 78 → 44 e `PRQ` 20 → 0.
 - **Frequenze di §12.2.8:** si contano quando un messaggio passa alla coda; ciò che aspetta dietro ad altri esce insieme, e in un minuto sul filo può uscire qualcosa in più (31 `PRQ` invece di 30 nel raid da 40, 7 `ATQ` invece di 6 nell'ora di gioco).
 - **Conferme:** senza perdite ogni evento di un gruppo di cinque ha i 4 testimoni; con il 20% dei messaggi persi ne arriva l'80% (320 su 400), perché si dice una volta sola; con la chat chiusa per 35 minuti non ne arriva nessuna (l'`ATT` vive 30 minuti, V5-a).
 - **A7:** un client che non torna più resta per gli altri con gli ultimi dati, anche un mese dopo, e nessuno gli scrive. **Trial:** non mandano nulla, imparano gli altri, nessuno li aspetta.

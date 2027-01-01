@@ -1,5 +1,6 @@
--- Commands: /azp stats [category], /azp debug and, in development builds, /azp sim, /azp export content and
--- /azp where (SPEC-01 §9.7.15, SPEC-10 §20.2, SPEC-11 Q22, Q28, Q29). Lua 5.1. New in Azeroth Prestige.
+-- Commands: /azp stats [category], /azp debug, /azp privacy (with the switch "network" on) and, in development builds,
+-- /azp sim, /azp export content and /azp where (SPEC-01 §9.7.15, SPEC-10 §20.2, SPEC-11 Q22, Q28, Q29). Lua 5.1. New in
+-- Azeroth Prestige.
 --
 -- Every answer is localized (Locales/); category and tier names are English proper names (ADR 0010 point 3). The
 -- file loads before Data/ and Domain/, so it reads Ladder, Scoring, Ledger and Ruleset only when a command runs.
@@ -146,6 +147,47 @@ function Commands.Stats(args)
 		lines = Commands.StatsLines()
 	end
 	for _, line in ipairs(lines) do addon:Print(line) end
+end
+
+---------------------------------------------------------------------------------------------------------------------
+-- /azp privacy
+---------------------------------------------------------------------------------------------------------------------
+-- The other characters that a question about this one would name, as they are shown; only with the detail shared and with
+-- this character public too (Network/Sync.lua, SPEC-06 §12.2.3).
+local function publishedAlts()
+	local names, current = {}, false
+	if ns.Config:Setting("net.detail") == false then return names end
+	for _, char in ipairs(ns.Config:OwnCharacters()) do
+		if char.current then
+			current = char.publicAlt
+		elseif char.publicAlt then
+			names[#names + 1] = ns.Config.ShownName(char.key)
+		end
+	end
+	return current and names or {}
+end
+
+-- What leaves this computer, what never does and what stays with the others (SPEC-06 §12.7), with the player's own
+-- choices as they are now.
+function Commands.PrivacyLines()
+	local Config = ns.Config
+	local lines = { L["PRIVACY_HEADER"] }
+	local function add(key, ...) lines[#lines + 1] = L[key]:format(...) end
+	if ns.Compat.Player.IsTrial() == true then add("TRIAL_NO_SEND") end
+	add(Config:Setting("net.channel") ~= false and "PRIVACY_ALWAYS_CHANNEL" or "PRIVACY_ALWAYS")
+	add("PRIVACY_PROFILE")
+	add(Config:Setting("net.detail") ~= false and "PRIVACY_DETAIL_ON" or "PRIVACY_DETAIL_OFF")
+	local alts = publishedAlts()
+	add("PRIVACY_ALTS", #alts > 0 and concat(alts, ", ") or L["PRIVACY_NONE"])
+	add("PRIVACY_BOSS")
+	add("PRIVACY_ASKS")
+	add("PRIVACY_NEVER")
+	add("PRIVACY_STAYS")
+	return lines
+end
+
+function Commands.Privacy()
+	for _, line in ipairs(Commands.PrivacyLines()) do addon:Print(line) end
 end
 
 ---------------------------------------------------------------------------------------------------------------------
@@ -315,3 +357,7 @@ addon:RegisterCommand("debug", Commands.Debug, "HELP_DEBUG")
 addon:RegisterCommand("sim", Commands.Sim, "HELP_SIM", { dev = true })
 addon:RegisterCommand("export", Commands.Export, "HELP_EXPORT", { dev = true })
 addon:RegisterCommand("where", Commands.Where, "HELP_WHERE", { dev = true })
+-- a command appears with its switch (ADR 0017): the switches are read at login
+ns.OnEnable(function()
+	if ns.Features.On("network") then addon:RegisterCommand("privacy", Commands.Privacy, "HELP_PRIVACY") end
+end)

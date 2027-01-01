@@ -288,8 +288,8 @@ describe("with the M3 switches off nothing of the interface exists", function()
 	end)
 end)
 
--- M1 ships nothing behind a switch: with every switch off or on the addon says and does the same, but for the command
--- of the celebrations (M3.9).
+-- M1 ships nothing behind a switch: with every switch off or on the addon says and does the same, but for the commands
+-- of the celebrations (M3.9) and of the network's privacy (M4.11).
 local function m1Behaviour()
 	describe("loads and answers /azp help", function()
 		it("without errors, printing the same lines", function()
@@ -306,7 +306,11 @@ local function m1Behaviour()
 					.. "for the content tables, to paste into an issue; cancel: stops it",
 				"Azeroth Prestige: /azp where - your map and position, for measuring a secret",
 			}
-			-- the only command behind a switch: the preview of the celebrations (M3.9)
+			-- the commands behind a switch: /azp privacy (M4.11) and the preview of the celebrations (M3.9)
+			if NS.Features.network then
+				lines[#lines + 1] = "Azeroth Prestige: /azp privacy - what the addon sends to other players, and what "
+					.. "it never sends"
+			end
 			if NS.Features.celebrations then
 				lines[#lines + 1] = "Azeroth Prestige: /azp celebrate - test <level>: preview a celebration (division, "
 					.. "material, family, apex, legend or demotion)"

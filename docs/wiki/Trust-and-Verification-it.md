@@ -41,7 +41,7 @@ Chi apre il tuo profilo dettagliato vede quanti punti sono verificati e al più 
 - Chi apre il tuo profilo dettagliato: al più 10 nomi di giocatori che hanno confermato i tuoi boss, con il boss e l'ora.
 - Chi lo chiede con nome, boss e ora giusti: se eravate lì insieme.
 
-Gli ultimi due seguono l'impostazione del **profilo dettagliato**: se è spenta, nessun nome esce dal tuo computer e nessuna domanda riceve risposta. La quota verificata resta visibile insieme ai tuoi rank. L'impostazione sarà nelle [[Impostazioni|Settings-it]] quando tutto questo si accenderà.
+Gli ultimi due seguono l'impostazione del **profilo dettagliato**: se è spenta, nessun nome esce dal tuo computer e nessuna domanda riceve risposta. La quota verificata resta visibile insieme ai tuoi rank. L'impostazione è nelle [[Impostazioni|Settings-it]], sezione **Privacy**, che compare quando tutto questo si accende; vedi [[Privacy e dati|Privacy-and-Data-it]].
 
 I nomi degli altri restano nei tuoi dati salvati, e non compaiono mai nel rapporto di `/azp debug`.
 

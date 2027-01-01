@@ -52,8 +52,8 @@ Dall'ultimo messaggio breve che l'addon di quel giocatore ha mandato alla gilda,
 
 Il menu di un giocatore può avere **Apri profilo Prestige**. Aprire un profilo è il momento in cui i suoi dati servono, quindi a quel punto l'addon chiede i dettagli a quel giocatore.
 
-Per ora la voce c'è solo nel **tuo** menu, dove apre il tuo [[Profilo|Profile-it]]: la pagina di un altro giocatore non esiste ancora.
+Nel tuo menu apre il tuo [[Profilo|Profile-it]]. Nel menu di un altro giocatore c'è solo quando l'addon l'ha sentito, e apre [[la sua pagina|Profile-it]].
 
 ## Quali badge vedi
 
-Ci sono quattro scelte: **Global e categoria in evidenza** (predefinita), **solo Global**, **una categoria per tutti**, o **nessun badge**. Sceglierai anche dove appaiono i badge (nameplate, bersaglio e focus, frame del gruppo con i ritratti, chat), quanto sono grandi e trasparenti, e se stanno sopra, a sinistra o a destra di una nameplate. I controlli saranno nelle [[Impostazioni|Settings-it]] quando i badge si accenderanno.
+Ci sono quattro scelte: **Global e categoria in evidenza** (predefinita), **solo Global**, **una categoria per tutti**, o **nessun badge**. Scegli anche dove appaiono i badge (nameplate, bersaglio e focus, frame del gruppo con i ritratti, chat), quanto sono grandi e trasparenti, e se stanno sopra, a sinistra o a destra di una nameplate. I controlli sono nelle [[Impostazioni|Settings-it]], sezione **Badge**, che compare quando i badge si accendono.

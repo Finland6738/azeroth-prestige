@@ -15,6 +15,7 @@ Type the commands in the chat. `/azp` and `/prestige` are the same command, with
 | `/azp stats <category>` | One category with its latest events, for example `/azp stats delver` |
 | `/azp debug` | A report to copy into a bug report |
 | `/azp celebrate test <level>` | A preview of a celebration |
+| `/azp privacy` | What leaves your computer (**not active yet**: it appears with the network, see [[Privacy and Data|Privacy-and-Data]]) |
 
 A command that does not exist answers with a short message that points to `/azp help`. Capital letters make no difference (`/azp HELP` works).
 
