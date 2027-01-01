@@ -46,7 +46,7 @@ Per gli altri giocatori i livelli 1 e 2 sono disponibili quando si ha la loro te
 | **Menu unità** | `Menu.ModifyMenu("MENU_UNIT_PLAYER", …)` → "Apri profilo Prestige", "Dai una Commendation" | — |
 | **Inspect / Who / Friends / Guild** | 🟡 fase 2: badge nelle liste gilda e amici | — |
 
-Lookup: `charKey` → `ProfileStore`. Se il dato è assente non si mostra nulla. Se è vecchio, parte un lazy fetch ([§12.3](SPEC-06-network-protocol.md)).
+Lookup: `charKey` → `ProfileStore`. Se il dato è assente non si mostra nulla. Un badge non chiede mai dati a un altro giocatore ([D-61](SPEC-00-vision-scope.md)): gli basta l'ultimo annuncio ricevuto ([SPEC-06 §12.2.1](SPEC-06-network-protocol.md)).
 
 ### 14.5 Grafica
 

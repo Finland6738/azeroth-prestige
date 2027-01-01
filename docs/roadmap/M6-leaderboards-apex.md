@@ -26,7 +26,7 @@
 - Model: Opus · high
 - Depends on: M5
 - Spec: SPEC-02 §6.3-§6.5, SPEC-06 §12.2 (`RLY`, `LBD`), SPEC-07 (all), SPEC-08 §16
-- Scope: the leaderboard index structures, the `RLY` and `LBD` layouts and rates, the tie-break, the reset detection, the consensus window, the reign transitions table, the reward list; switches `leaderboards` and `apex`.
+- Scope: the leaderboard index structures, the `RLY` and `LBD` layouts and rates, the tie-break, the reset detection, the consensus window, the reign transitions table, the reward list; where the leaderboards and the apex seats get the points by category, class, guild and ratios now that nothing is asked by itself (D-61, Q45: measure in the simulator the points by category inside `HEL`, and how many candidates for a seat have a recent head); switches `leaderboards` and `apex`.
 - Done when:
   - [ ] Every transition of §13.3 has a test case listed; message sizes are bounded.
 - Tests: `check_docs.py`.
@@ -98,7 +98,7 @@
 - Model: Sonnet · medium
 - Depends on: M6.2
 - Spec: SPEC-07 §13.1-§13.2
-- Scope: `UI/LeaderboardView.lua`: the nine leaderboards, filters, columns, header with known profiles and last sync, own row pinned at the bottom.
+- Scope: `UI/LeaderboardView.lua`: the nine leaderboards, filters, columns, header with known profiles and last sync, own row pinned at the bottom. Opening it asks only for the visible rows that are missing or old (D-61, Q45).
 - Done when:
   - [ ] Every filter works in both languages; a list of 20 000 scrolls smoothly.
 - Tests: `test_leaderboard_view.lua`.

@@ -144,7 +144,7 @@
 - Model: Sonnet · medium
 - Depends on: M4.5
 - Spec: SPEC-08 §14.3-§14.4 (tooltip, menu)
-- Scope: `Badges/Tooltip.lua` (`TooltipDataProcessor.AddTooltipPostCall`, the "Prestige:" line and the "what it measures" line), `Badges/UnitMenu.lua` ("Open Prestige profile"), the viewer's badge mode setting.
+- Scope: `Badges/Tooltip.lua` (`TooltipDataProcessor.AddTooltipPostCall`, the "Prestige:" line and the "what it measures" line), `Badges/UnitMenu.lua` ("Open Prestige profile"), the viewer's badge mode setting. A badge shows what the last beacon said and never asks for data; opening the profile does (D-61).
 - Done when:
   - [ ] Secret unit names are skipped silently; the viewer's mode is respected.
 - Tests: `test_badges_tooltip.lua`.
@@ -156,7 +156,7 @@
 - Model: Opus · high
 - Depends on: M4.8
 - Spec: SPEC-08 §14.4 (nameplate, target, party/raid), SPEC-01 §9.6 (taint)
-- Scope: `Badges/Nameplates.lua` (forbidden plates skipped, pooled textures), `Badges/GroupFrames.lua` (overlays on `CompactUnitFrame` created and moved only out of combat), target and focus overlays; budget of §17 for 50 plates.
+- Scope: `Badges/Nameplates.lua` (forbidden plates skipped, pooled textures), `Badges/GroupFrames.lua` (overlays on `CompactUnitFrame` created and moved only out of combat), target and focus overlays; budget of §17 for 50 plates. No plate or frame asks for data (D-61).
 - Done when:
   - [ ] No protected frame is touched in combat; A8 passes offline with forbidden plates.
 - Tests: `test_badges_frames.lua` (combat deferral, forbidden plates, pool reuse).
