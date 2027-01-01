@@ -99,7 +99,7 @@ Writing a test:
 - Small commits with clear messages in English. Use the GitHub noreply address as your git email in this repository.
 - Every pull request updates **in the same PR**: `CHANGELOG.md` ("Unreleased"), the affected docs (specs, ADRs and the ADR index, both READMEs) and **the wiki pages in `docs/wiki/`, in both languages, for any user-visible change**. The *Docs rule* check enforces it for changes to the addon ([ADR 0009](docs/adr/0009-automatic-rules-ci-docs-rule-wiki-sync.md)).
 - The wiki is **never edited on GitHub**: it is published from `docs/wiki/` after every merge ([ADR 0008](docs/adr/0008-github-wiki-generated-from-docs-wiki.md)).
-- A pull request reaches `main` as one squashed commit when `Docs rule` is green and the tests of what it changes pass on the maintainer's computer; the maintainer chooses each time whether to run the whole suite too; the maintainer squashes external contributions the same way, keeping the contributor as co-author. The maintainer's steps are shipped with `tools/ship_step.py` ([ADR 0007](docs/adr/0007-git-flow-and-automated-shipping.md)).
+- A pull request reaches `main` as one squashed commit when `Docs rule` is green and the tests of what it changes pass on the maintainer's computer; the whole suite runs once, when the project is complete (`v1.0.0`); the maintainer squashes external contributions the same way, keeping the contributor as co-author. The maintainer's steps are shipped with `tools/ship_step.py` ([ADR 0007](docs/adr/0007-git-flow-and-automated-shipping.md)).
 - A pull request that fixes an issue says `Closes #N`.
 
 ## 6. What is not accepted

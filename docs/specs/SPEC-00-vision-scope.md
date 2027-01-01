@@ -190,6 +190,7 @@ Le decisioni 5.1–5.6, 5.11–5.20, 5.23–5.31, 5.34–5.40 e 5.44–5.50 non 
 | D-54 | Il **passaggio alla libreria condivisa** azeroth-lib si fa **subito, prima di M4** (sostituisce D-53), e per ora è **solo il porting**: stesso comportamento e stessi dati salvati; correzioni, issue e novità dopo. *Bus*, *Timers*, *Safe* e *Report* ora; *Client*, che ha bisogno delle correzioni della chiave (L.3, L.3b), con quelle; *Store* e *Jobs* non servono; *Comm* con M4 ([piano](../roadmap/L-azeroth-lib.md)) | ✅ | Proprietario, 2026-12-31 |
 | D-55 | **Nomi dei personaggi**, regola per tutti gli addon: a schermo `Nome Cognome`, nei file `Nome-Cognome-Reame` (`Forever` dove il client non dà il reame). La chiave salvata era già così e non cambia | ✅ | Proprietario, 2026-12-31 |
 | D-56 | **Prestige si prova in gioco una volta sola, alla fine**: dopo la libreria condivisa, il kit, tutto lo sviluppo, tutte le issue e tutti i bug. Le checklist si continuano a scrivere e si eseguono in quell'unica prova ([M7.9](../roadmap/M7-extensions-release.md)); fino ad allora nessuno step aspetta il gioco, nemmeno M0.9 e M4.1, e le ipotesi restano segnate 🔍 | ✅ | Proprietario, 2027-01-01 |
+| D-57 | **La suite completa dei test si esegue una volta sola, a progetto completo** (`v1.0.0`, [M7.11](../roadmap/M7-extensions-release.md)): fino ad allora ogni passo esegue solo i test di ciò che tocca e nessuno chiede più se farla girare ([ADR 0007](../adr/0007-git-flow-and-automated-shipping.md) punto 11) | ✅ | Proprietario, 2027-01-01 |
 
 ## 24. Fonti
 

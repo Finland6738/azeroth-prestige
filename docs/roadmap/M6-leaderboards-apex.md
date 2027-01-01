@@ -159,6 +159,6 @@
 - Scope: as M1.12, for `0.6.0`; switches `leaderboards` and `apex` on.
 - Done when:
   - [ ] Dry run green, zip inspected, changelog section `0.6.0`.
-- Tests: the whole suite and the long tests.
+- Tests: the test files it touches, `test_features.lua` among them; the whole suite is for `v1.0.0` ([ADR 0007](../adr/0007-git-flow-and-automated-shipping.md) point 11).
 - Docs: CHANGELOG, READMEs, wiki *Home*.
 - Real client: the zip loads.

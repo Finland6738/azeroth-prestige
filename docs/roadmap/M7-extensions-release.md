@@ -145,6 +145,6 @@
 - Scope: as M1.12, for `1.0.0`; every switch on; the READMEs and the wiki say "stable".
 - Done when:
   - [ ] Dry run green, zip inspected, changelog section `1.0.0`, the full suite and the long tests green on the computer (no workflow runs them).
-- Tests: the whole suite and the long tests.
+- Tests: the whole suite and the long tests, for the first time in many steps ([ADR 0007](../adr/0007-git-flow-and-automated-shipping.md) point 11): leave time for what they find. The owner spoke of running them after the release; proposed: before the tag, so that an error found does not reach the players. Ask here.
 - Docs: CHANGELOG, READMEs, wiki *Home*.
 - Real client: the release checklist.

@@ -13,7 +13,7 @@ The addon runs only inside WoW Forever, which cannot start in continuous integra
 2. **Mock client** in `Tests/mock/`, one area per file (frames and events, timers and a controllable clock, addon messages with lockdown and throttle, group and raid roster, encounters, quests, map exploration, professions, PvP, mail and trade, nameplates and tooltips, secret values), each file citing the dump entries it imitates.
 3. **`/reload` simulation** that serializes and restores the SavedVariables declared in the TOC.
 4. **Network simulator** `Tests/sim/`: N complete clients in one Lua state, with latency, loss and lockdown, to prove that beacons, profile merge, attestations, relays and the weekly apex consensus converge. Its large scenarios run in the **Long tests** workflow.
-5. **No change without a test**: every step adds tests for what it builds, and the whole suite runs before every ship ([ADR 0007](0007-git-flow-and-automated-shipping.md)).
+5. **No change without a test**: every step adds tests for what it builds, and runs the test files it touches; the whole suite, which ran before every ship until 2026-12-31, runs once, at `v1.0.0` ([ADR 0007](0007-git-flow-and-automated-shipping.md) point 11).
 
 ## Consequences
 

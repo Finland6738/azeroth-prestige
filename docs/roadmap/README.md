@@ -64,7 +64,7 @@ The brief of every step session contains: "only this step"; the flow of [CLAUDE.
 ## Definition of done (every step)
 
 - [ ] The acceptance criteria of the step are met and ticked, with a short *Done* note.
-- [ ] `python -I -X utf8 tools/check_docs.py` and, from M1.3 on, the test files the step touches pass locally (no workflow runs them). The owner was asked whether to run the full suite.
+- [ ] `python -I -X utf8 tools/check_docs.py` and, from M1.3 on, the test files the step touches pass locally (no workflow runs them). The full suite is for `v1.0.0` only ([ADR 0007](../adr/0007-git-flow-and-automated-shipping.md) point 11).
 - [ ] `CHANGELOG.md` ("Unreleased"), the affected specs and ADRs (and the ADR index), both READMEs when features or status change, and `docs/wiki/` in **both languages** for anything a user can see are updated in the same pull request.
 - [ ] Every new visible string is a locale key in `enUS` and `itIT`.
 - [ ] The pull request lists what was **not** verified in the real client.
