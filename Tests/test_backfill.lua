@@ -492,9 +492,11 @@ describe("a second start and the ledger", function()
 		Mock.Advance(15.3)                                      -- a few slices
 		local partial = #ledger()
 		truthy(partial > 0, "the import started")
+		local done = {}
 		truthy(bf().done.quests and not bf().done.skills, "in the middle of the skills")
 		Mock.Reload()
 		content()
+		NS.Bus:On("BACKFILL_DONE", function(n, points) done[#done + 1] = { n = n, points = points } end)
 		settle()
 		local seen = {}
 		for _, ev in ipairs(ledger()) do
@@ -505,6 +507,11 @@ describe("a second start and the ledger", function()
 		eq(count("ADV_REP_STANDING"), 2)
 		eq(welcomes(), 1)
 		eq(bf().events, #ledger(), "the events of both runs")
+		eq(lines(("%d past activities"):format(#ledger())), 1, "the welcome says the whole import (#94)")
+		eq(#done, 1)
+		eq(done[1].n, #ledger(), "and so does BACKFILL_DONE")
+		deepEq(done[1].points, { ADV = NS.Ledger:Points().ADV, ART = NS.Ledger:Points().ART,
+			PAT = NS.Ledger:Points().PAT })
 		deepEq(AzerothPrestigeCharDB.bad or {}, {}, "nothing set aside by the recompute")
 	end)
 
@@ -822,6 +829,94 @@ describe("late imports (Q27)", function()
 		Mock.Advance(10)
 		eq(at("rep:81:5").src, "BF")
 		eq(bf().late.reputation, 1)
+		truthy(bf().done.reputation)
+	end)
+
+	-- Counts the late imports by what they read: the calls of a function of the client or of a module.
+	local function counted(api, name)
+		local real, calls = api[name], { n = 0 }
+		api[name] = function(...)
+			calls.n = calls.n + 1
+			return real(...)
+		end
+		return calls
+	end
+
+	it("queues no import of the standings when no faction is new (#96)", function()
+		content()
+		veteran()
+		settle()
+		local slices = B():Status().slices
+		local calls = counted(C_Reputation, "GetNumFactions")
+		for _ = 1, 10 do Mock.Fire("UPDATE_FACTION") end
+		Mock.reputation.Gain(FACTION, 9000, 7)
+		Mock.Advance(20)
+		eq(calls.n, 1, "the reading of the tracker only")
+		eq(B():Status().slices, slices, "no late import")
+		isNil(at("rep:69:7").src, "recorded live")
+		eq(lateLines(), 0)
+	end)
+
+	it("imports a faction that showed just before a /reload at the next start (#96)", function()
+		content()
+		veteran()
+		settle()
+		Mock.reputation.list[3] = { factionID = 81, standing = 1, reaction = 6, header = false, name = "Late" }
+		Mock.Fire("UPDATE_FACTION")
+		Mock.Advance(2)
+		eq(AzerothPrestigeCharDB.trackers.adventurer.rep[81], 6, "in the baseline, not imported yet")
+		Mock.Reload()
+		content()
+		settle()
+		eq(at("rep:81:5").src, "BF")
+		eq(at("rep:81:6").src, "BF")
+		eq(count("ADV_REP_STANDING"), 4)
+		truthy(bf().done.reputation)
+		eq(welcomes(), 1)
+	end)
+
+	it("an import does not take a standing gained a moment before, whose reading is still waiting (#96)", function()
+		content()
+		veteran()
+		Mock.player.level = 30
+		Mock.Advance(14.5)
+		Mock.group.Set{ members = { { level = 45 } } }
+		Mock.reputation.Gain(FACTION, 9000, 7)
+		Mock.Advance(20)
+		local ev = at("rep:69:7")
+		isNil(ev.src)
+		eq(ev.why, "BOOST:G")
+	end)
+
+	it("crafts with the window open do not queue an import of the recipes each time (#78)", function()
+		content()
+		veteran()
+		settle()
+		Mock.OpenTradeSkill(SMITH, { [PLAIN] = true, [RARE] = true })
+		Mock.Advance(12)
+		eq(count("ART_RECIPE") + count("ART_RECIPE_RARE"), 2)
+		local slices = B():Status().slices
+		for _ = 1, 5 do
+			Mock.Cast(PLAIN)
+			Mock.Fire("TRADE_SKILL_LIST_UPDATE")
+			Mock.Advance(10)
+		end
+		eq(B():Status().slices, slices)
+		eq(lateLines(), 1)
+	end)
+
+	it("imports the recipes read just before a /reload, without opening the window again (#78)", function()
+		content()
+		veteran()
+		settle()
+		Mock.OpenTradeSkill(SMITH, { [PLAIN] = true })
+		Mock.Advance(2)
+		falsy(has("rc:" .. PLAIN))
+		Mock.CloseTradeSkill()
+		Mock.Reload()
+		content()
+		settle()
+		eq(at("rc:" .. PLAIN, "ART_RECIPE").src, "BF")
 	end)
 end)
 

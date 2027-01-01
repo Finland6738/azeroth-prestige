@@ -256,8 +256,8 @@ Il modulo `Domain/Boost.lua` mantiene uno stato `BOOSTED` per il giocatore. Ogni
 Note sul rilevamento del livello:
 
 - Per un'unità ostile molto più alta, `UnitLevel` restituisce `-1` (livello "??"). `-1` viene trattato come "+10" 🔍 V19.
-- Con il level cap a 60, un giocatore di livello ≥ 51 non può avere nessuno 10 livelli sopra: per lui la regola è spenta, anche con un `-1`. Quando arriva al 51 le finestre ancora aperte si chiudono.
-- Un membro il cui livello è secret o ignoto non attiva G: senza una prova i punti non si annullano ([Q25](SPEC-11-risks-open-questions.md)). Il contesto dell'evento (`c.gmx`) dice comunque il livello più alto letto.
+- Con il level cap a 60, un giocatore di livello ≥ 51 non può avere nessuno 10 livelli sopra: per lui la regola è spenta, anche con un `-1`. Quando arriva al 51 le finestre ancora aperte si chiudono. Il client ricava questo limite dal level cap del gioco (`GetMaxPlayerLevel` meno 10, 50 se il gioco non risponde, [#120](https://github.com/Finland6738/azeroth-prestige/issues/120)); il controllo che ripetono i peer (§8.6.3) resta invece fisso a 50, perché lo stesso evento abbia lo stesso verdetto su ogni client.
+- Un membro il cui livello è secret o ignoto non attiva G: senza una prova i punti non si annullano ([Q25](SPEC-11-risks-open-questions.md)). Il contesto dell'evento (`c.gmx`) dice comunque il livello più alto letto. Finché il livello di un membro è ignoto il gruppo si riguarda ogni 5 s, al più 12 volte per ogni cambio del gruppo, così G si attiva anche quando il livello arriva tardi e senza un evento ([#121](https://github.com/Finland6738/azeroth-prestige/issues/121)).
 - Una finestra di 60 s copre i secondi da `t` a `t + 59`; uno stato G finisce nel secondo in cui il membro esce (o il suo livello scende), e un evento di quel secondo, dopo il cambio, conta.
 
 Un buff ricevuto **fuori dal combattimento** (es. un buff di passaggio in città) **non** attiva lo stato. Questo evita di bloccare i punti per la lunga durata del buff.
@@ -280,7 +280,7 @@ Il tracker passa a `Ledger:Record` quello che il tipo richiede (inizio e fine de
 
 #### 8.6.3 Verificabilità
 
-- Il trigger **G** è **ricalcolabile dai peer**: ogni evento salva nel contesto il livello del giocatore e il livello massimo del gruppo, giocatore compreso (`c.pl`, `c.gmx`; `c.gmx = -1` se c'era un "??"). Un evento viola G se `c.pl ≤ 50` e `c.gmx ≥ c.pl + 10` o `c.gmx = -1`. Un profilo con eventi a punti pieni che violano G viene marcato `Flagged` (`Boost.Violations`). Il client stesso annulla con `BOOST:G` ogni evento il cui contesto viola G, quindi un profilo onesto non ne ha mai.
+- Il trigger **G** è **ricalcolabile dai peer**: ogni evento salva nel contesto il livello del giocatore e il livello massimo del gruppo, giocatore compreso (`c.pl`, `c.gmx`; `c.gmx = -1` se c'era un "??"). Un evento viola G se `c.pl ≤ 50` (un numero fisso, mai letto dal client che controlla) e `c.gmx ≥ c.pl + 10` o `c.gmx = -1`. Un profilo con eventi a punti pieni che violano G viene marcato `Flagged` (`Boost.Violations`). Il client stesso annulla con `BOOST:G` ogni evento il cui contesto viola G, quindi un profilo onesto non ne ha mai.
 - I trigger **A1–A4** sono euristici e locali: il client registra l'esito, i peer non possono verificarlo.
 
 > Limite dichiarato: senza combat log (bloccato dalle restrizioni Midnight) non si vedono le cure dirette senza aura e gli aiuti da giocatori fuori dal raggio delle nameplate. La regola blocca in modo affidabile il boost in gruppo, che è il caso più comune, e la maggior parte degli aiuti visibili da fuori gruppo.

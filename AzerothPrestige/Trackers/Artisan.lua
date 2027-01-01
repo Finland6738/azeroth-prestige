@@ -11,6 +11,11 @@
 -- it), only what changes later counts. Every rule is one-time except ART_CRAFT, the only one with diminishing returns
 -- and a daily cap (the ledger applies both, from the ruleset).
 --
+-- The client sends TRADE_SKILL_LIST_UPDATE at every craft, and says whether a recipe is learned one recipe at a time. The
+-- recipes of the window are read one by one only when it opens, when one is learned or when their number or the profession
+-- changes, SLICE_ITEMS in a frame (#78); at any other event the client is asked only how many they are. A recipe that did
+-- not answer is asked for again, PARTIAL_TRIES times.
+--
 -- Saved state, CharDB.trackers.artisan (SPEC-04 §10.1):
 --   skill   = { [skillLineID] = rank }     the baseline of the ranks: the highest one seen, never lowered
 --   read    = true                         the ranks were read once: a profession that shows later at rank 1 is new
@@ -22,16 +27,18 @@ ns.Artisan, ns.modules = Artisan, ns.modules or {}
 ns.modules.Artisan = Artisan
 
 local Safe = LibStub("AzerothLib-Safe-1.0")
-local type, pairs, ipairs, next = type, pairs, ipairs, next
-local mathFloor, mathMax, huge = math.floor, math.max, math.huge
+local type, ipairs = type, ipairs
+local mathFloor, mathMax, mathMin, huge = math.floor, math.max, math.min, math.huge
 local tsort = table.sort
 
 Artisan.LOGIN_DELAY = 5       -- seconds after the login before the first reading of the ranks
-Artisan.SCAN_DELAY = 1        -- the recipes are listed this long after the last change of the profession window
+Artisan.SCAN_DELAY = 1        -- the window is looked at this long after its last change
+Artisan.SLICE_ITEMS = 50      -- the most recipes read in a frame
+Artisan.PARTIAL_TRIES = 10    -- how many times the recipes that did not answer are asked for again, for each opening
 Artisan.LEARN_WINDOW = 5      -- seconds in which NEW_RECIPE_LEARNED still counts a recipe a first reading just listed
 Artisan.PRIMARY_SLOTS = 2     -- the first two slots of GetProfessions are the primary professions (🔍 I16)
 Artisan.MAX_RANK = 1000       -- a rank above this is not a rank: nothing is read from it
-local LOGIN_TAG, SCAN_TAG = "artisan.login", "artisan.scan"
+local LOGIN_TAG, SCAN_TAG, READ_TAG = "artisan.login", "artisan.scan", "artisan.read"
 
 -- What this session knows and does not save.
 local session = {
@@ -39,6 +46,9 @@ local session = {
 	lastCast = {},    -- recipeID -> the occurrence of its last craft
 	settled = false,  -- the reading after the login found no character key: the next one counts as it
 	scan = false,     -- so did a reading of the profession window
+	again = true,     -- the window opened or a recipe was learned since the last reading began: everything is read
+	reading = nil,    -- the reading in progress: { line, n, ids, at, learned, read, whole, tries, all }
+	last = nil,       -- the last one that ended: { line, n, read = { [recipeID] = true }, whole, tries }
 }
 
 local function finite(v) return type(v) == "number" and v == v and v > -huge and v < huge end
@@ -153,31 +163,24 @@ local function onLearned(tracker, id)
 	recordRecipe(tracker, recipeID, t)
 end
 
--- The recipes of the open profession window, only the player's own: a recipe not saved yet is new when the window of
--- its profession was read before. The first reading of a profession is its baseline (its import is the backfill's,
--- Q27), and so is any reading that does not say which profession it shows.
-local function scanRecipes(tracker)
-	local Professions = ns.Compat.Professions
-	if not Professions.OwnWindow() then return tracker:Skip("FOREIGN") end
-	local list, partial = Professions.Recipes()
-	if not list or next(list) == nil then return end   -- nothing to read: the window is closed or still empty
+-- The learned recipes of a reading that ended. A recipe not saved yet is new when the window of its profession was read
+-- before. The first reading of a profession is its baseline (its import is the backfill's, Q27), and so is any reading
+-- that does not say which profession it shows.
+local function keepRecipes(tracker, reading)
 	if not tracker:HasKey() then
-		session.scan = true
+		session.scan, session.again = true, true
 		return
 	end
 	local state = tracker:State()
 	local recipes, scanned = part(state, "recipes"), part(state, "scanned")
-	local line = Professions.OpenLine()
+	local line = reading.line
 	local live = line ~= nil and scanned[line] ~= nil
-	local ids = {}
-	for recipeID, info in pairs(list) do
-		if info.learned then ids[#ids + 1] = recipeID end
-	end
-	tsort(ids)
-	local t = serverNow()
-	for _, recipeID in ipairs(ids) do
+	tsort(reading.learned)
+	local t, added = serverNow(), false
+	for _, recipeID in ipairs(reading.learned) do
 		if recipes[recipeID] == nil then
 			recipes[recipeID] = line or 0
+			added = true
 			if live then
 				recordRecipe(tracker, recipeID, t)
 			else
@@ -188,13 +191,73 @@ local function scanRecipes(tracker)
 		end
 	end
 	-- A first reading with entries the client hides is not a whole baseline: the next one takes the rest.
-	if line and not scanned[line] and not partial then scanned[line] = t end
+	if line and not scanned[line] and reading.whole then scanned[line] = t end
+	if (reading.all or added) and ns.Backfill then ns.Backfill:Late("recipes") end
 end
 
--- The list changes many times in a row (opening, filtering, crafting): it is read once, after the last change.
-local function scheduleScan(tracker)
+-- One slice of the reading in progress, then the next frame. A window that closed or shows something else ends it with
+-- nothing kept: the next look starts again.
+local function readSlice(tracker)
+	local reading, Professions = session.reading, ns.Compat.Professions
+	if not reading then return end
+	if not tracker:On() or not Professions.OwnWindow() or Professions.OpenLine() ~= reading.line then
+		session.reading, session.again = nil, true
+		return
+	end
+	local stop = mathMin(reading.at + Artisan.SLICE_ITEMS - 1, #reading.ids)
+	for i = reading.at, stop do
+		local recipeID = reading.ids[i]
+		local learned = Professions.Learned(recipeID)
+		if learned == nil then
+			reading.whole = false
+		else
+			reading.read[recipeID] = true
+			if learned then reading.learned[#reading.learned + 1] = recipeID end
+		end
+	end
+	reading.at = stop + 1
+	if reading.at <= #reading.ids then
+		ns.Timers:After(0, function() readSlice(tracker) end, READ_TAG)
+		return
+	end
+	session.reading, session.last = nil, reading
+	keepRecipes(tracker, reading)
+end
+
+-- Looks at the open profession window, only the player's own, and starts a reading when there is something to read: all
+-- of it, or only what did not answer last time.
+local function look(tracker)
+	local Professions = ns.Compat.Professions
+	if not Professions.OwnWindow() then return tracker:Skip("FOREIGN") end
+	local n = Professions.RecipeCount()
+	if not n or n == 0 then return end   -- nothing to read: the window is closed or still empty
+	if not tracker:HasKey() then
+		session.scan = true
+		return
+	end
+	local line = Professions.OpenLine()
+	local function shows(reading) return reading ~= nil and reading.line == line and reading.n == n end
+	if not session.again and shows(session.reading) then return end
+	local last = not session.again and shows(session.last) and session.last or nil
+	if last and (last.whole or last.tries >= Artisan.PARTIAL_TRIES) then return end
+	local read, ids = last and last.read or {}, {}
+	local listed, whole = Professions.RecipeIDs()
+	for _, recipeID in ipairs(listed or {}) do
+		if not read[recipeID] then ids[#ids + 1] = recipeID end
+	end
+	session.again = false
+	session.reading = { line = line, n = n, ids = ids, at = 1, learned = {}, read = read, whole = whole == true,
+		tries = last and last.tries + 1 or 0, all = last == nil }
+	ns.Timers:Cancel(READ_TAG)
+	readSlice(tracker)
+end
+
+-- The window changes many times in a row (opening, filtering, crafting): it is looked at once, after the last change.
+-- `again`: everything must be read, whatever the last reading saw.
+local function scheduleLook(tracker, again)
+	if again then session.again = true end
 	ns.Timers:After(Artisan.SCAN_DELAY, function()
-		if tracker:On() then scanRecipes(tracker) end
+		if tracker:On() then look(tracker) end
 	end, SCAN_TAG)
 end
 
@@ -231,9 +294,12 @@ end
 ---------------------------------------------------------------------------------------------------------------------
 local function start(tracker)
 	tracker:Listen("SKILL_LINES_CHANGED", function() checkSkills(tracker) end)
-	tracker:Listen("NEW_RECIPE_LEARNED", function(id) onLearned(tracker, id) end)
-	tracker:Listen("TRADE_SKILL_SHOW", function() scheduleScan(tracker) end)
-	tracker:Listen("TRADE_SKILL_LIST_UPDATE", function() scheduleScan(tracker) end)
+	tracker:Listen("NEW_RECIPE_LEARNED", function(id)
+		scheduleLook(tracker, true)
+		onLearned(tracker, id)
+	end)
+	tracker:Listen("TRADE_SKILL_SHOW", function() scheduleLook(tracker, true) end)
+	tracker:Listen("TRADE_SKILL_LIST_UPDATE", function() scheduleLook(tracker) end)
 	tracker:Listen("UNIT_SPELLCAST_SUCCEEDED", function(_, castGUID, spellID)
 		onCast(tracker, castGUID, spellID)
 	end, "player")
@@ -247,7 +313,7 @@ local function retry(tracker)
 	local settled, again = session.settled, session.scan
 	session.settled, session.scan = false, false
 	checkSkills(tracker, settled)
-	if again then scheduleScan(tracker) end
+	if again then scheduleLook(tracker) end
 end
 
 Artisan.tracker = ns.Trackers.Register("artisan", { switch = "artisan", cat = "ART", start = start, retry = retry })

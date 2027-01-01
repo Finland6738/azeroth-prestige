@@ -62,6 +62,7 @@ Compat.API = {
 	{ id = "Unit.AffectingCombat", path = "UnitAffectingCombat" },
 	{ id = "NamePlates.Units", path = "C_NamePlate.GetNamePlates", note = "the token is the FrameXML field namePlateUnitToken 🔍 V3" },
 	{ id = "Auras.HelpfulOnPlayer", path = "C_UnitAuras.GetAuraDataByIndex", note = "🔍 V20" },
+	{ id = "Auras.Watch", path = "CreateFrame", note = "a frame for UNIT_AURA of the player only" },
 	{ id = "Instance.Info", path = "IsInInstance" },
 	{ id = "Quests.Progress", path = "C_QuestLog.GetNumQuestLogEntries", note = "🔍 V6" },
 	{ id = "Quests.Progress", path = "C_QuestLog.GetInfo", note = "🔍 V6" },
@@ -123,8 +124,9 @@ Compat.API = {
 	{ id = "Taxi.KnownOnMap", path = "C_TaxiMap.GetTaxiNodesForMap", note = "🔍 I13" },
 	{ id = "Professions.List", path = "GetProfessions", note = "🔍 I16" },
 	{ id = "Professions.List", path = "GetProfessionInfo", note = "🔍 I16" },
-	{ id = "Professions.Recipes", path = "C_TradeSkillUI.GetAllRecipeIDs", note = "with the window open 🔍 I17" },
-	{ id = "Professions.Recipes", path = "C_TradeSkillUI.GetRecipeInfo", note = "with the window open 🔍 I17" },
+	{ id = "Professions.RecipeCount", path = "C_TradeSkillUI.GetAllRecipeIDs", note = "with the window open 🔍 I17" },
+	{ id = "Professions.RecipeIDs", path = "C_TradeSkillUI.GetAllRecipeIDs", note = "with the window open 🔍 I17" },
+	{ id = "Professions.Learned", path = "C_TradeSkillUI.GetRecipeInfo", note = "with the window open 🔍 I17" },
 	{ id = "Professions.OwnWindow", path = "C_TradeSkillUI.IsTradeSkillReady", note = "🔍 I17" },
 	{ id = "Professions.OwnWindow", path = "C_TradeSkillUI.IsTradeSkillLinked", note = "🔍 I17" },
 	{ id = "Professions.OwnWindow", path = "C_TradeSkillUI.IsTradeSkillGuild", note = "🔍 I17" },
@@ -512,6 +514,19 @@ function Compat.Auras.HelpfulOnPlayer()
 		if id then out[#out + 1] = { auraInstanceID = id, sourceUnit = str(field(aura, "sourceUnit")) } end
 	end
 	return out
+end
+
+-- fn() at every UNIT_AURA of the player. The client is asked for that unit only, so the auras of the others never reach
+-- the addon and no unit is compared here (AceEvent has no unit events). Returns the function that stops it, or nil when it
+-- cannot be registered.
+function Compat.Auras.Watch(fn)
+	local frame = Compat.UI.CreateFrame("Frame")
+	local ok = frame and pcall(function()
+		frame:SetScript("OnEvent", function() fn() end)
+		frame:RegisterUnitEvent("UNIT_AURA", "player")
+	end)
+	if not ok then return nil end
+	return function() frame:UnregisterEvent("UNIT_AURA") end
 end
 
 local Instance = {}
@@ -996,26 +1011,44 @@ function Professions.List()
 	return out
 end
 
--- The recipes of the open profession window: { [recipeID] = { learned } }; nil when no window is open or the
--- client does not answer (🔍 I17). The second result is true when an entry of the list could not be read and was left
--- out. The skill a recipe requires comes from Data/Professions.lua until V10 names a field of the client (🔍 I18).
-function Professions.Recipes()
+-- The list of the recipes of the open profession window, nil when no window is open or the client does not answer.
+local function recipeList()
 	local list = first("C_TradeSkillUI.GetAllRecipeIDs")
 	if type(list) ~= "table" or Safe.IsSecret(list) then return nil end
-	local out, partial = {}, false
+	return list
+end
+
+local function length(list) return #list end
+
+-- How many recipes the open profession window lists, learned or not; nil like recipeList (🔍 I17). One call of the
+-- client, whatever the number: what a change of the list is judged by before its recipes are read one by one.
+function Professions.RecipeCount()
+	local list = recipeList()
+	local ok, n = pcall(length, list)
+	return list and ok and num(n) or nil
+end
+
+-- Their ids, in the client's order; nil like recipeList (🔍 I17). The second result is false when an entry could not be
+-- read and was left out.
+function Professions.RecipeIDs()
+	local list = recipeList()
+	if not list then return nil end
+	local out, whole = {}, true
 	for i = 1, Professions.MAX_RECIPES do
 		local ok, entry = pcall(index, list, i)
-		if ok and not Safe.IsSecret(entry) and entry == nil then break end
-		local recipeID = ok and not Safe.IsSecret(entry) and id(entry) or nil
-		local info = recipeID and first("C_TradeSkillUI.GetRecipeInfo", recipeID)
-		local learned = bool(field(info, "learned"))
-		if recipeID and learned ~= nil then
-			out[recipeID] = { learned = learned }
-		else
-			partial = true
-		end
+		local secret = ok and Safe.IsSecret(entry)
+		if ok and not secret and entry == nil then break end
+		local recipeID = ok and not secret and id(entry) or nil
+		if recipeID then out[#out + 1] = recipeID else whole = false end
 	end
-	return out, partial
+	return out, whole
+end
+
+-- Whether the character has learned a recipe of the open window, nil when the client does not answer (🔍 I17). The skill
+-- it requires comes from Data/Professions.lua until V10 names a field of the client (🔍 I18).
+function Professions.Learned(recipeID)
+	if not id(recipeID) then return nil end
+	return bool(field(first("C_TradeSkillUI.GetRecipeInfo", recipeID), "learned"))
 end
 
 -- The name of a recipe of the open profession window, nil when unknown (the development export, 🔍 Q29).

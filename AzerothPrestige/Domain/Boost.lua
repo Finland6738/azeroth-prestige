@@ -9,14 +9,20 @@
 --   A3   a helpful aura from an out-of-group player 10+ levels higher, applied in combat or in the 60 s before it
 --   A4   a trade that gave you items or gold from a player 10+ levels higher: that trade event only, no span
 -- A1-A3 keep the state for ASSIST_WINDOW seconds after the last signal (Q12). A buff received out of combat sets
--- nothing by itself (A18). From level 51 nobody can be 10 levels above (the level cap is 60): the rule is off there.
+-- nothing by itself (A18). Near the level cap nobody can be 10 levels above: the rule is off from 9 levels below it (51
+-- with the cap of 60). This client takes the cap from the game (live.limit, #120); the check the other players repeat on
+-- an event, ViolatesG, has a fixed one (MAX_LEVEL), so its answer is the same on every client.
 --
 -- The core is pure: Boost.New, GroupTrigger, ContextFields, Signal, SetGroup, IsBoosted, WasBoosted, Verdict,
 -- ViolatesG and Violations take the time as an argument and never call the game. Secret values are skipped, never
 -- read (they come in only through hand-made input: Compat already turns them into nil). The adapter (Boost:Start and
 -- the methods) reads the client only through ns.Compat and ns.Restrictions, scans with ns.Timers (2 Hz, only in
--- combat, outside instances and at level 50 or less) and keeps its state in AzerothPrestigeCharDB.boost, so a /reload
+-- combat, outside instances and where the rule is on) and keeps its state in AzerothPrestigeCharDB.boost, so a /reload
 -- or a logout does not end a window. Each change of (boosted, trigger) emits BOOST_CHANGED(boosted, trigger).
+--
+-- What is heavy is read seldom: the auras only where the rule is on (#77), the standings once for the UPDATE_FACTION
+-- that come together (#96). What a module reads later must still be judged by the state of its moment: BeforeChange
+-- calls it before the state changes. A group member whose level is not known is looked at again a few times (#121).
 --
 -- Domain/Ledger.lua asks Boost for the context fields c.pl and c.gmx of every event and for the verdict (why
 -- "BOOST:G" .. "BOOST:A4") by the rule's kind (SPEC-02 §8.6.2). A voided one-time event stays consumed (Q13): the
@@ -34,8 +40,10 @@ local concat, tsort, tableRemove = table.concat, table.sort, table.remove
 Boost.LEVEL_GAP = 10          -- §8.6: "at least 10 levels higher"
 Boost.ASSIST_WINDOW = 60      -- Q12: seconds after the last out-of-group signal
 Boost.SCAN_HZ = 2             -- A1/A2 nameplate scan (SPEC-01 §17)
-Boost.MAX_LEVEL = 50          -- the level cap 60 minus the gap: from 51 the rule is off
-Boost.SCAN_MAX_LEVEL = Boost.MAX_LEVEL
+Boost.MAX_LEVEL = 50          -- the level cap 60 minus the gap: from 51 the rule is off. Fixed: every client must agree
+Boost.LEVEL_WAIT = 5          -- seconds before the group is looked at again while a member's level is unknown
+Boost.LEVEL_TRIES = 12        -- and how many times, for each change of the roster
+Boost.REP_DELAY = 1           -- the standings are read once for the UPDATE_FACTION of this many seconds
 Boost.HORIZON = 86400         -- SPEC-04 §10.1: closed spans older than a day are dropped at login
 Boost.MAX_SPANS = 200         -- and never more than these (the newest stay)
 Boost.MAX_FLAGS = 200         -- quest and reputation flags kept at most (the oldest go first)
@@ -44,7 +52,7 @@ Boost.TRIGGERS = { "G", "A1", "A2", "A3", "A4" }   -- the order of priority when
 local RANK = {}
 for i, g in ipairs(Boost.TRIGGERS) do RANK[g] = i end
 local ASSIST = { A1 = true, A2 = true, A3 = true }
-local SCAN_TAG, EXPIRY_TAG = "boost.scan", "boost"
+local SCAN_TAG, EXPIRY_TAG, LEVELS_TAG, REP_TAG = "boost.scan", "boost", "boost.levels", "boost.reputation"
 
 local function finite(v) return not Safe.IsSecret(v) and type(v) == "number" and v == v and v > -huge and v < huge end
 
@@ -89,18 +97,18 @@ local function validSpan(s)
 end
 
 -- true when the level `other` counts as 10+ levels above the player's level `pl`: other >= pl + 10, or -1 ("??").
--- Always false when pl is unknown or above MAX_LEVEL.
-function Boost.IsFarAbove(pl, other)
+-- Always false when pl is unknown or above `limit`, the last level where the rule is on (MAX_LEVEL without it).
+function Boost.IsFarAbove(pl, other, limit)
 	pl, other = playerLevelOf(pl), levelOf(other)
-	if not pl or not other or pl > Boost.MAX_LEVEL then return false end
+	if not pl or not other or pl > (limit or Boost.MAX_LEVEL) then return false end
 	return other == -1 or other >= pl + Boost.LEVEL_GAP
 end
 
--- Trigger G: a member level (a list, false for an unknown one) counts as 10+ above pl. Never at pl >= 51.
-function Boost.GroupTrigger(pl, levels)
+-- Trigger G: a member level (a list, false for an unknown one) counts as 10+ above pl. Never above `limit`.
+function Boost.GroupTrigger(pl, levels, limit)
 	if Safe.IsSecret(levels) or type(levels) ~= "table" then return false end
 	for _, v in ipairs(levels) do
-		if Boost.IsFarAbove(pl, v) then return true end
+		if Boost.IsFarAbove(pl, v, limit) then return true end
 	end
 	return false
 end
@@ -123,7 +131,8 @@ function Boost.ContextFields(pl, levels)
 	return p, gmx
 end
 
--- true when an event's context breaks G: pl <= MAX_LEVEL and gmx >= pl + 10 or -1. What a peer recomputes (A19).
+-- true when an event's context breaks G: pl <= MAX_LEVEL and gmx >= pl + 10 or -1. What a peer recomputes (A19): only
+-- the context decides, never something read from this client, or two clients would disagree on the same event.
 function Boost.ViolatesG(c)
 	if Safe.IsSecret(c) or type(c) ~= "table" then return false end
 	return Boost.IsFarAbove(c.pl, c.gmx)
@@ -247,17 +256,18 @@ end
 --   run        span.bossVoid is the "BOOST:*" of a boss of the run, else BOOSTED at ev.t
 --   quest      BOOSTED at the turn-in, or an objective of the quest advanced while BOOSTED (state.quests)
 --   rep        BOOSTED at ev.t, or reputation with span.faction gained while BOOSTED (state.reps)
--- Before the kind: the event's own context breaks G ("BOOST:G", so no counted event ever breaks it), and span.giver,
--- the level of who gave you items or gold in a trade, is 10+ above ("BOOST:A4"). A player above MAX_LEVEL and a
--- backfill event (src "BF": no way to know, §8.6.3) are never voided. Returns "BOOST:<trigger>" or nil.
-function Boost.Verdict(state, rule, ev, span)
+-- Before the kind: the event's own context breaks G ("BOOST:G"), for the others (ViolatesG, so no counted event ever
+-- breaks it) or with this client's `limit`; and span.giver, the level of who gave you items or gold in a trade, is 10+
+-- above ("BOOST:A4"). A player above the limit (MAX_LEVEL without it) and a backfill event (src "BF": no way to know,
+-- §8.6.3) are never voided by the state. Returns "BOOST:<trigger>" or nil.
+function Boost.Verdict(state, rule, ev, span, limit)
 	if type(rule) ~= "table" or type(ev) ~= "table" or Safe.IsSecret(ev) or ev.src == "BF" then return nil end
 	span = (not Safe.IsSecret(span) and type(span) == "table") and span or {}
 	local c = (not Safe.IsSecret(ev.c) and type(ev.c) == "table") and ev.c or {}
 	local pl = playerLevelOf(c.pl)
-	if pl and pl > Boost.MAX_LEVEL then return nil end
-	if Boost.ViolatesG(c) then return "BOOST:G" end
-	if span.giver ~= nil and Boost.IsFarAbove(pl, span.giver) then return "BOOST:A4" end
+	if Boost.ViolatesG(c) or Boost.IsFarAbove(pl, c.gmx, limit) then return "BOOST:G" end
+	if pl and pl > (limit or Boost.MAX_LEVEL) then return nil end
+	if span.giver ~= nil and Boost.IsFarAbove(pl, span.giver, limit) then return "BOOST:A4" end
 	if not validState(state) then return nil end
 
 	local t = ev.t
@@ -318,7 +328,10 @@ local live = {
 	started = false, boosted = false, trigger = nil,
 	levelUp = nil,           -- the level PLAYER_LEVEL_UP gave, until UnitLevel says the same
 	quests = nil, reps = nil,   -- the quest progress and standings seen while BOOSTED (nil while not)
-	auras = {},              -- auraInstanceID -> true: the helpful auras already seen on the player
+	limit = Boost.MAX_LEVEL, -- the last level where the rule is on: the game's level cap minus the gap
+	looks = 0,               -- how many times the group was looked at again for an unknown level
+	auras = nil,             -- auraInstanceID -> true: the helpful auras already seen on the player (nil: none read yet)
+	stopAuras = nil,         -- stops the player's UNIT_AURA; nil while the client is not asked for it
 	helpers = {},            -- trigger -> { name, level } of the last helper seen (session only, for Boost:Reason)
 	preCombat = nil,         -- time of the last qualifying A3 aura received out of combat
 	signals = { A1 = 0, A2 = 0, A3 = 0, A4 = 0 },   -- this session, for /azp debug
@@ -351,10 +364,24 @@ local function currentLevel()
 	return l
 end
 
-local function activeNow(now)
+-- true when the player's level is known and the rule is off there.
+local function ruleOff()
 	local pl = currentLevel()
-	if pl and pl > Boost.MAX_LEVEL then return false, nil end
+	return pl ~= nil and pl > live.limit
+end
+
+local function activeNow(now)
+	if ruleOff() then return false, nil end
 	return Boost.IsBoosted(stateOf(), now)
+end
+
+-- What other modules put off and must judge by the state of now (BeforeChange): run before that state changes.
+local putOff = {}
+local function settle()
+	for _, fn in ipairs(putOff) do
+		local ok, err = pcall(fn)
+		if not ok then note("Error", "before a change: %s", tostring(err)) end
+	end
 end
 
 -- The latest end of the assist spans running at `now`; nil when G holds (it ends with the roster) or none runs.
@@ -376,12 +403,18 @@ local compareQuests, compareReps
 local function refresh(now)
 	now = now or serverNow()
 	local boosted, trigger = activeNow(now)
+	if boosted ~= live.boosted or trigger ~= live.trigger then
+		settle()
+		-- the flags of what was gained with the trigger that held until now
+		if boosted and live.boosted and ns.Timers:Cancel(REP_TAG) then compareReps(live.trigger, now) end
+	end
 	if boosted and not live.boosted then
 		live.quests = ns.Compat.Quests.Progress()
 		live.reps = ns.Compat.Reputation.Standings()
 	elseif not boosted and live.boosted then
 		compareQuests(live.trigger, now)
 		compareReps(live.trigger, now)
+		ns.Timers:Cancel(REP_TAG)
 		live.quests, live.reps = nil, nil
 	end
 	if boosted ~= live.boosted or trigger ~= live.trigger then
@@ -421,6 +454,7 @@ compareReps = function(trigger, now)
 end
 
 local function signal(trigger, now)
+	if not live.boosted then settle() end
 	if Boost.Signal(stateOf(), trigger, now) then
 		live.signals[trigger] = live.signals[trigger] + 1
 		return true
@@ -428,16 +462,42 @@ local function signal(trigger, now)
 	return false
 end
 
--- Trigger G from the roster; at level 51 or more every running span ends.
-local function evaluateGroup(now)
+local evaluateGroup
+
+-- A member's level may arrive after the roster, with no event of its own: while one is unknown the group is looked at
+-- again every LEVEL_WAIT seconds, LEVEL_TRIES times at most (in an instance a level may stay secret). Until then the
+-- member counts for nothing (Q25).
+local function watchLevels(levels)
+	local unknown = false
+	for _, v in ipairs(levels) do
+		if v == false then unknown = true break end
+	end
+	if not unknown or live.looks >= Boost.LEVEL_TRIES then
+		ns.Timers:Cancel(LEVELS_TAG)
+		return
+	end
+	ns.Timers:Within(Boost.LEVEL_WAIT, function()
+		live.looks = live.looks + 1
+		evaluateGroup()
+	end, LEVELS_TAG)
+end
+
+-- Trigger G from the roster; above the limit every running span ends.
+evaluateGroup = function(now)
 	now = now or serverNow()
 	local Compat = ns.Compat
-	local pl = currentLevel()
 	local state = stateOf()
-	if pl and pl > Boost.MAX_LEVEL then
+	if ruleOff() then
+		if live.boosted then settle() end
 		Boost.EndAll(state, now)
+		watchLevels({})
 	else
-		Boost.SetGroup(state, Compat.Group.InGroup() and Boost.GroupTrigger(pl, Compat.Group.MemberLevels()), now)
+		local levels = Compat.Group.InGroup() and Compat.Group.MemberLevels() or {}
+		local on = Boost.GroupTrigger(currentLevel(), levels, live.limit)
+		local s = lastSpan(state, "G")
+		if on ~= (s ~= nil and s.b == nil) then settle() end
+		Boost.SetGroup(state, on, now)
+		watchLevels(levels)
 	end
 	refresh(now)
 end
@@ -448,7 +508,7 @@ local function outsideHelper(unit, pl, needCombat)
 	if Unit.IsPlayer(unit) ~= true or Unit.IsUnit(unit, "player") ~= false then return false end
 	if Unit.InMyGroup(unit) == true then return false end   -- a member: G decides
 	if needCombat and Unit.AffectingCombat(unit) == false then return false end
-	return Boost.IsFarAbove(pl, Unit.Level(unit))
+	return Boost.IsFarAbove(pl, Unit.Level(unit), live.limit)
 end
 
 -- Who gave the assist signal, for the tooltip of the indicator. Kept in memory only: a name is never saved.
@@ -462,9 +522,7 @@ local function outsideInstance()
 end
 
 local function shouldScan()
-	local pl = currentLevel()
-	return live.started and ns.Restrictions.InCombat() and outsideInstance() and pl ~= nil
-		and pl <= Boost.SCAN_MAX_LEVEL
+	return live.started and ns.Restrictions.InCombat() and outsideInstance() and currentLevel() ~= nil and not ruleOff()
 end
 
 -- One scan (A1, A2). Every answer goes through Compat: a secret or failing one is nil and counts as "no".
@@ -502,19 +560,21 @@ local function updateScan()
 end
 
 -- A3: the helpful auras new since the last look. One from an out-of-group player 10+ above counts at once in combat;
--- out of combat it only counts if combat starts within ASSIST_WINDOW (Q12: a buff in town sets nothing).
-local function scanAuras(seedOnly)
-	local Compat = ns.Compat
-	local list = Compat.Auras.HelpfulOnPlayer()
-	local seen, fresh = {}, {}
-	for _, aura in ipairs(list) do
+-- out of combat it only counts if combat starts within ASSIST_WINDOW (Q12: a buff in town sets nothing). The first look
+-- only takes what is already there. Where the rule is off nothing is read, and a look after that is a first one again.
+local function scanAuras()
+	if ruleOff() then
+		live.auras = nil
+		return
+	end
+	local before, seen, fresh = live.auras, {}, {}
+	for _, aura in ipairs(ns.Compat.Auras.HelpfulOnPlayer()) do
 		seen[aura.auraInstanceID] = true
-		if not live.auras[aura.auraInstanceID] then fresh[#fresh + 1] = aura end
+		if before and not before[aura.auraInstanceID] then fresh[#fresh + 1] = aura end
 	end
 	live.auras = seen
-	if seedOnly then return end
 	local pl = currentLevel()
-	if not pl or pl > Boost.MAX_LEVEL then return end
+	if not pl then return end
 	for _, aura in ipairs(fresh) do
 		local source = aura.sourceUnit
 		if source and source ~= "player" and outsideHelper(source, pl, false) then
@@ -530,11 +590,30 @@ local function scanAuras(seedOnly)
 	end
 end
 
+-- Asks the client for the player's auras only where the rule is on (or may be: the level is not known yet).
+local function watchAuras()
+	local wanted = not ruleOff()
+	if wanted == (live.stopAuras ~= nil) then return end
+	if wanted then
+		live.stopAuras = ns.Compat.Auras.Watch(scanAuras)
+		if not live.stopAuras then note("Warn", "event %s could not be registered", "UNIT_AURA") end
+	else
+		live.stopAuras()
+		live.stopAuras = nil
+	end
+	scanAuras()
+end
+
+-- The last level where the rule is on, from the game's level cap (60 when the client does not say: 50).
+local function readLimit()
+	live.limit = ns.Compat.Player.MaxLevel() - Boost.LEVEL_GAP
+end
+
 local function onCombat(inCombat)
 	if not live.started then return end
 	if inCombat and live.preCombat then
 		local now = serverNow()
-		if now - live.preCombat <= Boost.ASSIST_WINDOW and (currentLevel() or huge) <= Boost.MAX_LEVEL then
+		if now - live.preCombat <= Boost.ASSIST_WINDOW and (currentLevel() or huge) <= live.limit then
 			if signal("A3", now) then refresh(now) end
 		end
 	end
@@ -552,7 +631,10 @@ end
 
 -- A unit the client hands over as secret raises when compared or searched: its event is left out.
 local handlers = {}
-function handlers.GROUP_ROSTER_UPDATE() evaluateGroup() end
+function handlers.GROUP_ROSTER_UPDATE()
+	live.looks = 0
+	evaluateGroup()
+end
 function handlers.UNIT_LEVEL(unit)
 	if Safe.IsSecret(unit) or type(unit) ~= "string" then return end
 	if unit:find("^party%d") or unit:find("^raid%d") then evaluateGroup() end
@@ -561,27 +643,38 @@ function handlers.PLAYER_LEVEL_UP(newLevel)
 	live.levelUp = playerLevelOf(newLevel)
 	evaluateGroup()
 	updateScan()
+	watchAuras()
 end
 function handlers.PLAYER_ENTERING_WORLD()
+	readLimit()
+	live.looks = 0
 	evaluateGroup()
 	updateScan()
+	watchAuras()
 end
 function handlers.ZONE_CHANGED_NEW_AREA() updateScan() end
-function handlers.UNIT_AURA(unit)
-	if not Safe.IsSecret(unit) and unit == "player" then scanAuras(false) end
-end
 function handlers.QUEST_LOG_UPDATE()
 	if live.boosted then compareQuests(live.trigger, serverNow()) end
 end
 function handlers.UNIT_QUEST_LOG_CHANGED(unit)
 	if not Safe.IsSecret(unit) and unit == "player" and live.boosted then compareQuests(live.trigger, serverNow()) end
 end
+-- The flags of the reputation gained while BOOSTED. They are also taken whenever (boosted, trigger) changes, when a
+-- tracker asks (SyncReputation) and at the logout, so what this delays is never judged by a later state.
 function handlers.UPDATE_FACTION()
-	if live.boosted then compareReps(live.trigger, serverNow()) end
+	if not live.boosted then return end
+	ns.Timers:Within(Boost.REP_DELAY, function()
+		if live.boosted then compareReps(live.trigger, serverNow()) end
+	end, REP_TAG)
+end
+function handlers.PLAYER_LOGOUT()
+	settle()
+	if ns.Timers:Cancel(REP_TAG) and live.boosted then compareReps(live.trigger, serverNow()) end
 end
 
+-- UNIT_AURA is not among them: Compat.Auras.Watch asks for it, for the player only and only where the rule is on.
 Boost.EVENTS = { "GROUP_ROSTER_UPDATE", "UNIT_LEVEL", "PLAYER_LEVEL_UP", "PLAYER_ENTERING_WORLD",
-	"ZONE_CHANGED_NEW_AREA", "UNIT_AURA", "QUEST_LOG_UPDATE", "UNIT_QUEST_LOG_CHANGED", "UPDATE_FACTION" }
+	"ZONE_CHANGED_NEW_AREA", "QUEST_LOG_UPDATE", "UNIT_QUEST_LOG_CHANGED", "UPDATE_FACTION", "PLAYER_LOGOUT" }
 
 local events = LibStub("AceEvent-3.0"):Embed({})
 Boost.registered = {}
@@ -604,12 +697,19 @@ function Boost:Start()
 	local dropped = Boost.Prune(state, now)
 	if dropped > 0 then note("Info", "dropped %d old or bad entr(ies) of the saved state", dropped) end
 	Boost.SetGroup(state, false, now)   -- the roster of this session decides again
-	scanAuras(true)
+	readLimit()
+	watchAuras()
 	evaluateGroup(now)
 	updateScan()
 end
 
--- BOOSTED now, and the trigger. Never at level 51 or more.
+-- fn() runs before the state changes (BOOSTED starts, ends or gets another trigger), and at the logout: for a module that
+-- reads what happened a little later and must have it judged by the state of its moment. Cheap when nothing waits.
+function Boost:BeforeChange(fn)
+	if type(fn) == "function" then putOff[#putOff + 1] = fn end
+end
+
+-- BOOSTED now, and the trigger. Never above the limit (level 51 or more with the cap of 60).
 function Boost:Now()
 	return activeNow(serverNow())
 end
@@ -627,7 +727,8 @@ function Boost:Reason()
 		local Compat, best = ns.Compat, nil
 		for _, unit in ipairs(Compat.Group.Units()) do
 			local level = Compat.Unit.Level(unit)
-			if Boost.IsFarAbove(pl, level) and (best == nil or (best ~= -1 and (level == -1 or level > best))) then
+			if Boost.IsFarAbove(pl, level, live.limit)
+				and (best == nil or (best ~= -1 and (level == -1 or level > best))) then
 				best = level
 				reason.name, reason.helper = Compat.Unit.Name(unit), level
 			end
@@ -657,7 +758,7 @@ end
 
 -- The verdict of an event on the current state: "BOOST:*" or nil (Domain/Ledger.lua, Ledger:Record).
 function Boost:Judge(rule, ev, span)
-	return Boost.Verdict(stateOf(), rule, ev, span)
+	return Boost.Verdict(stateOf(), rule, ev, span, live.limit)
 end
 
 function Boost:QuestTainted(questID)
@@ -686,7 +787,7 @@ end
 
 -- A4: "BOOST:A4" when the trade partner who gave you items or gold is 10+ levels above you, else nil.
 function Boost:TradeFrom(level)
-	if Boost.IsFarAbove(currentLevel(), level) then
+	if Boost.IsFarAbove(currentLevel(), level, live.limit) then
 		live.signals.A4 = live.signals.A4 + 1
 		return "BOOST:A4"
 	end
@@ -710,6 +811,9 @@ function Boost:DebugLines()
 		("Spans: %d; quest flags: %d; reputation flags: %d; scan: %s"):format(#state.spans, size(state.quests),
 			size(state.reps), ns.Timers:Waiting(SCAN_TAG) and "on" or "off"),
 		"Signals this session: " .. concat(counts, ", "),
+		("Rule on up to level %d; player's auras: %s; group looked at again for an unknown level: %d time(s)%s"):format(
+			live.limit, live.stopAuras and "read" or "not read", live.looks,
+			ns.Timers:Waiting(LEVELS_TAG) and ", waiting" or ""),
 	}
 end
 

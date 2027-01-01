@@ -55,7 +55,8 @@ describe("the level test (pure)", function()
 		falsy(B().IsFarAbove(51, -1))
 		falsy(B().IsFarAbove(60, -1))
 		eq(B().MAX_LEVEL, 50)
-		eq(B().SCAN_MAX_LEVEL, 50)
+		truthy(B().IsFarAbove(55, 65, 60), "a limit given by the caller")
+		falsy(B().IsFarAbove(45, -1, 40))
 		eq(B().LEVEL_GAP, 10)
 		eq(B().ASSIST_WINDOW, 60, "Q12")
 		eq(B().SCAN_HZ, 2)
@@ -854,6 +855,7 @@ describe("the quest and reputation flags", function()
 		Mock.reputation.Set{ { factionID = 69, standing = 3000 }, { factionID = 72, standing = 100 } }
 		Mock.group.Set{ members = { { level = 60 } } }
 		Mock.reputation.Gain(69, 250)
+		Mock.Advance(B().REP_DELAY + 0.2)
 		truthy(NS.Boost:RepTainted(69))
 		falsy(NS.Boost:RepTainted(72))
 		Mock.group.Leave()
@@ -876,6 +878,7 @@ describe("the quest and reputation flags", function()
 		truthy(NS.Boost:RepTainted(69))
 		NS.Boost:ClearRep(69)
 		Mock.Fire("UPDATE_FACTION")
+		Mock.Advance(B().REP_DELAY + 0.2)
 		falsy(NS.Boost:RepTainted(69), "the same gain is not flagged twice")
 	end)
 
@@ -899,8 +902,315 @@ describe("the quest and reputation flags", function()
 		Mock.group.Set{ members = { { level = 45 } } }
 		Mock.quests.Progress(812, 1, 3)
 		Mock.reputation.Gain(69, 10)
+		Mock.Advance(B().REP_DELAY + 0.2)
 		falsy(NS.Boost:QuestTainted(812))
 		falsy(NS.Boost:RepTainted(69))
+	end)
+end)
+
+---------------------------------------------------------------------------------------------------------------------
+-- Counts the calls of a function of the client.
+local function counted(api, name)
+	local real, calls = api[name], { n = 0 }
+	api[name] = function(...)
+		calls.n = calls.n + 1
+		return real(...)
+	end
+	return calls
+end
+
+describe("the auras are read only where the rule can apply (#77)", function()
+	local function buff(id) Mock.auras.Set{ { auraInstanceID = id, sourceUnit = "nameplate1" } } end
+	local function helperPlate() Mock.nameplates.Set{ { level = 60, player = true } } end
+
+	it("reads no aura at level 51, at the login and at any change", function()
+		local calls
+		T.boot(function(M)
+			M.player.level = 51
+			calls = counted(C_UnitAuras, "GetAuraDataByIndex")
+		end)
+		helperPlate()
+		Mock.SetCombat(true)
+		for i = 1, 20 do buff(i) end
+		eq(calls.n, 0)
+		falsy(NS.Boost:Now())
+	end)
+
+	it("stops reading them when the player reaches level 51", function()
+		T.boot(level(50))
+		local calls = counted(C_UnitAuras, "GetAuraDataByIndex")
+		buff(1)
+		truthy(calls.n > 0, "read at level 50")
+		Mock.player.level = 51
+		Mock.Fire("PLAYER_LEVEL_UP", 51)
+		calls.n = 0
+		buff(2)
+		eq(calls.n, 0)
+	end)
+
+	it("still counts a new aura of an outside helper at level 50", function()
+		T.boot(level(50))
+		helperPlate()
+		Mock.SetCombat(true)
+		buff(11)
+		deepEq({ NS.Boost:Now() }, { true, "A3" })
+	end)
+
+	it("reads nothing for another unit: the client is asked for the player's event only", function()
+		T.boot(level(30))
+		local calls = counted(C_UnitAuras, "GetAuraDataByIndex")
+		for _, unit in ipairs({ "party1", "nameplate3", "target" }) do
+			Mock.Fire("UNIT_AURA", unit, { isFullUpdate = true })
+		end
+		eq(calls.n, 0)
+		local units, all = 0, 0
+		for _, frame in ipairs(Mock.frames) do
+			local asked = frame._events.UNIT_AURA
+			if asked == true then all = all + 1 elseif asked then units = units + 1 deepEq(asked, { player = true }) end
+		end
+		deepEq({ units, all }, { 1, 0 })
+	end)
+
+	it("does not take for new the auras seen while the player's level was not known", function()
+		T.boot(function(M) M.player.level = 0 end)
+		helperPlate()
+		Mock.SetCombat(true)
+		buff(11)
+		Mock.player.level = 30
+		Mock.Fire("UNIT_AURA", "player", { isFullUpdate = true })
+		falsy(NS.Boost:Now())
+		buff(12)
+		truthy(NS.Boost:Now())
+	end)
+end)
+
+describe("the level where the rule ends comes from the game's cap (#120)", function()
+	local function cap(max, lvl)
+		return function(M) M.player.maxLevel, M.player.level = max, lvl end
+	end
+	local function with(lvl) Mock.group.Set{ members = { { level = lvl } } } end
+
+	it("with a cap of 70, level 55 in a group with a 65 is BOOSTED and its points are void", function()
+		T.boot(cap(70, 55))
+		with(65)
+		deepEq({ NS.Boost:Now() }, { true, "G" })
+		eq(L():Record("PAT_AREA", "area:1").why, "BOOST:G")
+		T.boot(cap(70, 61))
+		with(-1)
+		falsy(NS.Boost:Now(), "off from 61")
+	end)
+
+	it("with a cap of 70 the outside helpers count up to level 60 too", function()
+		T.boot(cap(70, 60))
+		Mock.nameplates.Set{ { level = 62, target = "player" }, { level = 70, player = true, target = "target" } }
+		Mock.nameplates.SetTarget(1)
+		Mock.SetCombat(true)
+		Mock.Advance(0.6)
+		deepEq({ NS.Boost:Now() }, { true, "A1" })
+		eq(NS.Boost:Reason().helper, 70)
+		eq(NS.Boost:TradeFrom(70), "BOOST:A4")
+	end)
+
+	it("with a cap of 60, level 51 is never BOOSTED and level 50 is", function()
+		T.boot(cap(60, 51))
+		with(-1)
+		falsy(NS.Boost:Now())
+		T.boot(cap(60, 50))
+		with(60)
+		truthy(NS.Boost:Now())
+	end)
+
+	it("is 50 when the client does not answer", function()
+		T.boot(cap(nil, 51))
+		with(-1)
+		falsy(NS.Boost:Now())
+		T.boot(cap(nil, 50))
+		with(60)
+		truthy(NS.Boost:Now())
+	end)
+
+	it("ViolatesG says the same on every client, whatever its cap", function()
+		local contexts = { { pl = 30, gmx = 40 }, { pl = 50, gmx = 60 }, { pl = 50, gmx = -1 }, { pl = 51, gmx = 61 },
+			{ pl = 55, gmx = 65 }, { pl = 55, gmx = -1 }, { pl = 45, gmx = -1 }, { pl = 30, gmx = 39 } }
+		for _, max in ipairs({ 60, 70, 50, 20 }) do
+			T.boot(cap(max, 30))
+			local said = {}
+			for i, c in ipairs(contexts) do said[i] = NS.Boost.ViolatesG(c) end
+			deepEq(said, { true, true, true, false, false, false, true, false }, "cap " .. max)
+		end
+	end)
+
+	it("never counts an event the others would say breaks G, with a lower cap too", function()
+		T.boot(cap(50, 45))
+		with(-1)
+		local ev = L():Record("PAT_AREA", "area:1")
+		eq(ev.why, "BOOST:G")
+		deepEq(NS.Boost.Violations({ ev }), {})
+	end)
+end)
+
+describe("a member whose level comes late (#121)", function()
+	before_boot(level(30))
+	local function waits() return NS.Timers:Waiting("boost.levels") end
+	local function join(...)
+		local members = {}
+		for i, lvl in ipairs({ ... }) do members[i] = { level = lvl } end
+		Mock.group.Set{ members = members }
+	end
+
+	it("opens G once the level can be read, without any event", function()
+		join(0)
+		falsy(NS.Boost:Now(), "an unknown level never voids points (Q25)")
+		isNil(L():Record("PAT_AREA", "area:1").why)
+		Mock.group.members[1].level = 45
+		Mock.Advance(B().LEVEL_WAIT + 0.2)
+		deepEq({ NS.Boost:Now() }, { true, "G" })
+		eq(L():Record("PAT_AREA", "area:2").why, "BOOST:G")
+		falsy(waits(), "every level is known")
+	end)
+
+	it("stops when every level is known, also without a helper", function()
+		join(0, 32)
+		truthy(waits())
+		Mock.group.members[1].level = 31
+		Mock.Advance(B().LEVEL_WAIT + 0.2)
+		falsy(waits())
+		falsy(NS.Boost:Now())
+	end)
+
+	it("stops when the group is left, and never starts with known levels or alone", function()
+		falsy(waits())
+		join(31, 32)
+		falsy(waits())
+		join(0)
+		truthy(waits())
+		Mock.group.Leave()
+		falsy(waits())
+		eq(NS.Timers:DebugLines()[1], "Timers: 0 waiting, 0 error(s)")
+	end)
+
+	it("stops after the last try, and an unreadable level never makes BOOSTED", function()
+		Mock.group.secretLevels = true
+		join(60)
+		local calls = counted(_G, "UnitLevel")
+		Mock.Advance(B().LEVEL_WAIT * B().LEVEL_TRIES + 2)
+		falsy(waits())
+		falsy(NS.Boost:Now())
+		truthy(calls.n > 0)
+		calls.n = 0
+		Mock.Advance(300)
+		eq(calls.n, 0)
+		eq(#Mock.errors, 0)
+	end)
+
+	it("tries again when the roster changes, and one change does not put the next look off", function()
+		Mock.group.secretLevels = true
+		join(60)
+		Mock.Advance(B().LEVEL_WAIT * B().LEVEL_TRIES + 2)
+		falsy(waits())
+		join(60, 31)
+		truthy(waits())
+		Mock.Advance(B().LEVEL_WAIT - 1)
+		Mock.Fire("GROUP_ROSTER_UPDATE")
+		Mock.group.secretLevels = false
+		Mock.Advance(1.2)
+		truthy(NS.Boost:Now())
+	end)
+
+	it("does not look again above the level where the rule is off", function()
+		T.boot(level(51))
+		join(0)
+		falsy(waits())
+	end)
+end)
+
+describe("a reputation gain read later is judged by its moment (#96)", function()
+	local function on(M)
+		M.features = { adventurer = true, backfill = false }
+		M.player.level = 30
+		M.reputation.list = { { factionID = 69, standing = 3000, reaction = 4, header = false, name = "Faction" } }
+	end
+	before_boot(on)
+	local function standing()
+		local found
+		for _, ev in ipairs(AzerothPrestigeCharDB.ledger) do
+			if ev.r == "ADV_REP_STANDING" then
+				isNil(found, "one event")
+				found = ev
+			end
+		end
+		notNil(found, "recorded")
+		return found
+	end
+	local function helper() Mock.group.Set{ members = { { level = 45 } } } end
+
+	it("voids a gain made while BOOSTED, read after the helper left", function()
+		helper()
+		Mock.reputation.Gain(69, 3000, 5)
+		Mock.group.Leave()
+		Mock.Advance(3)
+		eq(standing().why, "BOOST:G")
+	end)
+
+	it("counts a gain made in the same second before the helper joined", function()
+		Mock.reputation.Gain(69, 3000, 5)
+		helper()
+		Mock.Advance(3)
+		isNil(standing().why)
+		falsy(NS.Boost:RepTainted(69))
+	end)
+
+	it("counts a gain made just before an outside helper, and voids the next", function()
+		Mock.reputation.Gain(69, 3000, 5)
+		Mock.nameplates.Set{ { level = 32, target = "player" }, { level = 60, player = true, target = "target" } }
+		Mock.nameplates.SetTarget(1)
+		Mock.SetCombat(true)
+		Mock.Advance(0.6)
+		truthy(NS.Boost:Now())
+		isNil(standing().why)
+		Mock.reputation.Gain(69, 6000, 6)
+		Mock.Advance(2)
+		local why = {}
+		for _, ev in ipairs(AzerothPrestigeCharDB.ledger) do why[ev.k] = ev.why or "counted" end
+		deepEq(why, { ["rep:69:5"] = "counted", ["rep:69:6"] = "BOOST:A1" })
+	end)
+
+	it("voids a gain made in the last second of a window, read after its end", function()
+		Mock.nameplates.Set{ { level = 32, target = "player" }, { level = 60, player = true, target = "target" } }
+		Mock.nameplates.SetTarget(1)
+		Mock.SetCombat(true)
+		Mock.Advance(0.6)
+		Mock.nameplates.Set{}
+		Mock.SetCombat(false)
+		while S().spans[1].b - now() > 1 do Mock.Advance(0.1) end
+		Mock.reputation.Gain(69, 3000, 5)
+		Mock.Advance(3)
+		falsy(NS.Boost:Now())
+		eq(standing().why, "BOOST:A1")
+	end)
+
+	it("loses nothing at a /reload right after the event: the gain is read and judged first", function()
+		helper()
+		Mock.reputation.Gain(69, 3000, 5)
+		Mock.group.raid, Mock.group.members = false, {}
+		Mock.Reload()
+		Mock.Advance(3)
+		eq(standing().why, "BOOST:G")
+	end)
+
+	it("keeps the flag of a partial gain made just before a /reload", function()
+		helper()
+		Mock.reputation.Gain(69, 500)
+		Mock.Reload()
+		truthy(NS.Boost:RepTainted(69))
+	end)
+
+	it("reads the list once for many events while BOOSTED", function()
+		helper()
+		local calls = counted(C_Reputation, "GetFactionDataByIndex")
+		for _ = 1, 10 do Mock.Fire("UPDATE_FACTION") end
+		Mock.Advance(3)
+		truthy(calls.n >= 1 and calls.n <= 2, "one reading for the standings, one for the flags: " .. calls.n)
 	end)
 end)
 
@@ -927,15 +1237,14 @@ describe("an event whose unit is secret is left out (issue 67)", function()
 		truthy(NS.Boost:Now(), "a readable unit is handled as before")
 	end)
 
-	it("UNIT_AURA", function()
+	it("UNIT_AURA: the client compares the unit, the handler never looks at it (#77)", function()
 		Mock.nameplates.Set{ { level = 60, player = true } }
 		Mock.SetCombat(true)
-		hidden("player", function() Mock.auras.Set{ { auraInstanceID = 11, sourceUnit = "nameplate1" } } end)
 		Mock.Fire("UNIT_AURA", Mock.SECRET, { isFullUpdate = true })
 		falsy(NS.Boost:Now())
+		hidden("player", function() Mock.auras.Set{ { auraInstanceID = 11, sourceUnit = "nameplate1" } } end)
 		eq(#Mock.errors, 0)
-		Mock.Fire("UNIT_AURA", "player", { isFullUpdate = true })
-		deepEq({ NS.Boost:Now() }, { true, "A3" }, "a readable unit is handled as before")
+		deepEq({ NS.Boost:Now() }, { true, "A3" }, "an event of the player, whatever the client says of its text")
 	end)
 
 	it("UNIT_QUEST_LOG_CHANGED", function()

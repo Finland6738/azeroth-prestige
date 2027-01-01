@@ -36,7 +36,9 @@
 -- that C_TaxiMap.GetTaxiNodesForMap does not answer only at its flight master. Artisan and Pathfinder save what they
 -- read as their baselines; after the first window or flight map the backfill imports what is new there, with a short
 -- line (BF_LATE) and no welcome. The standings of factions that show later (a collapsed header) and the points of a
--- profession the client lists later are imported the same way.
+-- profession the client lists later are imported the same way. The events of the recipes and of the reputation come too
+-- often to be a reason by themselves (#78, #96): their trackers say when there is something (Backfill:Late), and the
+-- source is to do again until it has run, so a /reload in between loses nothing.
 --
 -- Saved state, CharDB.trackers.bf (SPEC-04 §10.1):
 --   started = t                 the first run
@@ -68,8 +70,8 @@ Backfill.QUEST_WAIT = 5      -- seconds without an answer after which the import
 Backfill.QUEST_WAIT_MAX = 30 -- the longest wait, however many answers come
 Backfill.QUEST_POLL = 0.5    -- seconds between two looks at the answers
 Backfill.QUEST_LATE = 2      -- seconds after a late answer before its import, which takes those that came meanwhile
-Backfill.LATE_DELAY = 7      -- seconds after a profession window or a flight map before its late import: after the
-                             -- tracker's own reading (Artisan.SCAN_DELAY + LEARN_WINDOW)
+Backfill.LATE_DELAY = 7      -- seconds after the reading of a tracker or a flight map before its late import: a recipe
+                             -- just learned stays a live event (Artisan.LEARN_WINDOW)
 Backfill.TL = 2              -- Corroborated (SPEC-03 §7.9)
 Backfill.SOURCES = { "quests", "reputation", "skills", "areas", "taxi", "recipes", "hk" }   -- "legacy" after M0.9
 local TAG, LATE_TAG = "backfill", "backfill.late."
@@ -91,6 +93,7 @@ local session = {
 	pending = 0,         -- how many of them are "asked"
 	arrived = {},        -- the quests whose data the client has loaded, still to be imported
 	questsRead = false,  -- the quests source went through the whole list: only noLevel is left of it
+	more = {},           -- source -> true: a tracker found something since the source last began (Backfill:Late)
 }
 
 local function serverNow() return ns.Compat.Time.Server() end
@@ -321,6 +324,7 @@ end
 -- ADV_REP_STANDING for every standing from Friendly to the current one (or the highest the tracker saw).
 function Source.reputation(run, tracker)
 	local Adventurer = ns.Adventurer
+	Adventurer.SettleReputation()   -- a standing just gained is the tracker's, with its verdict
 	local current = ns.Compat.Reputation.Reactions()
 	local saved = tracker:State().rep
 	saved = type(saved) == "table" and saved or {}
@@ -471,7 +475,8 @@ end
 ---------------------------------------------------------------------------------------------------------------------
 -- The import of the first start (and of the sources left to do): every source not done whose category is on, in
 -- order, also a source done with older content. At the end of the first one, the welcome: BACKFILL_DONE and one chat
--- line; a later run that imports something (a category switched on later, new content) gives the short line.
+-- line, with the totals of the whole import, which a /reload may have split in more runs (#94); a later run that imports
+-- something (a category switched on later, new content) gives the short line.
 local function runJob()
 	local bf = bfState()
 	bf.started = bf.started or serverNow()
@@ -479,17 +484,19 @@ local function runJob()
 	for _, source in ipairs(Backfill.SOURCES) do
 		if not isDone(bf, source) and sourceOn(source) then
 			local key = Backfill.ContentKey(source)
+			session.more[source] = nil
 			local finished = Source[source](run, trackerOf(source), bf)
 			if not on() then return end   -- the data went read-only, or the switch went off, in the middle
-			if finished then bf.done[source], bf.keys[source] = serverNow(), key end
+			if finished and not session.more[source] then bf.done[source], bf.keys[source] = serverNow(), key end
 		end
 	end
 	bf.finished = serverNow()
 	if bf.welcomed == nil then
 		bf.welcomed = serverNow()
-		if ns.Bus then ns.Bus:Emit("BACKFILL_DONE", run.n, copy(run.points)) end
+		local total = bf.events or 0
+		if ns.Bus then ns.Bus:Emit("BACKFILL_DONE", total, copy(bf.points)) end
 		local tier, division = globalRank()
-		say(ns.L["BF_WELCOME"]:format(run.n, tier, division))
+		say(ns.L["BF_WELCOME"]:format(total, tier, division))
 	elseif run.n > 0 then
 		say(ns.L["BF_LATE"]:format(run.n))
 	end
@@ -512,9 +519,11 @@ local function lateJob(source)
 	if ns.Config:MyCharKey() == nil then return end   -- the ledger would refuse every event, and the source look done
 	local run = newRun(bf)
 	local key = Backfill.ContentKey(source)
+	session.more[source] = nil
 	local finished = (LateSource[source] or Source[source])(run, trackerOf(source), bf)
 	if not on() then return end
-	if finished and not isDone(bf, source) and (LateSource[source] or not bf.done[source]) then
+	if finished and not session.more[source] and not isDone(bf, source)
+		and (LateSource[source] or not bf.done[source]) then
 		bf.done[source], bf.keys[source] = serverNow(), key
 	end
 	if run.n == 0 then return end
@@ -651,17 +660,26 @@ end
 ---------------------------------------------------------------------------------------------------------------------
 -- Start
 ---------------------------------------------------------------------------------------------------------------------
--- The late imports: a profession window or a flight map read by its tracker, a faction or a profession that showed
--- later.
+-- The late imports: a flight map, a profession that showed later; the recipes and the factions come from their trackers.
 local events = LibStub("AceEvent-3.0"):Embed({})
-local LATE = { TRADE_SKILL_SHOW = "recipes", TRADE_SKILL_LIST_UPDATE = "recipes", TAXIMAP_OPENED = "taxi",
-	UPDATE_FACTION = "reputation", SKILL_LINES_CHANGED = "skills" }
+local LATE = { TAXIMAP_OPENED = "taxi", SKILL_LINES_CHANGED = "skills" }
 
 local function onLate(source)
 	if not on() then return end
 	ns.Timers:After(Backfill.LATE_DELAY, function()
 		if on() then queue({ kind = "late", source = source }) end
 	end, LATE_TAG .. source)
+end
+
+-- A tracker put something in its baseline that the import may not have taken: recipes read from a window, a faction seen
+-- for the first time. The source is to do again, also at the next start (or with the switch off now), and runs soon.
+function Backfill:Late(source)
+	local db = ns.Config and ns.Config:Char()
+	if not db or ns.Config:IsReadOnly("char") then return end
+	local bf = type(db.trackers) == "table" and db.trackers.bf
+	if type(bf) == "table" and type(bf.done) == "table" then bf.done[source] = nil end
+	session.more[source] = true
+	onLate(source)
 end
 
 -- QUEST_DATA_LOAD_RESULT(questID, success): only the first answer for a quest this file asked for counts. An import that

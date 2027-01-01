@@ -11,6 +11,10 @@
 -- The anti-boost flags are those of Domain/Boost.lua (an objective advanced, or reputation gained, while BOOSTED): the
 -- tracker passes the quest or the faction to the ledger, then clears the flag (turn-in, abandon, recorded standing).
 --
+-- The client sends many UPDATE_FACTION together and says nothing of what changed: the list is read once for all of them,
+-- REP_DELAY seconds after the first (#96). A gain keeps the time and the group of its event, and whatever waits is read
+-- before the boost state changes (Boost:BeforeChange) and at the logout, so the delay never changes a verdict.
+--
 -- Saved state, CharDB.trackers.adventurer (SPEC-04 §10.1):
 --   log = { [questID] = { l, e, rp } }   the traits of the quests in the log (level, elite or group, repeatable),
 --                                        dropped at the turn-in or the abandon
@@ -27,13 +31,14 @@ local tsort = table.sort
 
 Adventurer.ABANDON_WINDOW = 2      -- seconds between a quest leaving the log and its turn-in, in either order
 Adventurer.SCAN_DELAY = 1          -- the quest log is read at most once in this many seconds
+Adventurer.REP_DELAY = 1           -- and so is the reputation list
 Adventurer.FIRST_STANDING = 5      -- Friendly: the first standing that gives points
 Adventurer.LAST_STANDING = 8       -- Exalted
 -- Enum.QuestTag: Group, Raid, Dungeon, Heroic, Raid10, Raid25 (🔍 I7)
 Adventurer.GROUP_TAGS = { [1] = true, [62] = true, [81] = true, [85] = true, [88] = true, [89] = true }
 -- Enum.QuestFrequency: Daily, Weekly (🔍 I7)
 Adventurer.REPEATING = { [1] = true, [2] = true }
-local SCAN_TAG, REMOVED_TAG = "adventurer.scan", "adventurer.removed."
+local SCAN_TAG, REMOVED_TAG, REP_TAG = "adventurer.scan", "adventurer.removed.", "adventurer.reputation"
 
 -- What this session knows and does not save.
 local session = {
@@ -41,6 +46,7 @@ local session = {
 	turnedIn = {},   -- questID -> the time of its turn-in
 	removed = {},    -- questID -> true: it left the log and the turn-in may still come
 	cleaned = false, -- the saved traits of quests no longer in the log were dropped
+	gain = nil,      -- { t, pl, gmx } of the first UPDATE_FACTION whose reading still waits
 }
 
 local function finite(v) return type(v) == "number" and v == v and v > -huge and v < huge end
@@ -239,22 +245,26 @@ end
 -- Reputation
 ---------------------------------------------------------------------------------------------------------------------
 -- One ADV_REP_STANDING for each standing from Friendly up that a faction passed since its baseline. A faction seen for
--- the first time only gets its baseline. Without a character key nothing moves: the gain would be lost.
+-- the first time only gets its baseline, and the backfill imports what it already had (Q27). Without a character key
+-- nothing moves: the gain would be lost. What waited for a later reading is read now, as of its event.
 local function checkReputation(tracker)
+	local gain = session.gain or { t = serverNow() }
+	session.gain = nil
+	ns.Timers:Cancel(REP_TAG)
 	if not tracker:HasKey() then return end
 	local current = ns.Compat.Reputation.Reactions()
 	if next(current) == nil then return end
 	local state = tracker:State()
 	if type(state.rep) ~= "table" then state.rep = {} end
 	local baseline = state.rep
-	local ids = {}
+	local ids, new = {}, false
 	for factionID in pairs(current) do ids[#ids + 1] = factionID end
 	tsort(ids)
-	local t = serverNow()
 	for _, factionID in ipairs(ids) do
 		local standing, before = current[factionID], positive(baseline[factionID])
 		if not before then
 			baseline[factionID] = standing
+			new = true
 		elseif standing > before then
 			baseline[factionID] = standing
 			local from = mathMax(before + 1, Adventurer.FIRST_STANDING)
@@ -263,13 +273,29 @@ local function checkReputation(tracker)
 				-- The flag of this very gain, whichever handler of UPDATE_FACTION ran first.
 				if ns.Boost then ns.Boost:SyncReputation() end
 				for s = from, to do
-					tracker:Record("ADV_REP_STANDING", ns.Trackers.Key("rep", factionID, s), { s = s },
-						{ t = t, span = { faction = factionID } })
+					tracker:Record("ADV_REP_STANDING", ns.Trackers.Key("rep", factionID, s),
+						{ s = s, pl = gain.pl, gmx = gain.gmx }, { t = gain.t, span = { faction = factionID } })
 				end
 				if ns.Boost then ns.Boost:ClearRep(factionID) end
 			end
 		end
 	end
+	if new and ns.Backfill then ns.Backfill:Late("reputation") end
+end
+
+-- UPDATE_FACTION: the list is read a moment later, once for all the events that come meanwhile.
+local function onFaction(tracker)
+	if session.gain then return end
+	local context = ns.Boost and ns.Boost:Context() or {}
+	session.gain = { t = serverNow(), pl = context.pl, gmx = context.gmx }
+	ns.Timers:After(Adventurer.REP_DELAY, function() Adventurer.SettleReputation() end, REP_TAG)
+end
+
+-- Reads at once the reputation that waits, if any: before the boost state changes, at the logout, before an import.
+function Adventurer.SettleReputation()
+	if not session.gain then return end
+	local tracker = Adventurer.tracker
+	if tracker:On() then checkReputation(tracker) else session.gain = nil end
 end
 
 ---------------------------------------------------------------------------------------------------------------------
@@ -285,7 +311,9 @@ local function start(tracker)
 			if tracker:On() then scan(tracker) end
 		end, SCAN_TAG)
 	end)
-	tracker:Listen("UPDATE_FACTION", function() checkReputation(tracker) end)
+	tracker:Listen("UPDATE_FACTION", function() onFaction(tracker) end)
+	tracker:Listen("PLAYER_LOGOUT", Adventurer.SettleReputation)
+	if ns.Boost then ns.Boost:BeforeChange(Adventurer.SettleReputation) end
 	tracker:Listen("PLAYER_ENTERING_WORLD", function()
 		scan(tracker)
 		checkReputation(tracker)

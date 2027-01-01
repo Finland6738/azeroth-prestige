@@ -20,6 +20,7 @@ local function accessors()
 		{ "Unit.InMyGroup", function() return C.Unit.InMyGroup("party1") end },
 		{ "Unit.AffectingCombat", function() return C.Unit.AffectingCombat("party1") end },
 		{ "NamePlates.Units", C.NamePlates.Units }, { "Auras.HelpfulOnPlayer", C.Auras.HelpfulOnPlayer },
+		{ "Auras.Watch", function() return C.Auras.Watch(function() end) ~= nil end },
 		{ "Instance.Info", C.Instance.Info },
 		{ "Quests.Progress", C.Quests.Progress }, { "Reputation.Standings", C.Reputation.Standings },
 		{ "Time.Server", C.Time.Server }, { "Time.Monotonic", C.Time.Monotonic }, { "Time.RealmDate", C.Time.RealmDate },
@@ -49,7 +50,9 @@ local function accessors()
 		{ "Map.ExploredOverlays", function() return C.Map.ExploredOverlays(9411) end },
 		{ "Taxi.MapID", C.Taxi.MapID }, { "Taxi.Nodes", function() return C.Taxi.Nodes(9414) end },
 		{ "Taxi.KnownOnMap", function() return C.Taxi.KnownOnMap(9414) end },
-		{ "Professions.List", C.Professions.List }, { "Professions.Recipes", C.Professions.Recipes },
+		{ "Professions.List", C.Professions.List }, { "Professions.RecipeCount", C.Professions.RecipeCount },
+		{ "Professions.RecipeIDs", C.Professions.RecipeIDs },
+		{ "Professions.Learned", function() return C.Professions.Learned(92329) end },
 		{ "Professions.OwnWindow", C.Professions.OwnWindow }, { "Professions.OpenLine", C.Professions.OpenLine },
 		{ "Text.Matches", function() return C.Text.Matches("ERR_ZONE_EXPLORED", "Discovered: Somewhere") end },
 		{ "Text.Captures", function() return C.Text.Captures("ERR_ZONE_EXPLORED", "Discovered: Somewhere") end },
@@ -595,14 +598,33 @@ describe("the accessors of the trackers (M2.2, all 🔍)", function()
 		deepEq(C.Professions.List(), { { slot = 1, skillLine = 9171, rank = 225, max = 300 },
 			{ slot = 5, skillLine = 9185, rank = 10, max = 75 } })
 		Mock.recipes.list[92329], Mock.recipes.list[97187] = true, false
-		deepEq(C.Professions.Recipes(), {}, "the window is closed")
+		deepEq({ C.Professions.RecipeIDs() }, { {}, true }, "the window is closed")
+		eq(C.Professions.RecipeCount(), 0)
 		Mock.recipes.open = true
-		deepEq(C.Professions.Recipes(), { [92329] = { learned = true }, [97187] = { learned = false } })
-		eq(select(2, C.Professions.Recipes()), false, "the whole list was read")
-		local info = C_TradeSkillUI.GetRecipeInfo
+		eq(C.Professions.RecipeCount(), 2)
+		deepEq({ C.Professions.RecipeIDs() }, { { 92329, 97187 }, true }, "the whole list was read")
+		eq(C.Professions.Learned(92329), true)
+		eq(C.Professions.Learned(97187), false)
+		isNil(C.Professions.Learned(Mock.SECRET))
+		local info, ids = C_TradeSkillUI.GetRecipeInfo, C_TradeSkillUI.GetAllRecipeIDs
 		C_TradeSkillUI.GetRecipeInfo = function(id) if id == 92329 then return Mock.SECRET end return info(id) end
-		deepEq({ C.Professions.Recipes() }, { { [97187] = { learned = false } }, true }, "a hidden entry is told")
-		C_TradeSkillUI.GetRecipeInfo = info
+		isNil(C.Professions.Learned(92329), "a hidden answer")
+		C_TradeSkillUI.GetAllRecipeIDs = function() return { Mock.SECRET, 97187 } end
+		deepEq({ C.Professions.RecipeIDs() }, { { 97187 }, false }, "a hidden entry is told")
+		eq(C.Professions.RecipeCount(), 2)
+		C_TradeSkillUI.GetRecipeInfo, C_TradeSkillUI.GetAllRecipeIDs = info, ids
+	end)
+
+	it("hear the auras of the player only, until they are stopped (#77)", function()
+		local heard = 0
+		local stop = NS.Compat.Auras.Watch(function() heard = heard + 1 end)
+		Mock.Fire("UNIT_AURA", "player", { isFullUpdate = true })
+		Mock.Fire("UNIT_AURA", "party1", { isFullUpdate = true })
+		Mock.Fire("UNIT_AURA", Mock.SECRET, { isFullUpdate = true })
+		eq(heard, 1)
+		stop()
+		Mock.Fire("UNIT_AURA", "player", { isFullUpdate = true })
+		eq(heard, 1)
 	end)
 
 	it("tell the player's own profession window and its skill line", function()
@@ -1155,10 +1177,12 @@ local CASES = {
 		{ "GetProfessionInfo", missing = '{}', raises = '{}', secret = '{}', only = { [3] = '{}', [4] = '{}',
 			[7] = '{}' } },
 		{ "*", missing = '{}', raises = '{}', secret = '{}' }, },
-	{ "Professions.Recipes", "base", '{92329={learned=true}}, false',
-		{ "C_TradeSkillUI.GetAllRecipeIDs", missing = 'nil', raises = 'nil', secret = 'nil' },
-		{ "C_TradeSkillUI.GetRecipeInfo", missing = '{}, true', raises = '{}, true', secret = '{}, true' },
-		{ "*", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Professions.RecipeCount", "base", '1',
+		{ "C_TradeSkillUI.GetAllRecipeIDs", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Professions.RecipeIDs", "base", '{1=92329}, true',
+		{ "C_TradeSkillUI.GetAllRecipeIDs", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Professions.Learned", "base", 'true',
+		{ "C_TradeSkillUI.GetRecipeInfo", missing = 'nil', raises = 'nil', secret = 'nil' }, },
 	{ "Professions.RecipeName", "base", '"Recipe 92329"',
 		{ "C_TradeSkillUI.GetRecipeInfo", missing = 'nil', raises = 'nil', secret = 'nil' }, },
 	{ "Professions.OwnWindow", "base", 'true',
@@ -1251,6 +1275,8 @@ local CASES = {
 		{ "geterrorhandler", missing = 'nil', raises = 'nil', secret = 'nil' }, },
 	{ "Errors.SetHandler", "base", 'true',
 		{ "seterrorhandler", missing = 'false', raises = 'false', secret = 'true' }, },
+	{ "Auras.Watch", "base", 'true',
+		{ "CreateFrame", missing = 'false', raises = 'false', secret = 'false' }, },
 	{ "UI.CreateFrame", "base", 'true',
 		{ "CreateFrame", missing = 'false', raises = 'false', secret = 'false' }, },
 	{ "UI.FrameShown", "base", 'true',

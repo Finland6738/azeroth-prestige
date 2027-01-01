@@ -404,9 +404,9 @@ describe("recipes", function()
 	it("counts a recipe a later reading finds, when the event did not come", function()
 		content()
 		open(SMITH, { [PLAIN] = true, [RARE] = false })
-		Mock.recipes.list[RARE] = true
-		Mock.Fire("TRADE_SKILL_LIST_UPDATE")
-		Mock.Advance(2)
+		Mock.recipes.list[RARE] = true   -- learned, and the client said nothing
+		Mock.CloseTradeSkill()
+		open(SMITH)
 		eq(only("ART_RECIPE_RARE").k, "rc:97187")
 		Mock.Reload()
 		content()
@@ -495,6 +495,124 @@ describe("recipes", function()
 		open(SMITH)
 		eq(count(), 0, "what was hidden joins the baseline")
 		notNil(saved().scanned[SMITH])
+	end)
+
+	-- A window with the recipes 200001..200000+n, all learned; what the client is asked for each of them is counted.
+	local function bigWindow(n)
+		local list = {}
+		for i = 1, n do list[200000 + i] = true end
+		local real, calls = C_TradeSkillUI.GetRecipeInfo, { n = 0, frames = {} }
+		C_TradeSkillUI.GetRecipeInfo = function(id)
+			calls.n = calls.n + 1
+			local frame = GetTime()
+			calls.frames[frame] = (calls.frames[frame] or 0) + 1
+			return real(id)
+		end
+		return list, calls
+	end
+	-- A craft with the window open: the client sends the list again.
+	local function craftWithWindow(id)
+		cast(id)
+		Mock.Fire("TRADE_SKILL_LIST_UPDATE")
+		Mock.Advance(2)
+	end
+
+	it("reads 300 recipes once, in slices, and not again at every craft (#78)", function()
+		local list, calls = bigWindow(300)
+		open(SMITH, list)
+		for i = 1, 10 do craftWithWindow(200000 + i) end
+		eq(calls.n, 300, "one reading")
+		for _, n in pairs(calls.frames) do truthy(n <= A().SLICE_ITEMS, n .. " in a frame") end
+		notNil(saved().scanned[SMITH])
+		eq(saved().recipes[200300], SMITH)
+		eq(count("ART_RECIPE"), 0)
+		eq(count("ART_FIRST_CRAFT"), 10)
+	end)
+
+	it("still gives the points of a recipe learned with the window open, once (#78)", function()
+		open(SMITH, { [PLAIN] = true, [UNLISTED] = false })
+		learn(UNLISTED)
+		Mock.Fire("TRADE_SKILL_LIST_UPDATE")
+		Mock.Advance(2)
+		eq(only("ART_RECIPE").k, "rc:92400")
+		eq(saved().recipes[UNLISTED], SMITH, "read again: its skill line is known")
+	end)
+
+	it("gives the points of a recipe learned while the window is being read (#78)", function()
+		local list = bigWindow(300)
+		open(SMITH, list)
+		list[UNLISTED] = false
+		Mock.OpenTradeSkill(SMITH, list)
+		Mock.Advance(1.15)
+		learn(UNLISTED)
+		Mock.Advance(3)
+		eq(only("ART_RECIPE").k, "rc:92400")
+	end)
+
+	it("reads again when the number of recipes changes, as after a filter (#78)", function()
+		open(SMITH, { [PLAIN] = true })
+		Mock.recipes.list[UNLISTED] = true
+		Mock.Fire("TRADE_SKILL_LIST_UPDATE")
+		Mock.Advance(2)
+		eq(only("ART_RECIPE").k, "rc:92400")
+	end)
+
+	it("reads the list of another profession shown in the same window (#78)", function()
+		open(SMITH, { [PLAIN] = true })
+		Mock.recipes.line, Mock.recipes.list[PLAIN], Mock.recipes.list[OTHER] = COOK, nil, true
+		Mock.Fire("TRADE_SKILL_LIST_UPDATE")
+		Mock.Advance(2)
+		deepEq(saved().recipes, { [PLAIN] = SMITH, [OTHER] = COOK })
+		eq(count(), 0, "its baseline")
+	end)
+
+	it("asks again only for the entries that did not answer, and not for ever (#78)", function()
+		local list, calls = bigWindow(100)
+		local hidden, answer = true, C_TradeSkillUI.GetRecipeInfo
+		C_TradeSkillUI.GetRecipeInfo = function(id)
+			local info = answer(id)
+			if hidden and id > 200098 then return nil end
+			return info
+		end
+		open(SMITH, list)
+		eq(calls.n, 100)
+		isNil(saved().scanned[SMITH])
+		for _ = 1, A().PARTIAL_TRIES + 5 do craftWithWindow(200001) end
+		eq(calls.n, 100 + 2 * A().PARTIAL_TRIES)
+		hidden = false
+		Mock.CloseTradeSkill()
+		open(SMITH)
+		notNil(saved().scanned[SMITH])
+		eq(count("ART_RECIPE"), 0, "what was hidden joins the baseline")
+	end)
+
+	it("finishes the baseline when the missing entries answer with the window open (#78)", function()
+		local info, hidden = C_TradeSkillUI.GetRecipeInfo, true
+		C_TradeSkillUI.GetRecipeInfo = function(id)
+			if hidden and id == OTHER then return Mock.SECRET end
+			return info(id)
+		end
+		open(SMITH, { [PLAIN] = true, [OTHER] = true })
+		isNil(saved().scanned[SMITH])
+		hidden = false
+		Mock.Fire("TRADE_SKILL_LIST_UPDATE")
+		Mock.Advance(2)
+		notNil(saved().scanned[SMITH])
+		deepEq(saved().recipes, { [PLAIN] = SMITH, [OTHER] = SMITH })
+		eq(count(), 0)
+	end)
+
+	it("keeps nothing of a reading whose window closes or changes before its end (#78)", function()
+		local list, calls = bigWindow(300)
+		Mock.OpenTradeSkill(SMITH, list)
+		while calls.n == 0 do Mock.Advance(0.1) end
+		truthy(calls.n < 300, "in the middle")
+		Mock.CloseTradeSkill()
+		Mock.Advance(3)
+		isNil(saved() and saved().scanned and saved().scanned[SMITH])
+		open(SMITH)
+		notNil(saved().scanned[SMITH])
+		eq(count(), 0)
 	end)
 
 	it("skips a secret recipe id", function()

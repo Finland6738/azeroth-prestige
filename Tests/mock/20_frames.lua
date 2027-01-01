@@ -156,11 +156,17 @@ local function checkEvent(event, where)
 	end
 end
 function Widget:RegisterEvent(event) checkEvent(event, "Frame:RegisterEvent()"); self._events[event] = true end
-function Widget:RegisterUnitEvent(event) checkEvent(event, "Frame:RegisterUnitEvent()"); self._events[event] = true end
+-- Only the events whose first argument is one of these units reach the frame: the client compares, not the addon.
+function Widget:RegisterUnitEvent(event, ...)
+	checkEvent(event, "Frame:RegisterUnitEvent()")
+	local units = {}
+	for _, unit in ipairs({ ... }) do units[unit] = true end
+	self._events[event] = units
+end
 function Widget:UnregisterEvent(event) self._events[event] = nil end
 function Widget:UnregisterAllEvents() self._events = {} end
 function Widget:RegisterAllEvents() self._allEvents = true end
-function Widget:IsEventRegistered(event) return self._events[event] == true or self._allEvents == true end
+function Widget:IsEventRegistered(event) return self._events[event] ~= nil or self._allEvents == true end
 
 local function runScript(widget, name, ...)
 	local fn = widget._scripts[name]
@@ -181,7 +187,8 @@ function Mock.Fire(event, ...)
 	end
 	Mock.fired[#Mock.fired + 1] = { event, ... }
 	for _, frame in ipairs({ unpack(frames) }) do
-		if frame._events[event] or frame._allEvents then
+		local units = frame._events[event]
+		if frame._allEvents or units == true or (units and units[(...)]) then
 			runScript(frame, "OnEvent", event, ...)
 		end
 	end

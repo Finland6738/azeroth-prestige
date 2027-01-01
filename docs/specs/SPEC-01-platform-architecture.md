@@ -578,11 +578,15 @@ Dopo ogni aggiunta accettata in fondo al ledger: `LEDGER_APPENDED`, poi `POINTS_
 ```lua
 -- nucleo puro (il tempo è un argomento; un valore secret si salta, mai letto)
 Boost.LEVEL_GAP = 10   Boost.ASSIST_WINDOW = 60 (Q12)   Boost.SCAN_HZ = 2   Boost.MAX_LEVEL = 50
-Boost.SCAN_MAX_LEVEL = 50   Boost.HORIZON = 1 giorno   Boost.MAX_SPANS = 200   Boost.MAX_FLAGS = 200
+                                             -- MAX_LEVEL è il limite fisso di ViolatesG; quello di questo client viene
+                                             -- dal level cap del gioco (Compat.Player.MaxLevel() - LEVEL_GAP)
+Boost.LEVEL_WAIT = 5   Boost.LEVEL_TRIES = 12   Boost.REP_DELAY = 1
+Boost.HORIZON = 1 giorno   Boost.MAX_SPANS = 200   Boost.MAX_FLAGS = 200
 Boost.TRIGGERS = { "G", "A1", "A2", "A3", "A4" }   -- l'ordine di priorità quando ne valgono più d'uno
 Boost.New() -> state                         -- { spans, quests, reps }: la forma di CharDB.boost (SPEC-04 §10.1)
-Boost.IsFarAbove(pl, level) -> bool          -- level ≥ pl + 10 o -1 (🔍 V19); sempre false con pl ignoto o pl ≥ 51
-Boost.GroupTrigger(pl, levels) -> bool       -- G: un membro IsFarAbove; false (secret, ignoto) si salta (Q25)
+Boost.IsFarAbove(pl, level, limit) -> bool   -- level ≥ pl + 10 o -1 (🔍 V19); sempre false con pl ignoto o sopra
+                                             -- limit (l'ultimo livello con la regola accesa; senza, MAX_LEVEL)
+Boost.GroupTrigger(pl, levels, limit) -> bool   -- G: un membro IsFarAbove; false (secret, ignoto) si salta (Q25)
 Boost.ContextFields(pl, levels) -> pl, gmx   -- gmx = il livello più alto del gruppo, giocatore compreso (pl da solo,
                                              -- -1 se c'è un "??")
 Boost.Signal(state, trigger, now) -> bool    -- A1, A2, A3: attivo per ASSIST_WINDOW s; dentro la finestra la allunga
@@ -591,8 +595,9 @@ Boost.EndAll(state, now)                     -- chiude tutto (il giocatore arriv
 Boost.IsBoosted(state, now) -> bool, trigger
 Boost.WasBoosted(state, from, to) -> bool, trigger   -- uno span ha toccato [from, to] (encounter: da START a END)
 Boost.FlagQuest(state, questID, now, trigger)   Boost.FlagRep(state, factionID, now, trigger)   -- il primo resta
-Boost.Verdict(state, rule, ev, span) -> why | nil    -- "BOOST:G" … "BOOST:A4" secondo rule.boost (§8.6.2), vedi sotto
-Boost.ViolatesG(c) -> bool                   -- il contesto di un evento viola G: ciò che ricalcola un peer (§8.6.3)
+Boost.Verdict(state, rule, ev, span, limit) -> why | nil    -- "BOOST:G" … "BOOST:A4" secondo rule.boost (§8.6.2), vedi sotto
+Boost.ViolatesG(c) -> bool                   -- il contesto di un evento viola G: ciò che ricalcola un peer (§8.6.3);
+                                             -- solo il contesto e MAX_LEVEL: nulla di letto dal client locale
 Boost.Violations(events) -> ids              -- gli eventi a punti (pp > 0, senza why, non backfill) che violano G: un
                                              -- profilo con almeno uno è Flagged per i peer (A19; i livelli di fiducia
                                              -- arrivano con SPEC-05 in M4/M5)
@@ -600,12 +605,17 @@ Boost.Prune(state, now) -> n                 -- al login: span chiusi da più di
 
 -- adattatore
 Boost:Start()                                -- GROUP_ROSTER_UPDATE, UNIT_LEVEL (party/raid), PLAYER_LEVEL_UP,
-                                             -- PLAYER_ENTERING_WORLD, ZONE_CHANGED_NEW_AREA, UNIT_AURA("player"),
-                                             -- QUEST_LOG_UPDATE, UNIT_QUEST_LOG_CHANGED("player"), UPDATE_FACTION;
+                                             -- PLAYER_ENTERING_WORLD, ZONE_CHANGED_NEW_AREA,
+                                             -- QUEST_LOG_UPDATE, UNIT_QUEST_LOG_CHANGED("player"), UPDATE_FACTION,
+                                             -- PLAYER_LOGOUT; UNIT_AURA del solo giocatore (Compat.Auras.Watch), e
+                                             -- solo dove la regola è accesa;
                                              -- il combattimento da RESTRICTIONS_CHANGED("combat"); scansione A1/A2 a
                                              -- 2 Hz (ns.Timers, chiave "boost.scan") solo in combattimento, fuori dalle
-                                             -- istanze, pl ≤ 50; timer "boost" alla fine della finestra
-Boost:Now() -> bool, trigger                 -- mai a livello 51 o più
+                                             -- istanze, dove la regola è accesa; timer "boost" alla fine della
+                                             -- finestra, "boost.levels" finché il livello di un membro è ignoto
+Boost:BeforeChange(fn)                       -- fn() prima che (boosted, trigger) cambi, e al logout: per chi legge dopo
+                                             -- ciò che è successo prima (la reputazione di Adventurer)
+Boost:Now() -> bool, trigger                 -- mai sopra il limite (livello 51 o più con il cap a 60)
 Boost:Context(pl) -> { pl, gmx }             -- i campi di contesto di ogni evento (pl facoltativo: quello del tracker)
 Boost:Reason() -> { trigger, level, name, helper, remaining } | nil   -- il motivo per l'indicatore (M3.4); il nome
                                              -- dell'aiutante resta solo in memoria
@@ -626,8 +636,9 @@ Uno span copre i secondi `a ≤ t < b`: un segnale a `t` copre da `t` a `t + 59`
 
 | Prima di tutto | Risultato |
 | --- | --- |
-| `c.pl ≥ 51` oppure `src = "BF"` (backfill, §8.6.3) | mai annullato |
-| `ViolatesG(c)` | `"BOOST:G"`: nessun evento contato viola G, quindi i peer non trovano violazioni nei profili onesti |
+| `src = "BF"` (backfill, §8.6.3) | mai annullato |
+| `ViolatesG(c)`, oppure `c.gmx` IsFarAbove `c.pl` con il limite di questo client | `"BOOST:G"`: nessun evento contato viola G, quindi i peer non trovano violazioni nei profili onesti |
+| `c.pl` sopra il limite (51 o più con il cap a 60) | mai annullato |
 | `span.giver` (il livello di chi ti ha dato oggetti o oro in un trade) IsFarAbove | `"BOOST:A4"` |
 
 | `rule.boost` | Annullato se |
@@ -638,7 +649,7 @@ Uno span copre i secondi `a ≤ t < b`: un segnale a `t` copre da `t` a `t + 59`
 | `quest` | BOOSTED a `ev.t`, oppure la quest (`span.quest`, o il `k` `q:<id>` / `qr:<id>@…`) ha il flag |
 | `rep` | BOOSTED a `ev.t`, oppure la fazione `span.faction` ha il flag |
 
-Gli span e i flag di quest e reputazione sono salvati nel CharDB (`boost`, [SPEC-04 §10.1](SPEC-04-data-model.md)), così sopravvivono a `/reload` e logout; in sola lettura (o prima di Config) lo stato vive solo nella sessione. Al login `Start` pulisce (`Prune`), chiude lo span G lasciato aperto dalla sessione prima e lo riapre se il gruppo lo richiede ancora. I flag si prendono così: quando lo stato diventa BOOSTED `Boost` legge il progresso delle quest e gli standing (`Compat.Quests.Progress`, `Compat.Reputation.Standings`); a ogni `QUEST_LOG_UPDATE`, `UNIT_QUEST_LOG_CHANGED` o `UPDATE_FACTION` mentre lo è, ogni quest il cui progresso è salito e ogni fazione il cui standing è salito riceve il flag del trigger attivo; un ultimo confronto quando lo stato finisce. Una quest presa mentre eri BOOSTED non riceve il flag per quello che aveva già. Ogni cambio di `(boosted, trigger)` emette `BOOST_CHANGED(boosted, trigger)`. A livello 51 (`PLAYER_LEVEL_UP`) tutti gli span ancora aperti si chiudono.
+Gli span e i flag di quest e reputazione sono salvati nel CharDB (`boost`, [SPEC-04 §10.1](SPEC-04-data-model.md)), così sopravvivono a `/reload` e logout; in sola lettura (o prima di Config) lo stato vive solo nella sessione. Al login `Start` pulisce (`Prune`), chiude lo span G lasciato aperto dalla sessione prima e lo riapre se il gruppo lo richiede ancora. I flag si prendono così: quando lo stato diventa BOOSTED `Boost` legge il progresso delle quest e gli standing (`Compat.Quests.Progress`, `Compat.Reputation.Standings`); a ogni `QUEST_LOG_UPDATE` o `UNIT_QUEST_LOG_CHANGED` mentre lo è, e una volta per gli `UPDATE_FACTION` dello stesso secondo (`REP_DELAY`, [#96](https://github.com/Finland6738/azeroth-prestige/issues/96)), ogni quest il cui progresso è salito e ogni fazione il cui standing è salito riceve il flag del trigger attivo; un ultimo confronto quando lo stato finisce, e quello della reputazione anche prima che il trigger cambi e al logout. Una quest presa mentre eri BOOSTED non riceve il flag per quello che aveva già. Ogni cambio di `(boosted, trigger)` emette `BOOST_CHANGED(boosted, trigger)`. Le aure del giocatore si leggono solo dove la regola è accesa ([#77](https://github.com/Finland6738/azeroth-prestige/issues/77)): sopra il limite l'evento non si chiede al client. A livello 51 (`PLAYER_LEVEL_UP`) tutti gli span ancora aperti si chiudono.
 
 #### 9.7.15 `Core/Diagnostics.lua` e `Core/Commands.lua` (M1.10, L.7)
 
@@ -702,7 +713,7 @@ Regole: nome in `UPPER_SNAKE`, nella forma `<AREA>_<FATTO>` al passato; argoment
 | `LEDGER_COMPACTED` | `moved` | `Ledger:Compact` | nessuno in M1 (`Ledger.lastCompact`) |
 | `THEME_CHANGED` | `themeId` | `Theme.Apply`, dopo aver ridipinto (M3.2) | le viste di M3 |
 | `SETTINGS_CHANGED` | `key` (`"cel.duration"`, `"minimap"`) | `Settings.Set`, dopo aver salvato (M3.7); chi legge un'impostazione può anche ascoltare `CONFIG_CHANGED` | celebrazioni (M3) |
-| `BACKFILL_DONE` | `n`, `points` (`{ [cat] = pp }`) | `Backfill`, alla fine dell'import del primo avvio (M2.7) | benvenuto unico (M3) |
+| `BACKFILL_DONE` | `n`, `points` (`{ [cat] = pp }`): i totali di tutto l'import, anche se un `/reload` l'ha diviso | `Backfill`, alla fine dell'import del primo avvio (M2.7) | benvenuto unico (M3) |
 | `CELEBRATION_QUEUED` | `id`, `level` (`division`, `material`, `family`, `apex`, `demotion`, `summary`) | `Celebrations/Queue`, quando una celebrazione entra in coda o ne riceve un'altra promozione (M3.8) | UI delle celebrazioni (M3.9) |
 | `CELEBRATION_STARTED` | `id`, `level` | `Celebrations/Queue`, quando chiede al riproduttore di mostrarla (M3.8) | UI delle celebrazioni, suoni (M3.9) |
 | `CELEBRATION_ENDED` | `id`, `how` (`done`, `skip`, `expired` = passata nel riassunto, `error`) | `Celebrations/Queue` (M3.8) | UI delle celebrazioni (M3.9) |
@@ -826,7 +837,7 @@ tracker:State() -> table                     -- CharDB.trackers[name], creato se
 tracker:DebugLines()                         -- switch, eventi registrati, eventi registrati nel ledger e scarti per motivo
 ```
 
-`Trackers.Register` aggiunge la sezione di debug del tracker (`addon:AddDebugSection`, titolo `Tracker <nome>`). AceEvent non ha `RegisterUnitEvent`: con `unit`, `Listen` registra l'evento e scarta quelli il cui primo argomento è un'altra unità, o un'unità *secret*: la domanda (`Safe.IsSecret`) viene prima del confronto, che con un secret solleva un errore. Lo stesso fa `Boost` con `UNIT_LEVEL`, `UNIT_AURA` e `UNIT_QUEST_LOG_CHANGED` (L.3c). La regola anti-alt resta di `Ledger:Record` (`why = "ALT"` per una regola `counterpart` con `c.o` tra i personaggi dell'account); `Trackers.IsAlt` serve ai tracker di M5 che devono lasciar fuori gli alt prima ancora di registrare (`DIP_HELP_LOW`). Un tracker non legge mai il client fuori da `Compat` e `Restrictions` (il controllo di `test_compat` vale anche per `Trackers/`). I test di M2.2 provano il percorso completo con un tracker finto: un evento costruito dal framework arriva nel ledger con il suo contesto (`pl`, `gmx`, `l`) ed è annullato quando lo stato è BOOSTED.
+`Trackers.Register` aggiunge la sezione di debug del tracker (`addon:AddDebugSection`, titolo `Tracker <nome>`). AceEvent non ha `RegisterUnitEvent`: con `unit`, `Listen` registra l'evento e scarta quelli il cui primo argomento è un'altra unità, o un'unità *secret*: la domanda (`Safe.IsSecret`) viene prima del confronto, che con un secret solleva un errore. Lo stesso fa `Boost` con `UNIT_LEVEL` e `UNIT_QUEST_LOG_CHANGED` (L.3c); per `UNIT_AURA` è il client a confrontare l'unità (`Compat.Auras.Watch(fn) -> stop | nil`, un frame con `RegisterUnitEvent`). La regola anti-alt resta di `Ledger:Record` (`why = "ALT"` per una regola `counterpart` con `c.o` tra i personaggi dell'account); `Trackers.IsAlt` serve ai tracker di M5 che devono lasciar fuori gli alt prima ancora di registrare (`DIP_HELP_LOW`). Un tracker non legge mai il client fuori da `Compat` e `Restrictions` (il controllo di `test_compat` vale anche per `Trackers/`). I test di M2.2 provano il percorso completo con un tracker finto: un evento costruito dal framework arriva nel ledger con il suo contesto (`pl`, `gmx`, `l`) ed è annullato quando lo stato è BOOSTED.
 
 #### 9.12.2 I tracker (M2.3–M2.7)
 
@@ -906,9 +917,11 @@ Compat.Map.ExploredAreas(mapID, x, y) -> { [areaID] = true } | nil   -- GetExplo
 Compat.Map.ExploredOverlays(mapID) -> { [fileID] = true } | nil      -- GetExploredMapTextures (riserva)
 Compat.Taxi.MapID() -> id | nil   .Nodes(mapID) -> { [nodeID] = state } | nil   .KnownOnMap(mapID) -> set | nil
 Compat.Professions.List() -> { { slot, skillLine, rank, max } }     -- rank senza modificatori
-Compat.Professions.Recipes() -> { [recipeID] = { learned } } | nil, partial   -- con la finestra aperta (V10);
-                                                             -- partial: una voce illeggibile è rimasta fuori; lo skill
-                                                             -- richiesto viene da Data/Professions finché V10 non trova un campo
+Compat.Professions.RecipeCount() -> n | nil                  -- quante ricette elenca la finestra aperta (V10): una sola
+                                                             -- chiamata al client
+Compat.Professions.RecipeIDs() -> { recipeID, ... } | nil, whole   -- whole = false: una voce illeggibile è rimasta fuori
+Compat.Professions.Learned(recipeID) -> bool | nil           -- lo skill richiesto viene da Data/Professions finché V10
+                                                             -- non trova un campo
 Compat.Professions.OwnWindow() -> bool                       -- false: finestra non pronta, di un link, di un membro di
                                                              -- gilda, di un NPC o con la fonte in cambio (M2.6)
 Compat.Professions.OpenLine() -> skillLineID | nil           -- GetBaseProfessionInfo().professionID (M2.6)
@@ -1197,7 +1210,11 @@ Ledger:Near(t, seconds) -> iteratore di eventi   Ledger:Confirm(ev, witness, tl)
 | Rete in uscita, in un momento | Nessun limite nostro in messaggi: decide ChatThrottleLib, in byte e per tutti gli addon insieme (800 byte al secondo, fino a 4 000 dopo una pausa, 40 in più contati per ogni pezzo). Un profilo completo arriva a 23 pezzi. Le risposte vanno in `BULK` e lasciano passare i messaggi corti |
 | Tempo di login | < 150 ms per caricare l'addon. Compattazione e sync differiti di 10 s |
 | Polling posizione (segreti) | 1 Hz, solo fuori dalle istanze e solo se un segreto non consumato è entro 500 yard; il controllo largo che lo decide gira ai cambi di zona e ogni 10 s, solo su una mappa con segreti non consumati ([SPEC-03 §7.12.4](SPEC-03-activity-catalog.md)) |
-| Scansione anti-boost (A1, A2) | 2 Hz, solo in combattimento, fuori dalle istanze e con livello del giocatore ≤ 50 |
+| Scansione anti-boost (A1, A2) | 2 Hz, solo in combattimento, fuori dalle istanze e dove la regola è accesa (livello del giocatore ≤ 50 con il cap a 60) |
+| Aure del giocatore (A3) | Nessuna lettura dove la regola è spenta ([#77](https://github.com/Finland6738/azeroth-prestige/issues/77)) |
+| Livelli ignoti nel gruppo | Una lettura ogni 5 s, al più 12 per ogni cambio del gruppo, poi nessuna ([#121](https://github.com/Finland6738/azeroth-prestige/issues/121)) |
+| Elenco delle reputazioni | Una lettura per gli `UPDATE_FACTION` dello stesso secondo; un import ritardato solo per una fazione mai vista ([#96](https://github.com/Finland6738/azeroth-prestige/issues/96)) |
+| Ricette della finestra di una professione | 50 per frame (`Artisan.SLICE_ITEMS`), tutte solo all'apertura, a una ricetta appresa o se cambia il loro numero ([#78](https://github.com/Finland6738/azeroth-prestige/issues/78)) |
 | Tracker di M2 | Solo eventi di gioco, nessun timer permanente; i tratti delle quest del log si rileggono al più una volta al secondo (`ns.Timers`, chiave `adventurer.scan`) |
 | Backfill | Parte 15 s dopo il login, a fette di al più 4 ms o 50 voci per frame, con al più 5 richieste di dati di quest per frame, fuori dal combattimento e dalle istanze ([SPEC-03 §7.12.6](SPEC-03-activity-catalog.md)) |
 

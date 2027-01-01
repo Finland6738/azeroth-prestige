@@ -496,16 +496,22 @@ local function recipes(out, stats)
 		out[#out + 1] = ("P %d slot=%d rank=%d max=%d"):format(p.skillLine, p.slot, p.rank, p.max)
 	end
 	local line = P.OwnWindow() and P.OpenLine() or nil
-	local known, partial = nil, false
-	if line then known, partial = P.Recipes() end
-	if partial then stats.skipped = stats.skipped + 1 end
-	local n = 0
-	for _, recipeID in ipairs(sortedKeys(known or {})) do
-		n = n + 1
-		add(out, ("R %d p=%d learned=%d"):format(recipeID, line, known[recipeID].learned and 1 or 0),
-			P.RecipeName(recipeID))
+	local ids, whole = nil, true
+	if line then ids, whole = P.RecipeIDs() end
+	local partial = ids ~= nil and not whole
+	local listed, n = {}, 0
+	for _, recipeID in ipairs(ids or {}) do listed[recipeID] = true end
+	for _, recipeID in ipairs(sortedKeys(listed)) do
+		local learned = P.Learned(recipeID)
+		if learned == nil then
+			partial = true
+		else
+			n = n + 1
+			add(out, ("R %d p=%d learned=%d"):format(recipeID, line, learned and 1 or 0), P.RecipeName(recipeID))
+		end
 		tick()
 	end
+	if partial then stats.skipped = stats.skipped + 1 end
 	stats.recipes, stats.professions = n, #list
 	out[#out + 1] = "N professions " .. #list
 	out[#out + 1] = "N recipes " .. n

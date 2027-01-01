@@ -678,7 +678,12 @@ describe("reputation standings", function()
 			M.reputation.list = rows
 		end
 	end
-	local function reach(factionID, reaction) Mock.reputation.Gain(factionID, 1000, reaction) end
+	-- The list is read a moment after the event.
+	local function settle() Mock.Advance(A().REP_DELAY + 0.2) end
+	local function reach(factionID, reaction)
+		Mock.reputation.Gain(factionID, 1000, reaction)
+		settle()
+	end
 	before_boot(withFactions({ [FACTION] = 4, [OTHER] = 8 }))
 
 	it("takes the first reading as the baseline: no points", function()
@@ -727,6 +732,7 @@ describe("reputation standings", function()
 	it("only takes the baseline of a faction seen for the first time", function()
 		Mock.reputation.Set({ { factionID = FACTION, standing = 1, reaction = 4 },
 			{ factionID = 90, standing = 9000, reaction = 6 } })
+		settle()
 		eq(count(), 0)
 		reach(90, 7)
 		eq(only("ADV_REP_STANDING").k, "rep:90:7")
@@ -735,6 +741,7 @@ describe("reputation standings", function()
 	it("records a standing that rose while the faction was hidden", function()
 		Mock.reputation.Set({})
 		Mock.reputation.Set({ { factionID = FACTION, standing = 3000, reaction = 5 } })
+		settle()
 		eq(only("ADV_REP_STANDING").k, "rep:69:5")
 	end)
 
@@ -787,6 +794,60 @@ describe("reputation standings", function()
 		eq(only("ADV_REP_STANDING").why, "BOOST:G")
 	end)
 
+	-- Counts the rows of the list the client was asked for.
+	local function rows()
+		local real, calls = C_Reputation.GetFactionDataByIndex, { n = 0 }
+		C_Reputation.GetFactionDataByIndex = function(...)
+			calls.n = calls.n + 1
+			return real(...)
+		end
+		return calls
+	end
+
+	it("reads the list once for the events that come together, and records the gain once (#96)", function()
+		local list = {}
+		for i = 1, 80 do
+			list[i] = { factionID = 100 + i, standing = 3000, reaction = 4 }
+		end
+		Mock.reputation.Set(list)
+		Mock.Advance(3)
+		local calls = rows()
+		Mock.reputation.list[1].reaction = 5
+		for _ = 1, 10 do Mock.Fire("UPDATE_FACTION") end
+		Mock.Advance(3)
+		eq(calls.n, 80, "one reading of 80 rows")
+		eq(only("ADV_REP_STANDING").k, "rep:101:5")
+	end)
+
+	it("reads again for events that come later, and nothing without an event (#96)", function()
+		local calls = rows()
+		Mock.Fire("UPDATE_FACTION")
+		Mock.Advance(3)
+		eq(calls.n, 2)
+		Mock.Advance(60)
+		eq(calls.n, 2)
+		Mock.Fire("UPDATE_FACTION")
+		Mock.Advance(3)
+		eq(calls.n, 4)
+	end)
+
+	it("dates a gain at its event, not at the reading (#96)", function()
+		local t = GetServerTime()
+		Mock.reputation.Gain(FACTION, 1000, 5)
+		Mock.Advance(3)
+		eq(only("ADV_REP_STANDING").t, t)
+	end)
+
+	it("takes the group of the moment of the gain, also when the members change before the reading (#96)", function()
+		Mock.reputation.Gain(FACTION, 1000, 5)
+		Mock.group.members = { { name = "Late", guid = "Player-1-00002001", level = 45, class = "WARRIOR", subgroup = 1,
+			connected = true } }   -- the roster changes, its event comes later
+		Mock.Advance(3)
+		local ev = only("ADV_REP_STANDING")
+		eq(ev.c.gmx, 30)
+		isNil(ev.why)
+	end)
+
 	it("skips a secret or impossible standing without an error", function()
 		local original = C_Reputation.GetFactionDataByIndex
 		C_Reputation.GetFactionDataByIndex = function(i)
@@ -796,6 +857,7 @@ describe("reputation standings", function()
 			return data
 		end
 		Mock.Fire("UPDATE_FACTION")
+		settle()
 		C_Reputation.GetFactionDataByIndex = original
 		eq(count(), 0)
 		eq(tracker().counts.errors, 0)
@@ -897,6 +959,7 @@ describe("the switch and the saved data", function()
 		complete(QUEST)
 		Mock.reputation.Set({ { factionID = FACTION, reaction = 4 } })
 		Mock.reputation.Gain(FACTION, 1000, 5)
+		Mock.Advance(3)
 		eq(count(), 0)
 		local state = AzerothPrestigeCharDB.trackers.adventurer
 		deepEq(state and state.log or {}, {})
