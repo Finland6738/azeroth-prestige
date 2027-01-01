@@ -203,6 +203,25 @@ From the documents of the kit; K.1 confirms it.
 
 So the code that could wait, the window and the celebrations, is about 335 KB; the profiles of a crowded realm can weigh thirty times as much. To start from: a split of the code alone may save little, and the data decides.
 
+**The owner's idea, 2027-01-01, to evaluate first:** the entries of the main menu are the modules, except the mandatory ones. The player unticks an entry in the AddOns list and it is not in the menu. If a necessary module is missing, the addon may refuse to start.
+
+| Entry | Comes with | To start from |
+|---|---|---|
+| Profile | there | mandatory |
+| Settings, with About | there | mandatory |
+| History | there | module |
+| Leaderboards | M6.7 | module |
+| Hall of Prestige | M6.8 | module |
+| Events | M5.8 | module |
+| Celebrations (not an entry of the menu) | there | to evaluate: 109 KB, and they have a switch of their own |
+
+What K.9 has to answer about it:
+- **Mandatory parts: inside the core, or modules that can be unticked?** Proposed: inside the core, so nobody can untick them by mistake and no start has to be refused. A refused start gives no points for what is done meanwhile. If a necessary module has to exist, or its version is another one, the addon says which one is missing and how to put it back, and touches no saved data.
+- **A page without its module never changes the ladder.** Points, events, network, leaderboard data and apex seats are counted in the core: a module only shows them. To prove for each one.
+- **What a missing page leaves behind:** links from other pages, the view open last, the minimap menu and the chat commands go on working, and say how to enable it.
+- `MainFrame.AddView` and `AddPage` already let a page register itself, and the History uses parts of the Profile: what they share goes in the core first.
+- Unticked, a page weighs nothing; ticked, whether it can also wait until it is opened (`LoadOnDemand`), so that memory is saved for everybody.
+
 ## After K
 
 From its first pull request on, Prestige takes every new tag of the kit, in a pull request of its own (the kit's rule, 2027-01-01).
