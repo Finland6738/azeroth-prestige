@@ -168,7 +168,7 @@ API\Public.lua
 | Ace3 (AceAddon, AceEvent, AceConsole, AceLocale) | Struttura, eventi, comandi, localizzazione | Standard de facto. **AceDB non viene caricato**: `Core/Config.lua` gestisce direttamente le due tabelle salvate, come in Accord ([ADR 0006](../adr/0006-embedded-ace3-savedvariables-and-schema-versions.md), aggiornamento M1.1) |
 | ChatThrottleLib | Rispetto del throttle server | Da M4.3, il file che sta dentro Ace3 (`AceComm-3.0/ChatThrottleLib.lua`), senza AceComm: lo usa *Comm* di azeroth-lib |
 | LibDataBroker + LibDBIcon | Pulsante minimappa e broker | — |
-| [azeroth-lib](https://github.com/Finland6738/azeroth-lib) `v0.7.1` (MIT) | Il bus interno (`AzerothLib-Bus-1.0`, L.1), i timer (`AzerothLib-Timers-1.0`, L.2) e le chiamate protette (`AzerothLib-Safe-1.0`, L.4) e il rapporto diagnostico (`AzerothLib-Report-1.0`, L.7), chi è il giocatore (`AzerothLib-Client-1.0`, L.5), da M4.3 i messaggi (`AzerothLib-Comm-1.0`, [SPEC-06 §12.1](SPEC-06-network-protocol.md)); altri moduli con i passi di [L](../roadmap/L-azeroth-lib.md) | [ADR 0020](../adr/0020-shared-code-comes-from-azeroth-lib-and-the-kit.md): `embeds.xml` carica solo i moduli in uso; il pacchetto porta l'intera libreria e la sua `LICENSE` |
+| [azeroth-lib](https://github.com/Finland6738/azeroth-lib) `v0.7.1` (MIT) | Il bus interno (`AzerothLib-Bus-1.0`, L.1), i timer (`AzerothLib-Timers-1.0`, L.2) e le chiamate protette (`AzerothLib-Safe-1.0`, L.4) e il rapporto diagnostico (`AzerothLib-Report-1.0`, L.7), chi è il giocatore (`AzerothLib-Client-1.0`, L.5), da M4.3 i messaggi (`AzerothLib-Comm-1.0`, [SPEC-06 §12.1](SPEC-06-network-protocol.md)), da M4.4 il lavoro a fette dell'eviction (`AzerothLib-Jobs-1.0`, [SPEC-04 §10.3](SPEC-04-data-model.md)); altri moduli con i passi di [L](../roadmap/L-azeroth-lib.md) | [ADR 0020](../adr/0020-shared-code-comes-from-azeroth-lib-and-the-kit.md): `embeds.xml` carica solo i moduli in uso; il pacchetto porta l'intera libreria e la sua `LICENSE` |
 | **Nessuna** libreria per le nameplate | Si aggancia alla nameplate di base | Gli adapter per Plater e simili stanno in §19.1 |
 
 ### 9.6 Regole di codice
@@ -197,12 +197,14 @@ Scritto nello step M1.1, prima del codice: ogni step da M1.2 a M1.10 implementa 
 ```
 embeds.xml                LibStub, CallbackHandler, AceAddon, AceEvent, AceConsole, AceLocale; da M3.4 LibDataBroker e
                           LibDBIcon; da L.1 AzerothLib-Bus-1.0, da L.2 AzerothLib-Timers-1.0, da L.4
-                          AzerothLib-Safe-1.0, da L.5 AzerothLib-Client-1.0, da L.7 AzerothLib-Report-1.0
+                          AzerothLib-Safe-1.0, da L.5 AzerothLib-Client-1.0, da L.7 AzerothLib-Report-1.0;
+                          da M4.3 ChatThrottleLib e AzerothLib-Comm-1.0, da M4.4 AzerothLib-Jobs-1.0
 Locales\Locales.xml       enUS.lua, itIT.lua
 Core\Core.xml             Init, Features, Log, EventBus, Compat, Timers, Restrictions, Hash, Config,
                           Diagnostics, Commands
 Data\Data.xml             Ladder, Ruleset_v1
-Domain\Domain.xml         Ruleset, Scoring, Boost, Ledger
+Domain\Domain.xml         Ruleset, Scoring, Boost, Ledger, ProfileStore (M4.4)
+Network\Network.xml       Codec, Comm, Router, Discovery (M4)
 ```
 
 **Ciclo di vita**
@@ -332,6 +334,9 @@ Compat.Client.RealmType() -> "normal" | "pvp" | "rp" | "rppvp" | "hardcore" | ni
 Compat.Group.InGroup()  .InRaid()
 Compat.Group.Units() -> list                -- "party1".."party4" o "raid1".."raid40", senza il giocatore
 Compat.Group.Channel() -> "INSTANCE_CHAT" | "RAID" | "PARTY" | nil   -- (M4.3) dove va un messaggio per tutto il gruppo
+Compat.Guild.Size() -> numero | nil           -- (M4.4) 0 fuori da una gilda; nil finché il client non ha l'elenco 🔍
+Compat.Guild.Ask() -> ok   .Member(i) -> nome | nil   -- chiede l'elenco; un nome alla volta, come lo scrive il client
+Compat.Friends.Size() -> numero   .Name(i) -> nome | nil   -- gli amici del personaggio, non quelli di Battle.net
 Compat.Group.MemberLevels() -> list         -- un elemento per membro: livello, -1 ("??") o false (secret, ignoto) 🔍 V19
 
 Compat.Unit.Level(unit)  .IsPlayer(unit)  .IsUnit(a, b)  .InMyGroup(unit)  .AffectingCombat(unit)  -- nil se secret 🔍 V21
@@ -673,6 +678,7 @@ Regole: nome in `UPPER_SNAKE`, nella forma `<AREA>_<FATTO>` al passato; argoment
 | `POINTS_CHANGED` | `cat`, `old`, `new` | `Ledger` | profilo e `profileVersion` (M4), UI (M3) |
 | `PROMOTION` | `cat` (o `"GP"`), `fromStep`, `toStep`, `t`, `src` | `Ledger` | celebrazioni (M3); uno per categoria e uno per il Global, anche per un salto di più step; `src = "BF"` quando la promozione nasce da un evento del backfill (M2.7), che le celebrazioni saltano |
 | `LEDGER_RECOMPUTED` | `points` | `Ledger:Recompute` | UI (M3); solo quando il ricalcolo ha cambiato qualcosa (punti, `peak`, `pp` salvati) |
+| `PROFILE_CHANGED` | `charKey` | `ProfileStore` (M4.4, solo con `network` acceso) | Badge e pagine (M4.8 e dopo): il profilo di un altro giocatore è nuovo o cambiato; al più uno al secondo per profilo |
 | `LEDGER_COMPACTED` | `moved` | `Ledger:Compact` | nessuno in M1 (`Ledger.lastCompact`) |
 | `THEME_CHANGED` | `themeId` | `Theme.Apply`, dopo aver ridipinto (M3.2) | le viste di M3 |
 | `SETTINGS_CHANGED` | `key` (`"cel.duration"`, `"minimap"`) | `Settings.Set`, dopo aver salvato (M3.7); chi legge un'impostazione può anche ascoltare `CONFIG_CHANGED` | celebrazioni (M3) |
@@ -1058,10 +1064,14 @@ Router.Stats()   Router.CHANNELS[type][dist]   Router.BUDGET
 Discovery.Target() -> numero | nil                    -- il canale su cui scrivere; nil se non ci siamo
 Discovery.Interval(now) -> 15 | 30 | 60               -- minuti tra due HEL sul canale
 Discovery.Wanted()   .Rate(now)   .Count(now)   .Apply()   .CHANNEL   .SHARDS
-ProfileStore:Beacon(key, hel, now)   :Head(key, head, now)   :Detail(key, sections, now)   -- prima mano
+ProfileStore:Beacon(key, hel, now)   :Head(key, head, now)   :Detail(key, data, now)   -- prima mano: i `data` di HEL e PRF
 ProfileStore:Relay(key, head, relay, now)             -- seconda mano: le regole in M4.4, i messaggi in M6.3
+                                                      -- tutte -> true | false, reason
 ProfileStore:Get(key) -> profilo | nil                -- copia
-ProfileStore:Count()   :Evict(now)   :DebugLines()
+ProfileStore:Count()   :Evict(now)   .Stats()   :DebugLines()   .LIMITS
+Codec.WriteFields(type, data) -> text | nil, reason, field   -- i campi senza envelope, sezioni e somma (M4.4)
+Codec.ReadFields(type, text, at, last) -> data, dopo | nil, reason, field
+Codec.WriteNumber(n, k) -> text | nil   Codec.ReadNumber(text, at, k) -> n | nil
 Sync:MyProfile() -> data                              -- ricostruito al più ogni 60 s
 Sync:Want(key, level) -> ok, reason                   -- 1 per i badge, 2 per il profilo aperto
 Attestation.Level(ev) -> 0..3   Attestation:Ratio() -> { total, [cat] }   :Verify(key)
@@ -1072,9 +1082,13 @@ Attestation.Level(ev) -> 0..3   Attestation:Ratio() -> { total, [cat] }   :Verif
 - **Invio** (M4.3): per `CHANNEL` non si passa un `target`; per `WHISPER` è il testo che dà `Router.SenderOf`. Ragioni: `OFF`, `TRIAL`, `TYPE`, `CHANNEL` (quel tipo non va lì), `NO_TARGET`, `QUESTION` (una domanda passa solo da `Ask`, e solo una domanda), `FULL`, `REFUSED`, `BUSY` (già una domanda aperta), `TIMEOUT` (numero sbagliato), `HANDLER`, e quelle di `Encode`.
 - **`done` di `Ask`**: `done(data, { sender, dist, seq, from })` con la risposta, oppure `done(nil, reason)`; una volta, sempre, anche quando la domanda non parte. Può arrivare prima che `Ask` ritorni. `timeout` parte quando la domanda è uscita, al più 600 s.
 - **Caricamento**: `Network\Network.xml` dopo `Domain\Domain.xml`, nell'ordine Codec, Comm, Router, Discovery, Sync. In `embeds.xml`, con M4.3, `ChatThrottleLib.lua` di Ace3 prima di `AzerothLib-Comm-1.0`.
+- **`ProfileStore`** (M4.4). `Detail` riceve tutto il `data` del `PRF`, subito dopo `Head`: le sezioni valgono solo per la testata salvata, e C8 ha bisogno dei `pts`. Ragioni: `OFF` switch spento, `KEY` chiave sbagliata o diversa da quella nei dati, `MINE` un nostro personaggio, `TIME` un'ora o una versione impossibile, `DATA` un campo che non sta nel formato, `OLD` c'è già di più nuovo, `FULL` niente posto, `HEAD` sezioni di un'altra testata, e per `Relay` anche `RELAY` (chi non può fare da relay), `FIRST`, `LOWER`, `DISAGREE`.
+- **Il profilo che dà `Get`**: `key`, `src`, `seen`, i campi dell'ultimo beacon (`v`, `rv`, `gp`, `peak`, `fc`, `vr`, `h`, `fl`, `av`), `head` (i campi della testata, o `nil`), `stale` (la testata manca o non è quella del beacon: è ciò che chiede un `PRQ`), `flagged`, `why` (il numero del controllo), `markedUntil` (fine di un segno di C4–C6), `sections` e `sectionsV` se il dettaglio è arrivato in questa sessione.
+- **La riga salvata ha i campi del `Codec`** (scelta di M4.4): `Codec.lua` è il solo file di `Network/` che `Domain/` può leggere. È un formato, puro, senza stato né messaggi, e averne un secondo uguale in `Domain` li farebbe divergere. L'ordine di caricamento non cambia: `ProfileStore` lo legge quando serve, mai mentre si carica. Un test controlla che non nomini `Net`, `Router`, `Discovery` e `Sync`.
+- **La chiave di un nome** si legge in un posto solo, `Config.KeyOfName(nome)`: la usano `Router.KeyOf` per i mittenti e `ProfileStore` per gilda e amici (M4.4). `Config.IsCharKey(testo)` dice se un testo ha la forma di una chiave.
 - `Network/` e `Domain/` non si chiamano in cerchio: `Domain` non sa dei messaggi, e `Sync` e `Router` chiamano `Domain`. `Attestation` riceve e manda attraverso funzioni che `Sync` le dà.
-- **Nuovi eventi del bus**, che ogni step aggiunge a §9.8: `PROFILE_CHANGED(charKey)`, al più uno per profilo al secondo, per badge e pagine (M4.4); `LEDGER_WITNESSED(id, tl)` quando un evento sale a livello 3 (M4.6).
-- **Nuovi accessori di `Compat`**: `Channel.Join`, `.Leave`, `.Number`, `.Hide` e `Group.Channel` (M4.3, §9.7.5); con gli step che li usano gli amici (M4.4) e gli id di classe e razza (M4.5).
+- **Nuovi eventi del bus**, che ogni step aggiunge a §9.8: `PROFILE_CHANGED(charKey)`, subito e poi al più uno per profilo al secondo, per badge e pagine (M4.4; non quando cambia solo `seen`, né quando un profilo esce); `LEDGER_WITNESSED(id, tl)` quando un evento sale a livello 3 (M4.6).
+- **Nuovi accessori di `Compat`**: `Channel.Join`, `.Leave`, `.Number`, `.Hide` e `Group.Channel` (M4.3, §9.7.5); `Guild.Size`, `.Ask`, `.Member` e `Friends.Size`, `.Name` (M4.4, §9.7.5); con M4.5 gli id di classe e razza.
 - **Testi**: aree `NET_`, `PRIV_` e `BADGE_`, in entrambe le lingue. Comando nuovo: `/azp privacy` (M4.11).
 - `/azp debug`: le sezioni "Network" (coda, esiti, scarti per motivo, messaggi al minuto per canale) e "Profiles" (quanti, per `src`, `flagged` per controllo). Mai un nome.
 

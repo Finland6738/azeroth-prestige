@@ -82,6 +82,10 @@ local function accessors()
 		{ "Channel.Number", function() return C.Channel.Number("Known") end },
 		{ "Channel.Hide", function() return C.Channel.Hide("Known") end },
 		{ "Channel.Leave", function() return C.Channel.Leave("Hidden") end },
+		-- M4.4
+		{ "Guild.Size", C.Guild.Size }, { "Guild.Ask", C.Guild.Ask },
+		{ "Guild.Member", function() return C.Guild.Member(1) end },
+		{ "Friends.Size", C.Friends.Size }, { "Friends.Name", function() return C.Friends.Name(1) end },
 	}
 end
 
@@ -649,6 +653,7 @@ local function world(name)
 	Mock.cursor = { 10, 20 }
 	Mock.chat.AddChannel("General")
 	Mock.chat.AddChannel("Known")
+	Mock.social.guild, Mock.social.friends = { "Member-One" }, { "Friend-One" }
 	if name == "forever" then
 		GetNormalizedRealmName = function() return "" end
 		GetRealmName = function() return "" end
@@ -1060,6 +1065,19 @@ local CASES = {
 		{ "RemoveChatWindowChannel", missing = 'true', raises = 'true', secret = 'true' },
 		{ "ChatFrame1", missing = 'true', secret = 'true' },
 		{ "*", missing = 'false', raises = 'false', secret = 'true' }, },
+	-- M4.4
+	{ "Guild.Size", "base", '1',
+		{ "IsInGuild", missing = 'nil', raises = 'nil', secret = 'nil' },
+		{ "GetNumGuildMembers", missing = 'nil', raises = 'nil', secret = 'nil', only = { [1] = 'nil' } },
+		{ "*", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Guild.Ask", "base", 'true',
+		{ "C_GuildInfo.GuildRoster", missing = 'false', raises = 'false', secret = 'true' }, },
+	{ "Guild.Member", "base", '"Member-One"',
+		{ "GetGuildRosterInfo", missing = 'nil', raises = 'nil', secret = 'nil' }, },
+	{ "Friends.Size", "base", '1',
+		{ "C_FriendList.GetNumFriends", missing = '0', raises = '0', secret = '0' }, },
+	{ "Friends.Name", "base", '"Friend-One"',
+		{ "C_FriendList.GetFriendInfoByIndex", missing = 'nil', raises = 'nil', secret = 'nil' }, },
 	{ "Errors.Handler", "base", 'function',
 		{ "geterrorhandler", missing = 'nil', raises = 'nil', secret = 'nil' }, },
 	{ "Errors.SetHandler", "base", 'true',

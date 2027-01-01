@@ -6,7 +6,7 @@
 -- validated and the broken ones set aside in `bad`, `myChars` and the character key are new; the account token, the
 -- per-guild tables and the views are left out.
 --
---   AzerothPrestigeDB      (account)   = { schema, myChars[charKey], settings }
+--   AzerothPrestigeDB      (account)   = { schema, myChars[charKey], settings, profiles[charKey] (M4.4) }
 --   AzerothPrestigeCharDB  (character) = { schema, charKey, guid, createdAt, rv, points, peak, ledger, compact,
 --                                         oneTime, boost, bad, settings }
 --
@@ -23,6 +23,7 @@ ns.Config, ns.modules = Config, ns.modules or {}
 ns.modules.Config = Config
 
 local Safe = LibStub("AzerothLib-Safe-1.0")
+local Client = LibStub("AzerothLib-Client-1.0")
 local type, pairs, ipairs, pcall, tostring, next, select = type, pairs, ipairs, pcall, tostring, next, select
 local mathFloor, huge, mathMax, mathMin = math.floor, math.huge, math.max, math.min
 local tsort, concat, remove = table.sort, table.concat, table.remove
@@ -86,6 +87,9 @@ Config.rules = {
 	["account.schema"] = { type = "number", minimum = 0, integer = true },
 	["account.myChars"] = { type = "table" },
 	["account.settings"] = { type = "table" },
+	-- M4.4: the profiles of the other players, [charKey] = one line of text (Domain/ProfileStore.lua, which checks each
+	-- line when it reads it). Absent until the first one and with the switch "network" off, so it has no default (ADR 0017).
+	["account.profiles"] = { type = "table", optional = true },
 	["char.schema"] = { type = "number", minimum = 0, integer = true },
 	-- The two forms of Config.CharKey: "Name-Realm", and "Name-Surname-Forever" of a WoW Forever character
 	["char.charKey"] = { type = "string", optional = true, maxLen = 64,
@@ -723,6 +727,28 @@ function Config.CharKey(name, realm, surname)
 	local key = name .. (surname and ("-" .. surname) or "") .. "-" .. realm
 	if #key > 64 then return nil end
 	return key
+end
+
+-- The key of another player, from their name as the client or a message writes it: nil and "SECRET", or "NAME" for a first
+-- name alone and for a text that can be read in two ways. The only place that turns such a name into a key: if the client
+-- writes the names in another way 🔍 (SPEC-06 §12.8), this function changes alone. Router.KeyOf is its name for the senders.
+function Config.KeyOfName(name)
+	if Safe.IsSecret(name) then return nil, "SECRET" end
+	local form = Config.rules["char.charKey"]
+	if type(name) ~= "string" or name == "" or #name > 2 * form.maxLen then return nil, "NAME" end
+	local key, why = Client.SavedName(name)
+	if not key and why == "name only" and not name:find("[ %-]") then
+		local realm = Client.Realm()   -- on a client with realms a name of ours comes without it
+		if realm then key, why = Client.SavedName(name .. "-" .. realm) end
+	end
+	if why ~= nil or not Config.IsCharKey(key) then return nil, "NAME" end
+	return key
+end
+
+-- Whether a text has one of the two forms of a character key, and nothing that could be a colour or a link.
+function Config.IsCharKey(key)
+	if type(key) ~= "string" or Safe.IsSecret(key) or key:find("[%z\1-\31\127|]") then return false end
+	return violation(Config.rules["char.charKey"], key) == nil
 end
 
 -- Whether the saved key says more than what the client gives now (ADR 0021, point 4): the client has no realm and no

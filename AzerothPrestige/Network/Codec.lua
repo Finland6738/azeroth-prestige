@@ -6,7 +6,9 @@
 -- text that arrives can never grow when it is read.
 --
 -- A pure module: no game API, no state, no event, no timer. It sends nothing (Network/Comm.lua does, M4.3) and the
--- time is an argument. Loaded whatever the switch "network" says; with the switch off nobody calls it.
+-- time is an argument. It is the one file of Network/ that Domain/ may read, when it is used and not at load time: the
+-- saved lines of Domain/ProfileStore.lua have its fields (SPEC-01 §9.19). Loaded whatever the switch "network" says; with
+-- the switch off nobody calls it.
 --
 -- Everything that arrives is hostile. Decode never raises an error, whatever the text: every read is inside the text,
 -- every loop ends with the text or with a fixed number of rows. A secret value never gets here: the caller asks
@@ -32,7 +34,7 @@ ns.Codec, ns.modules = Codec, ns.modules or {}
 ns.modules.Codec = Codec
 
 local type, ipairs, pairs = type, ipairs, pairs
-local mathFloor = math.floor
+local mathFloor, mathMin = math.floor, math.min
 local byte, sub, find = string.byte, string.sub, string.find
 local concat = table.concat
 
@@ -512,6 +514,32 @@ function Codec.Decode(s, now)
 	end
 	return { ver = Codec.PROTOCOL, type = kind, seq = seq, data = data }
 end
+
+-- The fields of a type of message without the envelope, the sections and the checksum: what Domain/ProfileStore.lua keeps
+-- of a beacon ("HEL", 42 bytes) and of the head of a profile ("PRF", 288 at most) in its saved lines (SPEC-04 §10.2).
+-- WriteFields refuses what Encode refuses. ReadFields reads from the byte `at` to `last` and gives the data and the byte
+-- after them; it makes the checks of each field, not those that need the time.
+function Codec.WriteFields(kind, data)
+	local list = FIELDS[kind or ""]
+	if not list then return nil, "TYPE" end
+	if type(data) ~= "table" then return nil, "RANGE" end
+	return writeFields(list, data)
+end
+
+function Codec.ReadFields(kind, s, at, last)
+	local list = FIELDS[kind or ""]
+	if not list then return nil, "TYPE" end
+	if type(s) ~= "string" then return nil, "TEXT" end
+	return readFields(list, s, at or 1, mathMin(last or #s, #s))
+end
+
+-- One number N<k>: as text, nil when it does not fit; and the number in the `k` digits from the byte `at`, nil when one
+-- is missing or not in the alphabet.
+function Codec.WriteNumber(n, k)
+	if type(n) ~= "number" or not (n >= 0 and n < 64 ^ k) or n ~= mathFloor(n) then return nil end
+	return writeN(n, k)
+end
+Codec.ReadNumber = readN
 
 -- The hash of a profile, the `h` of HEL: Hash.Fast of the head of PRF from `rv` to its end (§12.2.1). Of a head that
 -- arrived it gives the hash its owner gives. nil, the reason and the field when a value does not fit.

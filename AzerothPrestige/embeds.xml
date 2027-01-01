@@ -20,6 +20,8 @@
 	     Without a registered prefix, that is while "network" is off, the two send and keep nothing. -->
 	<Script file="Libs\Ace3\AceComm-3.0\ChatThrottleLib.lua"/>
 	<Include file="Libs\AzerothLib\AzerothLib-Comm-1.0\AzerothLib-Comm-1.0.xml"/>
+	<!-- Long work in slices, out of combat (M4.4): the eviction of Domain/ProfileStore.lua. Its frame stays hidden without work. -->
+	<Include file="Libs\AzerothLib\AzerothLib-Jobs-1.0\AzerothLib-Jobs-1.0.xml"/>
 	<Script file="Libs\LibDataBroker-1.1\LibDataBroker-1.1.lua"/>
 	<Include file="Libs\LibDBIcon-1.0\LibDBIcon-1.0\lib.xml"/>
 </Ui>

@@ -233,22 +233,30 @@ La media resta sotto 1 messaggio al secondo ([§17](SPEC-01-platform-architectur
 | G4 | Prima mano con `v` minore di un dato di prima mano: si ignora (è un messaggio arrivato tardi) | `merge: first hand, lower v, ignored` |
 | G5 | Un `HEL` più nuovo aggiorna il badge e lascia la testata di prima, che risulta vecchia finché non arriva il `PRF` | `merge: beacon newer than the head` |
 | G6 | Prima mano contro seconda mano: la prima mano vince **sempre**, qualunque sia `v` | `merge: first hand beats second hand of any v` |
-| G7 | Seconda mano con una prima mano di `v` maggiore o uguale: si ignora | `merge: second hand under a first hand, ignored` |
+| G7 | Seconda mano con una prima mano già nota: si ignora, **qualunque sia `v`** | `merge: second hand under a first hand, ignored` |
 | G8 | Seconda mano nuova da **un** relay: entra con `src = 3`, mostrata ma esclusa dagli apex | `merge: one relay gives src 3` |
 | G9 | Un **secondo relay distinto** con la stessa `v` e lo stesso hash: `src = 2`. Il proprietario, i nostri personaggi e lo stesso relay due volte non contano | `merge: two distinct relays give src 2`, `merge: the same relay twice stays src 3` |
-| G10 | Due relay che danno la stessa `v` con hash diversi: resta il primo, `src = 3` | `merge: relays that disagree stay src 3` |
+| G10 | Due relay che danno la stessa `v` con hash diversi: resta il primo, `src = 3` (se era già 2, resta 2) | `merge: relays that disagree stay src 3` |
 | G11 | La seconda mano non abbassa mai PP, `peak` o GP già noti: si rifiuta tutta | `merge: second hand never lowers` |
-| G12 | Prima mano con PP più bassi e lo **stesso** `cr`: si accetta ed è `flagged` ([§11.5](SPEC-05-ledger-trust.md), C4) | `merge: lower points, same start, flagged` |
-| G13 | Prima mano con PP più bassi e un `cr` **più recente**: è un nuovo inizio (reinstallazione, personaggio rifatto), si accetta senza flag | `merge: lower points, new start, accepted` |
+| G12 | Prima mano con PP molto più bassi e lo **stesso** `cr`: si accetta ed è `flagged`; un calo che una sessione persa spiega non lo è ([§11.5](SPEC-05-ledger-trust.md), C4) | `merge: lower points, same start, flagged` |
+| G13 | Prima mano con PP più bassi e un **altro** `cr`: è un nuovo inizio (reinstallazione, personaggio rifatto) o un secondo computer, si accetta senza flag | `merge: lower points, new start, accepted` |
 | G14 | Un nostro personaggio non si scrive mai dalla rete, da nessuna mano | `merge: my own characters are never written` |
 | G15 | Tolta il 2027-01-01: era la regola del badge nascosto, che non esiste ([Q40](SPEC-11-risks-open-questions.md)) | — |
 | G16 | `rv` più alta della nostra: il profilo si tiene e si mostra, senza i controlli che chiedono il ruleset | `merge: unknown ruleset, stored unchecked` |
 | G17 | `key` diversa dalla chiave del mittente: si rifiuta il messaggio | `test_router.lua`: `a profile under another name is refused` |
 | G18 | Una sezione che arriva vuota o manca non cancella la testata; il dettaglio vale solo per la sessione | `merge: no sections, the head stays` |
 
-G6 corregge la prima stesura: un relay bugiardo con una `v` enorme non può più bloccare il profilo vero.
+G6 corregge la prima stesura: un relay bugiardo con una `v` enorme non può più bloccare il profilo vero. M4.4 corregge G7 per lo stesso motivo: con una `v` più alta un relay avrebbe portato un profilo di prima mano a `src = 3`, fuori dagli apex. Il prezzo: di chi non si sente più resta l'ultimo dato di prima mano, anche se un relay ne ha uno più nuovo. Lo riesamina M6.1.
+
+**Il confronto è tra dati dello stesso tipo** (M4.4): un beacon con il beacon salvato, una testata con la testata. Una testata con `v` pari o più alta di quella del beacon riscrive anche il beacon. Una testata arrivata tardi, più nuova di quella salvata ma più vecchia del beacon, si prende e lascia il beacon. Quando un beacon di prima mano trova un profilo di seconda mano, la testata del relay si toglie: con un hash costruito apposta passerebbe per quella del proprietario.
 
 G8–G11 si scrivono e si provano già in M4.4, sulla funzione che M6.3 userà; nessun messaggio di M4 le fa girare.
+
+**Ciò che M6 deve decidere prima di assegnare posti apex e di usare `Relay`** (trovato in M4.4; in M4 nessuno di questi casi tocca un altro giocatore):
+
+- Una `rv` inventata salta quasi tutti i controlli (G16), e un `HEL` senza testata non si può controllare a fondo: un profilo con una `rv` sconosciuta o senza testata non dovrebbe avere un posto.
+- C8–C10 valgono per la versione che li ha mostrati: una versione nuova senza sezioni toglie il segno.
+- Un solo relay con una `v` più alta e punti più alti sostituisce anche un profilo con `src = 2`, e poi i relay onesti risultano più bassi (G11), finché non si sente il proprietario.
 
 ### 12.5 Persistenza dei profili di chi non usa più l'addon (✅ 5.8 / 5.21-C)
 

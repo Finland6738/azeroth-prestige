@@ -19,8 +19,8 @@ local Router = {}
 ns.Router, ns.modules = Router, ns.modules or {}
 ns.modules.Router = Router
 
-local type, pairs, ipairs, pcall, tostring = type, pairs, ipairs, pcall, tostring
-local byte, find, sub, floor = string.byte, string.find, string.sub, math.floor
+local type, pairs, pcall, tostring = type, pairs, pcall, tostring
+local byte, sub, floor = string.byte, string.sub, math.floor
 local Codec = ns.Codec
 local Compat = ns.Compat
 local Config = ns.Config
@@ -40,10 +40,8 @@ Router.ANSWERS = { PRF = true, ATA = true }
 Router.BUDGET = { seconds = 60, messages = 30, bytes = 16384, types = { ATT = 20, ATQ = 6 } }
 Router.SENDERS = 200        -- senders counted; then the one heard longest ago goes
 Router.ADDRESSES = 5000     -- senders who can be answered: at least this many of the last ones, at most twice
-Router.KEY_MAX = 64
 
 local VERSION = byte("1")
-local KEY_FORMS = Config.rules["char.charKey"].patterns
 local DISTS = { GUILD = true, CHANNEL = true, PARTY = true, RAID = true, INSTANCE_CHAT = true, WHISPER = true }
 
 local handlers = {}
@@ -58,24 +56,10 @@ local function count(list, name) list[name] = (list[name] or 0) + 1 end
 -- Who sends
 ---------------------------------------------------------------------------------------------------------------------
 
--- The key of a sender, in one of the two forms of Config.CharKey. Who sends a first name alone, or a text that can be read
--- in two ways, has no key. If the client writes the senders in another way 🔍 (SPEC-06 §12.8), this function changes alone.
-function Router.KeyOf(sender)
-	if Safe.IsSecret(sender) then return nil, "SECRET" end
-	if type(sender) ~= "string" or sender == "" or #sender > 2 * Router.KEY_MAX then return nil, "NAME" end
-	local key, why = Client.SavedName(sender)
-	if not key and why == "name only" and not find(sender, "[ %-]") then
-		local realm = Client.Realm()   -- on a client with realms Comm takes ours off the name
-		if realm then key, why = Client.SavedName(sender .. "-" .. realm) end
-	end
-	if type(key) ~= "string" or why ~= nil or #key > Router.KEY_MAX or find(key, "[%z\1-\31\127|]") then
-		return nil, "NAME"
-	end
-	for _, form in ipairs(KEY_FORMS) do
-		if find(key, form) then return key end
-	end
-	return nil, "NAME"
-end
+-- The key of a sender, in one of the two forms of Config.CharKey; nil and "SECRET" or "NAME". Who sends a first name alone,
+-- or a text that can be read in two ways, has no key. The reading is Config.KeyOfName, the same as for the guild and the
+-- friends (M4.4).
+Router.KeyOf = Config.KeyOfName
 
 -- Our own message, which guild, group and channel give back to us.
 local function isEcho(sender, key)

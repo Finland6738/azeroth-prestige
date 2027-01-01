@@ -676,6 +676,32 @@ describe("the character key", function()
 	end)
 end)
 
+describe("the key of another player (M4.4)", function()
+	before_boot(function(M) M.player.realm, M.player.surname = "", "Ashgrove" end)
+
+	it("comes from a name with its surname, and from nothing else", function()
+		local K = C().KeyOfName
+		eq(K("Jaina-Stormrage"), "Jaina-Stormrage-Forever")
+		eq(K("Jaina Stormrage"), "Jaina-Stormrage-Forever")
+		for _, name in ipairs({ "Jaina", "", 7, "Ja|ina-Stormrage", ("J"):rep(200) }) do
+			deepEq({ K(name) }, { nil, "NAME" })
+		end
+		deepEq({ K(nil) }, { nil, "NAME" })
+		deepEq({ K(Mock.Secret("Jaina-Stormrage")) }, { nil, "SECRET" })
+	end)
+
+	it("has one of the two forms, and no colour or control character", function()
+		local Is = C().IsCharKey
+		truthy(Is("Jaina-Stormrage-Forever"))
+		truthy(Is("Jaina-TestRealm"))
+		for _, key in ipairs({ "", "Jaina", "Ja|ina-TestRealm", "Ja\nina-TestRealm", ("J"):rep(60) .. "-Realm", 7, false, {} }) do
+			falsy(Is(key))
+		end
+		falsy(Is(nil))
+		falsy(Is(Mock.Secret("Jaina-TestRealm")))
+	end)
+end)
+
 describe("who the player is comes from azeroth-lib's Client (L.5, ADR 0021)", function()
 	local GOOD = "Testchar-Ashgrove-Forever"
 

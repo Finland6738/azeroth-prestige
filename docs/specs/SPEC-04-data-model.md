@@ -144,24 +144,29 @@ Nomi riservati: `profiles` (M4, forma definita da M4.1), `snapshots` (M6, §13.3
   },
 ```
 
-**Una riga di `profiles`** (M4.1). Una tabella Lua per profilo, con 20 000 profili, supererebbe da sola il budget di memoria di [§17](SPEC-01-platform-architecture.md); una riga di testo di circa 230 byte (al massimo 346) ci sta. Si scrive con le sigle di [SPEC-06 §12.1.2](SPEC-06-network-protocol.md) e si legge solo quando serve, con una piccola cache dei profili aperti.
+**Una riga di `profiles`** (M4.1, corretta in M4.4). Una tabella Lua per profilo, con 20 000 profili, supererebbe da sola il budget di memoria di [§17](SPEC-01-platform-architecture.md); una riga di testo di circa 230 byte (al massimo 348) ci sta. Si scrive con le sigle di [SPEC-06 §12.1.2](SPEC-06-network-protocol.md) e si legge solo quando serve, con una piccola cache dei profili aperti (`Domain/ProfileStore.lua`).
 
 | Campo | Byte | Contenuto |
 | --- | --- | --- |
 | formato | 1 | `1`. Un formato sconosciuto si scarta: il profilo torna con il prossimo `HEL` |
-| `seen` | `T` | Ultimo dato di prima mano; si aggiorna al più una volta ogni ora |
+| `seen` | `T` | Ultimo dato di prima mano; si aggiorna al più una volta ogni ora. 0 per la seconda mano: il proprietario non l'abbiamo sentito |
 | `src` | `N1` | 1 = prima mano, 2 = seconda mano corroborata, 3 = seconda mano singola |
-| `st` | `F` | 1 = `flagged` |
-| `why` | `N1` | Numero del controllo fallito (C1…C10 di [SPEC-05 §11.5](SPEC-05-ledger-trust.md)), 0 se nessuno |
-| `until` | `T` | Fino a quando il segno resta comunque (C4–C6), 0 altrimenti |
+| `chk` | `N1` | Il primo controllo che **questa** versione non passa (C1…C10 di [SPEC-05 §11.5](SPEC-05-ledger-trust.md)), 0 se nessuno. Uno delle sezioni (C8–C10) passa davanti e resta finché la testata non cambia: gli altri si possono rifare in ogni momento, le sezioni no |
+| `old` | `N1` | Il controllo C4, C5 o C6 che una versione di prima non ha passato, 0 se nessuno |
+| `until` | `T` | Fino a quando `old` vale, 0 altrimenti |
 | beacon | 42 | I campi dell'ultimo `HEL`, così come sono arrivati |
+| lunghezza | `N2` | I byte della testata, 0 se non c'è |
 | testata | 0…288 | La testata dell'ultimo `PRF`, se c'è |
+| coda | … | Ciò che aggiungerà una versione futura: si conserva com'è |
 
+- `flagged` non è un campo: è vero se `chk` non è 0, o se `old` non è 0 e `until` non è passato. Il numero mostrato è il più basso dei due.
+- **Due correzioni di M4.4** alla prima stesura: senza la lunghezza, una riga senza testata non si distingueva da una con qualcosa in coda; con un numero solo per il controllo, il segno di 7 giorni (C4–C6) e quello della versione attuale si cancellavano a vicenda.
 - Il badge legge il beacon, il profilo e le classifiche la testata. La testata è vecchia quando il suo hash non è `h` del beacon.
-- Le **sezioni** di dettaglio non si salvano: restano in memoria per la sessione, per gli ultimi 20 profili aperti. I controlli su di esse lasciano il loro segno in `st` e `why`.
-- M5 e M6 aggiungono ciò che deve restare anche di chi non gioca più (Hardcore, regni apex) **in coda** alla riga: chi legge ignora ciò che avanza.
-- I nostri personaggi non stanno in `profiles`. I relay di un profilo di seconda mano li aggiunge M6.3, in una tabella sua.
-- M4.4 aggiunge `profiles` e i campi del personaggio come chiavi con un default: i dati di prima restano validi.
+- Le **sezioni** di dettaglio non si salvano: restano in memoria per la sessione, per gli ultimi 20 profili aperti. I controlli su di esse lasciano il loro segno in `chk`.
+- **Una riga che non si legge si toglie senza un errore**: il giocatore può modificare il file a mano. Oltre ai campi, la `key` della testata deve essere la chiave della riga, e la `v` non può stare nel futuro (più di un giorno), altrimenti nessun dato vero la supererebbe.
+- M5 e M6 aggiungono ciò che deve restare anche di chi non gioca più (Hardcore, regni apex) **in coda** alla riga: chi legge ignora ciò che avanza, e chi riscrive lo tiene.
+- I nostri personaggi non stanno in `profiles`: una riga con il loro nome si toglie all'avvio e quando un personaggio si registra. I relay di un profilo di seconda mano si ricordano per la sessione; M6.3 li salverà in una tabella sua.
+- `profiles` **non ha un default**: nasce con il primo profilo. Con un default, lo switch `network` spento cambierebbe comunque i dati salvati ([ADR 0017](../adr/0017-feature-switches.md)). I campi del personaggio per la rete (`profileVersion`, `profileHash`, `witness`, `witnessLog`) li aggiungono gli step che li usano, M4.5 e M4.6. I dati di prima restano validi.
 
 ### 10.3 Limiti di dimensione (🟡)
 
@@ -174,7 +179,7 @@ Nomi riservati: `profiles` (M4, forma definita da M4.1), `snapshots` (M6, §13.3
 | `witnessLog` | 90 giorni e 3 000 voci, 39 nomi per voce | Pulizia al login, escono le più vecchie |
 | SavedVariables totali | < 15 MB | Monitorato con `/azp stats` |
 
-**Eviction dei profili** (`ProfileStore:Evict(now)`, M4.1). Gira 30 s dopo il login e quando i profili superano 20 200; toglie fino a 19 000, a fette, fuori dal combattimento. Si tolgono in questo ordine, e in ogni gruppo prima chi non si sente da più tempo (`seen`):
+**Eviction dei profili** (`ProfileStore:Evict(now)`, M4.1, M4.4). Gira 30 s dopo il login se i profili sono più di 19 000, e quando superano 20 200; toglie fino a 19 000, a fette di al più 4 ms per frame, fuori dal combattimento (*Jobs* di azeroth-lib). Le righe che non si leggono escono per prime. Poi si tolgono in questo ordine, e in ogni gruppo prima chi non si sente da più tempo (`seen`; un `seen` oltre un giorno nel futuro vale 0):
 
 1. chi ha solo il beacon, senza testata, e non è protetto;
 2. i profili di seconda mano singola (`src = 3`) o `flagged`, non protetti;
@@ -182,6 +187,12 @@ Nomi riservati: `profiles` (M4, forma definita da M4.1), `snapshots` (M6, §13.3
 4. i protetti solo perché sentiti negli ultimi 7 giorni.
 
 Non si tolgono mai: i primi 1 000 per PP di ogni categoria e per GP (calcolati in quel momento, senza i `flagged`), l'albo apex (M6), i membri della propria gilda e gli amici. Insieme non arrivano a 20 000, quindi lo spazio si trova sempre.
+
+- Nei primi 1 000 entra solo chi ha punti in quella categoria, e mai un profilo `flagged` o con `src = 3`.
+- Chi viene sentito mentre l'eviction gira non esce.
+- **Se il gioco non ha ancora l'elenco della gilda**, glielo si chiede e si riprova tre volte, ogni 10 s. Se non arriva si procede senza: un compagno di gilda può uscire, e torna con il suo prossimo `HEL`. 🔍 Se l'elenco contiene chi è offline, e con il cognome; e se quello degli amici c'è già 30 s dopo il login: un elenco non ancora arrivato sembra vuoto.
+- **Tetto di 22 000**: un combattimento lungo ferma l'eviction. Da lì in poi un profilo nuovo si rifiuta (`FULL`), quelli noti si aggiornano.
+- **Memoria misurata** (M4.4, fuori dal gioco): 20 200 righe della lunghezza massima occupano **10,9 MB**, e l'eviction ne usa 0,2 in più mentre gira. Una copia delle chiavi (circa 2 ms) è l'unico passo che non si divide.
 
 | # | Caso di prova (`Tests/test_profile_store.lua`, M4.4) |
 | --- | --- |

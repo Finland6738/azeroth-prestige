@@ -75,20 +75,25 @@ Ogni peer li esegue alla ricezione di un profilo di prima mano, dopo i controlli
 | # | Controllo | Serve | Caso di prova (`Tests/test_profile_store.lua`, M4.4) |
 | --- | --- | --- | --- |
 | C1 | `gp` è quello della formula di §6.4 sui `pts` ricevuti | testata | `check: global not from the points` |
-| C2 | Ogni `peak` è lo step dei punti di quella categoria, o del Global, o meno. Per chi ha `cr` prima del 2026-12-01 (la scala vecchia di `v0.1.0`) è ammesso 1 step in più, 8 per il Global | testata; per `HEL` solo il Global | `check: a peak above the points`, `check: a character of the old ladder passes` |
-| C3 | `pts` di una categoria ≤ **import** della categoria + 20 000 PP per ogni giorno passato da `cr` (il primo giorno conta intero) | testata | `check: too many points for its age` |
-| C4 | `pts` e `peak` non scendono a parità di `cr` e `rv` | testata e quella di prima | G12 di SPEC-06 |
-| C5 | Tra due versioni, ogni categoria cresce al più di **import** + 20 000 PP per ogni giorno passato tra le due | testata e quella di prima | `check: a jump between versions` |
-| C6 | I punti crescono ma il digest (`dn`, `dh`) è lo stesso: eventi corrispondenti non ce ne sono | testata e quella di prima | `check: points grew, same digest` |
+| C2 | Ogni `peak` è lo step dei punti di quella categoria, o del Global, o meno. Per chi ha `cr` prima del 2026-12-01 (la scala vecchia di `v0.1.0`) è ammesso 1 step in più, 13 per il Global | testata; per `HEL` solo il Global, sempre con 13 step in più: `cr` non viaggia | `check: a peak above the points`, `check: a character of the old ladder passes` |
+| C3 | `pts` di una categoria ≤ **import** della categoria + 20 000 PP per ogni giorno passato da `cr` (il primo giorno conta intero; il tempo si misura con `v`) | testata | `check: too many points for its age` |
+| C4 | A parità di `cr` e `rv`, una categoria non perde più di **import** + 20 000 PP, e un `peak` non scende se i suoi punti non scendono | testata e quella di prima | G12 di SPEC-06, `a client that crashed and lost the session` |
+| C5 | Tra due versioni con lo stesso `cr` e la stessa `rv`, ogni categoria cresce al più di **import** + 20 000 PP per ogni giorno passato tra le due | testata e quella di prima | `check: a jump between versions` |
+| C6 | A parità di `cr` e `rv`, i punti crescono ma il digest (`dn`, `dh`) è lo stesso: eventi corrispondenti non ce ne sono | testata e quella di prima | `check: points grew, same digest` |
 | C7 | Il bit "punti non coperti dal ledger" è acceso | `HEL`, testata | `check: points the ledger does not hold` (**A6**) |
 | C8 | La somma dei PP di `S` copre i `pts` di ogni categoria, con una tolleranza del maggiore tra 500 PP e l'1%; PP verificati ≤ PP | sezione `S` | `check: counters that do not add up` (**A6**) |
 | C9 | Le regole una tantum non superano il totale che esiste | sezione `S` | `check: more flight paths than there are` |
 | C10 | Nessun evento di `E` con PP viola il trigger G (`Boost.ViolatesG`) | sezione `E` | `check: a full-point event in a boosted group` (**A19**) |
 
 - **Import**: quanto può arrivare in una volta dal backfill o dall'import ritardato ([SPEC-03 §7.12.6](SPEC-03-activity-catalog.md)): ADV 200 000, ART 100 000, PAT 80 000, le altre 0. 20 000 PP al giorno sono circa 36 ore al ritmo di riferimento di 550 PP l'ora: nessuno che gioca li raggiunge in una categoria.
-- **Totali di C9**: dalle tabelle di `Data/` quando sono piene; fino ad allora un tetto largo: 300 `PAT_FLIGHT`, 3 000 `PAT_AREA`, 150 `PAT_ZONE_FULL`, 10 `PAT_CONTINENT`, 12 000 quest, 6 000 ricette, 1 000 `DEL_FIRST_KILL`.
+- **Totali di C9**: dalle tabelle di `Data/` quando sono piene; fino ad allora un tetto largo: 300 `PAT_FLIGHT`, 3 000 `PAT_AREA`, 150 `PAT_ZONE_FULL`, 10 `PAT_CONTINENT`, 12 000 quest più 200 per ogni giorno da `cr` (le quest ripetibili non hanno fine), 6 000 ricette, 1 000 `DEL_FIRST_KILL`.
 - **Il bit di C7** lo accende il client stesso del proprietario, quando i punti salvati superano quelli che il ledger spiega (`Ledger.lowered`) oltre la tolleranza di C8. Così A6 si vede anche senza il dettaglio: chi modifica i SavedVariables con un client normale si segnala da solo.
 - **C10 usa una soglia fissa** (livello 50, divario 10), la stessa per tutti: se il tetto di livello si leggesse dal client ([#120](https://github.com/Finland6738/azeroth-prestige/issues/120)), due client darebbero verdetti diversi sullo stesso profilo.
 - Con una `rv` che non si conosce si fanno solo C4, C6 e C7.
+- **Perché 13 step (C2)**: con la scala di `v0.1.0` Silver IV stava a 6 850 PP, oggi a 7 270. Chi ha tutte le categorie tra i due valori ha perso il bonus di varietà ([SPEC-02 §6.4](SPEC-02-progression-scoring.md)), e il suo `peak` Global resta 13 step sopra i punti di oggi. È il caso peggiore, calcolato; la prima stesura diceva 8 e avrebbe segnato un giocatore onesto.
+- **Perché C4 tollera un calo**: se il client si chiude male, il gioco non salva la sessione. Chi rientra ha meno punti, e anche meno `peak`, con lo stesso `cr`: al più ciò che C5 ammette in un giorno.
+- **Un altro `cr` è un'altra storia** (reinstallazione, secondo computer), anche se è più vecchio: nulla si confronta. Un'altra `rv` conta gli stessi eventi in un altro modo, e anche lì nulla si confronta.
+- **Il tempo è quello della versione** (`v`, in minuti), non l'ora di chi riceve: tutti danno lo stesso verdetto sullo stesso profilo, in qualunque momento arrivi.
+- C4–C6 confrontano solo due testate di prima mano: ciò che ha detto un relay non accusa nessuno. C1, C2, C3 e C7 si fanno anche su una testata di seconda mano.
 
 Un profilo che fallisce viene marcato `flagged`, con il numero del primo controllo fallito: compare in classifica con un'icona ⚠ ed è escluso dagli apex. Il dato non viene cancellato, e il verdetto si rifà da capo a ogni versione nuova: un errore nostro corretto, o un profilo tornato normale, toglie il segno. Fanno eccezione C4, C5 e C6, che confrontano con la versione di prima: il segno resta 7 giorni, altrimenti basterebbe mandare due volte lo stesso profilo per toglierlo.

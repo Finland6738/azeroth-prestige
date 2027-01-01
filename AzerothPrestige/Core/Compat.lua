@@ -7,7 +7,7 @@
 -- channels are left out; the chat restrictions moved to Core/Restrictions.lua; Client, Group.MemberLevels, Unit,
 -- NamePlates, Auras, Instance, Quests and Reputation are new, and so are Map, Taxi, Professions, Text and PvP (M2.2)
 -- and Journal (M2.10), and Cinematic, Unit.Speed and the frames of the blocking conditions (M3.8), and Group.Channel and
--- Channel (M4.3).
+-- Channel (M4.3), and Guild and Friends (M4.4).
 --
 -- Every API used is listed in Compat.API, and Tests/test_compat.lua checks each path against the WoW Forever API dump
 -- (../WoW-Addons/docs/api.json, read only, ADR 0002); the paths the dump lacks are marked `absent`. The M0 probe results
@@ -160,6 +160,13 @@ Compat.API = {
 	{ id = "Channel.Number", path = "GetChannelName", note = "🔍 V4" },
 	{ id = "Channel.Hide", path = "ChatFrame_RemoveChannel", note = "🔍 V4" },
 	{ id = "Channel.Hide", path = "RemoveChatWindowChannel", note = "where the first is not there 🔍 V4" },
+	-- M4.4: who is never evicted from the known profiles (Domain/ProfileStore.lua), 🔍
+	{ id = "Guild.Size", path = "IsInGuild" },
+	{ id = "Guild.Size", path = "GetNumGuildMembers", note = "0 until the client has the list 🔍" },
+	{ id = "Guild.Member", path = "GetGuildRosterInfo", note = "who is offline too, and with the surname? 🔍" },
+	{ id = "Guild.Ask", path = "C_GuildInfo.GuildRoster", note = "🔍" },
+	{ id = "Friends.Size", path = "C_FriendList.GetNumFriends", note = "🔍" },
+	{ id = "Friends.Name", path = "C_FriendList.GetFriendInfoByIndex", note = "with the surname? 🔍" },
 	{ id = "Channel.Hide", path = "ChatFrame1", absent = true, note = "a FrameXML frame, and ChatFrame2 to ChatFrame10" },
 }
 
@@ -1120,6 +1127,29 @@ function Channel.Hide(name)
 	end
 	return taken
 end
+
+---------------------------------------------------------------------------------------------------------------------
+-- The guild and the friends (M4.4, Domain/ProfileStore.lua) 🔍. The names are as the client writes them:
+-- Config.KeyOfName reads them. One name for each call.
+---------------------------------------------------------------------------------------------------------------------
+Compat.Guild, Compat.Friends = {}, {}
+
+-- How many members the guild has, the player included; 0 out of a guild; nil while the client has not the list, or does
+-- not say: Guild.Ask asks it for the list, which comes some seconds later.
+function Compat.Guild.Size()
+	local inGuild = bool((first("IsInGuild")))
+	if inGuild == false then return 0 end
+	return inGuild and id((first("GetNumGuildMembers"))) or nil
+end
+
+function Compat.Guild.Ask() return call("C_GuildInfo.GuildRoster") ~= nil end
+
+function Compat.Guild.Member(i) return str((first("GetGuildRosterInfo", i))) end
+
+-- The list of friends of the character. The friends of Battle.net are not read: what the client gives is their account.
+function Compat.Friends.Size() return id((first("C_FriendList.GetNumFriends"))) or 0 end
+
+function Compat.Friends.Name(i) return str(field(first("C_FriendList.GetFriendInfoByIndex", i), "name")) end
 
 ---------------------------------------------------------------------------------------------------------------------
 -- The error handler and plain frames (Core/Diagnostics.lua)

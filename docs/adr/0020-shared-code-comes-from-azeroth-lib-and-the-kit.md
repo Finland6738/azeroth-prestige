@@ -48,3 +48,11 @@ Decided by M4.1 ([SPEC-06 §12.1](../specs/SPEC-06-network-protocol.md)).
 - **Taken, with step M4.3:** *Comm*, in place of AceComm: the prefix, long messages in pieces, priorities through ChatThrottleLib, the result of each message. From Ace3 only `ChatThrottleLib.lua` is added.
 - **Ours:** the message format, the queue that waits for the end of the chat lockdown, the limits for each sender, the hidden channel. They are the protocol of this addon, or the library has them only as a page to follow.
 - **Nothing is copied from Accord's transport or codec** (point 4). What is missing is asked of the library, in the [plan](../roadmap/L-azeroth-lib.md#what-prestige-asks-of-the-library), 12 to 14.
+
+## Amendment: *Jobs* cuts the eviction of the profiles (2027-01-01)
+
+The plan said "not now, to look at again when M4 brings long work". Step M4.4 brings it: with more than 20 200 known profiles, about a thousand leave, and finding them means reading every saved line ([SPEC-04 §10.3](../specs/SPEC-04-data-model.md)).
+
+- **Taken, with step M4.4:** *Jobs*, for the eviction alone: at most 4 ms of a frame, shared with the other addons that use the library, and only out of combat. The other way was one more copy of the code that cuts the import of the past.
+- **Not changed:** the import (`Trackers/Backfill.lua`) keeps its own slices. It works, and moving it is not part of M4.
+- Its frame is hidden while no work waits, so nothing runs with the switch `network` off.

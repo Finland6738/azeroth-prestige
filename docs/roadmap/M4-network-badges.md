@@ -80,10 +80,11 @@
 - Spec: SPEC-05 §11.5, SPEC-06 §12.4, SPEC-04 §10.1-§10.3
 - Scope: `Domain/ProfileStore.lua`: one line of text for each profile; the merge rules G1 to G18 (G15 is gone), the second-hand ones too; the plausibility checks C1 to C10 and `flagged`, with the G trigger recomputed (A19); the eviction; the new keys of the saved data with a default.
 - Done when:
-  - [ ] Every case listed in SPEC-06 §12.4, SPEC-05 §11.5 and SPEC-04 §10.3 has its test; A6 and A19 pass; 20 000 profiles stay within the memory budget of §17.
+  - [x] Every case listed in SPEC-06 §12.4, SPEC-05 §11.5 and SPEC-04 §10.3 has its test; A6 and A19 pass; 20 000 profiles stay within the memory budget of §17.
+- *Done:* `Domain/ProfileStore.lua` and `test_profile_store.lua` (G17 is in `test_router.lua`). 20 200 lines of the greatest length take 10.9 MB of the 15, measured outside the game. The specification was wrong in some places, now corrected: the saved line says how long its head is and keeps two marks; a relay never touches first-hand data (G7); C2 allows 13 steps on the Global, and C4 a fall that a crash explains, because honest players would have been flagged; C4 to C6 need the same `cr` and `rv`; repeatable quests have no fixed total (C9). *Jobs* of azeroth-lib cuts the eviction. Nothing is stored: `network` and `badges` stay off.
 - Tests: `test_profile_store.lua`.
 - Docs: SPEC-04 if the shape changed, CHANGELOG.
-- Real client: nothing.
+- Real client, for the checklist of M4.12: in a guild, whether the list of its members has those who are offline, and the names with the surname, and the same for the friends (`GetGuildRosterInfo`, `C_FriendList.GetFriendInfoByIndex`). Otherwise the eviction does not know them.
 
 ### M4.5 — Beacons and profile fetch
 - Branch: `step/m4-5-beacons`

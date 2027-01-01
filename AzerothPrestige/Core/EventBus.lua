@@ -21,6 +21,8 @@
 --                                         backfill made the peak rise, nil otherwise (M2.7).
 --   LEDGER_RECOMPUTED(points)             Domain/Ledger.lua.
 --   LEDGER_COMPACTED(moved)               Domain/Ledger.lua.
+--   PROFILE_CHANGED(charKey)              Domain/ProfileStore.lua; the profile of another player is new or changed, or its
+--                                         flag; at most once a second for each (M4.4).
 --   SETTINGS_CHANGED(key)                 UI/Settings.lua; the player changed a setting, "cel.duration" (M3.7).
 --   THEME_CHANGED(themeId)                UI/Theme.lua; after Theme.Apply has repainted (M3.2).
 --   BACKFILL_DONE(n, points)              Trackers/Backfill.lua; the end of the import of the first start: the events
@@ -35,7 +37,7 @@ local EVENTS = {
 	RESTRICTIONS_CHANGED = true, BOOST_CHANGED = true,
 	LEDGER_APPENDED = true, LEDGER_REJECTED = true, POINTS_CHANGED = true, PROMOTION = true, LEDGER_RECOMPUTED = true,
 	LEDGER_COMPACTED = true, BACKFILL_DONE = true, THEME_CHANGED = true,
-	SETTINGS_CHANGED = true,
+	SETTINGS_CHANGED = true, PROFILE_CHANGED = true,
 	CELEBRATION_QUEUED = true, CELEBRATION_STARTED = true, CELEBRATION_ENDED = true,
 }
 
