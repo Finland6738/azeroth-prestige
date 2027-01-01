@@ -18,6 +18,8 @@ local concat = table.concat
 local installed, inside = false, false
 local box                   -- the copy box, built at the first Show
 
+Diag.CHAT_LINES = 30        -- lines of a text the chat gets when the copy box cannot be built
+
 ---------------------------------------------------------------------------------------------------------------------
 -- Names
 ---------------------------------------------------------------------------------------------------------------------
@@ -27,7 +29,8 @@ local box                   -- the copy box, built at the first Show
 -- its parts. Each text comes once: past 20000 different ones the library withholds the whole report.
 --
 -- nil, so that the report is withheld too, when a part cannot be read: without the other characters of the account and
--- of the ledger the list would look complete and not be.
+-- of the ledger the list would look complete and not be. Saved data that did not load is read as the client gave it: a
+-- part of it that has another type holds no name we know, and does not withhold the report, which explains the error.
 local function knownNames()
 	local list, seen = {}, {}
 	local function add(name)
@@ -40,6 +43,20 @@ local function knownNames()
 		add(ns.Config:MyCharKey())
 		for _, name in ipairs(Client.Names()) do add(name) end
 	end)
+	if player and ns.Config.loadError then
+		local function part(t, key) return type(t) == "table" and type(t[key]) == "table" and t[key] or {} end
+		local account, char = ns.Config.Raw("account"), ns.Config.Raw("char")
+		for key, entry in pairs(part(account, "myChars")) do
+			add(key)
+			if type(entry) == "table" then add(entry.renamedTo) end
+		end
+		if type(char) == "table" then add(char.charKey) end
+		for _, ev in pairs(part(char, "ledger")) do
+			add(part(ev, "c").o)
+			for _, witness in pairs(part(ev, "w")) do add(witness) end
+		end
+		return list
+	end
 	local account = pcall(function()
 		for key, entry in pairs(ns.Config:Account().myChars) do
 			add(key)
@@ -186,23 +203,28 @@ end
 -- The copy box, nil before the first Show.
 function Diag.Box() return box end
 
--- /azp debug: the report in the copy box, else line by line in the chat. Returns true when the box took it.
+-- /azp debug: the report in the copy box, else in the chat. Returns what ShowText returns.
 function Diag.Show()
 	return Diag.ShowText(ns.Report:Text())
 end
 
--- Any text in the copy box with its title (the CMD_DEBUG_TITLE one by default), else line by line in the chat: the
--- report, and the content export of development builds (Core/Export.lua). Returns true when the box took it.
+-- Any text in the copy box with its title (the CMD_DEBUG_TITLE one by default), else line by line in the chat, CHAT_LINES
+-- at most and then how many were left out: the report, and the content export of development builds (Core/Export.lua).
+-- Returns true when the box took it, else false and the number of lines left out.
 function Diag.ShowText(text, title)
 	text = tostring(text or "")
 	local ok, why = pcall(openBox, text, title)
 	if ok then return true end
 	if ns.Log then ns.Log.Warn("Diagnostics", "copy box failed: %s", ns.Report:Clean(why)) end
-	for line in (text .. "\n"):gmatch("(.-)\n") do
+	local lines = 0
+	for line in (text:gsub("\n$", "") .. "\n"):gmatch("(.-)\n") do
+		lines = lines + 1
 		-- A "|" of a report line must not start a chat escape sequence.
-		ns.addon:Print((line:gsub("|", "||")))
+		if lines <= Diag.CHAT_LINES then ns.addon:Print((line:gsub("|", "||"))) end
 	end
-	return false
+	local leftOut = math.max(lines - Diag.CHAT_LINES, 0)
+	if leftOut > 0 then ns.addon:Print(ns.L["CMD_COPY_LEFT_OUT"]:format(leftOut)) end
+	return false, leftOut
 end
 
 Diag.Install()

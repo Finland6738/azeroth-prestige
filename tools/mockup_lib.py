@@ -222,8 +222,8 @@ def timeline_when_width():
 
 
 def category_switches():
-    """{category: on} from ProfileView.TRACKERS and Core/Features.lua."""
-    trackers = dict(re.findall(r'(\w{3}) = "(\w+)"', block("UI/ProfileView.lua", "ProfileView.TRACKERS = {", "}")))
+    """{category: on} from Features.TRACKERS and the switches of Core/Features.lua."""
+    trackers = dict(re.findall(r'(\w{3}) = "(\w+)"', block("Core/Features.lua", "Features.TRACKERS = {", "}")))
     switches = dict(re.findall(r"(\w+) = (true|false),", block("Core/Features.lua", "local Features = {", "\n}")))
     if not trackers or not all(name in switches for name in trackers.values()):
         raise ValueError("tools/mockup_lib.py: the tracker switches were not read")

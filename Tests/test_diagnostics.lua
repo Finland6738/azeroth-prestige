@@ -473,12 +473,47 @@ describe("the copy box", function()
 		contains(D().Box().edit:GetText(), "== Pipe ==\na | b")
 		T.boot()
 		CreateFrame = function() error("no frames") end
-		NS.addon:AddDebugSection("Pipe", function() return { "a | b" } end)
 		Mock.ClearOutput()
-		falsy(D().Show())
+		falsy(D().ShowText("a | b"))
 		local raw = {}
 		for _, line in ipairs(Mock.output) do raw[#raw + 1] = line end
 		contains(table.concat(raw, "\n"), "a || b")
+	end)
+
+	it("without a box the chat gets 30 lines at most, then one that says how many were left out", function()
+		local function text(n)
+			local list = {}
+			for i = 1, n do list[i] = "line " .. i end
+			return table.concat(list, "\n")
+		end
+		for lang, note in pairs({ enUS = "The copy window could not open: %d more line(s) left out.",
+			itIT = "La finestra di copia non si è aperta: altre righe lasciate fuori %d." }) do
+			T.boot(function(M) M.player.locale = lang end)
+			CreateFrame = function() error("no frames") end
+			NS.Log.echo = false
+			for _, case in ipairs({ { 1000, 970 }, { 31, 1 } }) do
+				Mock.ClearOutput()
+				local ok, left = D().ShowText(text(case[1]))
+				falsy(ok)
+				eq(left, case[2])
+				eq(#Mock.output, 31)
+				eq(Mock.output[1], "Azeroth Prestige: line 1")
+				eq(Mock.output[30], "Azeroth Prestige: line 30")
+				contains(Mock.output[31], note:format(case[2]))
+				contains(Mock.output[31], "/reload")
+			end
+			for _, n in ipairs({ 1, 30 }) do
+				Mock.ClearOutput()
+				local ok, left = D().ShowText(text(n))
+				falsy(ok)
+				eq(left, 0)
+				eq(#Mock.output, n, "a short text is whole, with no note")
+			end
+			Mock.ClearOutput()
+			D().ShowText(text(30) .. "\n")
+			eq(#Mock.output, 30, "the newline at the end is not a line")
+		end
+		eq(#Mock.errors, 0)
 	end)
 
 	it("creates no global", function()

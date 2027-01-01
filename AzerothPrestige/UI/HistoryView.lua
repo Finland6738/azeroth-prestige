@@ -183,8 +183,7 @@ end
 function HistoryView.Filter()
 	local saved = ns.Config and ns.Config:Get("char.settings.historyFilter")
 	saved = type(saved) == "table" and saved or {}
-	local switch = ProfileView.TRACKERS[saved.category]
-	local category = switch and ns.Features.On(switch) and saved.category or HistoryView.ALL
+	local category = ns.Features.Counts(saved.category) and saved.category or HistoryView.ALL
 	return { category = category, voided = saved.voided ~= false }
 end
 
@@ -368,7 +367,7 @@ function HistoryView.Build(holder)
 	end
 	addChip(HistoryView.ALL, L["UI_HIST_ALL"])
 	for _, cat in ipairs(Ladder.CATEGORIES) do
-		if ns.Features.On(ProfileView.TRACKERS[cat]) then addChip(cat, Ladder.CATEGORY_NAMES[cat]) end
+		if ns.Features.Counts(cat) then addChip(cat, Ladder.CATEGORY_NAMES[cat]) end
 	end
 	view.toggle = Widgets.Switch(holder, { on = view.filter.voided, onChange = function(on) view:SetVoided(on) end })
 	view.toggleLabel = Widgets.Text(holder, "Body", "text-2", "RIGHT")

@@ -79,6 +79,13 @@ function Ruleset.Rule(rv, ruleId)
 	return type(rule) == "table" and rule or nil
 end
 
+-- The name the player reads for a rule (RULE_<ID> of the locale); a rule this version does not know is never shown by
+-- its id. It is here, and not in UI/, because /azp stats says it with the switch "ui" off too.
+function Ruleset.RuleName(ruleId)
+	if Ruleset.Rule(Ruleset.Current(), ruleId) then return ns.L["RULE_" .. ruleId] end
+	return ns.L["UI_STATS_OTHER_RULE"]
+end
+
 -- The raw points (a number >= 0, maybe with decimals) of rule ruleId of version rv for the context ctx, before the
 -- chain of Scoring.EventPoints. 0 and a reason when there are none: "UNKNOWN_RV", "UNKNOWN_RULE" (both logged),
 -- "OFF", "BAD_POINTS" (logged). The points function gets a copy of the context, so it cannot change the event.

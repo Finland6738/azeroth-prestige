@@ -21,7 +21,7 @@ A command that does not exist answers with a short message that points to `/azp 
 
 ## Your points: `/azp stats`
 
-For each of the eight categories it shows your rank and division, your Prestige Points (PP) and how many are missing for the next division. Then it shows your **Global Prestige**, with the number of categories at Silver IV or above (each one raises it), and how many events your character has recorded, with the approximate size of the saved data.
+For each of the eight categories it shows your rank and division, your Prestige Points (PP) and how many are missing for the next division. A category the addon does not count yet says *not counted yet*. Then it shows your **Global Prestige**, with the number of categories at Silver IV or above (each one raises it), and how many events your character has recorded, with the approximate size of the saved data.
 
 The names of categories and ranks are in English in every language. The ladder has 26 material ranks from Wood to Dragonite, each with four divisions (see [[Home]]); Silver IV starts at 7 270 PP.
 
@@ -34,13 +34,17 @@ Delver, Pathfinder, Adventurer and Artisan give points (see [[Categories]]) and 
 Write the category's name or its three letters: `/azp stats delver` and `/azp stats DEL` are the same. The letters are VAN, DEL, PAT, ADV, DIP, ART, MER and STE. It shows:
 
 - the category's rank, division and points, and how many points are missing for the next division;
-- its **latest five events**, newest first: how long ago, the code of the activity (for example `DEL_BOSS`, a dungeon boss) and the points. An event worth 0 points says why. An event that came with the import says *imported*, and its time is the time of the import.
+- its **latest five events**, newest first: how long ago, the name of the activity, the same as in the [[History]] (for example *Dungeon boss defeated*), and the points. An event worth 0 points says why. An event that came with the import says *imported*, and its time is the time of the import.
 
 Events older than about a month are kept only as totals, so they are not listed. A name the addon does not know answers with the list of the categories.
 
 ## Reporting a problem: `/azp debug`
 
-It opens a window with a technical report, already selected: press **Ctrl+C** to copy it, then paste it into your bug report. **Esc** closes the window. The report says the addon and game versions, the latest errors, the language and the state of the addon. It holds **no character names, no realm names and no folders** of your computer: where a name would be, you read `<name 1>`, `<name 2>`, the same number for the same name. It is always in English. If the window cannot open, the report is printed in the chat.
+It opens a window with a technical report, already selected: press **Ctrl+C** to copy it, then paste it into your bug report. **Esc** closes the window. The report says the addon and game versions, the latest errors, the language and the state of the addon. It holds **no character names, no realm names and no folders** of your computer: where a name would be, you read `<name 1>`, `<name 2>`, the same number for the same name. It is always in English. If the window cannot open, the first 30 lines of the report are printed in the chat, and a last line says how many were left out: type `/reload` and try again.
+
+### When the saved data cannot be loaded
+
+If an error stops the addon while it loads your saved data, a line in the chat says so. In that session nothing is counted and your saved data is not touched: what you had is still there. Type `/reload` to try again. If the line comes back, `/azp debug` still works: copy the report into a bug report. Every other command answers with the same line.
 
 ## Previewing the celebrations: `/azp celebrate test <level>`
 

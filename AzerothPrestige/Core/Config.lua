@@ -10,9 +10,10 @@
 --   AzerothPrestigeCharDB  (character) = { schema, charKey, guid, createdAt, rv, points, peak, ledger, compact,
 --                                         oneTime, boost, bad, settings }
 --
--- Load() runs at ADDON_LOADED (Init's OnInitialize). Data without a schema or with an older one is migrated on a copy
--- and put back into the same table when every step worked; data from a NEWER schema (or a failed migration) is never
--- rewritten: the addon works on a copy and refuses writes (Config:IsReadOnly). Missing defaults are added, values of
+-- Load() runs at ADDON_LOADED (Init's OnInitialize) and does all its work on copies: the result goes back into the saved
+-- tables at its end, both together, so a load that stops with an error has changed nothing (Config.loadError). Data
+-- without a schema or with an older one is migrated first; data from a NEWER schema (or a failed migration) is never
+-- rewritten: the addon goes on with the copy and refuses writes (Config:IsReadOnly). Missing defaults are added, values of
 -- the wrong type are reset (or set aside in `bad`) and listed in Config.issues; nothing saved is thrown away.
 -- UpdateCharacter() registers the character once the client has said who it is, and again when its key changes (Init asks
 -- when azeroth-lib's Client tells it, at PLAYER_ENTERING_WORLD and a second later, ADR 0021). Game data is read through
@@ -267,6 +268,8 @@ Config.issueCount = 0       -- all of them, also those past MAX_ISSUES
 Config.readOnly = {}        -- readOnly[scope] = "NEWER_SCHEMA" | "MIGRATION_FAILED": writes refused, never saved
 Config.db = {}              -- Config.db.account / Config.db.char: the tables the addon works on
 Config.found = {}           -- found[scope] = the schema found in the saved data (0 for none or damaged)
+Config.moved = false        -- this load moved data of an older version of the addon to the schema of this one
+Config.loadError = nil      -- the error that stopped the load, as text: nothing is loaded, nothing is written
 
 local function L() return ns.L or {} end
 
@@ -623,22 +626,24 @@ local function migrate(scope, db, from, target, now, damaged)
 end
 Config.Migrate = migrate
 
-local function loadScope(scope, now)
+-- The saved variable of `scope` as the client gave it: any type, nil when there is none.
+function Config.Raw(scope) return _G[Config.VARIABLES[scope]] end
+
+-- Makes the working table of `scope` from a copy of the saved one, which it never changes. Returns the working table and
+-- the schema the data was moved from, if any.
+local function prepare(scope, now)
 	local var = Config.VARIABLES[scope]
-	local raw = _G[var]
+	local raw = Config.Raw(scope)
 	local target = Config.SCHEMA
-	Config.readOnly[scope] = nil
-	local work
+	local work, movedFrom
 
 	if type(raw) ~= "table" then
 		if raw ~= nil then issue(var .. ": not a table (" .. type(raw) .. "), replaced by the defaults") end
 		raw = {}
-		_G[var] = raw
 	end
 	if isEmpty(raw) then   -- a fresh install
 		Config.found[scope] = target
-		raw.schema = target
-		work = raw
+		work = { schema = target }
 	else
 		local version = schemaOf(raw)
 		local damaged = version == nil
@@ -651,7 +656,7 @@ local function loadScope(scope, now)
 		Config.found[scope] = version
 
 		if version > target then
-			-- A newer addon wrote this: read it, never rewrite it. All the work happens on a copy.
+			-- A newer addon wrote this: read it, never rewrite it.
 			Config.readOnly[scope] = "NEWER_SCHEMA"
 			issue(("%s: schema %d is newer than %d, read-only"):format(var, version, target))
 			work = copy(raw)
@@ -659,10 +664,7 @@ local function loadScope(scope, now)
 			local trial = copy(raw)
 			local ok, why = migrate(scope, trial, version, target, now, damaged)
 			if ok then
-				-- every step worked: the result goes back into the same table, which keeps its identity
-				for k in pairs(raw) do raw[k] = nil end
-				for k, v in pairs(trial) do raw[k] = v end
-				work = raw
+				work, movedFrom = trial, version
 				if ns.Log then ns.Log.Info("Config", "%s: migrated from schema %d to %d", var, version, target) end
 			else
 				Config.readOnly[scope] = "MIGRATION_FAILED"
@@ -670,25 +672,55 @@ local function loadScope(scope, now)
 				work = copy(raw)
 			end
 		else
-			work = raw
+			work = copy(raw)
 		end
 	end
 
 	mergeDefaults(work, Config.defaults[scope])
 	Config.Sanitize(scope, work, now)
+	return work, movedFrom
+end
+
+-- Puts a working table back into the saved one, which keeps its identity; a read-only one stays a copy.
+local function commit(scope, work)
+	if not Config.readOnly[scope] then
+		local raw = Config.Raw(scope)
+		if type(raw) ~= "table" then
+			raw = {}
+			_G[Config.VARIABLES[scope]] = raw
+		end
+		for k in pairs(raw) do raw[k] = nil end
+		for k, v in pairs(work) do raw[k] = v end
+		work = raw
+	end
 	Config.db[scope] = work
 end
 
 -- Loads both variables (ADDON_LOADED). Safe to call again (tests, /reload): a second run finds nothing to change.
--- Returns true when no problem was found; emits CONFIG_LOADED(readOnly).
+-- Returns true when no problem was found; emits CONFIG_LOADED(readOnly). An error leaves both variables as they were.
 function Config:Load()
 	Config.issues, Config.issueCount = {}, 0
-	Config.warned, Config.keyIssue = nil, nil
+	Config.warned, Config.keyIssue, Config.loadError = nil, nil, nil
+	Config.db, Config.readOnly, Config.found, Config.moved = {}, {}, {}, false
 	local now = serverNow()
-	for _, scope in ipairs(Config.SCOPES) do loadScope(scope, now) end
+	local works = {}
+	for _, scope in ipairs(Config.SCOPES) do
+		local work, from = prepare(scope, now)
+		works[scope] = work
+		-- no version wrote a schema below 1: data without one was damaged, not updated
+		if from and from >= 1 then Config.moved = true end
+	end
+	for _, scope in ipairs(Config.SCOPES) do commit(scope, works[scope]) end
 	Config.loaded = true
 	if ns.Bus then ns.Bus:Emit("CONFIG_LOADED", Config:IsReadOnly()) end
 	return Config.issueCount == 0
+end
+
+-- The load stopped with `err` (Init): no working table is left, so nothing can be written over the saved data.
+function Config:LoadFailed(err)
+	Config.db, Config.readOnly, Config.moved, Config.loaded = {}, {}, false, false
+	Config.loadError = (type(err) == "string" and not Safe.IsSecret(err) and err ~= "") and err
+		or ("an error of type " .. type(err))
 end
 
 -- true when `scope` is read-only; with no scope, when at least one of the two is.
@@ -966,11 +998,27 @@ function Config:SetPublicAlt(key, on)
 	return true
 end
 
--- Once per session, at login: the read-only warning (SPEC-04 §10.6 point 5).
+-- Once per session, at login: the read-only warning, one line for each reason (SPEC-04 §10.6 point 5).
 function Config:WarnReadOnly()
 	if Config.warned or not Config:IsReadOnly() then return false end
 	Config.warned = true
-	if ns.addon and L()["WARN_READ_ONLY"] then ns.addon:Print(L()["WARN_READ_ONLY"]) end
+	local said = {}
+	for _, scope in ipairs(Config.SCOPES) do
+		local why = Config.readOnly[scope]
+		if why and not said[why] then
+			said[why] = true
+			ns.addon:Print(L()[why == "NEWER_SCHEMA" and "WARN_NEWER_SCHEMA" or "WARN_MIGRATION_FAILED"])
+		end
+	end
+	return true
+end
+
+-- Once, at the login that moved the saved data of an older version to this schema; not when a variable could not be
+-- moved, which WarnReadOnly says. The next login finds the schema of this version, so it needs no saved field.
+function Config:SayMoved()
+	if not Config.moved or Config:IsReadOnly() then return false end
+	Config.moved = false
+	ns.addon:Print(L()["WARN_DATA_MOVED"])
 	return true
 end
 
@@ -1000,8 +1048,32 @@ local function count(t)
 	return n
 end
 
+local function addIssues(lines)
+	for i, text in ipairs(Config.issues) do
+		if i > 15 then lines[#lines + 1] = "  ..." break end
+		lines[#lines + 1] = "  " .. text
+	end
+	return lines
+end
+
+-- The same after a load that failed: the error, and what the saved variables are like.
+local function failedLines()
+	local lines = { "The saved data DID NOT LOAD: " .. Config.loadError,
+		"Nothing of it is used or changed in this session." }
+	for _, scope in ipairs(Config.SCOPES) do
+		local raw = Config.Raw(scope)
+		local schema = type(raw) == "table" and raw.schema
+		lines[#lines + 1] = type(raw) ~= "table" and ("%s: %s"):format(Config.VARIABLES[scope], type(raw))
+			or ("%s: table, schema %s, about %.1f KB"):format(Config.VARIABLES[scope],
+				type(schema) == "number" and tostring(schema) or type(schema), Config.EstimateSize(raw) / 1024)
+	end
+	lines[#lines + 1] = ("Problems found before the error: %d"):format(Config.issueCount)
+	return addIssues(lines)
+end
+
 -- English lines without player names: schemas, read-only state, sizes, counts and the issues.
 function Config:DebugLines()
+	if Config.loadError then return failedLines() end
 	local lines = {}
 	for _, scope in ipairs(Config.SCOPES) do
 		local db = Config.db[scope]
@@ -1023,14 +1095,13 @@ function Config:DebugLines()
 	lines[#lines + 1] = ("Development build: %s"):format(Config.DEV and "yes" or "no")
 	lines[#lines + 1] = Config.issueCount == 0 and "Saved data: no problems" or
 		("Saved data: %d problem(s) fixed or noted:"):format(Config.issueCount)
-	for i, text in ipairs(Config.issues) do
-		if i > 15 then lines[#lines + 1] = "  ..." break end
-		lines[#lines + 1] = "  " .. text
-	end
-	return lines
+	return addIssues(lines)
 end
 
-ns.OnEnable(function() Config:WarnReadOnly() end)
+ns.OnEnable(function()
+	Config:WarnReadOnly()
+	Config:SayMoved()
+end)
 
 if ns.addon and ns.addon.AddDebugSection then
 	ns.addon:AddDebugSection("Saved data", function() return Config:DebugLines() end)

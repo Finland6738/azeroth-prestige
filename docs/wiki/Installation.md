@@ -23,7 +23,7 @@ This is for people who help with development. The download from the green **Code
 
 ## Updating and removing
 
-To update, replace the `AzerothPrestige` folder with the new one. To remove the addon, delete that folder. Your saved data lives apart, in the `WTF` folder of the game: the data of the account (your own characters, the settings) is shared by every character of the account, and each character has its own points and history. An update converts the saved data by itself when its format changes.
+To update, replace the `AzerothPrestige` folder with the new one. To remove the addon, delete that folder. Your saved data lives apart, in the `WTF` folder of the game: the data of the account (your own characters, the settings) is shared by every character of the account, and each character has its own points and history. An update converts the saved data by itself when its format changes, and says so once in the chat: your points are kept, but a rank or the Global Prestige may look different. If the conversion does not work, nothing is lost: the addon shows your points but saves nothing new, and asks you to report it with `/azp debug`.
 
 If you go back to an older version after a newer one has saved your data, the older version does not understand it and does not touch it: it shows your points but changes and saves nothing, and says so once in the chat ("Your saved data comes from a newer version of Azeroth Prestige…"). Install the newer version again to go on.
 

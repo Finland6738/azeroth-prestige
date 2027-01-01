@@ -77,10 +77,14 @@ function addon:PrintHelp()
 	end
 end
 
+-- True when the saved data did not load: only /azp debug works then, and no module starts.
+local function notLoaded() return ns.Config ~= nil and ns.Config.loadError ~= nil end
+
 function addon:OnSlashCommand(input)
 	local words = {}
 	for word in tostring(input or ""):gmatch("%S+") do words[#words + 1] = word end
 	local name = (table.remove(words, 1) or "help"):lower()
+	if name ~= "debug" and notLoaded() then return self:Print(L["WARN_NOT_LOADED"]) end
 	for _, command in ipairs(self.commands) do
 		if command.name == name then
 			if command.dev and not isDev() then
@@ -96,7 +100,8 @@ end
 -- /prestige alone opens and closes the window while the switch "ui" is on (ui-style §1); with words, or while the
 -- switch is off, it is the same command as /azp.
 function addon:OnWindowCommand(input)
-	if not tostring(input or ""):find("%S") and ns.Features and ns.Features.On("ui") and ns.MainFrame then
+	if not tostring(input or ""):find("%S") and ns.Features and ns.Features.On("ui") and ns.MainFrame
+		and not notLoaded() then
 		return ns.MainFrame:Toggle()
 	end
 	return self:OnSlashCommand(input)
@@ -125,10 +130,17 @@ function ns.OnEnable(fn)
 	ns.onEnable[#ns.onEnable + 1] = fn
 end
 
+-- The commands come first: when the saved data does not load, /azp debug is what explains the error. Load writes the
+-- saved tables only at its end, so an error leaves them as they were; then nothing starts (OnEnable) and nothing is
+-- written in this session (SPEC-04 §10.6 point 10).
 function addon:OnInitialize()   -- ADDON_LOADED: the SavedVariables are available now
-	if ns.Config then ns.Config:Load() end
 	self:RegisterChatCommand("prestige", "OnWindowCommand")
 	self:RegisterChatCommand("azp", "OnSlashCommand")
+	if not ns.Config then return end
+	local ok, err = pcall(ns.Config.Load, ns.Config)
+	if ok then return end
+	ns.Config:LoadFailed(err)
+	if geterrorhandler then geterrorhandler()(err) end
 end
 
 -- Who is playing (ADR 0021): azeroth-lib's Client tells it at once when it is known, and again at each change. It hears
@@ -156,6 +168,11 @@ function addon:OnEnable()   -- PLAYER_LOGIN
 	if not self.warnedNotForever and not self:IsForever() then
 		self.warnedNotForever = true
 		self:Print(L["WARN_NOT_FOREVER"])
+	end
+	if notLoaded() then
+		if not self.warnedNotLoaded then self:Print(L["WARN_NOT_LOADED"]) end
+		self.warnedNotLoaded = true
+		return
 	end
 	-- The character enters myChars before any module starts (SPEC-01 §9.7, life cycle point 2).
 	-- With a realm: without one the client answers only at PLAYER_ENTERING_WORLD, and the saved key serves until then.

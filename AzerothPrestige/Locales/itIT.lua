@@ -10,7 +10,10 @@ L["ADDON_TITLE"] = "Azeroth Prestige"
 
 -- Warnings
 L["WARN_NOT_FOREVER"] = "Questo addon è fatto per WoW Forever (Interface 16001); questo client non è stato riconosciuto, quindi alcune funzioni potrebbero non andare."
-L["WARN_READ_ONLY"] = "I tuoi dati salvati vengono da una versione più nuova di Azeroth Prestige, o non è stato possibile aggiornarli: i punti si vedono ma nulla viene cambiato né salvato finché non aggiorni l'addon."
+L["WARN_NOT_LOADED"] = "Non è stato possibile caricare i tuoi dati salvati, quindi ora non viene contato nulla. Non sono stati modificati. Scrivi /reload per riprovare; se questa riga ritorna, scrivi /azp debug e segnalalo."
+L["WARN_NEWER_SCHEMA"] = "I tuoi dati salvati vengono da una versione più nuova di Azeroth Prestige: si vedono, ma non vi viene salvato nulla di nuovo finché non aggiorni l'addon."
+L["WARN_MIGRATION_FAILED"] = "Non è stato possibile portare i tuoi dati salvati a questa versione di Azeroth Prestige. Non hai perso nulla: si vedono, ma non vi viene salvato nulla di nuovo. Scrivi /azp debug e segnalalo."
+L["WARN_DATA_MOVED"] = "L'addon è stato aggiornato e ha portato i tuoi dati salvati al nuovo formato. Non devi fare nulla: i tuoi punti restano. Un rank o il Global Prestige possono apparire diversi."
 
 -- Help
 L["HELP_HEADER"] = "Comandi (/azp o /prestige):"
@@ -29,6 +32,7 @@ L["CMD_DEV_ONLY"] = "Il comando '%s' esiste solo nelle build di sviluppo."
 L["CMD_DEBUG_TITLE"] = "Rapporto diagnostico (Ctrl+C per copiare, Esc per chiudere)"
 L["CMD_DEBUG_OPENED"] = "Rapporto diagnostico aperto: premi Ctrl+C per copiarlo. Non contiene nomi di personaggi o di realm."
 L["CMD_DEBUG_CHAT"] = "La finestra di copia non si è aperta: il rapporto diagnostico è nella chat qui sopra. Non contiene nomi di personaggi o di realm."
+L["CMD_COPY_LEFT_OUT"] = "La finestra di copia non si è aperta: altre righe lasciate fuori %d. Scrivi /reload e riprova."
 L["CMD_SIM_USAGE"] = "Uso: /azp sim <ruleId> [1-50], oppure /azp sim clear"
 L["CMD_SIM_UNKNOWN_RULE"] = "Regola sconosciuta '%s'."
 L["CMD_SIM_DONE"] = "Simulazione di %s: eventi aggiunti %d, PP %d."
@@ -69,6 +73,7 @@ L["CMD_CELEBRATE_FAILED"] = "L'anteprima non è partita: il motivo è in /azp de
 L["STATS_HEADER"] = "Il tuo Prestigio:"
 L["STATS_CATEGORY"] = "%s (%s): %s %s, %d PP; mancano %d PP a %s %s"
 L["STATS_CATEGORY_TOP"] = "%s (%s): %s %s, %d PP; la divisione più alta"
+L["STATS_NOT_COUNTED"] = "%s (non ancora contata)"
 L["STATS_GLOBAL"] = "Global Prestige: %s %s, %d; mancano %d a %s %s; categorie a Silver IV o più: %d"
 L["STATS_GLOBAL_TOP"] = "Global Prestige: %s %s, %d; la divisione più alta; categorie a Silver IV o più: %d"
 L["STATS_LEDGER"] = "Registro: eventi %d, riepiloghi di eventi vecchi %d; dati salvati circa %d KB"

@@ -38,6 +38,15 @@ function Features.On(name)
 	return false
 end
 
+-- The switch of each category's tracker.
+Features.TRACKERS = {
+	VAN = "vanguard", DEL = "delver", PAT = "pathfinder", ADV = "adventurer",
+	DIP = "diplomat", ART = "artisan", MER = "merchant", STE = "steward",
+}
+
+-- True when the activities of a category are counted: its tracker is switched on.
+function Features.Counts(cat) return Features.On(Features.TRACKERS[cat]) end
+
 -- Every switch, in alphabetical order (tests, /azp debug).
 function Features.Names()
 	local names = {}

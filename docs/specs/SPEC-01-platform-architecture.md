@@ -212,7 +212,7 @@ Network\Network.xml       Codec, Comm, Router, Discovery (M4)
 
 **Ciclo di vita**
 
-1. `ADDON_LOADED` → `addon:OnInitialize()` → `Config:Load()` (migrazioni, sola lettura) → `CONFIG_LOADED`.
+1. `ADDON_LOADED` → `addon:OnInitialize()` → registra `/prestige` e `/azp` → `Config:Load()` (migrazioni, sola lettura) → `CONFIG_LOADED`. Se il caricamento solleva un errore, questo va a `geterrorhandler()` e al punto 2 `OnEnable` dice `WARN_NOT_LOADED` e si ferma: nessuna funzione di avvio, niente `CORE_READY`; risponde solo `/azp debug` ([SPEC-04 §10.6](SPEC-04-data-model.md), punto 10).
 2. `PLAYER_LOGIN` → `addon:OnEnable()` → controllo Forever (avviso `WARN_NOT_FOREVER` una volta) → `Client.Listen(fn, true)` di azeroth-lib, che dice subito chi è il giocatore se il client l'ha già detto → `Config:UpdateCharacter(now)` → le funzioni di avvio (`Restrictions:Start`, `Boost:Start`, `Ledger:Start`, …) → `CORE_READY`. Il personaggio si registra qui solo se il client dà il realm; altrimenti (sempre su WoW Forever) serve la chiave salvata, fino al punto 4.
 3. `Ledger:Start` ricostruisce gli indici, ricalcola i punti dal CharDB e rinvia di 10 s la compattazione quando c'è qualcosa da compattare (§17, [SPEC-04 §10.3](SPEC-04-data-model.md)).
 4. `PLAYER_ENTERING_WORLD` → `Config:UpdateCharacter(now)`: da qui un realm o un cognome che mancano mancano davvero, e il personaggio si registra (`CHARACTER_REGISTERED`). Quando la chiave arriva o cambia lo dice l'ascolto di *Client* (L.5): sente da sé le schermate di caricamento e la fine di un combattimento, e finché il client non dice chi è il giocatore continua a guardare. Di nostro resta uno sguardo a ogni schermata di caricamento e, se il client non dà il realm, uno **1 s dopo** (`addon.LOOK_SOON`): quando la chiave è il solo nome, la libreria non promette di dire un cognome che arriva tardi. Se la chiave cambia, il personaggio si registra di nuovo (L.3b, [ADR 0021](../adr/0021-the-character-key-keeps-its-form-and-waits-for-the-client.md)).
@@ -263,6 +263,7 @@ Un sottocomando sconosciuto risponde `CMD_UNKNOWN`; un comando `dev` fuori dalle
 Features.On(name) -> bool    -- true se lo switch `name` è acceso, o lo è uno switch che lo implica; false per un nome sconosciuto
 Features.IMPLIES             -- { [name] = { switch che, accesi, accendono anche `name` } }
 Features.Names() -> list     -- tutti gli switch in ordine alfabetico (test, /azp debug)
+Features.TRACKERS[cat]       -- lo switch del tracker di ogni categoria; Features.Counts(cat) -> bool: è acceso
 ```
 
 I valori sono costanti della build: nessun comando li cambia in gioco. I test li cambiano direttamente nella tabella.
@@ -425,7 +426,9 @@ Config.SCHEMA = 1
 Config.VARIABLES = { account = "AzerothPrestigeDB", char = "AzerothPrestigeCharDB" }
 Config.DEV                                  -- true in un checkout, false nei pacchetti (blocco --@debug@ del packager)
 Config.defaults, Config.migrations          -- SPEC-04 §10.1, §10.2, §10.6
-Config:Load() -> ok                         -- ADDON_LOADED: entrambe le variabili; emette CONFIG_LOADED(readOnly)
+Config:Load() -> ok                         -- ADDON_LOADED: entrambe le variabili, scritte solo alla fine; emette CONFIG_LOADED(readOnly)
+Config:LoadFailed(err)                      -- Load ha sollevato un errore (Init): Config.loadError = il testo, nessuna tabella di lavoro
+Config.Raw(scope)                           -- la variabile salvata così com'è, di qualsiasi tipo
 Config:IsReadOnly(scope) -> bool            -- "account", "char", o nil = almeno una delle due
 Config.readOnly[scope]                      -- nil, "NEWER_SCHEMA" o "MIGRATION_FAILED"; Config.found[scope] = lo schema trovato
 Config:Account()   Config:Char()            -- le tabelle di lavoro (copie, se in sola lettura)
@@ -440,7 +443,8 @@ Config:UpdateCharacter(now) -> ok, reason   -- (L.3b) registra il personaggio qu
 Config:RegisterCharacter(now) -> ok, reason -- myChars, guid, firstSeen/lastSeen, charKey e createdAt del CharDB; emette
                                             -- CHARACTER_REGISTERED(charKey); "NOT_LOADED", "NO_CHARKEY"
 Config:IsMyChar(charKeyOrGuid) -> bool      -- regola anti-alt (§8.5)
-Config:WarnReadOnly() -> bool               -- WARN_READ_ONLY una volta per sessione (al login, con ns.OnEnable)
+Config:WarnReadOnly() -> bool               -- WARN_NEWER_SCHEMA e/o WARN_MIGRATION_FAILED, una volta per sessione (al login, con ns.OnEnable)
+Config:SayMoved() -> bool                   -- WARN_DATA_MOVED al login che ha portato i dati allo schema nuovo (SPEC-04 §10.6, punto 11)
 Config.ValidateEvent(ev) -> ok, reason      -- un evento di SPEC-04 §10.4: "NOT_TABLE", "BAD_ID", "BAD_RULE", "BAD_TIME", …
 Config.issues, Config.issueCount            -- i problemi trovati al caricamento (inglese, senza nomi; i primi 50, e il totale)
 Config.EstimateSize(value) -> byte          -- stima delle dimensioni salvate (/azp stats, /azp debug)
@@ -501,6 +505,7 @@ ns.Rulesets[rv] = { rv, base, changes }       -- oppure una versione derivata, r
 Ruleset.Current() -> rv                       -- il più alto caricato: vale per gli eventi nuovi
 Ruleset.Get(rv) -> ruleset | nil
 Ruleset.Rule(rv, ruleId) -> rule | nil
+Ruleset.RuleName(ruleId) -> testo           -- RULE_<ID>; "Altra attività" per una regola che questa versione non conosce
 Ruleset.Points(rv, ruleId, ctx) -> raw, reason   -- raw ≥ 0, anche decimale; 0 e "UNKNOWN_RV" | "UNKNOWN_RULE" | "OFF" | "BAD_POINTS";
                                              -- la funzione dei punti riceve una copia di ctx
 Ruleset.Constant(rv, name) -> value          -- APEX_MIN_VR (Q10), DR, LOW_LEVEL_GAP (una tabella torna come copia);
@@ -660,7 +665,9 @@ Diagnostics.Install() -> bool                -- avvolge l'error handler (una vol
 Diagnostics.Show() -> bool                   -- ns.Report:Text() in un riquadro semplice da copiare (il tema arriva in
                                              -- M3); false se il client non lo costruisce e il rapporto va in chat,
                                              -- con ogni "|" raddoppiato
-Diagnostics.ShowText(testo, titolo) -> bool  -- lo stesso per un testo qualsiasi (l'export dei contenuti, M2.10)
+Diagnostics.ShowText(testo, titolo) -> bool, n -- lo stesso per un testo qualsiasi (l'export dei contenuti, M2.10); senza il
+                                             -- riquadro al più CHAT_LINES = 30 righe in chat, poi una che dice quante ne restano
+                                             -- fuori (n)
 Diagnostics.Box() -> frame | nil             -- il riquadro, dopo il primo Show
 
 ns.Report                                    -- AzerothLib-Report-1.0 (L.7), chiamato direttamente:
@@ -679,13 +686,13 @@ Commands.Stats(args)   Commands.Debug()   Commands.Sim(args)
 
 Il rapporto è del modulo `AzerothLib-Report-1.0` di azeroth-lib (L.7, [ADR 0020](../adr/0020-shared-code-comes-from-azeroth-lib-and-the-kit.md); che cosa nasconde e che cosa no è nella [sua pagina](https://github.com/Finland6738/azeroth-lib/blob/main/docs/wiki/Report.md)). `Core/Diagnostics.lua` lo crea una volta con `New("AzerothPrestige", { version, names, keep = { "Forever" }, maxLines = 0, maxBytes = 30000, maxErrors = 10 })`. L'intestazione (nome, versione, build e Interface del client) è della libreria; seguono gli errori, i più recenti in alto, contati anche se ripetuti non di seguito; poi la sezione **Client** (le righe `addon:`, `client:`, `interface:`, `locale:`, `realm type:`, `switches on:`) e le sezioni di `addon:AddDebugSection`, nell'ordine di registrazione. Testo inglese, non tradotto (ADR 0010 punto 7). `maxLines = 0`: il log del rapporto è la nostra sezione *Log*.
 
-`names` è una funzione nostra che dà **una lista** di testi: la chiave di chi gioca e `Client.Names()` di azeroth-lib (L.5: nome, cognome, realm e gilda in ogni forma che scrive il client, anche ciò che non è ancora sicuro), i personaggi dell'account con `renamedTo`, le controparti e i testimoni del ledger, ciascuno una volta. La libreria taglia le chiavi nelle parti, trova ogni nome con qualsiasi maiuscola e scrive `<name 1>`, `<name 2>`; `keep` dice che `Forever` al posto del realm non è il nome di nessuno, così "WoW Forever" si legge. Se una parte della lista non si può leggere (il client, l'account o il ledger), la funzione dà `nil` e **tutto il rapporto è trattenuto** (`<withheld>`): una lista monca sembrerebbe completa. Lo stesso oltre 20 000 nomi diversi; una voce di più di 500 byte non è un nome e non viene cercata. Il rapporto non contiene chiavi del ledger: un testo come `rc:12345#6789abcd` sarebbe preso per un BattleTag.
+`names` è una funzione nostra che dà **una lista** di testi: la chiave di chi gioca e `Client.Names()` di azeroth-lib (L.5: nome, cognome, realm e gilda in ogni forma che scrive il client, anche ciò che non è ancora sicuro), i personaggi dell'account con `renamedTo`, le controparti e i testimoni del ledger, ciascuno una volta. La libreria taglia le chiavi nelle parti, trova ogni nome con qualsiasi maiuscola e scrive `<name 1>`, `<name 2>`; `keep` dice che `Forever` al posto del realm non è il nome di nessuno, così "WoW Forever" si legge. Se una parte della lista non si può leggere (il client, l'account o il ledger), la funzione dà `nil` e **tutto il rapporto è trattenuto** (`<withheld>`): una lista monca sembrerebbe completa. Se i dati salvati non si sono caricati, account e ledger si leggono così come li ha dati il client e una parte di tipo sbagliato si salta: il rapporto serve proprio a spiegare quell'errore. Lo stesso oltre 20 000 nomi diversi; una voce di più di 500 byte non è un nome e non viene cercata. Il rapporto non contiene chiavi del ledger: un testo come `rc:12345#6789abcd` sarebbe preso per un BattleTag.
 
 | Comando | Cosa fa | Chi |
 | --- | --- | --- |
 | `/azp`, `/azp help` | Elenco dei comandi | tutti (M1.2) |
-| `/azp stats` | Per categoria: descrizione breve, rank, PP, PP alla divisione successiva; GP e `N`; eventi del ledger, chiavi di `compact` e dimensione stimata dei SavedVariables (§10.3) | tutti |
-| `/azp stats <categoria>` | La riga della categoria (rank, PP, divisione successiva) e i suoi ultimi `LAST_EVENTS` eventi del ledger, dal più recente: età relativa, `ruleId`, PP, motivo di quelli a 0 punti; quelli del backfill sono segnati come importati. `<categoria>` è l'id (`DEL`) o il nome (`Delver`). Un nome sconosciuto, o più parole, risponde con l'elenco delle categorie (M2.8) | tutti |
+| `/azp stats` | Per categoria: descrizione breve, rank, PP, PP alla divisione successiva, e *non ancora contata* se il suo tracker è spento (`Features.Counts`); GP e `N`; eventi del ledger, chiavi di `compact` e dimensione stimata dei SavedVariables (§10.3) | tutti |
+| `/azp stats <categoria>` | La riga della categoria (rank, PP, divisione successiva) e i suoi ultimi `LAST_EVENTS` eventi del ledger, dal più recente: età relativa, nome della regola (lo stesso della Cronologia, `Ruleset.RuleName`), PP, motivo di quelli a 0 punti; quelli del backfill sono segnati come importati. `<categoria>` è l'id (`DEL`) o il nome (`Delver`). Un nome sconosciuto, o più parole, risponde con l'elenco delle categorie (M2.8) | tutti |
 | `/azp debug` | Report: versione, client, Interface, locale, tipo di realm, switch, ultimi errori, restrizioni, schemi e sola lettura, dimensioni, stato BOOSTED, listener del bus, timer, ultimi avvisi. Nessun nome | tutti |
 | `/azp sim <ruleId> [n]` | `n` eventi (1–50, default 1) della regola, registrati con `Ledger:Record` (quindi con verdetto anti-boost, DR e limiti veri), ciascuno con un soggetto diverso (`sim:<ora>-<numero>`), il contesto `sample` della regola, `tl = 0`, `src = "SIM"`, mai trasmessi. Risponde con eventi aggiunti e PP, il motivo di quelli a 0 punti (`WHY_<MOTIVO>`) e il codice di quelli rifiutati | solo build di sviluppo (Q22) |
 | `/azp sim clear` | Toglie dal ledger gli eventi `SIM` e ricalcola | solo build di sviluppo (Q22) |
@@ -748,7 +755,7 @@ Le callback dell'API pubblica di §19.2 (`PROMOTION`, `PROFILE_UPDATED`, `LEGEND
 - Il codice legge `L["CHIAVE"]` con chiavi letterali. Le sole chiavi composte sono le famiglie `CAT_<ID>_DESC` (le 8 categorie) e `WHY_<MOTIVO>`, elencate in `Tests/test_locales.lua`.
 - Nomi di categorie, tier e apex **non** sono chiavi: sono nomi propri inglesi in `Data/Ladder.lua` (ADR 0010 punto 3). Le divisioni restano numeri romani.
 - Il report di `/azp debug` e il log non sono tradotti.
-- Chiavi di M1 (gli step possono aggiungerne seguendo queste regole): `ADDON_TITLE`, `WARN_NOT_FOREVER`, `WARN_READ_ONLY`, `HELP_HEADER`, `HELP_HELP`, `HELP_STATS`, `HELP_DEBUG`, `HELP_SIM`, `CMD_UNKNOWN`, `CMD_DEV_ONLY`, `CMD_DEBUG_TITLE`, `CMD_DEBUG_OPENED`, `CMD_DEBUG_CHAT`, `CMD_SIM_USAGE`, `CMD_SIM_UNKNOWN_RULE`, `CMD_SIM_DONE`, `CMD_SIM_VOID`, `CMD_SIM_FAILED`, `CMD_SIM_CLEARED`, `STATS_HEADER`, `STATS_CATEGORY`, `STATS_CATEGORY_TOP`, `STATS_GLOBAL`, `STATS_GLOBAL_TOP`, `STATS_LEDGER`, `CAT_VAN_DESC` … `CAT_STE_DESC`, `WHY_BOOST_G` … `WHY_BOOST_A4`, `WHY_ALT`, `WHY_CAP`, `WHY_LIMIT`, `WHY_OFF`, `WHY_UNKNOWN_RULE`.
+- Chiavi di M1 (gli step possono aggiungerne seguendo queste regole): `ADDON_TITLE`, `WARN_NOT_FOREVER`, `WARN_NOT_LOADED`, `WARN_NEWER_SCHEMA`, `WARN_MIGRATION_FAILED`, `WARN_DATA_MOVED`, `HELP_HEADER`, `HELP_HELP`, `HELP_STATS`, `HELP_DEBUG`, `HELP_SIM`, `CMD_UNKNOWN`, `CMD_DEV_ONLY`, `CMD_DEBUG_TITLE`, `CMD_DEBUG_OPENED`, `CMD_DEBUG_CHAT`, `CMD_COPY_LEFT_OUT`, `CMD_SIM_USAGE`, `CMD_SIM_UNKNOWN_RULE`, `CMD_SIM_DONE`, `CMD_SIM_VOID`, `CMD_SIM_FAILED`, `CMD_SIM_CLEARED`, `STATS_HEADER`, `STATS_CATEGORY`, `STATS_CATEGORY_TOP`, `STATS_NOT_COUNTED`, `STATS_GLOBAL`, `STATS_GLOBAL_TOP`, `STATS_LEDGER`, `CAT_VAN_DESC` … `CAT_STE_DESC`, `WHY_BOOST_G` … `WHY_BOOST_A4`, `WHY_ALT`, `WHY_CAP`, `WHY_LIMIT`, `WHY_OFF`, `WHY_UNKNOWN_RULE`.
 
 ### 9.11 File presi da Azeroth Accord
 
@@ -941,7 +948,7 @@ Fatto in M2.2: tutti questi accessori sono in `Core/Compat.lua` con le loro voci
 
 - **Stato salvato**: `CharDB.trackers` ([SPEC-04 §10.1](SPEC-04-data-model.md)), una tabella per tracker più `bf` per il backfill. Arriva con il suo default (tabella vuota) senza migrazione (§10.6 punto 7): lo aggiunge M2.2 a `Config.defaults`.
 - **Bus** (§9.8): M2.7 aggiunge `BACKFILL_DONE(n, points)` (eventi importati e punti per categoria, alla fine dell'import del primo avvio) e il quinto argomento `src` di `PROMOTION` (`"BF"` per le promozioni nate dal backfill, nil altrimenti): le celebrazioni di M3 le saltano e mostrano un solo benvenuto. Nessun altro evento nuovo: la cronologia di M3 legge `LEDGER_APPENDED`.
-- **Testi** (§9.10): nuova area `BF_` (`BF_WELCOME`, `BF_LATE`) in M2.7, e le righe di `/azp stats <categoria>` nell'area `STATS_` in M2.8 (`STATS_EVENTS_HEADER`, `STATS_EVENT`, `STATS_EVENT_VOID`, `STATS_NO_EVENTS`, `STATS_IMPORTED`, `STATS_AGE_NOW`, `STATS_AGE_MINUTES`, `STATS_AGE_HOURS`, `STATS_AGE_DAYS`, `STATS_UNKNOWN_CATEGORY`, `STATS_CATEGORIES`; i `ruleId` non si traducono). Gli scarti dei tracker (`AFK`, `PRESENCE`, …) compaiono solo in `/azp debug`, in inglese, senza chiavi di traduzione.
+- **Testi** (§9.10): nuova area `BF_` (`BF_WELCOME`, `BF_LATE`) in M2.7, e le righe di `/azp stats <categoria>` nell'area `STATS_` in M2.8 (`STATS_EVENTS_HEADER`, `STATS_EVENT`, `STATS_EVENT_VOID`, `STATS_NO_EVENTS`, `STATS_IMPORTED`, `STATS_AGE_NOW`, `STATS_AGE_MINUTES`, `STATS_AGE_HOURS`, `STATS_AGE_DAYS`, `STATS_UNKNOWN_CATEGORY`, `STATS_CATEGORIES`; le regole si leggono con il loro nome, `RULE_<ID>`, [#119](https://github.com/Finland6738/azeroth-prestige/issues/119)). Gli scarti dei tracker (`AFK`, `PRESENCE`, …) compaiono solo in `/azp debug`, in inglese, senza chiavi di traduzione.
 - **Debug**: una sezione per tracker (§9.12.1) e una per il backfill (fonti fatte, eventi, import ritardati), senza nomi di giocatori.
 
 ### 9.13 `Badges/Provider.lua` (M3.3)

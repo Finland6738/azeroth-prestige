@@ -28,12 +28,6 @@ ProfileView.REFRESH_DELAY = 0.2
 ProfileView.WEEKS = 5          -- the best weeks shown
 ProfileView.NEXT_STEPS = 2     -- the steps still to reach shown by the timeline
 
--- The switch of each category's tracker: a category whose tracker is off is dimmed and does not open (ui-style §5.1).
-ProfileView.TRACKERS = {
-	VAN = "vanguard", DEL = "delver", PAT = "pathfinder", ADV = "adventurer",
-	DIP = "diplomat", ART = "artisan", MER = "merchant", STE = "steward",
-}
-
 local function number(n) return MainFrame.Number(n) end
 
 ---------------------------------------------------------------------------------------------------------------------
@@ -82,13 +76,14 @@ function ProfileView.StandingAt(step, pp, global)
 	return out
 end
 
--- The 8 categories in the order of the ladder: ProfileView.Standing plus id, name and on (its tracker is switched on).
+-- The 8 categories in the order of the ladder: ProfileView.Standing plus id, name and on (its tracker is switched on; a
+-- category whose tracker is off is dimmed and does not open, ui-style §5.1).
 function ProfileView.Categories()
 	local points, out = ns.Ledger:Points(), {}
 	for i, id in ipairs(Ladder.CATEGORIES) do
 		local entry = ProfileView.Standing(points[id])
 		entry.id, entry.name = id, Ladder.CATEGORY_NAMES[id]
-		entry.on = ns.Features.On(ProfileView.TRACKERS[id])
+		entry.on = ns.Features.Counts(id)
 		out[i] = entry
 	end
 	return out
@@ -165,11 +160,8 @@ function ProfileView.Timeline(cat)
 	return ProfileView.TimelineAt(current, ProfileView.ReachDates(cat))
 end
 
--- The name of a rule (RULE_<ID>); a rule this version does not know is never shown by its id.
-function ProfileView.RuleName(ruleId)
-	if ns.Ruleset.Rule(ns.Ruleset.Current(), ruleId) then return L["RULE_" .. ruleId] end
-	return L["UI_STATS_OTHER_RULE"]
-end
+-- The name of a rule, the one /azp stats says too.
+ProfileView.RuleName = ns.Ruleset.RuleName
 
 -- The statistics: { rules = { { id, name, cat, count, pp, last } }, weeks = the best WEEKS ones { week, monday (the
 -- epoch of its Monday at noon UTC), pp, cat (the category with most points) }, shares = { { cat, pp, percent } } in
@@ -733,7 +725,7 @@ function ProfileView.BuildOverview(holder)
 	function view:Open(cat)
 		if ns.OtherProfile.key then
 			if not ns.OtherProfile.Details(cat) then return false end
-		elseif not (ProfileView.TRACKERS[cat] and ns.Features.On(ProfileView.TRACKERS[cat])) then
+		elseif not ns.Features.Counts(cat) then
 			return false
 		end
 		if not self.details then self.details = buildDetails(self.body, function() view:Back() end) end

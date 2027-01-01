@@ -407,3 +407,151 @@ describe("/reload", function()
 		contains(raises(function() Mock.SetSavedVariables{ OtherDB = {} } end), "does not declare")
 	end)
 end)
+
+
+---------------------------------------------------------------------------------------------------------------------
+-- The saved data does not load (issue #116)
+---------------------------------------------------------------------------------------------------------------------
+describe("saved data that does not load", function()
+	-- Damaged in many ways, and with a schema to migrate: a load that stops half-way has already repaired some of it.
+	local function damaged()
+		return { schema = 1, settings = 5, myChars = { ["Oldalt-TestRealm"] = true, ["Oldmain-TestRealm"] = { guid = 5 } } },
+			{ schema = 1, charKey = "Testchar-TestRealm", rv = 0, points = { DEL = "lots", PAT = 320 },
+				peak = { PAT = 4, GP = 0.5 }, ledger = { { id = "", t = -1 }, "x",
+					{ id = "9f3a0c1d2b4e5f60", t = 1764200000, r = "DEL_BOSS", k = "enc:1", pp = 55, c = { o = "Quillon-MoonGuard" } } },
+				oneTime = { ["PAT_FLIGHT:node:23"] = "never" }, compact = { broken = 3 }, boost = { spans = 3 } }
+	end
+
+	-- The load stops with an error after it has gone through the whole data of the character.
+	local function breakLoad(ns)
+		ns.Log.echo = false   -- as in a release: the chat holds only what the player reads
+		local sanitize = ns.Config.Sanitize
+		ns.Config.Sanitize = function(scope, db, now)
+			local n = sanitize(scope, db, now)
+			if scope == "char" then error("AzerothPrestige: the load broke for Quillon-MoonGuard") end
+			return n
+		end
+	end
+
+	local function bootBroken(setup)
+		T.boot(function(M)
+			local account, char = damaged()
+			M.SetSavedVariables{ AzerothPrestigeDB = account, AzerothPrestigeCharDB = char }
+			M.world.afterLoad = breakLoad
+			if setup then setup(M) end
+		end)
+	end
+
+	local TEXT = "Azeroth Prestige: Your saved data could not be loaded, so nothing is counted now."
+
+	it("gives the error to the client's handler once, says it at login and starts nothing", function()
+		local ready = 0
+		bootBroken(function(M)
+			M.world.afterLoad = function(ns)
+				breakLoad(ns)
+				ns.Bus:On("CORE_READY", function() ready = ready + 1 end)
+			end
+		end)
+		eq(#Mock.errors, 1)
+		contains(Mock.errors[1].message, "the load broke")
+		Mock.ClearErrors()
+		eq(#Mock.output, 1, "one line at login")
+		contains(output(), TEXT)
+		contains(output(), "/azp debug")
+		eq(ready, 0)
+		clear()
+		NS.addon:OnEnable()
+		eq(#Mock.output, 0, "once per session")
+	end)
+
+	it("every command but debug answers with that line alone, in both languages, without an error", function()
+		for lang, text in pairs({ enUS = TEXT, itIT = "Azeroth Prestige: Non è stato possibile caricare i tuoi dati salvati" }) do
+			bootBroken(function(M)
+				M.player.locale = lang
+				M.features = { network = true }
+			end)
+			Mock.ClearErrors()
+			for _, line in ipairs({ "/azp", "/azp help", "/azp stats", "/azp stats delver", "/azp privacy", "/azp sim DEL_BOSS 5",
+				"/azp sim clear", "/azp export content", "/azp where", "/azp celebrate test material", "/azp nope",
+				"/prestige", "/prestige stats" }) do
+				clear()
+				truthy(Mock.Slash(line), line)
+				eq(#Mock.output, 1, lang .. " " .. line)
+				contains(output(), text, line)
+				eq(#Mock.errors, 0, line)
+			end
+		end
+	end)
+
+	it("/azp debug gives a whole report: the error, that nothing was loaded, and no name", function()
+		bootBroken()
+		Mock.ClearErrors()
+		for _, line in ipairs({ "/azp debug", "/prestige debug" }) do
+			clear()
+			truthy(Mock.Slash(line))
+			contains(output(), "Diagnostic report opened")
+			local text = NS.Diagnostics.Box().edit:GetText()
+			contains(text, "the load broke for")
+			contains(text, "The saved data DID NOT LOAD")
+			contains(text, "AzerothPrestigeCharDB: table, schema 1")
+			contains(text, "== Ledger ==")
+			falsy(text:find("withheld", 1, true), "nothing is withheld")
+			falsy(text:find("section failed", 1, true))
+			for _, name in ipairs({ "Quillon", "MoonGuard", "Oldalt", "Oldmain", "Testchar" }) do
+				falsy(text:find(name, 1, true), name)
+			end
+			eq(#Mock.errors, 0)
+		end
+	end)
+
+	it("leaves the saved data as it was, through the commands, an hour of play and the logout", function()
+		bootBroken(function(M) M.features = { network = true, badges = true } end)
+		Mock.ClearErrors()
+		local before = { account = Mock.savedText.AzerothPrestigeDB, char = Mock.savedText.AzerothPrestigeCharDB }
+		local account, char = damaged()
+		deepEq(AzerothPrestigeDB, account)
+		deepEq(AzerothPrestigeCharDB, char)
+		for _, line in ipairs({ "/azp debug", "/azp stats", "/azp sim DEL_BOSS 5", "/azp sim clear", "/prestige" }) do Mock.Slash(line) end
+		Mock.Fire("QUEST_TURNED_IN", 5, 100, 0)
+		Mock.Advance(3600)
+		eq(#Mock.errors, 0)
+		Mock.world.afterLoad = nil
+		Mock.Reload()
+		-- the next session, whose load works, got what the player had: Mock.savedText is the text read at its start
+		eq(Mock.savedText.AzerothPrestigeDB, before.account)
+		eq(Mock.savedText.AzerothPrestigeCharDB, before.char)
+		isNil(NS.Config.loadError)
+		eq(AzerothPrestigeCharDB.schema, NS.Config.SCHEMA)
+		eq(AzerothPrestigeCharDB.points.PAT, 320)
+		eq(#AzerothPrestigeCharDB.ledger, 1)
+		clear()
+		Mock.Slash("/azp stats")
+		contains(output(), "Your Prestige:")
+	end)
+
+	it("creates nothing on a fresh install whose load fails", function()
+		T.boot(function(M) M.world.afterLoad = breakLoad end)
+		Mock.ClearErrors()
+		isNil(AzerothPrestigeDB)
+		isNil(AzerothPrestigeCharDB)
+		truthy(Mock.Slash("/azp debug"))
+		contains(NS.Diagnostics.Box().edit:GetText(), "AzerothPrestigeCharDB: nil")
+	end)
+
+	it("keeps the commands when Config.Load itself raises, whatever it raises", function()
+		for _, what in ipairs({ "text", "table", "nothing" }) do
+			T.boot(function(M)
+				M.world.afterLoad = function(ns)
+					ns.Config.Load = function() error(what == "table" and {} or what == "text" and "bad" or nil) end
+				end
+			end)
+			Mock.ClearErrors()
+			truthy(Mock.Slash("/azp debug"), what)
+			contains(NS.Diagnostics.Box().edit:GetText(), "The saved data DID NOT LOAD", what)
+			clear()
+			truthy(Mock.Slash("/prestige"), what)
+			contains(output(), TEXT, what)
+			eq(#Mock.errors, 0, what)
+		end
+	end)
+end)

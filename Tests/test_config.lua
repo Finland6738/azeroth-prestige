@@ -406,7 +406,10 @@ describe("a newer schema (fake 99)", function()
 	local ACCOUNT = { schema = 99, myChars = { ["Other-TestRealm"] = { guid = "Player-1-0000C001" } },
 		futureThing = { a = 1 } }
 	local CHAR = { schema = 99, points = { DEL = "a new shape" }, ledger = { { newer = true } } }
-	before_boot(function(M) M.SetSavedVariables{ AzerothPrestigeDB = ACCOUNT, AzerothPrestigeCharDB = CHAR } end)
+	before_boot(function(M)
+		M.world.afterLoad = function(ns) ns.Log.echo = false end
+		M.SetSavedVariables{ AzerothPrestigeDB = ACCOUNT, AzerothPrestigeCharDB = CHAR }
+	end)
 
 	it("goes read-only on both variables and works on copies", function()
 		truthy(C():IsReadOnly())
@@ -444,6 +447,8 @@ describe("a newer schema (fake 99)", function()
 
 	it("warns the player once per session, in their language", function()
 		contains(output(), "Azeroth Prestige: Your saved data comes from a newer version of Azeroth Prestige")
+		contains(output(), "until you update the addon")
+		eq(#Mock.output, 1, "one line for the two variables")
 		Mock.ClearOutput()
 		falsy(C():WarnReadOnly())
 		NS.addon:OnEnable()
@@ -1052,5 +1057,126 @@ describe("sizes", function()
 		local loop = {}
 		loop.self = loop
 		truthy(E(loop) > 0, "a cycle does not loop forever")
+	end)
+end)
+
+
+describe("what the player reads when the saved data is moved or cannot be (issues #117 and #118)", function()
+	local NEWER, FAILED = "comes from a newer version", "could not be updated to this version"
+	local UPDATED = "The addon was updated and moved your saved data to its new format."
+
+	-- Boots with the given saved data; `broken` is the scope whose step 2 fails, in every session of the test.
+	local function boot(saved, broken, lang)
+		T.boot(function(M)
+			M.player.locale = lang or "enUS"
+			M.SetSavedVariables(saved)
+			M.world.afterLoad = function(ns)
+				ns.Log.echo = false   -- as in a release: the chat holds only what the player reads
+				if broken then ns.Config.migrations[broken][2] = function() error("boom") end end
+			end
+		end)
+	end
+
+	it("a migration that failed: report it, never 'update the addon', once per session", function()
+		boot({ AzerothPrestigeCharDB = T.fixture("char_schema_1") }, "char")
+		eq(C().readOnly.char, "MIGRATION_FAILED")
+		eq(#Mock.output, 1)
+		contains(output(), FAILED)
+		contains(output(), "/azp debug")
+		falsy(output():find("update the addon", 1, true))
+		Mock.ClearOutput()
+		NS.addon:OnEnable()
+		falsy(output():find(FAILED, 1, true))
+		Mock.ClearOutput()
+		Mock.Reload()
+		eq(#Mock.output, 1, "again in the next session")
+		contains(output(), FAILED)
+		deepEq(AzerothPrestigeCharDB, T.fixture("char_schema_1"))
+	end)
+
+	it("the same reason on both variables is said once", function()
+		boot({ AzerothPrestigeDB = { schema = 99 }, AzerothPrestigeCharDB = { schema = 99 } })
+		eq(#Mock.output, 1)
+		contains(output(), NEWER)
+	end)
+
+	it("two reasons are two lines, each once", function()
+		boot({ AzerothPrestigeDB = { schema = 99 }, AzerothPrestigeCharDB = T.fixture("char_schema_1") }, "char")
+		eq(#Mock.output, 2)
+		contains(output(), NEWER)
+		contains(output(), FAILED)
+		Mock.ClearOutput()
+		falsy(C():WarnReadOnly())
+		eq(#Mock.output, 0)
+	end)
+
+	it("a migration that worked is said once, and not at the next login", function()
+		boot({ AzerothPrestigeCharDB = T.fixture("char_schema_1") })
+		eq(#Mock.output, 1)
+		contains(output(), UPDATED)
+		contains(output(), "your points are kept")
+		Mock.ClearOutput()
+		NS.addon:OnEnable()
+		falsy(output():find(UPDATED, 1, true), "once per session")
+		Mock.ClearOutput()
+		Mock.Reload()
+		eq(#Mock.output, 0)
+		Mock.Relog(60)
+		eq(#Mock.output, 0)
+	end)
+
+	it("one line when both variables moved, none when one of them could not", function()
+		boot({ AzerothPrestigeDB = { schema = 1 }, AzerothPrestigeCharDB = T.fixture("char_schema_1") })
+		eq(#Mock.output, 1)
+		contains(output(), UPDATED)
+		boot({ AzerothPrestigeDB = { schema = 1 }, AzerothPrestigeCharDB = T.fixture("char_schema_1") }, "char")
+		eq(#Mock.output, 1)
+		contains(output(), FAILED)
+	end)
+
+	it("nothing for a fresh install, for data of this schema, and for a damaged schema that is repaired", function()
+		boot({})
+		eq(#Mock.output, 0)
+		boot({ AzerothPrestigeCharDB = { schema = 2 } })
+		eq(#Mock.output, 0)
+		for _, schema in ipairs({ "x", -3 }) do
+			boot({ AzerothPrestigeCharDB = { schema = schema } })
+			eq(#Mock.output, 0, "no version of the addon wrote it: it is not an update")
+		end
+	end)
+
+	it("in Italian", function()
+		boot({ AzerothPrestigeCharDB = { schema = 99 } }, nil, "itIT")
+		contains(output(), "vengono da una versione più nuova di Azeroth Prestige")
+		boot({ AzerothPrestigeCharDB = { schema = 1 } }, "char", "itIT")
+		contains(output(), "Non è stato possibile portare i tuoi dati salvati a questa versione")
+		boot({ AzerothPrestigeCharDB = { schema = 1 } }, nil, "itIT")
+		contains(output(), "L'addon è stato aggiornato")
+	end)
+end)
+
+describe("a load that fails", function()
+	it("changes neither variable: the two are written together, at the end", function()
+		AzerothPrestigeDB.schema, AzerothPrestigeCharDB.schema = 1, 1
+		AzerothPrestigeCharDB.points.DEL = -5
+		local account, char = AzerothPrestigeDB, AzerothPrestigeCharDB
+		local before = { C().Copy(account), C().Copy(char) }
+		local sanitize = C().Sanitize
+		C().Sanitize = function(scope, db, now)
+			sanitize(scope, db, now)
+			if scope == "char" then error("stop") end
+		end
+		raises(function() C():Load() end)
+		eq(AzerothPrestigeDB, account)
+		eq(AzerothPrestigeCharDB, char)
+		deepEq(account, before[1])
+		deepEq(char, before[2])
+		isNil(C():Account(), "nothing of the load before is left to work on")
+		isNil(C():Char())
+		C().Sanitize = sanitize
+		C():Load()
+		eq(C():Char(), char, "the same table again")
+		eq(char.schema, 2)
+		eq(char.points.DEL, 0)
 	end)
 end)

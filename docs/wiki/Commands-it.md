@@ -21,7 +21,7 @@ Un comando che non esiste risponde con un breve messaggio che rimanda a `/azp he
 
 ## I tuoi punti: `/azp stats`
 
-Per ognuna delle otto categorie mostra il tuo rank e la divisione, i tuoi Prestige Points (PP) e quanti ne mancano per la divisione successiva. Poi mostra il tuo **Global Prestige**, con il numero di categorie a Silver IV o più (ognuna lo alza), e quanti eventi ha registrato il personaggio, con la dimensione approssimativa dei dati salvati.
+Per ognuna delle otto categorie mostra il tuo rank e la divisione, i tuoi Prestige Points (PP) e quanti ne mancano per la divisione successiva. Una categoria che l'addon non conta ancora dice *non ancora contata*. Poi mostra il tuo **Global Prestige**, con il numero di categorie a Silver IV o più (ognuna lo alza), e quanti eventi ha registrato il personaggio, con la dimensione approssimativa dei dati salvati.
 
 I nomi di categorie e rank sono in inglese in tutte le lingue. La scala ha 26 rank di materiale da Wood a Dragonite, ognuno con quattro divisioni (vedi [[Home|Home-it]]); Silver IV parte da 7 270 PP.
 
@@ -34,13 +34,17 @@ Delver, Pathfinder, Adventurer e Artisan danno punti (vedi [[Categorie|Categorie
 Scrivi il nome della categoria o le sue tre lettere: `/azp stats delver` e `/azp stats DEL` sono la stessa cosa. Le sigle sono VAN, DEL, PAT, ADV, DIP, ART, MER e STE. Mostra:
 
 - il rank, la divisione e i punti della categoria, e quanti punti mancano per la divisione successiva;
-- i suoi **ultimi cinque eventi**, dal più recente: quanto tempo fa, il codice dell'attività (per esempio `DEL_BOSS`, un boss di dungeon) e i punti. Un evento che vale 0 punti dice perché. Un evento arrivato con l'import dice *importato*, e il suo tempo è quello dell'import.
+- i suoi **ultimi cinque eventi**, dal più recente: quanto tempo fa, il nome dell'attività, lo stesso della [[Cronologia|History-it]] (per esempio *Boss di dungeon sconfitto*), e i punti. Un evento che vale 0 punti dice perché. Un evento arrivato con l'import dice *importato*, e il suo tempo è quello dell'import.
 
 Gli eventi più vecchi di circa un mese si conservano solo come totali, quindi non compaiono. A un nome che l'addon non conosce risponde con l'elenco delle categorie.
 
 ## Segnalare un problema: `/azp debug`
 
-Apre una finestra con un rapporto tecnico già selezionato: premi **Ctrl+C** per copiarlo, poi incollalo nella tua segnalazione. **Esc** chiude la finestra. Il rapporto dice le versioni dell'addon e del gioco, gli ultimi errori, la lingua e lo stato dell'addon. **Non contiene nomi di personaggi, nomi di realm né cartelle** del tuo computer: dove ci sarebbe un nome leggi `<name 1>`, `<name 2>`, lo stesso numero per lo stesso nome. È sempre in inglese. Se la finestra non si apre, il rapporto viene scritto in chat.
+Apre una finestra con un rapporto tecnico già selezionato: premi **Ctrl+C** per copiarlo, poi incollalo nella tua segnalazione. **Esc** chiude la finestra. Il rapporto dice le versioni dell'addon e del gioco, gli ultimi errori, la lingua e lo stato dell'addon. **Non contiene nomi di personaggi, nomi di realm né cartelle** del tuo computer: dove ci sarebbe un nome leggi `<name 1>`, `<name 2>`, lo stesso numero per lo stesso nome. È sempre in inglese. Se la finestra non si apre, in chat compaiono le prime 30 righe del rapporto, e un'ultima riga dice quante ne restano fuori: scrivi `/reload` e riprova.
+
+### Quando i dati salvati non si caricano
+
+Se un errore ferma l'addon mentre carica i tuoi dati salvati, una riga in chat lo dice. In quella sessione non viene contato nulla e i tuoi dati salvati non vengono toccati: ciò che avevi è ancora lì. Scrivi `/reload` per riprovare. Se la riga ritorna, `/azp debug` funziona comunque: copia il rapporto in una segnalazione. Ogni altro comando risponde con la stessa riga.
 
 ## Provare le celebrazioni: `/azp celebrate test <livello>`
 

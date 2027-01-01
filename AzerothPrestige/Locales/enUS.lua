@@ -10,7 +10,10 @@ L["ADDON_TITLE"] = "Azeroth Prestige"
 
 -- Warnings
 L["WARN_NOT_FOREVER"] = "This addon is built for WoW Forever (Interface 16001); this client was not recognised, so some features may not work."
-L["WARN_READ_ONLY"] = "Your saved data comes from a newer version of Azeroth Prestige, or could not be updated: your points are shown but nothing is changed or saved until you update the addon."
+L["WARN_NOT_LOADED"] = "Your saved data could not be loaded, so nothing is counted now. It was not changed. Type /reload to try again; if this line comes back, type /azp debug and report it."
+L["WARN_NEWER_SCHEMA"] = "Your saved data comes from a newer version of Azeroth Prestige: it is shown, but nothing new is saved in it until you update the addon."
+L["WARN_MIGRATION_FAILED"] = "Your saved data could not be updated to this version of Azeroth Prestige. Nothing was lost: it is shown, but nothing new is saved in it. Please type /azp debug and report it."
+L["WARN_DATA_MOVED"] = "The addon was updated and moved your saved data to its new format. You have nothing to do: your points are kept. A rank or the Global Prestige may look different."
 
 -- Help
 L["HELP_HEADER"] = "Commands (/azp or /prestige):"
@@ -29,6 +32,7 @@ L["CMD_DEV_ONLY"] = "The command '%s' exists only in development builds."
 L["CMD_DEBUG_TITLE"] = "Diagnostic report (Ctrl+C to copy, Esc to close)"
 L["CMD_DEBUG_OPENED"] = "Diagnostic report opened: press Ctrl+C to copy it. It holds no character or realm names."
 L["CMD_DEBUG_CHAT"] = "The copy window could not open: the diagnostic report is in the chat above. It holds no character or realm names."
+L["CMD_COPY_LEFT_OUT"] = "The copy window could not open: %d more line(s) left out. Type /reload and try again."
 L["CMD_SIM_USAGE"] = "Usage: /azp sim <ruleId> [1-50], or /azp sim clear"
 L["CMD_SIM_UNKNOWN_RULE"] = "Unknown rule '%s'."
 L["CMD_SIM_DONE"] = "Simulated %s: %d event(s) added, %d PP."
@@ -69,6 +73,7 @@ L["CMD_CELEBRATE_FAILED"] = "The preview could not start: /azp debug has the rea
 L["STATS_HEADER"] = "Your Prestige:"
 L["STATS_CATEGORY"] = "%s (%s): %s %s, %d PP; %d PP to %s %s"
 L["STATS_CATEGORY_TOP"] = "%s (%s): %s %s, %d PP; the highest division"
+L["STATS_NOT_COUNTED"] = "%s (not counted yet)"
 L["STATS_GLOBAL"] = "Global Prestige: %s %s, %d; %d to %s %s; categories at Silver IV or above: %d"
 L["STATS_GLOBAL_TOP"] = "Global Prestige: %s %s, %d; the highest division; categories at Silver IV or above: %d"
 L["STATS_LEDGER"] = "Ledger: %d event(s), %d summary(ies) of old events; saved data about %d KB"

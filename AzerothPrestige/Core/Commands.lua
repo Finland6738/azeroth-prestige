@@ -40,8 +40,8 @@ local function reasonText(why)
 	return rawget(L, "WHY_" .. why:gsub("[^%w]", "_")) or why
 end
 
--- The line of one category: its rank, its points and the next division.
-local function categoryLine(cat, pp)
+-- The rank of one category, its points and the next division.
+local function standingLine(cat, pp)
 	local Ladder, Scoring = ns.Ladder, ns.Scoring
 	local rank = Scoring.Rank(pp) or Scoring.Rank(0)
 	local tier, division = rankNames(rank.step)
@@ -52,6 +52,12 @@ local function categoryLine(cat, pp)
 			nextDivision)
 	end
 	return L["STATS_CATEGORY_TOP"]:format(name, description(cat), tier, division, pp)
+end
+
+-- The line of one category; one whose tracker is switched off says it is not counted yet.
+local function categoryLine(cat, pp)
+	local line = standingLine(cat, pp)
+	return ns.Features.Counts(cat) and line or L["STATS_NOT_COUNTED"]:format(line)
 end
 
 -- The lines of /azp stats: one per category, the Global Prestige and the size of the ledger.
@@ -95,13 +101,14 @@ local function age(t, now)
 	return L["STATS_AGE_DAYS"]:format(mathFloor(seconds / 86400))
 end
 
--- One event: "<age>: <ruleId>, <pp> PP", with the reason of a 0-point one. An imported event (src "BF") says so: its
--- time is the one of the import, not of the activity. Rule ids are not translated (they have no display name yet).
+-- One event: "<age>: <name of the rule>, <pp> PP", with the reason of a 0-point one; the names are those of the History.
+-- An imported event (src "BF") says so: its time is the one of the import, not of the activity.
 local function eventLine(ev, now)
 	local when = age(ev.t, now)
 	if ev.src == "BF" then when = L["STATS_IMPORTED"]:format(when) end
-	if ev.why ~= nil then return L["STATS_EVENT_VOID"]:format(when, ev.r, ev.pp or 0, reasonText(ev.why)) end
-	return L["STATS_EVENT"]:format(when, ev.r, ev.pp or 0)
+	local name = ns.Ruleset.RuleName(ev.r)
+	if ev.why ~= nil then return L["STATS_EVENT_VOID"]:format(when, name, ev.pp or 0, reasonText(ev.why)) end
+	return L["STATS_EVENT"]:format(when, name, ev.pp or 0)
 end
 
 -- The lines of /azp stats <category>: the category's line, then its newest events in the ledger (at most
@@ -194,8 +201,10 @@ end
 -- /azp debug
 ---------------------------------------------------------------------------------------------------------------------
 function Commands.Debug()
-	local boxed = ns.Diagnostics.Show()
-	addon:Print(boxed and L["CMD_DEBUG_OPENED"] or L["CMD_DEBUG_CHAT"])
+	local boxed, leftOut = ns.Diagnostics.Show()
+	if boxed then return addon:Print(L["CMD_DEBUG_OPENED"]) end
+	-- of a report that was cut ShowText has said it already
+	if leftOut == 0 then addon:Print(L["CMD_DEBUG_CHAT"]) end
 end
 
 ---------------------------------------------------------------------------------------------------------------------
