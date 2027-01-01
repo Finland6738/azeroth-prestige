@@ -1047,7 +1047,7 @@ Router.KeyOf(sender) -> charKey | nil, reason         -- l'unico posto che tradu
 Router:On(type, fn)                                   -- fn(data, from, { sender, dist, seq })
 ProfileStore:Beacon(key, hel, now)   :Head(key, head, now)   :Detail(key, sections, now)   -- prima mano
 ProfileStore:Relay(key, head, relay, now)             -- seconda mano: le regole in M4.4, i messaggi in M6.3
-ProfileStore:Get(key) -> profilo | nil                -- copia; nil se nascosto
+ProfileStore:Get(key) -> profilo | nil                -- copia
 ProfileStore:Count()   :Evict(now)   :DebugLines()
 Sync:MyProfile() -> data                              -- ricostruito al più ogni 60 s
 Sync:Want(key, level) -> ok, reason                   -- 1 per i badge, 2 per il profilo aperto

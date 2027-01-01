@@ -70,7 +70,7 @@
 - Model: Opus · high
 - Depends on: M4.2
 - Spec: SPEC-05 §11.5, SPEC-06 §12.4, SPEC-04 §10.1-§10.3
-- Scope: `Domain/ProfileStore.lua`: one line of text for each profile; the merge rules G1 to G18, the second-hand ones too; the plausibility checks C1 to C10 and `flagged`, with the G trigger recomputed (A19); the eviction; the new keys of the saved data with a default.
+- Scope: `Domain/ProfileStore.lua`: one line of text for each profile; the merge rules G1 to G18 (G15 is gone), the second-hand ones too; the plausibility checks C1 to C10 and `flagged`, with the G trigger recomputed (A19); the eviction; the new keys of the saved data with a default.
 - Done when:
   - [ ] Every case listed in SPEC-06 §12.4, SPEC-05 §11.5 and SPEC-04 §10.3 has its test; A6 and A19 pass; 20 000 profiles stay within the memory budget of §17.
 - Tests: `test_profile_store.lua`.
@@ -82,7 +82,7 @@
 - Model: Opus · high
 - Depends on: M4.3, M4.4
 - Spec: SPEC-06 §12.2-§12.3, §12.7; SPEC-04 §10.8
-- Scope: `Ledger:Digest()` by blocks of days first ([#128](https://github.com/Finland6738/azeroth-prestige/issues/128)). `Network/Sync.lua`: the self-profile builder with `profileVersion`, which publishes only the current key and never an entry with `renamedTo`; `HEL` at login, every 15 min with jitter, at each promotion and in a new group; `PRQ` for the head when another hash is seen and for the whole when a profile is opened, with the rates of §12.2.8; `PRF` in answer; the hidden beacon.
+- Scope: `Ledger:Digest()` by blocks of days first ([#128](https://github.com/Finland6738/azeroth-prestige/issues/128)). `Network/Sync.lua`: the self-profile builder with `profileVersion`, which publishes only the current key and never an entry with `renamedTo`; `HEL` at login, every 15 min with jitter, at each promotion and in a new group; `PRQ` for the head when another hash is seen and for the whole when a profile is opened, with the rates of §12.2.8; `PRF` in answer.
 - Done when:
   - [ ] Two mock clients exchange profiles; rate limits hold under a burst of 200 hashes.
   - [ ] One new event hashes only its day again, and the digest equals the one computed from scratch.
@@ -154,8 +154,8 @@
 - Branch: `step/m4-11-privacy-network`
 - Model: Sonnet · medium
 - Depends on: M4.10
-- Spec: SPEC-08 §14.6 (Rete, Privacy), §14.2 (other players), SPEC-06 §12.7, Q21, Q39, Q40
-- Scope: settings for the realm channel (the relays come with M6), traffic level, detailed profile sharing, hide my badge, public alts opt-in per character; the Profile tab for another player (levels 1-2 always, 3 with their digest); `/azp privacy`; the trial warning.
+- Spec: SPEC-08 §14.6 (Rete, Privacy), §14.2 (other players), SPEC-06 §12.7, Q21, Q39, Q40, Q42
+- Scope: settings for the traffic level (the relays come with M6) and detailed profile sharing (on by default), public alts opt-in per character; the Profile tab for another player (levels 1-2 always, 3 with their digest); `/azp privacy`; the trial warning.
 - Done when:
   - [ ] Every privacy switch changes what is sent, proved by the simulator.
 - Tests: `test_privacy_settings.lua`.

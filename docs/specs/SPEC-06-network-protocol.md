@@ -95,12 +95,10 @@ Le dimensioni comprendono l'envelope. Chi riceve rifiuta un messaggio più lungo
 | `fc` | `N1` | Categoria in evidenza, 1…8; 0 = la più alta | 0…8 |
 | `vr` | `N2` | Verified ratio in percento ([§11.4](SPEC-05-ledger-trust.md)) | 0…100 |
 | `h` | `N6` | Hash del profilo: `Hash.Fast` della testata da `rv` in poi | ≤ 2³² − 1 |
-| `fl` | `F` | 1 = nascosto · 2 = il dettaglio è condiviso · 4 = punti non coperti dal ledger · gli altri bit sono riservati | i bit sconosciuti si ignorano |
+| `fl` | `F` | 1 = riservato, si scrive 0 e non si legge · 2 = il dettaglio è condiviso · 4 = punti non coperti dal ledger · gli altri bit sono riservati | i bit sconosciuti si ignorano |
 | `av` | 3 × `N1` | Versione dell'addon (maggiore, minore, correzione); `000` = build di sviluppo | — |
 
 Totale 42 + 6 = **48 byte**. Con `HEL` un client sa già tutto per il badge di §14.3: rank Global e categoria in evidenza. `av` serve alla diagnostica e all'avviso di versione nuova ([#176](https://github.com/Finland6738/azeroth-prestige/issues/176)), che M4 non mostra.
-
-Un `HEL` **nascosto** (§12.7) ha `v` vero, il bit 1, e per il resto i valori vuoti: `gp` 0, `peak` tutti 1, `fc` 0, `vr` 0, `h` 0.
 
 #### 12.2.2 `PRQ`
 
@@ -236,7 +234,7 @@ La media resta sotto 1 messaggio al secondo ([§17](SPEC-01-platform-architectur
 | G12 | Prima mano con PP più bassi e lo **stesso** `cr`: si accetta ed è `flagged` ([§11.5](SPEC-05-ledger-trust.md), C4) | `merge: lower points, same start, flagged` |
 | G13 | Prima mano con PP più bassi e un `cr` **più recente**: è un nuovo inizio (reinstallazione, personaggio rifatto), si accetta senza flag | `merge: lower points, new start, accepted` |
 | G14 | Un nostro personaggio non si scrive mai dalla rete, da nessuna mano | `merge: my own characters are never written` |
-| G15 | Un `HEL` nascosto segna "nascosto" un profilo noto e non ne crea uno nuovo; i dati restano ma non si mostrano. Il primo `HEL` normale lo toglie | `merge: hidden marks, never creates`, `merge: a normal beacon shows again` |
+| G15 | Tolta il 2027-01-01: era la regola del badge nascosto, che non esiste ([Q40](SPEC-11-risks-open-questions.md)) | — |
 | G16 | `rv` più alta della nostra: il profilo si tiene e si mostra, senza i controlli che chiedono il ruleset | `merge: unknown ruleset, stored unchecked` |
 | G17 | `key` diversa dalla chiave del mittente: si rifiuta il messaggio | `test_router.lua`: `a profile under another name is refused` |
 | G18 | Una sezione che arriva vuota o manca non cancella la testata; il dettaglio vale solo per la sessione | `merge: no sections, the head stays` |
@@ -284,8 +282,8 @@ Ciò che non si può impedire, e si dichiara: un client modificato può mandare 
 | ContextKey degli eventi non confermati, motivi degli eventi a 0 PP, stato anti-boost, eventi `SIM`, `bad` | **mai** | — |
 | Impostazioni, rapporto di `/azp debug`, profili di altri (fino a `RLY`, M6) | **mai** | — |
 
-- **Nascondi il mio badge** ([Q40](SPEC-11-risks-open-questions.md)): parte un `HEL` nascosto al login, quando si accende e a ogni ingresso in un gruppo; nessun altro `HEL`, nessuna risposta a `PRQ`. Gli `ATT` continuano, perché servono ai compagni e non contengono punti.
-- **Canale del reame spento**: niente `HEL` sul canale, e il client ne esce. Gilda e gruppo restano.
+- **Il badge non si nasconde** (✅ [D-58](SPEC-00-vision-scope.md), Q40): i rank sono come una patente, chi usa l'addon li mostra. Nessuna impostazione ferma l'invio di rank e punti. Ognuno sceglie solo quali badge vedere **sul proprio schermo** ([§14.3](SPEC-08-ui-badges.md)).
+- **Canale del reame** (🟡 [Q42](SPEC-11-risks-open-questions.md)): nessun interruttore per uscirne, perché spegnerlo nasconderebbe il badge a chi non è in gilda o in gruppo. Chi vuole meno messaggi sceglie il traffico "Basso".
 - **Q21, applicata come proposta**: nessun comando "dimentica il mio profilo". Ciò che è uscito resta nelle cache degli altri; `/azp privacy` lo dice.
 
 ### 12.8 Assunzioni 🔍

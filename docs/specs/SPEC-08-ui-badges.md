@@ -162,14 +162,14 @@ Ogni asset generato va controllato prima dell'uso: originalità (nessuna somigli
 
 | Sezione | Opzioni |
 | --- | --- |
-| Badge | Modalità (§14.3), superfici attive, dimensione, posizione, opacità, "nascondi il mio badge agli altri" |
+| Badge | Modalità (§14.3), superfici attive, dimensione, posizione, opacità. Il proprio badge **non si può nascondere** agli altri (✅ D-58) |
 | Celebrazioni | Durata (3–15 s, default 7.5), skip abilitato, condizioni di rinvio ([§15.3](SPEC-09-celebrations.md)), anteprima |
 | Suoni | On/off, canale audio (Master/SFX/Dialog), set suoni (Discreto/Epico), suono per apex on/off |
-| Rete | Partecipa al canale realm on/off, rilancio profili on/off, livello traffico (Basso/Normale) |
-| Privacy | Condividi il profilo dettagliato (livello 3) on/off, accetta Commendations on/off, accetta inviti a eventi, **mostra pubblicamente i miei alt** (opt-in per personaggio, default off) |
+| Rete | Rilancio profili on/off, livello traffico (Basso/Normale) |
+| Privacy | Condividi il profilo dettagliato (livello 3) on/off (default on, ✅ Q39), accetta Commendations on/off, accetta inviti a eventi, **mostra pubblicamente i miei alt** (opt-in per personaggio, default off) |
 | Debug | Log level, `/azp stats`, export diagnostico |
 
-M3 consegna Celebrazioni, Suoni, Debug e in più le sezioni **Aspetto** (tema, font, animazioni, effetti, pulsante della minimappa) e **Accessibilità** (alto contrasto, riduci effetti); chiavi, predefiniti e controlli sono in [ui-style.md §2 e §5.6](ui-style.md). Le condizioni di rinvio del combattimento e della schermata di caricamento restano sempre accese (il frame dello skip non può lavorare in combattimento). Badge, Rete e Privacy arrivano con M4: che cosa cambia in rete con ogni interruttore è in [SPEC-06 §12.2.8 e §12.7](SPEC-06-network-protocol.md) (Q39, Q40); il rilancio dei profili arriva con M6. La Durata, con i quattro livelli di D-49, diventa un fattore sui tempi di [§15.4.1](SPEC-09-celebrations.md) (🟡 Q35).
+M3 consegna Celebrazioni, Suoni, Debug e in più le sezioni **Aspetto** (tema, font, animazioni, effetti, pulsante della minimappa) e **Accessibilità** (alto contrasto, riduci effetti); chiavi, predefiniti e controlli sono in [ui-style.md §2 e §5.6](ui-style.md). Le condizioni di rinvio del combattimento e della schermata di caricamento restano sempre accese (il frame dello skip non può lavorare in combattimento). Badge, Rete e Privacy arrivano con M4: che cosa cambia in rete con ogni interruttore è in [SPEC-06 §12.2.8 e §12.7](SPEC-06-network-protocol.md) (Q39); il rilancio dei profili arriva con M6. L'interruttore del canale del reame non c'è più (🟡 Q42). La Durata, con i quattro livelli di D-49, diventa un fattore sui tempi di [§15.4.1](SPEC-09-celebrations.md) (🟡 Q35).
 
 ## 16. Ricompense
 

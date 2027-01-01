@@ -56,7 +56,7 @@ AzerothPrestigeCharDB = {
 
 Da M3.2 `settings` accetta le chiavi dell'aspetto (`account.settings.theme`, `font`, `animations`, `effects`) e `char.settings.tableSort`, tutte opzionali e senza migrazione ([ui-style §2](ui-style.md)). M3.7 aggiunge allo stesso modo `highContrast`, `reduceEffects`, `logLevel` e le tabelle `cel` (con `wait`) e `sound`, che nascono solo alla prima scelta: una che non è una tabella torna assente.
 
-Nomi riservati (aggiunti dalla loro milestone con un default): `apexReigns` (M6, la forma di §6.5), `hc` (M5, §13.5), `settings.featuredCategory` e `settings.hideMyBadge` (M3/M4), e i campi della rete, definiti da M4.1:
+Nomi riservati (aggiunti dalla loro milestone con un default): `apexReigns` (M6, la forma di §6.5), `hc` (M5, §13.5), `settings.featuredCategory` (M3/M4), e i campi della rete, definiti da M4.1:
 
 | Campo | Default | Contenuto |
 | --- | --- | --- |
@@ -151,7 +151,7 @@ Nomi riservati: `profiles` (M4, forma definita da M4.1), `snapshots` (M6, §13.3
 | formato | 1 | `1`. Un formato sconosciuto si scarta: il profilo torna con il prossimo `HEL` |
 | `seen` | `T` | Ultimo dato di prima mano; si aggiorna al più una volta ogni ora |
 | `src` | `N1` | 1 = prima mano, 2 = seconda mano corroborata, 3 = seconda mano singola |
-| `st` | `F` | 1 = nascosto · 2 = `flagged` |
+| `st` | `F` | 1 = `flagged` |
 | `why` | `N1` | Numero del controllo fallito (C1…C10 di [SPEC-05 §11.5](SPEC-05-ledger-trust.md)), 0 se nessuno |
 | `until` | `T` | Fino a quando il segno resta comunque (C4–C6), 0 altrimenti |
 | beacon | 42 | I campi dell'ultimo `HEL`, così come sono arrivati |
@@ -177,7 +177,7 @@ Nomi riservati: `profiles` (M4, forma definita da M4.1), `snapshots` (M6, §13.3
 **Eviction dei profili** (`ProfileStore:Evict(now)`, M4.1). Gira 30 s dopo il login e quando i profili superano 20 200; toglie fino a 19 000, a fette, fuori dal combattimento. Si tolgono in questo ordine, e in ogni gruppo prima chi non si sente da più tempo (`seen`):
 
 1. chi ha solo il beacon, senza testata, e non è protetto;
-2. i profili nascosti, di seconda mano singola (`src = 3`) o `flagged`, non protetti;
+2. i profili di seconda mano singola (`src = 3`) o `flagged`, non protetti;
 3. gli altri non protetti;
 4. i protetti solo perché sentiti negli ultimi 7 giorni.
 

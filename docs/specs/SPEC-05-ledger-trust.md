@@ -20,7 +20,7 @@ Senza un server, **chiunque può modificare i propri SavedVariables** e il codic
 | 1 | **Self-reported** | Nessuna prova esterna (boss da soli, segreti, craft) |
 | 0 | **Flagged** | Fallisce un controllo di plausibilità (§11.5) |
 
-**Quali eventi sono `Corroborated`** (🟡 [Q41](SPEC-11-risks-open-questions.md)). Il backfill salva `tl = 2` per ciò che il server conferma (§7.9). Lo stesso fatto registrato dal vivo vale uguale: conta come livello 2 ogni evento di una regola con `backfill = true` nel ruleset (quest, reputazioni, aree, zone, flight path, skill, ricette, HK lifetime). Lo decide `Attestation.Level(ev)` dalla **regola**, al momento del calcolo: gli eventi già salvati, che hanno `tl = 1`, non si riscrivono e non serve nessuna migrazione.
+**Quali eventi sono `Corroborated`** (✅ [Q41](SPEC-11-risks-open-questions.md)). Il backfill salva `tl = 2` per ciò che il server conferma (§7.9). Lo stesso fatto registrato dal vivo vale uguale: conta come livello 2 ogni evento di una regola con `backfill = true` nel ruleset (quest, reputazioni, aree, zone, flight path, skill, ricette, HK lifetime). Lo decide `Attestation.Level(ev)` dalla **regola**, al momento del calcolo: gli eventi già salvati, che hanno `tl = 1`, non si riscrivono e non serve nessuna migrazione.
 
 ### 11.3 Attestazioni
 
