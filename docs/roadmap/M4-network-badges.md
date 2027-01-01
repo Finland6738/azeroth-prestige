@@ -155,7 +155,7 @@
 - Model: Sonnet · medium
 - Depends on: M4.10
 - Spec: SPEC-08 §14.6 (Rete, Privacy), §14.2 (other players), SPEC-06 §12.7, Q21, Q39, Q40, Q42
-- Scope: settings for the traffic level (the relays come with M6) and detailed profile sharing (on by default), public alts opt-in per character; the Profile tab for another player (levels 1-2 always, 3 with their digest); `/azp privacy`; the trial warning.
+- Scope: settings for the realm channel (on by default; its text says who no longer sees the badge; the relays come with M6), the traffic level and detailed profile sharing (on by default), public alts opt-in per character; the Profile tab for another player (levels 1-2 always, 3 with their digest); `/azp privacy`; the trial warning.
 - Done when:
   - [ ] Every privacy switch changes what is sent, proved by the simulator.
 - Tests: `test_privacy_settings.lua`.

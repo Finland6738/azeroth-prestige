@@ -282,8 +282,8 @@ Ciò che non si può impedire, e si dichiara: un client modificato può mandare 
 | ContextKey degli eventi non confermati, motivi degli eventi a 0 PP, stato anti-boost, eventi `SIM`, `bad` | **mai** | — |
 | Impostazioni, rapporto di `/azp debug`, profili di altri (fino a `RLY`, M6) | **mai** | — |
 
-- **Il badge non si nasconde** (✅ [D-58](SPEC-00-vision-scope.md), Q40): i rank sono come una patente, chi usa l'addon li mostra. Nessuna impostazione ferma l'invio di rank e punti. Ognuno sceglie solo quali badge vedere **sul proprio schermo** ([§14.3](SPEC-08-ui-badges.md)).
-- **Canale del reame** (🟡 [Q42](SPEC-11-risks-open-questions.md)): nessun interruttore per uscirne, perché spegnerlo nasconderebbe il badge a chi non è in gilda o in gruppo. Chi vuole meno messaggi sceglie il traffico "Basso".
+- **Il badge non si nasconde** (✅ [D-58](SPEC-00-vision-scope.md), Q40): i rank sono come una patente, chi usa l'addon li mostra. Nessuna impostazione ferma l'invio di rank e punti a gilda e gruppo. Ognuno sceglie solo quali badge vedere **sul proprio schermo** ([§14.3](SPEC-08-ui-badges.md)).
+- **Canale del reame** (✅ [Q42](SPEC-11-risks-open-questions.md)): si può spegnere (predefinito acceso). Spento, il client esce dal canale e non ci manda né riceve `HEL`: gilda e gruppo vedono ancora il badge, gli altri giocatori no. L'impostazione lo dice.
 - **Q21, applicata come proposta**: nessun comando "dimentica il mio profilo". Ciò che è uscito resta nelle cache degli altri; `/azp privacy` lo dice.
 
 ### 12.8 Assunzioni 🔍
