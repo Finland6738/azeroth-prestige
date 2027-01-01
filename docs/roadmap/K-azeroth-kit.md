@@ -6,7 +6,7 @@
 
 **Release:** none of its own.
 
-**When:** **before M5** (the owner's decision of 2027-01-01, [D-59](../specs/SPEC-00-vision-scope.md)). M5.1 does not start before K.8 is merged. The views of M5, M6 and M7 are then written once, with the components of the kit.
+**When:** **before M5** (the owner's decision of 2027-01-01, [D-59](../specs/SPEC-00-vision-scope.md)). M5.1 does not start before K.9 is merged. The views of M5, M6 and M7 are then written once, with the components of the kit.
 
 Written on 2027-01-01 from Prestige `cc975d8` and the kit's `main` at `e0948af`, which has no tag yet. Only its documents were read: K.1 reads the code and may change the steps after it.
 
@@ -20,6 +20,7 @@ Written on 2027-01-01 from Prestige `cc975d8` and the kit's `main` at `e0948af`,
 | K.6 | Tables and sheets: Profile and History | UI, many edge cases | Sonnet | high |
 | K.7 | Celebrations, boost indicator, minimap; no copy left | many edge cases | Sonnet | high |
 | K.8 | The interface issues read again, checklist, manual | checklist, documentation | Sonnet | medium |
+| K.9 | Modules: does splitting the addon save memory, and is it worth it | measures, architecture | Opus | high |
 
 ## What has to be true first
 
@@ -37,7 +38,7 @@ The order depends on when the kit is ready:
 |---|---|---|
 | M4.5 to M4.7 | no | network, no screen |
 | M4.8 to M4.10 | no | the badges are our own pictures on frames of the game: tooltip, nameplates, groups, chat |
-| M4.11 to M4.13 | **yes, after K.8** | pages of settings and the profile of another player: written before, they would be written twice. M4.12 and M4.13 close the milestone, so they come last |
+| M4.11 to M4.13 | **yes, after K.9** | pages of settings and the profile of another player: written before, they would be written twice. M4.12 and M4.13 close the milestone, so they come last |
 | Bugs and issues that are not about the interface | no | they fill the wait |
 | Interface issues | yes, after K.8 | the kit may have closed some of them already |
 | M5 | **yes** | D-59 |
@@ -164,6 +165,43 @@ From the documents of the kit; K.1 confirms it.
 - Tests: `check_docs.py`.
 - Docs: `docs/checklists/README.md`, wiki (both languages), READMEs, CHANGELOG.
 - Real client: the checklist, in the one test at the end.
+
+### K.9 — Modules: does splitting the addon save memory, and is it worth it
+- Branch: `step/k-9-modules`
+- Model: Opus · high
+- Depends on: K.8
+- Spec: SPEC-01 §9.4 and §17, SPEC-04 §10.3, [D-60](../specs/SPEC-00-vision-scope.md); Threatwarden's [ADR 0026](https://github.com/Finland6738/azeroth-threatwarden/blob/main/docs/adr/0026-plateswarden-is-a-module-addon-the-player-can-untick.md)
+- Scope: **an evaluation, no code of the addon.** Measured with the library and the kit in place: what each part weighs once loaded, its code, its frames and its saved data. Then the ways to split, each with what it saves, what it costs and what it risks:
+  - a module the player can untick in the AddOns list, as Threatwarden does;
+  - a module that the addon loads when it is needed (`LoadOnDemand`), such as the window and its pages, the celebrations, and the leaderboards of M6;
+  - data that loads only when it is read, such as the detail of old events or the profiles of other players;
+  - no split.
+
+  For each: two or more folders in one package with one version, the saved data that must not be lost, loading in a fight, what a badge or a celebration needs at once, and the tools and tests that must know it.
+- Done when:
+  - [ ] The weight of every part is written in SPEC-01 §17, with how it was measured and what only the game can tell.
+  - [ ] An ADR with the status *proposed* compares the ways and recommends one. The owner decides; if the answer is a split, its steps are written here and come before M4.11.
+- Tests: `check_docs.py`, the script of the measure.
+- Docs: SPEC-01, SPEC-11 (the question), the ADR, CHANGELOG.
+- Real client: the memory the client counts for the addon, before and after the window is opened (checklist).
+
+**First measure, 2027-01-01**, on `9c5633b`, outside the game: the files of the release, compiled one by one by Lua 5.1. Frames, tables made at run time and pictures are not in it.
+
+| Part | Compiled code |
+|---|---|
+| Window and pages (`UI/`) | 226 KB |
+| Celebrations | 109 KB |
+| Points, history and profiles (`Domain/`) | 100 KB |
+| Foundations (`Core/`) | 91 KB |
+| Texts in two languages | 68 KB |
+| Network | 58 KB |
+| Trackers | 45 KB |
+| Data and badges | 40 KB |
+| **All of ours** | **737 KB** |
+| Libraries | 131 KB |
+| For comparison: 20 200 profiles of other players at their longest ([SPEC-04 §10.3](../specs/SPEC-04-data-model.md)) | 10.9 MB |
+
+So the code that could wait, the window and the celebrations, is about 335 KB; the profiles of a crowded realm can weigh thirty times as much. To start from: a split of the code alone may save little, and the data decides.
 
 ## After K
 

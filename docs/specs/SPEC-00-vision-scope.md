@@ -193,6 +193,7 @@ Le decisioni 5.1–5.6, 5.11–5.20, 5.23–5.31, 5.34–5.40 e 5.44–5.50 non 
 | D-57 | **La suite completa dei test si esegue una volta sola, a progetto completo** (`v1.0.0`, [M7.11](../roadmap/M7-extensions-release.md)): fino ad allora ogni passo esegue solo i test di ciò che tocca e nessuno chiede più se farla girare ([ADR 0007](../adr/0007-git-flow-and-automated-shipping.md) punto 11) | ✅ | Proprietario, 2027-01-01 |
 | D-58 | **Il proprio badge non si può nascondere agli altri**: i ranking sono come una licenza o una patente. Si tolgono l'impostazione "nascondi il mio badge agli altri" e il messaggio "nascosto"; ognuno sceglie solo quali badge vedere sul proprio schermo ([Q40](SPEC-11-risks-open-questions.md)). Il canale del reame si può spegnere: allora il badge si vede solo in gilda e in gruppo ([Q42](SPEC-11-risks-open-questions.md)) | ✅ | Proprietario, 2027-01-01 |
 | D-59 | Il **kit dell'interfaccia** della famiglia, azeroth-kit, si adotta **prima di M5** ([piano](../roadmap/K-azeroth-kit.md), [ADR 0020](../adr/0020-shared-code-comes-from-azeroth-lib-and-the-kit.md)): M5 non comincia finché il passaggio non è finito | ✅ | Proprietario, 2027-01-01 |
+| D-60 | **Addon a moduli, da valutare**: con la libreria e il kit al loro posto si valuta, durante il refactor, se dividere Prestige in moduli come Threatwarden aiuta a contenere la memoria. È una valutazione con misure ([K.9](../roadmap/K-azeroth-kit.md)): se e come dividere lo decide il proprietario dopo averla letta | ✅ | Proprietario, 2027-01-01 |
 
 ## 24. Fonti
 

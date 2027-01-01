@@ -8,7 +8,7 @@
 
 **Before M4.1:** the [azeroth-lib plan](L-azeroth-lib.md). First its port, which the owner started on 2026-12-31 ([D-54](../specs/SPEC-00-vision-scope.md)); then its corrections L.3, L.3b, L.3c, L.5 and L.6: from here on the character key travels to other players. M4.1 settled how M4.3 fits [ADR 0020](../adr/0020-shared-code-comes-from-azeroth-lib-and-the-kit.md) point 4: the library's *Comm* carries the messages, the format and the queue are ours.
 
-**The kit of the family's interface** ([plan](K-azeroth-kit.md), [D-59](../specs/SPEC-00-vision-scope.md)) comes before M5. M4.5 to M4.10 do not wait for it: the badges are our own pictures on frames of the game. **M4.11 to M4.13 come after K.8**, because settings and profile pages written before would be written twice. If the kit is ready before M4.8, K goes first.
+**The kit of the family's interface** ([plan](K-azeroth-kit.md), [D-59](../specs/SPEC-00-vision-scope.md)) comes before M5. M4.5 to M4.10 do not wait for it: the badges are our own pictures on frames of the game. **M4.11 to M4.13 come after K.9**, because settings and profile pages written before would be written twice. If the kit is ready before M4.8, K goes first.
 
 | Step | Title | Kind | Model | Effort |
 |---|---|---|---|---|
