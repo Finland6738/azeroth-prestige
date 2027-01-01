@@ -133,7 +133,8 @@
 - Spec: ADR 0011 point 4, SPEC-01 §17, SPEC-06 §12.3
 - Scope: `Tests/sim/` adapted from Accord, or from the kit if it has a simulator by then (ADR 0020 point 4): N complete clients with latency, loss, lockdown and trial accounts; scenarios for convergence, traffic per client against the budget, and A7 (an uninstalled user stays visible); the large scenario under `--long`.
 - Done when:
-  - [ ] 50 clients converge in the normal suite; the long scenario (≥ 1 000 clients) stays within the traffic budget.
+  - [x] 50 clients converge in the normal suite; the long scenario (≥ 1 000 clients) stays within the traffic budget.
+- *Done:* `Tests/sim/sim.lua`, adapted from Accord (the kit has no simulator), runs complete clients of the addon; `test_sync_sim.lua` covers convergence, traffic, A7, confirmations, trial accounts and, with `--long`, 1 000 players for 15 simulated minutes (about 8 minutes of work; the file without it takes about 80 s). The 1 000 clients and the hour of play leave out the pages, which a test shows to change nothing on the wire. **Of the budget of SPEC-01 §17 the average holds and the burst does not**: at most 1 message a second is met by far (0.28 by the busiest of 1 000), "at most 5 in a burst" is not (24 in a second). And when many log in together half the questions get no answer, because everybody asks the same player first. Both are choices of design: measured and proposed in SPEC-06 §12.10, not applied. Nothing of the addon changed.
 - Tests: `test_sync_sim.lua`, the long scenario.
 - Docs: SPEC-06 (measured numbers), SPEC-11 R3, CHANGELOG.
 - Real client: nothing.

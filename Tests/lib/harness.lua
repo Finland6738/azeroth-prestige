@@ -15,7 +15,7 @@
 -- "Name-Surname" on WoW Forever (seen in game, 2026-12-27).
 --
 -- Tests see the addon's private namespace as `NS` (also Mock.ns): the addon creates no global of its own
--- (SPEC-01 §9.7). The network simulator of the client-to-client tests arrives with milestone M4.
+-- (SPEC-01 §9.7). The network simulator of the client-to-client tests is Tests/sim/sim.lua (T.sim, M4.7).
 local cfg = ...
 
 local H = {
@@ -52,9 +52,17 @@ local function readSource(path)
 	return source
 end
 
-local function loadChunk(path, display, env)
-	local chunk, err = loadstring(readSource(path), "@" .. display)
-	if not chunk then error(err, 0) end
+-- `cache` (path -> compiled chunk) is for the worlds of the simulator: a file is compiled once and its chunk run again in
+-- each of them. Setting its environment before a run does not touch what an earlier run made: a function keeps the
+-- environment of the function that made it.
+local function loadChunk(path, display, env, cache)
+	local chunk = cache and cache[path]
+	if not chunk then
+		local err
+		chunk, err = loadstring(readSource(path), "@" .. display)
+		if not chunk then error(err, 0) end
+		if cache then cache[path] = chunk end
+	end
 	setfenv(chunk, env or E)
 	return chunk
 end
@@ -107,13 +115,13 @@ local function deserialize(text)
 	return chunk()
 end
 
-local function characterKey()
+local function characterKey(Mock)
 	local player = Mock.world.player
 	if player.realm == "" then return player.name .. "-" .. (player.surname or "") end
 	return player.name .. "-" .. player.realm
 end
 
-local function disk()
+local function disk(Mock)
 	local d = Mock.world.disk
 	if not d then
 		d = { account = {}, chars = {} }
@@ -123,26 +131,26 @@ local function disk()
 end
 
 -- The texts on the fake disk that the client would load for the current character: { VariableName = text }.
-local function savedForCharacter()
-	local d, out = disk(), {}
+local function savedForCharacter(Mock)
+	local d, out = disk(Mock), {}
 	for name, text in pairs(d.account) do out[name] = text end
-	for name, text in pairs(d.chars[characterKey()] or {}) do out[name] = text end
+	for name, text in pairs(d.chars[characterKey(Mock)] or {}) do out[name] = text end
 	return out
 end
 
 -- Puts SavedVariables on the fake disk before the addon loads (a setup of before_boot or T.boot), for example an old
 -- schema: Mock.SetSavedVariables{ AzerothPrestigeDB = { schema = 0 } }. A per-character variable goes to the slot of
 -- the current character; each name must be declared by the TOC.
-local function setSavedVariables(values)
+local function setSavedVariables(Mock, values)
 	local scope = {}
 	for _, name in ipairs(cfg.accountVars) do scope[name] = "account" end
 	for _, name in ipairs(cfg.charVars) do scope[name] = "char" end
-	local d = disk()
+	local d = disk(Mock)
 	for name, value in pairs(values) do
 		if not scope[name] then error("SetSavedVariables: the TOC does not declare " .. tostring(name), 2) end
 		local slot = d.account
 		if scope[name] == "char" then
-			local key = characterKey()
+			local key = characterKey(Mock)
 			d.chars[key] = d.chars[key] or {}
 			slot = d.chars[key]
 		end
@@ -158,8 +166,10 @@ end
 -- Mock.world.beforeWorld, a function a test or a setup leaves there, runs once between PLAYER_LOGIN and
 -- PLAYER_ENTERING_WORLD. Mock.world.afterLoad, a function(ns), runs at every boot when the addon's files are loaded and
 -- before ADDON_LOADED: a test of one module puts there what keeps another one quiet.
-function H.boot(opts)
-	opts = opts or {}
+--   opts.cache     compiled chunks shared between worlds (loadChunk)
+--   opts.skip      function(fileName) -> true to leave out a file of the addon
+--   opts.noGlobals no Mock.NewGlobals: the copy of all the globals is too much for a thousand worlds
+local function bootWorld(E, Mock, reload, relog, opts)
 	local world = opts.carry and Mock.world or {}
 
 	setmetatable(E, nil)
@@ -177,14 +187,14 @@ function H.boot(opts)
 	end
 
 	for _, file in ipairs(cfg.mockFiles) do
-		loadChunk(file.path, file.name)(Mock, H)
+		loadChunk(file.path, file.name, E, opts.cache)(Mock, H)
 	end
-	Mock.Reload = H.reload
-	Mock.Relog = H.relog
-	Mock.SetSavedVariables = setSavedVariables
+	Mock.Reload = reload
+	Mock.Relog = relog
+	Mock.SetSavedVariables = function(values) return setSavedVariables(Mock, values) end
 	Mock.player.loggedIn = false
 
-	for _, setup in ipairs(opts.setups or {}) do setup(Mock) end
+	for _, setup in ipairs(opts.setups or {}) do setup(Mock, E) end
 
 	local ns = {}
 	Mock.ns = ns
@@ -200,16 +210,18 @@ function H.boot(opts)
 	local before   -- the globals that existed before the first file of the addon itself ran
 	local libsPrefix = cfg.addonName .. "/Libs/"
 	for _, entry in ipairs(cfg.plan) do
-		if not before and entry.name:sub(1, #libsPrefix) ~= libsPrefix then before = copyTable(E) end
-		Mock.loadedFiles[#Mock.loadedFiles + 1] = entry.name
-		if entry.path then
-			sourcePaths[entry.name] = entry.path
-			loadChunk(entry.path, entry.name)(cfg.addonName, ns)
-		else
-			local chunk, err = loadstring(entry.code, "@" .. entry.name)
-			if not chunk then error(err, 0) end
-			setfenv(chunk, E)
-			chunk(cfg.addonName, ns)
+		if not (opts.skip and opts.skip(entry.name)) then
+			if not opts.noGlobals and not before and entry.name:sub(1, #libsPrefix) ~= libsPrefix then before = copyTable(E) end
+			Mock.loadedFiles[#Mock.loadedFiles + 1] = entry.name
+			if entry.path then
+				sourcePaths[entry.name] = entry.path
+				loadChunk(entry.path, entry.name, E, opts.cache)(cfg.addonName, ns)
+			else
+				local chunk, err = loadstring(entry.code, "@" .. entry.name)
+				if not chunk then error(err, 0) end
+				setfenv(chunk, E)
+				chunk(cfg.addonName, ns)
+			end
 		end
 	end
 
@@ -235,7 +247,7 @@ function H.boot(opts)
 
 	if world.afterLoad then world.afterLoad(ns) end
 
-	Mock.savedText = savedForCharacter()
+	Mock.savedText = savedForCharacter(Mock)
 	for name, text in pairs(Mock.savedText) do E[name] = deserialize(text) end
 
 	Mock.Fire("ADDON_LOADED", cfg.addonName)
@@ -247,8 +259,12 @@ function H.boot(opts)
 	Mock.Fire("PLAYER_ENTERING_WORLD", not opts.isReload, opts.isReload == true)
 end
 
+function H.boot(opts)
+	bootWorld(E, Mock, H.reload, H.relog, opts or {})
+end
+
 -- Logout: PLAYER_LOGOUT, then the SavedVariables are written to the fake disk (a variable that is nil is removed).
-function H.logout()
+local function logoutWorld(E, Mock)
 	Mock.Fire("PLAYER_LOGOUT")
 	local function write(names)
 		local slot = {}
@@ -259,8 +275,22 @@ function H.logout()
 		return slot
 	end
 	local account, char = write(cfg.accountVars), write(cfg.charVars)   -- all of it first: an error writes nothing
-	local d = disk()
-	d.account, d.chars[characterKey()] = account, char
+	local d = disk(Mock)
+	d.account, d.chars[characterKey(Mock)] = account, char
+end
+
+function H.logout() logoutWorld(E, Mock) end
+
+-- A client that stands on its own, with a game environment and a mock of its own, for the network simulator
+-- (Tests/sim/sim.lua, M4.7): nothing is swapped, its functions keep their own tables.
+--   w:boot(opts)   as H.boot; with opts.carry the world (clock, chat, saved data) stays
+--   w:logout()     as H.logout
+function H.newWorld()
+	local w = { E = {}, Mock = {} }
+	local function again() error("a world of the simulator is reloaded by the simulator", 2) end
+	function w:boot(opts) bootWorld(self.E, self.Mock, again, again, opts or {}) end
+	function w:logout() logoutWorld(self.E, self.Mock) end
+	return w
 end
 
 -- /reload: logout, then the Lua state rebuilt with the same character; the world (time, player, group, chat) is
@@ -411,6 +441,13 @@ T.newClient = function(extraSetup)
 	running = {}
 	T.boot(extraSetup)
 	return running
+end
+
+-- The network simulator (Tests/sim/sim.lua, M4.7), loaded when a test first asks for it.
+local sim
+T.sim = function()
+	if not sim then sim = assert(loadstring(readSource(cfg.simPath), "@Tests/sim/sim.lua"))(H, T) end
+	return sim
 end
 
 local function matchesFilter(name)

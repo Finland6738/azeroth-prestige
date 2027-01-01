@@ -4,8 +4,8 @@ Usage: python -X utf8 Tests/run_tests.py [filter] [-v] [--long]
   filter   run only the tests whose "file > group > test" name contains this text (case-insensitive)
   -v       print a traceback under every failure
   --long   also run the long scenarios (a test reads `T.long`; the same as the environment variable AZPRES_LONG=1).
-           No workflow runs them (ADR 0009, amendment): run them by hand. The network simulator and the large
-           scenarios arrive from milestone M4 on.
+           No workflow runs them (ADR 0009, amendment): run them by hand. The largest one is the mega-realm of
+           the network simulator (Tests/sim/, test_sync_sim.lua), which takes minutes.
 Exit code: 0 all tests passed, 1 a test failed (or none ran), 2 the harness could not start (lupa or libraries
 missing, bad TOC).
 
@@ -264,6 +264,7 @@ def main(argv):
     cfg = lua.table_from({
         b"addonName": b(ADDON_NAME),
         b"assertPath": b(os.path.join(HERE, "lib", "assert.lua")),
+        b"simPath": b(os.path.join(HERE, "sim", "sim.lua")),
         b"fixturesDir": b(os.path.join(HERE, "fixtures")),
         b"docsDir": b(os.path.join(ROOT, "docs")),
         b"mediaDir": b(os.path.join(ADDON_DIR, "Media")),

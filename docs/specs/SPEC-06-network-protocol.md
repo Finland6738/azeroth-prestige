@@ -219,7 +219,7 @@ Stanno tutte in `Sync.RATES` (`Network/Sync.lua`), tranne quelle di `ATT` e `ATQ
 | `ATA` in risposta | 6 al minuto per giocatore (le domande oltre le scarta `Router`), 30 in tutto. Con il dettaglio spento nessuna risposta, che per chi chiede vale come un "non lo so" |
 | `ATT` | 2 s dopo l'ultimo evento della stessa kill |
 
-La media resta sotto 1 messaggio al secondo ([§17](SPEC-01-platform-architecture.md)); la prova M4.7. Con il traffico "Basso" ([§14.6](SPEC-08-ui-badges.md)) gli intervalli di `HEL` raddoppiano e i `PRQ` partono solo aprendo un profilo.
+La media resta sotto 1 messaggio al secondo ([§17](SPEC-01-platform-architecture.md)); le misure di M4.7 sono in §12.10. Con il traffico "Basso" ([§14.6](SPEC-08-ui-badges.md)) gli intervalli di `HEL` raddoppiano e i `PRQ` partono solo aprendo un profilo.
 
 ### 12.3 Discovery su un mega-realm
 
@@ -339,3 +339,30 @@ Il probe di M0 non è stato eseguito e nessuno step lo aspetta: il gioco si prov
 | `badges` | `Badges/*` (tranne il fornitore di icone di M3) e le impostazioni Badge | Nessun aggancio a tooltip, nameplate, frame, chat e menu |
 
 `badges` accende anche `network` (`Features.IMPLIES`, confermato per M4): un badge altrui esiste solo se qualcuno lo ha mandato. I due switch restano spenti fino a M4.13. La specifica della rete non dipende dal kit dell'interfaccia; i passi da M4.8 a M4.11 sì.
+
+### 12.10 Misure nel simulatore (M4.7)
+
+`Tests/sim/sim.lua`, adattato da quello di Azeroth Accord, fa girare **N client completi** dell'addon, ognuno con il suo ambiente: orologio proprio, semi fissi (ogni esecuzione dà gli stessi numeri), latenza tra 0,05 e 0,4 s, messaggi persi, lockdown della chat, login e logout, account trial, e il limite del gioco assunto in V4-b (§12.8). Gli scenari sono in `Tests/test_sync_sim.lua`; quello con 1 000 client gira solo con `--long` (circa 8 minuti; senza, il file ne impiega poco più di uno). Lui e l'ora di gioco usano client **leggeri** (senza pagine, celebrazioni e badge), che in una prova a parte mandano e ricevono gli stessi pezzi di quelli completi. Un **pezzo** è un messaggio sul filo: un `PRF` lungo ne è più di uno. I byte sono quelli del testo dei messaggi. Nulla di questo è il gioco: throttle del server, canale e nomi restano le assunzioni di §12.8.
+
+**Traffico in uscita per client**
+
+| Scenario | Client | Pezzi al secondo (medio / più attivo) | Byte al secondo (medio / più attivo) | Picco in 1 s / in 10 s |
+| --- | --- | --- | --- | --- |
+| Convergenza: 5 700 s, 5% dei messaggi persi, lockdown di 20 client per 20 min, 8 che escono e rientrano | 50 | 0,028 / 0,038 | 2,2 / 3,7 | 23 / 49 |
+| I primi 20 minuti, tutti entrano insieme | 50 | 0,087 / 0,087 | 7,2 / 7,3 | 23 / 39 |
+| Un'ora di gioco: un boss ogni 10 min per gruppo, promozioni, ognuno apre 3 profili | 50 | 0,173 / 0,185 | 14,5 / 16,5 | 24 / 57 |
+| Mega-reame: 15 minuti, ingressi in 10, 16 gilde di 50 e 200 senza, 40 gruppi; al minuto 12 un boss per gruppo, al 13 in 200 aprono due profili | 1 000 | 0,145 / 0,277 | 8,6 / 28,5 | 24 / 57 |
+
+- **Media:** sta sotto 1 messaggio al secondo ([§17](SPEC-01-platform-architecture.md)) con largo margine, anche per il client più attivo.
+- **Frequenze di §12.2.8, peggior minuto di un client** (ora di gioco, 50 client): 30 `PRQ`, 50 pezzi di `PRF`, 7 `ATQ`, 3 `ATA`, 1 `ATT`, un `HEL` per gilda, canale e gruppo. I ritmi e i limiti si contano quando un messaggio passa alla coda: ciò che aspetta dietro a risposte lunghe esce insieme, e in un minuto sul filo può uscire qualcosa in più (7 `ATQ` invece di 6, a testimoni diversi; in una corsa di 30 minuti con 1 000 client, 52 pezzi di `PRF` invece di 50). Nessuna costante cambia.
+- **Convergenza:** con 50 client, dopo il lockdown tutte le 2 450 coppie hanno la testata più nuova entro 3 600 s (si guarda ogni 5 minuti). Chi rientra senza novità non fa partire né `PRQ` né `PRF`.
+- **Conferme:** senza perdite ogni evento di un gruppo di cinque ha i 4 testimoni; con il 20% dei messaggi persi ne arriva l'80% (320 su 400), perché si dice una volta sola; con la chat chiusa per 35 minuti non ne arriva nessuna (l'`ATT` vive 30 minuti, V5-a).
+- **A7:** un client che non torna più resta per gli altri con gli ultimi dati, anche un mese dopo, e nessuno gli scrive. **Trial:** non mandano nulla, imparano gli altri, nessuno li aspetta.
+- **Canale a 1 000 client:** si resta lontani dai 20 messaggi al secondo dell'intervallo adattivo (§12.3), che quindi qui non si allunga mai (lo prova `test_discovery.lua`); nulla chiede lo sharding, `Discovery.SHARDS` resta 1.
+
+**Due cose che non tornano, e non si correggono qui: sono scelte di progetto.**
+
+1. **Tutti chiedono allo stesso.** Chi sente gli stessi `HEL` li mette in fila nello stesso ordine (§12.3: "a parità, chi è arrivato più tardi"), quindi molti chiedono allo stesso giocatore insieme. Chi risponde ha 50 pezzi al minuto: le domande in più restano senza risposta, e chi le ha fatte tace con lui per 10 minuti. Con 200 client entrati in 10 minuti, in 30 minuti il 37% delle domande resta senza risposta e si conosce il 61% delle testate. Con 1 000, dopo 15 minuti: 49% senza risposta, la fila dei giocatori da chiedere (200) è piena, ognuno conosce in media 650 profili su 999, e in una gilda di 50 manca ancora la testata più nuova in 1 032 coppie su 2 450.
+   - **Proposta:** a parità di precedenza, **a caso** tra chi si è sentito in gilda, in gruppo o sul canale (per il profilo aperto e il badge mostrato resta "ultimo arrivato"). Provata per un momento nel simulatore, nella stessa corsa e non nel codice consegnato: 5% senza risposta e 90% delle testate note, stesso picco, media per client 0,208 pezzi al secondo invece di 0,177.
+2. **Il picco di §17 ("burst ≤ 5") non si tiene:** 23–24 pezzi in un secondo, fino a 57 in 10. Sono risposte a più giocatori e profili lunghi, frenati solo dal bilancio a byte di ChatThrottleLib (800 byte al secondo, 4 000 di burst) e dai 50 pezzi al minuto. Nessuna costante lo risolve: un solo profilo completo può superare i 20 pezzi. Sono whisper, che secondo V4-b il gioco non limita fuori dalle istanze.
+   - **Proposta:** o si far uscire i `PRF` a non più di 5 pezzi al secondo (un profilo completo arriva in circa 5 s in più, molto sotto i 120 s di attesa), o §17 si riscrive con il limite che c'è davvero (50 pezzi di risposta al minuto).
