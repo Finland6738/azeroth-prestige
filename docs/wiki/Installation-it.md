@@ -27,4 +27,12 @@ Per aggiornare, sostituisci la cartella `AzerothPrestige` con quella nuova. Per 
 
 Se torni a una versione più vecchia dopo che una più nuova ha salvato i tuoi dati, la versione vecchia non li capisce e non li tocca: mostra i tuoi punti ma non cambia e non salva nulla, e lo dice una volta in chat ("I tuoi dati salvati vengono da una versione più nuova di Azeroth Prestige…"). Reinstalla la versione più nuova per andare avanti.
 
+## Un personaggio nuovo con un nome vecchio
+
+Il gioco conserva il file salvato di un personaggio in base al **nome**. Se cancelli un personaggio e ne crei uno nuovo con lo stesso nome, il gioco può dare al nuovo il file del vecchio. Quando l'addon se ne accorge, il personaggio nuovo **parte da zero**: punti suoi, cronologia sua, e le attività una tantum di nuovo da guadagnare. Le tue impostazioni restano.
+
+**Non si cancella nulla.** I dati del vecchio personaggio restano da parte nello stesso file, e la chat lo dice una volta ("Questo personaggio ha lo stesso nome di uno che avevi prima…"). Non c'è un comando per riprenderli. Ogni personaggio che ricrei viene conservato, quindi il file cresce un po' ogni volta.
+
+L'addon sta attento a non toglierti i punti per sbaglio: lo fa solo quando il personaggio nuovo ha un **livello più basso** di quello raggiunto dal vecchio. Se muori al livello 1 e ricominci dal livello 1, o giochi il nuovo senza l'addon fino al livello del vecchio, non può distinguerli e i punti vecchi restano. Non è ancora stato provato nel gioco vero.
+
 [[Torna alla pagina iniziale|Home-it]]

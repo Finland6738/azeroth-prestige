@@ -239,7 +239,7 @@ The issues of the code review ([index](https://github.com/Finland6738/azeroth-pr
 
 | Issue | After | Note |
 |---|---|---|
-| [#70](https://github.com/Finland6738/azeroth-prestige/issues/70): a recreated character inherits the old ledger | L.3b | It waits for the owner's decision and does not block the plan. L.3b leaves the saved GUID and the ledger exactly as today, so that every answer stays possible |
+| [#70](https://github.com/Finland6738/azeroth-prestige/issues/70): a recreated character inherits the old ledger | L.3b | Done on 2027-01-02, before S.5 (D-65). It waited for the owner's decision and did not block the plan. L.3b left the saved GUID and the ledger exactly as today, so that every answer stays possible |
 | [#96](https://github.com/Finland6738/azeroth-prestige/issues/96): every `UPDATE_FACTION` reads all the factions | L.2 | the limit it asks for is `ns.Timers:Within`; L.3b touches the same function. If it cannot wait for M4, it is corrected after L.3b with the timers of today |
 | [#78](https://github.com/Finland6738/azeroth-prestige/issues/78): every craft reads the whole profession window | L.2 | same timers in Artisan and Backfill |
 | [#121](https://github.com/Finland6738/azeroth-prestige/issues/121): a group member whose level comes late | L.2 | it needs a new timer: written once, in the new form |

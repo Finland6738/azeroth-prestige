@@ -444,6 +444,66 @@ describe("a player who uninstalled the addon (A7)", function()
 end)
 
 ---------------------------------------------------------------------------------------------------------------------
+-- A character made again with the same name
+---------------------------------------------------------------------------------------------------------------------
+-- The others know the old one by the same key, with more points (D-65, SPEC-04 §10.2.1). The new profile has a later
+-- version and another start (`cr`), so it takes the place of the old one and no check compares the two.
+describe("a character deleted and made again with the same name", function()
+	for _, case in ipairs({ { "after an hour" }, { "with a saved version ahead of the clock", 200 } }) do
+		it(case[1] .. " is known by the others with its own few points, and is not flagged", function()
+			local again = false
+			local s = new({ clients = 6, seed = 41, guild = function(i) return i <= 4 and "Dawn" or nil end,
+				setup = function(Mock, _, i)
+					if again and i == 1 then Mock.player.guid, Mock.player.level = "Player-1-0000F001", 1 end
+				end })
+			local dead = s:client(1)
+			history(dead)
+			promote(dead, 1)
+			s:advance(900)
+			for i = 2, 3 do truthy(s:client(i).ns.Sync:Want(dead.key, 2)) end
+			s:advance(120)
+			if case[2] then   -- its clock was ahead, or it changed many times in a few minutes
+				char(dead).profileVersion = char(dead).profileVersion + case[2]
+				promote(dead, 2)
+				s:advance(900)
+				for i = 2, 3 do s:client(i).ns.Sync:Want(dead.key, 2) end
+				s:advance(120)
+			end
+			local old = {}
+			for i = 2, 6 do old[i] = s:client(i).ns.ProfileStore:Get(dead.key) end
+			truthy(old[2].head and old[2].gp > 100)
+			truthy(old[6].gp > 100, "by the channel alone")
+			dead:logout()
+			s:advance(3600)
+			again = true
+			dead:login()
+			eq(#char(dead).former, 1)
+			eq((dead.ns.Ledger:GP()), 0)
+			dead.ns.Ledger:Record("PAT_FLIGHT", "node:77")
+			local gp = dead.ns.Ledger:GP()
+			truthy(gp < old[2].gp)
+			s:advance(1800)
+			for i = 2, 6 do
+				local p = s:client(i).ns.ProfileStore:Get(dead.key)
+				eq(p.gp, gp, "client " .. i)
+				truthy(p.v > old[i].v, "a later version")
+				falsy(p.flagged)
+			end
+			for i = 2, 3 do truthy(s:client(i).ns.Sync:Want(dead.key, 2)) end
+			s:advance(120)
+			for i = 2, 3 do
+				local p = s:client(i).ns.ProfileStore:Get(dead.key)
+				falsy(lacks(s:client(i), dead), "the page shows the new one")
+				eq(p.head.lvl, 1)
+				truthy(p.head.cr > old[i].head.cr, "another start")
+				falsy(p.flagged)
+			end
+			s:check()
+		end)
+	end
+end)
+
+---------------------------------------------------------------------------------------------------------------------
 -- The confirmations of a boss
 ---------------------------------------------------------------------------------------------------------------------
 -- Every group is in its own instance and kills its boss, with the chat locked from the pull until `locked` seconds after.

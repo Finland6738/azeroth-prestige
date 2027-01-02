@@ -8,7 +8,7 @@
 --
 --   AzerothPrestigeDB      (account)   = { schema, myChars[charKey], settings, profiles[charKey] (M4.4) }
 --   AzerothPrestigeCharDB  (character) = { schema, charKey, guid, createdAt, rv, points, peak, ledger, compact,
---                                         oneTime, boost, bad, settings }
+--                                         oneTime, boost, bad, settings, former (the older characters of this name) }
 --
 -- Load() runs at ADDON_LOADED (Init's OnInitialize) and does all its work on copies: the result goes back into the saved
 -- tables at its end, both together, so a load that stops with an error has changed nothing (Config.loadError). Data
@@ -122,6 +122,8 @@ Config.rules = {
 	-- absent until the first one and with the switch "network" off.
 	["char.witness"] = { type = "table", optional = true },
 	["char.witnessLog"] = { type = "table", optional = true },
+	-- The characters that had this name before (Config:SetAsideFormer, D-65); absent until there is one
+	["char.former"] = { type = "table", optional = true, keepBad = true },
 }
 -- The settings of the interface (ui-style §2), all optional: an absent value is the default of the module that reads
 -- it, so no migration is needed and nothing is written until the player chooses. M3.2: the look and the sort memory.
@@ -695,7 +697,7 @@ end
 -- Returns true when no problem was found; emits CONFIG_LOADED(readOnly). An error leaves both variables as they were.
 function Config:Load()
 	Config.issues, Config.issueCount = {}, 0
-	Config.warned, Config.keyIssue, Config.loadError = nil, nil, nil
+	Config.warned, Config.keyIssue, Config.loadError, Config.recreated, Config.late = nil, nil, nil, nil, nil
 	Config.db, Config.readOnly, Config.found, Config.moved = {}, {}, {}, false
 	local now = epochNow()
 	local works = {}
@@ -880,15 +882,93 @@ function Config:IsPlaying(key)
 	return key ~= nil and key == Config:MyCharKey()
 end
 
+-- The GUID of the character playing, nil when the client does not give one that can be read.
+local function clientGUID()
+	local Player = ns.Compat and ns.Compat.Player
+	local guid = Player and Player.GUID() or nil
+	if type(guid) ~= "string" or #guid > 64 then return nil end
+	return guid
+end
+
+-- The highest level at which the character of this data is known to have been, and the time of its last event; nil without
+-- any. Only what the addon recorded while it was played says it: an import has the level of its quest in `pl`.
+local function highestLevel(char)
+	local highest, last
+	for _, ev in ipairs(char.ledger) do
+		local pl = ev.src == nil and type(ev.c) == "table" and ev.c.pl
+		if isEpoch(pl) and pl >= 1 and (not highest or pl > highest) then highest = pl end
+		if not last or ev.t > last then last = ev.t end
+	end
+	return highest, last
+end
+
+-- Whether the saved data is of another character, which had this name and was deleted (D-65, SPEC-04 §10.2.1): the GUIDs
+-- can both be read and differ, and the level is lower than one the data has seen. A level never goes down, while a GUID may
+-- change for a character that is the same. Returns "SAME" (nothing to decide), "OTHER", "DOUBT" (the GUIDs differ and nothing
+-- else says it: the data stays) or "LATER" (the client does not give the level yet); then the level now, the highest one and
+-- the time of the last event.
+local function whoseData(char)
+	local guid = clientGUID()
+	if Config.readOnly.char or not guid or not char.guid or char.guid == guid then return "SAME" end
+	local level = ns.Compat.Player.Level()
+	if not level then return "LATER" end
+	local highest, last = highestLevel(char)
+	if highest and level < highest then return "OTHER", level, highest, last end
+	return "DOUBT"
+end
+
+-- What stays with the name when a new character takes it: the player's settings, the version of the profile (the others
+-- know it by the name, and refuse a lower one) and the list itself. Every other field goes, also one this version does
+-- not know. A new field of the character's data belongs here only if it is the player's.
+local STAYS = { schema = true, settings = true, profileVersion = true, former = true }
+
+-- Puts the data of an older character aside, whole, in char.former and starts the new one from zero (D-65). Called at
+-- PLAYER_LOGIN before any module starts, and by RegisterCharacter for a GUID or a level that came later. The new table is
+-- made first and takes the place of the old one in one assignment, so an error on the way changes nothing; the GUID is in it,
+-- so the next login finds nothing to do. Ledger, Boost and the queue see another table and read it; who keeps more is told
+-- by CHARACTER_REGISTERED when they were running already. Returns true when it did.
+function Config:SetAsideFormer(now)
+	local old = Config.db.char
+	if not old then return false end
+	local whose, level, highest, last = whoseData(old)
+	if whose ~= "OTHER" then return false end
+	local data, new = {}, {}
+	for key, value in pairs(old) do
+		if STAYS[key] then new[key] = value else data[key] = value end
+	end
+	data.schema, data.profileVersion = old.schema, old.profileVersion
+	local account = Config.db.account
+	local entry = old.charKey and account and account.myChars[old.charKey]
+	new.guid = clientGUID()
+	new.former = {}
+	for i, former in ipairs(old.former or {}) do new.former[i] = former end
+	new.former[#new.former + 1] = { why = "LEVEL", at = isEpoch(now) and now or epochNow(), guid = old.guid,
+		charKey = old.charKey, level = highest, last = last, seen = entry and entry.guid == old.guid and entry.lastSeen or nil,
+		data = data }
+	mergeDefaults(new, Config.defaults.char)
+	_G[Config.VARIABLES.char], Config.db.char = new, new
+
+	issue(("char: another character had this name (another GUID, level %d after %d): its %d event(s) put aside in char.former")
+		:format(level, highest, #data.ledger))
+	Config.recreated = true
+	if Config.enabled then
+		Config.late = true
+		Config:SayRecreated()
+	end
+	return true
+end
+
 -- Writes the character's entry in myChars (guid, firstSeen once, lastSeen) and the CharDB's charKey, guid and createdAt
--- (once), then emits CHARACTER_REGISTERED(charKey). A rename keeps the old entry, marked renamedTo: found by the GUID, or
+-- (once), then emits CHARACTER_REGISTERED(charKey[, true]), true when SetAsideFormer ran with the modules running. An older
+-- character's data is put aside first. A rename keeps the old entry, marked renamedTo: found by the GUID, or
 -- by the charKey the CharDB had. When this session had registered another key, that one was wrong: its entry is marked
 -- too, and an entry that pointed to it points to the new one. Returns true, or false and "NOT_LOADED" | "NO_CHARKEY". In
 -- read-only mode it writes the working copies only, so the anti-alt rule still knows this character during the session.
 function Config:RegisterCharacter(now)
-	local account, char = Config.db.account, Config.db.char
-	if not account or not char then return false, "NOT_LOADED" end
+	if not Config.db.account or not Config.db.char then return false, "NOT_LOADED" end
 	now = isEpoch(now) and now or epochNow()
+	Config:SetAsideFormer(now)
+	local account, char = Config.db.account, Config.db.char
 	local wrong = Config.myKey   -- of this session; wrong only if the key below is another one
 	Config.myKey = nil
 	local key = Config:MyCharKey()
@@ -897,11 +977,12 @@ function Config:RegisterCharacter(now)
 		Config.keyIssue = true   -- once: UpdateCharacter asks again and again
 		return false, "NO_CHARKEY"
 	end
-	local Player = ns.Compat and ns.Compat.Player
-	local guid = Player and Player.GUID() or nil
-	if type(guid) ~= "string" or #guid > 64 then guid = nil end
-	if guid then char.guid = guid end
-	guid = char.guid
+	local guid, whose = clientGUID(), whoseData(char)
+	if whose == "DOUBT" and ns.Log then
+		ns.Log.Warn("Config", "another GUID, and nothing that says another character: the data stays, with the new GUID")
+	end
+	if guid and whose ~= "LATER" then char.guid = guid end   -- later: the saved one is what will tell
+	guid = guid or char.guid
 
 	local myChars = account.myChars
 	local function renamed(oldKey)
@@ -935,7 +1016,10 @@ function Config:RegisterCharacter(now)
 	char.charKey = key
 	if not isEpoch(char.createdAt) then char.createdAt = now end
 	Config.myKey = key
-	if ns.Bus then ns.Bus:Emit("CHARACTER_REGISTERED", key) end
+	local late = Config.late
+	Config.late = nil
+	if not ns.Bus then return true end
+	if late then ns.Bus:Emit("CHARACTER_REGISTERED", key, true) else ns.Bus:Emit("CHARACTER_REGISTERED", key) end
 	return true
 end
 
@@ -949,7 +1033,9 @@ function Config:UpdateCharacter(now)
 	Config.myKey = nil
 	local key = Config:MyCharKey()
 	Config.myKey = registered
-	if registered and key == registered then return true end
+	local char = Config.db.char
+	local whose = char and whoseData(char)
+	if registered and key == registered and whose ~= "OTHER" and whose ~= "DOUBT" then return true end
 	return Config:RegisterCharacter(now)
 end
 
@@ -1023,6 +1109,14 @@ function Config:SayMoved()
 	return true
 end
 
+-- Once, at the login that put the data of an older character aside (SetAsideFormer).
+function Config:SayRecreated()
+	if not Config.recreated then return false end
+	Config.recreated = false
+	ns.addon:Print(L()["WARN_RECREATED"])
+	return true
+end
+
 ---------------------------------------------------------------------------------------------------------------------
 -- Sizes (/azp stats, /azp debug) and the debug report
 ---------------------------------------------------------------------------------------------------------------------
@@ -1068,6 +1162,19 @@ local function failedLines()
 	return addIssues(lines)
 end
 
+-- What is put aside of older characters with this name; nil when there is nothing.
+local function formerLine(former)
+	if type(former) ~= "table" or #former == 0 then return nil end
+	local events = 0
+	for _, old in ipairs(former) do
+		events = events + entriesOrZero(type(old) == "table" and type(old.data) == "table" and old.data.ledger)
+	end
+	local at = type(former[#former]) == "table" and former[#former].at
+	return ("Put aside from older characters with this name: %d (%d event(s), about %.1f KB), last %s day(s) ago"):format(
+		#former, events, Config.EstimateSize(former) / 1024,
+		isEpoch(at) and tostring(mathFloor(mathMax(epochNow() - at, 0) / 86400)) or "?")
+end
+
 -- English lines without player names: schemas, read-only state, sizes, counts and the issues.
 function Config:DebugLines()
 	if Config.loadError then return failedLines() end
@@ -1089,6 +1196,7 @@ function Config:DebugLines()
 		Config.myKey and "registered" or "not registered yet")
 	lines[#lines + 1] = ("Character: %d event(s), %d aggregate(s), %d one-time key(s), %d set aside"):format(
 		entriesOrZero(char.ledger), entriesOrZero(char.compact), entriesOrZero(char.oneTime), entriesOrZero(char.bad))
+	lines[#lines + 1] = formerLine(char.former)
 	lines[#lines + 1] = ("Development build: %s"):format(Config.DEV and "yes" or "no")
 	lines[#lines + 1] = Config.issueCount == 0 and "Saved data: no problems" or
 		("Saved data: %d problem(s) fixed or noted:"):format(Config.issueCount)
@@ -1096,8 +1204,10 @@ function Config:DebugLines()
 end
 
 ns.OnEnable(function()
+	Config.enabled = true
 	Config:WarnReadOnly()
 	Config:SayMoved()
+	Config:SayRecreated()
 end)
 
 if ns.addon and ns.addon.AddDebugSection then

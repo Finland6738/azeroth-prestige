@@ -176,6 +176,11 @@ function addon:OnEnable()   -- PLAYER_LOGIN
 		self.warnedNotLoaded = true
 		return
 	end
+	-- The saved file follows the name: what a deleted character left in it is put aside before anything reads it (D-65)
+	if ns.Config then
+		local ok, err = pcall(ns.Config.SetAsideFormer, ns.Config)
+		if not ok and geterrorhandler then geterrorhandler()(err) end
+	end
 	-- The character enters myChars before any module starts (SPEC-01 §9.7, life cycle point 2).
 	-- With a realm: without one the client answers only at PLAYER_ENTERING_WORLD, and the saved key serves until then.
 	Client.Listen(onClient, true)   -- true: it is told now, before this returns

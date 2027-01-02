@@ -14,6 +14,7 @@ L["WARN_NOT_LOADED"] = "Non è stato possibile caricare i tuoi dati salvati, qui
 L["WARN_NEWER_SCHEMA"] = "I tuoi dati salvati vengono da una versione più nuova di Azeroth Prestige: si vedono, ma non vi viene salvato nulla di nuovo finché non aggiorni l'addon."
 L["WARN_MIGRATION_FAILED"] = "Non è stato possibile portare i tuoi dati salvati a questa versione di Azeroth Prestige. Non hai perso nulla: si vedono, ma non vi viene salvato nulla di nuovo. Scrivi /azp debug e segnalalo."
 L["WARN_DATA_MOVED"] = "L'addon è stato aggiornato e ha portato i tuoi dati salvati al nuovo formato. Non devi fare nulla: i tuoi punti restano. Un rank o il Global Prestige possono apparire diversi."
+L["WARN_RECREATED"] = "Questo personaggio ha lo stesso nome di uno che avevi prima, e il gioco gli ha dato i dati di quello vecchio. Parte da zero, con punti suoi. Non è stato cancellato nulla: i dati vecchi restano da parte nel file salvato di questo personaggio."
 
 -- Help
 L["HELP_HEADER"] = "Comandi (/azp o /prestige):"

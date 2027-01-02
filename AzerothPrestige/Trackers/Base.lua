@@ -343,8 +343,12 @@ function Tracker:DebugLines()
 end
 
 if ns.Bus then
-	ns.Bus:On("CHARACTER_REGISTERED", function()
-		for _, name in ipairs(order) do retry(registry[name]) end
+	ns.Bus:On("CHARACTER_REGISTERED", function(_, late)
+		for _, name in ipairs(order) do
+			local tracker = registry[name]
+			if late and tracker.running then tracker.waiting = true end   -- its saved baseline is empty again (D-65)
+			retry(tracker)
+		end
 	end)
 end
 

@@ -1,6 +1,6 @@
 # S — The structure of the code
 
-> **Opened by the owner on 2027-01-02, all ten steps** ([Q46](../specs/SPEC-11-risks-open-questions.md), [D-64](../specs/SPEC-00-vision-scope.md)). Until the kit's turn comes, the first unticked step here is the next one; S.9 waits for K.8. **S.1 to S.4 are done; the next one is S.5.**
+> **Opened by the owner on 2027-01-02, all ten steps** ([Q46](../specs/SPEC-11-risks-open-questions.md), [D-64](../specs/SPEC-00-vision-scope.md)). Until the kit's turn comes, the first unticked step here is the next one; S.9 waits for K.8. **S.1 to S.4 are done, and [#70](https://github.com/Finland6738/azeroth-prestige/issues/70) before S.5; the next one is S.5.**
 
 **Goal:** the code that stays ours is in parts of one job each, each part uses only what is under it, and a check says so when it is no longer true. A design pattern is used where it answers a problem named here, not for its own sake.
 
@@ -84,7 +84,7 @@ Decided in [ADR 0023](../adr/0023-layers-checked-and-behaviour-compared.md), che
 
 | Work | Order |
 |---|---|
-| Bugs and issues on the same files | **before** the step that moves the file: [#101](https://github.com/Finland6738/azeroth-prestige/issues/101) and [#127](https://github.com/Finland6738/azeroth-prestige/issues/127) before S.6 (both done on 2027-01-01), [#70](https://github.com/Finland6738/azeroth-prestige/issues/70) before S.5 if the owner has decided it |
+| Bugs and issues on the same files | **before** the step that moves the file: [#101](https://github.com/Finland6738/azeroth-prestige/issues/101) and [#127](https://github.com/Finland6738/azeroth-prestige/issues/127) before S.6 (both done on 2027-01-01), [#70](https://github.com/Finland6738/azeroth-prestige/issues/70) before S.5 (done on 2027-01-02, [SPEC-04 §10.2.1](../specs/SPEC-04-data-model.md)) |
 | L.9 and L.10 | independent; L.10 not together with S.2 |
 | The kit, K.1 to K.8 | if its turn comes, the open step is finished and S stops; it goes on after K.8. K.2 moves the tests to the kit's mock client, so a step of S is never open during it |
 | K.9, modules | after S.9 |
@@ -230,7 +230,7 @@ Where it says *nobody*, read the number in the diff: a step that only moves code
 - Scope: the jobs of problem 5 in files of their own; `ns.Config` keeps every function. Each migration is one function with its number, in a list. The code that repairs data touches nothing but the data it is given.
 - Done when:
   - [ ] Data of every older schema, and damaged data, load with the same result as before.
-  - [ ] The identity of the character behaves as [ADR 0021](../adr/0021-the-character-key-keeps-its-form-and-waits-for-the-client.md) says.
+  - [ ] The identity of the character behaves as [ADR 0021](../adr/0021-the-character-key-keeps-its-form-and-waits-for-the-client.md) says, and a character made again as [SPEC-04 §10.2.1](../specs/SPEC-04-data-model.md) says (`Config:SetAsideFormer`; `Tests/test_recreated.lua` and the play `recreated`).
 - Tests: config, identity, settings, ledger, privacy; the comparison of S.1.
 - Docs: SPEC-01 §9.7, SPEC-04, CHANGELOG.
 - Real client: a login with the data of `v0.3.0` (checklist).

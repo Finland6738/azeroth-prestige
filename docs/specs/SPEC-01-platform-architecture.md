@@ -232,7 +232,7 @@ Commands\Commands.xml     Export, Commands: dopo tutte le altre (S.3)
 **Ciclo di vita**
 
 1. `ADDON_LOADED` → `addon:OnInitialize()` → registra `/prestige` e `/azp` → `Config:Load()` (migrazioni, sola lettura) → `CONFIG_LOADED`. Se il caricamento solleva un errore, questo va a `geterrorhandler()` e al punto 2 `OnEnable` dice `WARN_NOT_LOADED` e si ferma: nessuna funzione di avvio, niente `CORE_READY`; risponde solo `/azp debug` ([SPEC-04 §10.6](SPEC-04-data-model.md), punto 10).
-2. `PLAYER_LOGIN` → `addon:OnEnable()` → controllo Forever (avviso `WARN_NOT_FOREVER` una volta) → `Client.Listen(fn, true)` di azeroth-lib, che dice subito chi è il giocatore se il client l'ha già detto → `Config:UpdateCharacter(now)` → le funzioni di avvio (`Restrictions:Start`, `Boost:Start`, `Ledger:Start`, …) → `CORE_READY`. Il personaggio si registra qui solo se il client dà il realm; altrimenti (sempre su WoW Forever) serve la chiave salvata, fino al punto 4.
+2. `PLAYER_LOGIN` → `addon:OnEnable()` → controllo Forever (avviso `WARN_NOT_FOREVER` una volta) → `Config:SetAsideFormer()`, che mette da parte i dati di un personaggio di prima con lo stesso nome ([SPEC-04 §10.2.1](SPEC-04-data-model.md)) → `Client.Listen(fn, true)` di azeroth-lib, che dice subito chi è il giocatore se il client l'ha già detto → `Config:UpdateCharacter(now)` → le funzioni di avvio (`Restrictions:Start`, `Boost:Start`, `Ledger:Start`, …) → `CORE_READY`. Il personaggio si registra qui solo se il client dà il realm; altrimenti (sempre su WoW Forever) serve la chiave salvata, fino al punto 4.
 3. `Ledger:Start` ricostruisce gli indici, ricalcola i punti dal CharDB e rinvia di 10 s la compattazione quando c'è qualcosa da compattare (§17, [SPEC-04 §10.3](SPEC-04-data-model.md)).
 4. `PLAYER_ENTERING_WORLD` → `Config:UpdateCharacter(now)`: da qui un realm o un cognome che mancano mancano davvero, e il personaggio si registra (`CHARACTER_REGISTERED`). Quando la chiave arriva o cambia lo dice l'ascolto di *Client* (L.5): sente da sé le schermate di caricamento e la fine di un combattimento, e finché il client non dice chi è il giocatore continua a guardare. Di nostro resta uno sguardo a ogni schermata di caricamento e, se il client non dà il realm, uno **1 s dopo** (`addon.LOOK_SOON`): quando la chiave è il solo nome, la libreria non promette di dire un cognome che arriva tardi. Se la chiave cambia, il personaggio si registra di nuovo (L.3b, [ADR 0021](../adr/0021-the-character-key-keeps-its-form-and-waits-for-the-client.md)).
 
@@ -485,7 +485,10 @@ Config:MyCharKey()                          -- quella registrata nella sessione;
 Config:UpdateCharacter(now) -> ok, reason   -- (L.3b) registra il personaggio quando il client dice chi è, e di nuovo se la chiave
                                             -- cambia; "WAIT" = non l'ha ancora detto, e non si scrive nulla
 Config:RegisterCharacter(now) -> ok, reason -- myChars, guid, firstSeen/lastSeen, charKey e createdAt del CharDB; emette
-                                            -- CHARACTER_REGISTERED(charKey); "NOT_LOADED", "NO_CHARKEY"
+                                            -- CHARACTER_REGISTERED(charKey, late); "NOT_LOADED", "NO_CHARKEY"
+Config:SetAsideFormer(now) -> bool          -- (D-65) i dati di un personaggio di prima con lo stesso nome vanno in char.former
+                                            -- e Config:Char() è un'altra tabella, da zero (SPEC-04 §10.2.1)
+Config:SayRecreated() -> bool               -- WARN_RECREATED, al login che l'ha fatto
 Config:IsPlaying(key) -> bool               -- il personaggio che gioca, anche prima che sia in myChars (S.3, era Viewer.IsMine)
 Config:IsMyChar(charKeyOrGuid) -> bool      -- regola anti-alt (§8.5)
 Config:WarnReadOnly() -> bool               -- WARN_NEWER_SCHEMA e/o WARN_MIGRATION_FAILED, una volta per sessione (al login, con ns.OnEnable)
@@ -800,7 +803,7 @@ Regole: nome in `UPPER_SNAKE`, nella forma `<AREA>_<FATTO>` al passato; argoment
 | --- | --- | --- | --- |
 | `CONFIG_LOADED` | `readOnly` (bool) | `Config:Load` | `Ledger` |
 | `CONFIG_CHANGED` | `path` | `Config:Set` | UI (M3), `Discovery` (M4.3) e `Sync` (M4.5), solo con `network` acceso; `Overlay` (M4.9, solo con `badges` acceso) |
-| `CHARACTER_REGISTERED` | `charKey` | `Config:RegisterCharacter`: al login o quando il client dice chi è il giocatore, e di nuovo se la chiave cambia (L.3b) | `Trackers/Base` e `Backfill`, per ciò che aspettava una chiave; `ProfileStore` (M4.4) e `Sync` (M4.5), solo con `network` acceso; `Overlay` (M4.9, solo con `badges` acceso) |
+| `CHARACTER_REGISTERED` | `charKey`, `late` | `Config:RegisterCharacter`: al login o quando il client dice chi è il giocatore, e di nuovo se la chiave cambia (L.3b). `late` è `true` solo se i dati di un personaggio di prima sono stati messi da parte con i moduli già partiti (D-65) | `Trackers/Base` e `Backfill`, per ciò che aspettava una chiave; `ProfileStore` (M4.4) e `Sync` (M4.5), solo con `network` acceso; `Overlay` (M4.9, solo con `badges` acceso) |
 | `CORE_READY` | — | `Init`, dopo le funzioni di avvio | tracker (M2), rete (M4) |
 | `RESTRICTIONS_CHANGED` | `key`, `value` (`key`: `combat`, `encounter`, `chatLockdown`, `restrictedMap`, `trial`) | `Restrictions` | `Boost`; `Net`, la coda di invio (M4.3, solo con `network` acceso), celebrazioni (M3) |
 | `BOOST_CHANGED` | `boosted`, `trigger` | `Boost` | avviso di [§14.8](SPEC-08-ui-badges.md) (M3) |
@@ -850,7 +853,7 @@ Le callback dell'API pubblica di §19.2 (`PROMOTION`, `PROFILE_UPDATED`, `LEGEND
 - Il codice legge `L["CHIAVE"]` con chiavi letterali. Le sole chiavi composte sono le famiglie `CAT_<ID>_DESC` (le 8 categorie) e `WHY_<MOTIVO>`, elencate in `Tests/test_locales.lua`.
 - Nomi di categorie, tier e apex **non** sono chiavi: sono nomi propri inglesi in `Data/Ladder.lua` (ADR 0010 punto 3). Le divisioni restano numeri romani.
 - Il report di `/azp debug` e il log non sono tradotti.
-- Chiavi di M1 (gli step possono aggiungerne seguendo queste regole): `ADDON_TITLE`, `WARN_NOT_FOREVER`, `WARN_NOT_LOADED`, `WARN_NEWER_SCHEMA`, `WARN_MIGRATION_FAILED`, `WARN_DATA_MOVED`, `HELP_HEADER`, `HELP_HELP`, `HELP_STATS`, `HELP_DEBUG`, `HELP_SIM`, `CMD_UNKNOWN`, `CMD_DEV_ONLY`, `CMD_DEBUG_TITLE`, `CMD_DEBUG_OPENED`, `CMD_DEBUG_CHAT`, `CMD_COPY_LEFT_OUT`, `CMD_SIM_USAGE`, `CMD_SIM_UNKNOWN_RULE`, `CMD_SIM_DONE`, `CMD_SIM_VOID`, `CMD_SIM_FAILED`, `CMD_SIM_CLEARED`, `STATS_HEADER`, `STATS_CATEGORY`, `STATS_CATEGORY_TOP`, `STATS_NOT_COUNTED`, `STATS_GLOBAL`, `STATS_GLOBAL_TOP`, `STATS_LEDGER`, `CAT_VAN_DESC` … `CAT_STE_DESC`, `WHY_BOOST_G` … `WHY_BOOST_A4`, `WHY_ALT`, `WHY_CAP`, `WHY_LIMIT`, `WHY_OFF`, `WHY_UNKNOWN_RULE`.
+- Chiavi di M1 (gli step possono aggiungerne seguendo queste regole): `ADDON_TITLE`, `WARN_NOT_FOREVER`, `WARN_NOT_LOADED`, `WARN_NEWER_SCHEMA`, `WARN_MIGRATION_FAILED`, `WARN_DATA_MOVED`, `WARN_RECREATED`, `HELP_HEADER`, `HELP_HELP`, `HELP_STATS`, `HELP_DEBUG`, `HELP_SIM`, `CMD_UNKNOWN`, `CMD_DEV_ONLY`, `CMD_DEBUG_TITLE`, `CMD_DEBUG_OPENED`, `CMD_DEBUG_CHAT`, `CMD_COPY_LEFT_OUT`, `CMD_SIM_USAGE`, `CMD_SIM_UNKNOWN_RULE`, `CMD_SIM_DONE`, `CMD_SIM_VOID`, `CMD_SIM_FAILED`, `CMD_SIM_CLEARED`, `STATS_HEADER`, `STATS_CATEGORY`, `STATS_CATEGORY_TOP`, `STATS_NOT_COUNTED`, `STATS_GLOBAL`, `STATS_GLOBAL_TOP`, `STATS_LEDGER`, `CAT_VAN_DESC` … `CAT_STE_DESC`, `WHY_BOOST_G` … `WHY_BOOST_A4`, `WHY_ALT`, `WHY_CAP`, `WHY_LIMIT`, `WHY_OFF`, `WHY_UNKNOWN_RULE`.
 
 ### 9.11 File presi da Azeroth Accord
 

@@ -33,5 +33,5 @@ M4 sends the key to other players. So the rules below are first written in our o
 - Positive: a player's data does not change, an older version still reads it, and a late answer of the client no longer leaves a wrong key.
 - Negative: Prestige keeps some lines the library could have replaced, and its key differs from the one other addons may use on Forever.
 - The saved key must survive the load, which today it does not on Forever ([#69](https://github.com/Finland6738/azeroth-prestige/issues/69)): step L.3 comes first.
-- What happens to the data of a recreated character with the same name ([#70](https://github.com/Finland6738/azeroth-prestige/issues/70)) is not decided here: it waits for the owner.
+- What happens to the data of a recreated character with the same name ([#70](https://github.com/Finland6738/azeroth-prestige/issues/70)) is not decided here. The owner decided it on 2027-01-02: it is put aside and the new one starts from zero ([D-65](../specs/SPEC-00-vision-scope.md), [SPEC-04 §10.2.1](../specs/SPEC-04-data-model.md)). The rules above do not change; the new one has no saved key until the client says who it is (point 3).
 - Not verified in the game: whether a realm or a surname ever comes after `PLAYER_ENTERING_WORLD`. In the library's check with one client on Forever (2026-12-27) the surname was there from the loading on.

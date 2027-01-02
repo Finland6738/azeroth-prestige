@@ -93,6 +93,7 @@ local session = {
 	pending = 0,         -- how many of them are "asked"
 	arrived = {},        -- the quests whose data the client has loaded, still to be imported
 	questsRead = false,  -- the quests source went through the whole list: only noLevel is left of it
+	started = false,     -- the events are registered and the first Run is planned or done
 	more = {},           -- source -> true: a tracker found something since the source last began (Backfill:Late)
 }
 
@@ -680,20 +681,33 @@ local function onQuestData(questID, success)
 	end, LATE_TAG .. "quests")
 end
 
+local function later() ns.Timers:After(Backfill.DELAY, function() Backfill:Run() end, TAG .. ".start") end
+
+-- The data of an older character was put aside after the start (D-65): what runs belongs to it, and the import of the new
+-- one begins as at a login.
+local function again()
+	if not session.started then return end
+	ns.Timers:Cancel(TAG)
+	session.thread, session.jobs, session.waiting = nil, {}, false
+	session.noLevel, session.pending, session.arrived, session.questsRead, session.more = {}, 0, {}, false, {}
+	later()
+end
+
 local function start()
 	if not on() then return end
+	session.started = true
 	pcall(events.RegisterEvent, events, "QUEST_DATA_LOAD_RESULT", function(_, ...) onQuestData(...) end)
 	for _, event in ipairs(sortedKeys(LATE)) do
 		local source = LATE[event]
 		pcall(events.RegisterEvent, events, event, function() onLate(source) end)
 	end
-	ns.Timers:After(Backfill.DELAY, function() Backfill:Run() end, TAG .. ".start")
+	later()
 end
 
 if ns.Bus then
 	ns.Bus:On("CORE_READY", start)
-	ns.Bus:On("CHARACTER_REGISTERED", function()
-		if session.waiting then Backfill:Run() end
+	ns.Bus:On("CHARACTER_REGISTERED", function(_, late)
+		if late then again() elseif session.waiting then Backfill:Run() end
 	end)
 end
 
