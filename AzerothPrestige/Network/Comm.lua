@@ -63,10 +63,10 @@ local started, refused = false, nil
 local pumping, again = false, false
 local stats = { queued = 0, sent = 0, retried = 0, results = {}, dropped = {}, types = {} }
 
-local function count(list, name) list[name] = (list[name] or 0) + 1 end
+local tally = ns.Values.Tally
 
 -- The server's clock: it is never nil, and a second is precise enough here.
-local function clock() return Compat.Time.Server() end
+local serverNow = ns.Clock.Server
 
 ---------------------------------------------------------------------------------------------------------------------
 -- The queue
@@ -82,11 +82,11 @@ local function finish(item, how)
 	if item.ended then return end
 	item.ended = how or "SENT"
 	if how then
-		count(stats.dropped, how)
+		tally(stats.dropped, how)
 		ns.Log.Debug("Net", "%s dropped: %s", item.type, how)
 	else
 		stats.sent = stats.sent + 1
-		count(stats.types, item.type)
+		tally(stats.types, item.type)
 	end
 	if not item.done then return end
 	local ok, err = pcall(item.done, how)
@@ -156,14 +156,14 @@ local pump
 local function land(item, result)
 	if flying[item.prio] ~= item then return end   -- told twice
 	flying[item.prio] = nil
-	count(stats.results, type(result) == "number" and tostring(result) or tostring(result):match("^%a+") or "?")
+	tally(stats.results, type(result) == "number" and tostring(result) or tostring(result):match("^%a+") or "?")
 	local rest = Net.AGAIN[result]
 	if result == 0 then
 		finish(item)
 	elseif not rest then
 		finish(item, type(result) == "number" and "REFUSED" or "FAILED")
 	else
-		resting[rest == "all" and "*" or item.place] = clock() + Net.RETRY
+		resting[rest == "all" and "*" or item.place] = serverNow() + Net.RETRY
 		local newer = false
 		for _, other in ipairs(queue[item.prio]) do newer = newer or other.key == item.key end
 		if newer then
@@ -205,7 +205,7 @@ function pump()
 	pumping = true
 	repeat
 		again = false
-		expire(clock())
+		expire(serverNow())
 		if waiting() > 0 and Compat.Player.IsTrial() == true then dropAll("TRIAL") end
 		for _, prio in ipairs(ORDER) do
 			local at = nextOf(prio)
@@ -224,7 +224,7 @@ function pump()
 end
 
 local function enqueue(item)
-	item.at, item.prio = clock(), Net.PRIORITY[item.type]
+	item.at, item.prio = serverNow(), Net.PRIORITY[item.type]
 	item.place = item.dist .. "\t" .. lower(item.target or "")
 	local list = queue[item.prio]
 	stats.queued = stats.queued + 1
@@ -266,7 +266,7 @@ local function prepare(kind, data, dist, target, seq)
 	end
 	local text, why, where = Codec.Encode(kind, seq, data)
 	if not text then
-		count(stats.dropped, why)
+		tally(stats.dropped, why)
 		ns.Log.Warn("Net", "%s not written: %s %s", kind, why, tostring(where))
 		return nil, why
 	end
@@ -310,7 +310,7 @@ end
 
 -- Without timers a question ends the next time somebody looks.
 local function sweep()
-	local now = clock()
+	local now = serverNow()
 	for at = #opened, 1, -1 do
 		local question = opened[at]
 		if question and question.due and now > question.due then fail(question, "TIMEOUT") end
@@ -339,7 +339,7 @@ function Net:Ask(kind, data, sender, timeout, done)
 	function item.done(how)
 		if how then return fail(question, how) end
 		if open[answer][key] ~= question then return end   -- answered already
-		question.due = clock() + timeout
+		question.due = serverNow() + timeout
 		question.timer = ns.Timers:After(timeout, function() fail(question, "TIMEOUT") end)
 	end
 	enqueue(item)
@@ -393,13 +393,8 @@ function Net.Stats()
 	return copy
 end
 
--- "A 3, B 1", in alphabetical order; "none" for an empty table.
-function Net.Counts(list)
-	local parts = {}
-	for name, n in pairs(list) do parts[#parts + 1] = ("%s %d"):format(name, n) end
-	table.sort(parts)
-	return parts[1] and table.concat(parts, ", ") or "none"
-end
+-- "A 3, B 1", in alphabetical order; "none" for an empty table. Network/Router and Network/Sync use it too.
+Net.Counts = ns.Values.Tallies
 
 -- The section "Network" of /azp debug. Numbers only: never the name of a player.
 function Net:DebugLines()

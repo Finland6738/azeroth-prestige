@@ -51,7 +51,7 @@ local recentAt, beforeAt = {}, {}               -- and when it was heard
 local stats = { accepted = {}, refused = {}, echo = 0 }
 local minute = { at = 0, now = {}, last = {} }   -- messages by channel: in this minute and in the one before
 
-local function count(list, name) list[name] = (list[name] or 0) + 1 end
+local tally = ns.Values.Tally
 
 ---------------------------------------------------------------------------------------------------------------------
 -- Who sends
@@ -127,7 +127,7 @@ local function spendType(entry, kind)
 	local limit = Router.BUDGET.types[kind]
 	if not limit then return true end
 	if (entry.types[kind] or 0) >= limit then return false end
-	count(entry.types, kind)
+	tally(entry.types, kind)
 	return true
 end
 
@@ -141,7 +141,7 @@ local function measure(dist, now)
 		minute.last = at == minute.at + 1 and minute.now or {}
 		minute.at, minute.now = at, {}
 	end
-	count(minute.now, DISTS[dist] and dist or "other")
+	tally(minute.now, DISTS[dist] and dist or "other")
 	if dist == "CHANNEL" then ns.Discovery.Count(now) end
 end
 
@@ -174,7 +174,7 @@ local function take(text, dist, sender)
 		if not fn then return "UNASKED" end
 	end
 	remember(from, sender, now)
-	count(stats.accepted, kind)
+	tally(stats.accepted, kind)
 	if not fn then return nil end
 	local info = { sender = sender, dist = dist, seq = message.seq, from = from }
 	local ok, err
@@ -191,7 +191,7 @@ function Router.Receive(text, dist, sender)
 	if why == "ECHO" then
 		stats.echo = stats.echo + 1
 	elseif why then
-		count(stats.refused, why)
+		tally(stats.refused, why)
 	end
 end
 

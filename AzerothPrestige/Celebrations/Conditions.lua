@@ -83,9 +83,7 @@ local state = {
 }
 local listener
 
-local function now()
-	return Compat.Time.Monotonic() or Compat.Time.Server()
-end
+local steadyNow = ns.Clock.Steady
 
 ---------------------------------------------------------------------------------------------------------------------
 -- The conditions
@@ -155,7 +153,7 @@ local checks = {
 function Conditions.Holds(id)
 	local check = checks[id]
 	if not check then return false end
-	local ok, holds = pcall(check, now())
+	local ok, holds = pcall(check, steadyNow())
 	if not ok then
 		ns.Log.Error("Celebrations", "condition %s failed: %s", tostring(id), tostring(holds):sub(1, 160))
 		return false
@@ -217,13 +215,13 @@ end
 
 function handlers.PLAYER_ENTERING_WORLD()
 	state.away = false
-	if state.booting and state.screen then state.fallbackAt = now() + Conditions.LOADING_FALLBACK end
+	if state.booting and state.screen then state.fallbackAt = steadyNow() + Conditions.LOADING_FALLBACK end
 	state.booting = false
 end
 
-function handlers.CINEMATIC_START() state.cinematic = now() end
+function handlers.CINEMATIC_START() state.cinematic = steadyNow() end
 function handlers.CINEMATIC_STOP() state.cinematic = nil end
-function handlers.PLAY_MOVIE() state.movie = now() end
+function handlers.PLAY_MOVIE() state.movie = steadyNow() end
 function handlers.STOP_MOVIE() state.movie = nil end
 
 local function interactionKey(kind)

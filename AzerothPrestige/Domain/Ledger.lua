@@ -30,7 +30,7 @@ ns.Ledger, ns.modules = Ledger, ns.modules or {}
 ns.modules.Ledger = Ledger
 
 local type, pairs, ipairs, tostring = type, pairs, ipairs, tostring
-local mathFloor, mathMax, mathMin, huge = math.floor, math.max, math.min, math.huge
+local mathFloor, mathMax, mathMin = math.floor, math.max, math.min
 local concat, tsort, tinsertAt = table.concat, table.sort, table.insert
 
 local DAY = 86400
@@ -46,8 +46,7 @@ local function isVoid(why)
 	return why == "ALT" or (type(why) == "string" and why:find("^BOOST:") ~= nil)
 end
 
-local function finite(v) return type(v) == "number" and v == v and v > -huge and v < huge end
-local function epoch(v) return finite(v) and v >= 0 and v == mathFloor(v) end
+local finite, epoch = ns.Values.Finite, ns.Values.IsEpoch
 
 local function note(level, fmt, ...)
 	local Log = ns.Log
@@ -58,17 +57,9 @@ local function emit(event, ...)
 	if ns.Bus then ns.Bus:Emit(event, ...) end
 end
 
-local function copy(value)
-	if type(value) ~= "table" then return value end
-	local out = {}
-	for k, v in pairs(value) do out[k] = copy(v) end
-	return out
-end
+local copy = ns.Values.Copy
 
-local function serverNow()
-	local t = ns.Compat and ns.Compat.Time.Server()
-	return epoch(t) and t or 0
-end
+local epochNow = ns.Clock.Epoch
 
 local function charDB() return ns.Config and ns.Config:Char() end
 local function readOnly() return ns.Config ~= nil and ns.Config:IsReadOnly("char") end
@@ -454,7 +445,7 @@ local function append(ev, now)
 	if readOnly() then return reject("READONLY", ev) end
 	local ok, why = ns.Config.ValidateEvent(ev)
 	if not ok then return reject("BAD_EVENT", ev, why) end
-	now = epoch(now) and now or serverNow()
+	now = epoch(now) and now or epochNow()
 	ensureIndex(db)
 
 	local e = copy(ev)
@@ -559,7 +550,7 @@ function Ledger:Record(ruleId, k, c, opts)
 	if readOnly() then return reject("READONLY", { r = ruleId }) end
 	local charKey = ns.Config and ns.Config:MyCharKey()
 	if not charKey then return reject("NO_CHARKEY", { r = ruleId }) end
-	local now = serverNow()
+	local now = epochNow()
 	local t = epoch(opts.t) and opts.t or now
 	local rv = ns.Ruleset.Current() or 1
 	local rule = ns.Ruleset.Rule(rv, ruleId)
@@ -604,7 +595,7 @@ function Ledger:Recompute(opts)
 	if not db then return nil, "NOT_LOADED" end
 	opts = type(opts) == "table" and opts or {}
 	local ro = readOnly()
-	local now = serverNow()
+	local now = epochNow()
 	local ledger = db.ledger
 	if not ro then ensureSorted(ledger) end
 
@@ -662,7 +653,7 @@ function Ledger:Compact(now)
 	local db = charDB()
 	if not db then return 0, "NOT_LOADED" end
 	if readOnly() then return 0, "READONLY" end
-	now = epoch(now) and now or serverNow()
+	now = epoch(now) and now or epochNow()
 	ensureIndex(db)
 	local ledger = db.ledger
 	ensureSorted(ledger)
@@ -834,15 +825,11 @@ function Ledger:Confirm(ev, witness, tl)
 	return true
 end
 
-local function size(t)
-	local n = 0
-	if type(t) == "table" then for _ in pairs(t) do n = n + 1 end end
-	return n
-end
+local entriesOrZero = ns.Values.EntriesOrZero
 
 function Ledger:Size()
 	local db = charDB() or {}
-	return { events = #(db.ledger or {}), compact = size(db.compact), oneTime = size(db.oneTime), bad = #(db.bad or {}) }
+	return { events = #(db.ledger or {}), compact = entriesOrZero(db.compact), oneTime = entriesOrZero(db.oneTime), bad = #(db.bad or {}) }
 end
 
 ---------------------------------------------------------------------------------------------------------------------
@@ -897,7 +884,7 @@ local function keysOf(compact)
 end
 
 -- The same in order, nil when the ledger changed. In pieces too: one sort of 10 000 texts would be seen.
-local function sortedKeys(compact, pause)
+local function sortedKeysInPieces(compact, pause)
 	local keys, count = keysOf(compact)
 	local runs = {}
 	for first = 1, mathMax(count, 1), Ledger.PIECE do
@@ -953,7 +940,7 @@ local function digestOf(db, pause)
 	end
 	local block = state.aggregates
 	if not block then
-		local keys = sortedKeys(db.compact, pause)
+		local keys = sortedKeysInPieces(db.compact, pause)
 		if not keys then return nil end
 		local new = newBlock()
 		for _, key in ipairs(keys) do
@@ -985,7 +972,8 @@ function Ledger:Digest(yield)
 	end
 end
 
-local function whole(v) return finite(v) and v > 0 and mathFloor(v) or 0 end
+-- A saved total as a number to add: a fraction is cut, and anything not above 0 is 0. Not Values.WholeOrNil.
+local function floorOrZero(v) return finite(v) and v > 0 and mathFloor(v) or 0 end
 
 local function summaryOf(db, pause)
 	local out = { rules = {}, covered = {}, verified = {}, weeks = {}, recent = {}, confirmed = {}, points = {} }
@@ -1003,7 +991,7 @@ local function summaryOf(db, pause)
 	local ledger = db.ledger
 	for i = #ledger, 1, -1 do
 		local ev = ledger[i]
-		local cat, pp = categoryOf(ev.r), whole(ev.pp)
+		local cat, pp = categoryOf(ev.r), floorOrZero(ev.pp)
 		if cat and ev.src == "SIM" then
 			sim[cat] = sim[cat] + pp
 		elseif cat and pp > 0 then
@@ -1028,13 +1016,13 @@ local function summaryOf(db, pause)
 	for i = 1, n do
 		local key, agg = keys[i], db.compact[keys[i]]
 		local ruleId = type(key) == "string" and key:match("^([^:]+)")
-		local cat, pp = categoryOf(ruleId), type(agg) == "table" and whole(agg.pp) or 0
+		local cat, pp = categoryOf(ruleId), type(agg) == "table" and floorOrZero(agg.pp) or 0
 		if cat and pp > 0 then
-			add(ruleId, cat, whole(agg.n), pp, Attestation.IsCorroborated(ruleId) and pp or mathMin(whole(agg.pv), pp))
+			add(ruleId, cat, floorOrZero(agg.n), pp, Attestation.IsCorroborated(ruleId) and pp or mathMin(floorOrZero(agg.pv), pp))
 		end
 		if i % Ledger.PIECE == 0 and pause() then return nil end
 	end
-	for _, cat in ipairs(ns.Ladder.CATEGORIES) do out.points[cat] = mathMax(whole(db.points[cat]) - sim[cat], 0) end
+	for _, cat in ipairs(ns.Ladder.CATEGORIES) do out.points[cat] = mathMax(floorOrZero(db.points[cat]) - sim[cat], 0) end
 	out.gp = ns.Scoring.GlobalPrestige(out.points)
 	out.simulated = false
 	for _, pp in pairs(sim) do out.simulated = out.simulated or pp > 0 end
@@ -1085,7 +1073,7 @@ function Ledger:DebugLines()
 	tsort(reasons)
 	lines[#lines + 1] = "Refused this session: " .. (#reasons > 0 and concat(reasons, ", ") or "none")
 	if state.watermark then
-		lines[#lines + 1] = ("Compacted up to %d day(s) ago"):format(mathFloor((serverNow() - state.watermark) / DAY))
+		lines[#lines + 1] = ("Compacted up to %d day(s) ago"):format(mathFloor((epochNow() - state.watermark) / DAY))
 	end
 	if Ledger.lastCompact then
 		lines[#lines + 1] = ("Last compaction: %d event(s) moved"):format(Ledger.lastCompact.moved)
@@ -1116,10 +1104,10 @@ function Ledger:ScheduleCompaction(now)
 	if not Timers or not db or readOnly() then return nil end
 	Timers:Cancel("ledger")
 	if #db.ledger == 0 then return nil end
-	now = epoch(now) and now or serverNow()
+	now = epoch(now) and now or epochNow()
 	local delay = compactable(db, now) and Ledger.COMPACT_DELAY or Ledger.COMPACT_EVERY
 	return Timers:After(delay, function()
-		local t = serverNow()
+		local t = epochNow()
 		Ledger:Compact(t)
 		Ledger:ScheduleCompaction(t)
 	end, "ledger")
@@ -1133,7 +1121,7 @@ function Ledger:Start()
 	state.db = nil
 	if readOnly() then buildIndex(db) else self:Recompute() end
 	state.recounted = true
-	self:ScheduleCompaction(serverNow())
+	self:ScheduleCompaction(epochNow())
 	return true
 end
 

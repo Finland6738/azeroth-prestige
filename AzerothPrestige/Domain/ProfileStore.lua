@@ -98,8 +98,8 @@ local jobs = LibStub("AzerothLib-Jobs-1.0"):New("AzerothPrestige", { quietErrors
 	ns.Log.Error("Profiles", "the eviction failed: %s", tostring(err):sub(1, 160))
 end })
 
-local function serverTime() return ns.Compat.Time.Server() end
-local function tally(list, name) list[name] = (list[name] or 0) + 1 end
+local serverTime = ns.Clock.Server
+local tally = ns.Values.Tally
 
 -- The smaller of two numbers of checks, where 0 and nil are no check.
 local function lowest(a, b)
@@ -183,7 +183,7 @@ end
 ---------------------------------------------------------------------------------------------------------------------
 -- PROFILE_CHANGED: at once, then at most once a second for each profile, with one timer for all
 ---------------------------------------------------------------------------------------------------------------------
-local function monotonic() return ns.Compat.Time.Monotonic() or serverTime() end
+local steadyNow = ns.Clock.Steady
 
 local sweep
 local function arm()
@@ -196,12 +196,12 @@ local function tell(key)
 		again[key] = true
 		return
 	end
-	if arm() then told[key] = monotonic() end
+	if arm() then told[key] = steadyNow() end
 	ns.Bus:Emit("PROFILE_CHANGED", key)
 end
 
 function sweep()
-	local now, due = monotonic(), {}
+	local now, due = steadyNow(), {}
 	for key, at in pairs(told) do
 		if now - at >= ProfileStore.QUIET or now < at then due[#due + 1] = key end
 	end
@@ -771,13 +771,7 @@ function ProfileStore.Stats()
 	return copy
 end
 
--- "A 3, B 1", in alphabetical order; "none" for an empty table.
-local function counts(list)
-	local parts = {}
-	for name, n in pairs(list) do parts[#parts + 1] = ("%s %d"):format(name, n) end
-	table.sort(parts)
-	return parts[1] and table.concat(parts, ", ") or "none"
-end
+local tallies = ns.Values.Tallies
 
 -- The section "Profiles" of /azp debug. Numbers only: never the name of a player.
 function ProfileStore:DebugLines()
@@ -798,9 +792,9 @@ function ProfileStore:DebugLines()
 	local lines = {
 		("%d: %d first hand, %d from two relays, %d from one; %d without a head"):format(count, sources[1], sources[2],
 			sources[3], beacons),
-		"flagged: " .. counts(flagged),
-		"accepted: " .. counts(stats.accepted),
-		"refused: " .. counts(stats.refused),
+		"flagged: " .. tallies(flagged),
+		"accepted: " .. tallies(stats.accepted),
+		"refused: " .. tallies(stats.refused),
 		("same version, other content: %d; unreadable lines: %d; with sections: %d"):format(stats.rewritten,
 			stats.unreadable, detailCount),
 	}

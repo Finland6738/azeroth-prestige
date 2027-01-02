@@ -44,7 +44,7 @@ local state, tries = "off", 0    -- off, waiting, joining, joined, refused
 local slices, since = {}, nil    -- slice number -> messages; when the measure began
 local level, changedAt = 1, nil
 
-local function clock() return ns.Compat.Time.Server() end
+local serverNow = ns.Clock.Server
 
 ---------------------------------------------------------------------------------------------------------------------
 -- The channel
@@ -96,7 +96,7 @@ local function look()
 	hide()   -- here and not only at the join: the client may have put the channel in a window since
 	if isIn() then
 		state = "joined"
-		since = since or clock()
+		since = since or serverNow()
 	elseif tries >= Discovery.TRIES then
 		state = "refused"
 		ns.Log.Warn("Discovery", "the channel could not be joined")
@@ -129,7 +129,7 @@ function Discovery.Apply()
 	if Discovery.Wanted() then
 		if state ~= "off" and state ~= "refused" then return end
 		state, tries = "waiting", 0
-		ns.Timers:After(max(0, loginAt + Discovery.LOGIN_WAIT - clock()), join, TIMER)
+		ns.Timers:After(max(0, loginAt + Discovery.LOGIN_WAIT - serverNow()), join, TIMER)
 	else
 		state, since, slices = "off", nil, {}
 		ns.Timers:Cancel(TIMER)
@@ -142,7 +142,7 @@ end
 ---------------------------------------------------------------------------------------------------------------------
 
 function Discovery.Rate(now)
-	now = now or clock()
+	now = now or serverNow()
 	if not since then return 0 end
 	local first, total = floor((now - Discovery.WINDOW) / SLICE) + 1, 0
 	for at, n in pairs(slices) do
@@ -174,7 +174,7 @@ function Discovery.Count(now)
 end
 
 function Discovery.Interval(now)
-	adapt(now or clock())
+	adapt(now or serverNow())
 	return Discovery.INTERVALS[level]
 end
 
@@ -184,7 +184,7 @@ end
 
 function Discovery:Start()
 	if started then return end
-	started, loginAt = true, clock()
+	started, loginAt = true, serverNow()
 	ns.Bus:On("CONFIG_CHANGED", function(path)
 		-- the setting itself, or the table it is in
 		if path == "account.settings." .. Discovery.SETTING or find(path, "^account%.settings%.net$") then

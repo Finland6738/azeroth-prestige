@@ -17,7 +17,7 @@ Scoring.DR_STEPS = { 1, 0.75, 0.5, 0.25, 0.10 }   -- §8.2: 1st, 2nd, 3rd, 4th, 
 Scoring.LOW_LEVEL_GAP = 10                         -- §8.7
 Scoring.VARIETY_BONUS = 0.05                       -- §6.4: + 5% per category at Silver IV or above
 
-local function finite(v) return type(v) == "number" and v == v and v > -huge and v < huge end
+local finite = ns.Values.Finite
 
 local function warn(fmt, ...)
 	local Log = ns.Log

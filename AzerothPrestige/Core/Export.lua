@@ -74,13 +74,13 @@ local running, slice, finish, report   -- the coroutine, its slice, the callback
 local lastReport
 local pending   -- the encounter in progress { e, bl }, for the boss levels read during it (memory only)
 
-local function clock() return ns.Compat.Time.Precise() end
+local precise = ns.Clock.Precise
 
 -- Gives the frame back once the slice is full.
 local function tick()
 	if not slice then return end
 	slice.items = slice.items + 1
-	if slice.items >= Export.SLICE_ITEMS or clock() - slice.start >= Export.SLICE_MS then co.yield() end
+	if slice.items >= Export.SLICE_ITEMS or precise() - slice.start >= Export.SLICE_MS then co.yield() end
 end
 
 -- A name for a comment: one line, no "|" (it would start an escape sequence in the copy box).
@@ -102,26 +102,16 @@ local function coord(v) return ("%.4f"):format(v) end
 -- forced (the start of a part).
 local function progress(part, done, total, found, force)
 	if not report then return end
-	local now = clock()
+	local now = precise()
 	if not force and lastReport and now - lastReport < Export.PROGRESS_MS then return end
 	lastReport = now
 	report(part, done, total, found)
 end
 
-local function sortedKeys(t)
-	local keys = {}
-	for k in pairs(t) do keys[#keys + 1] = k end
-	tsort(keys)
-	return keys
-end
+local sortedKeys = ns.Values.SortedKeys
 
 -- A whole number >= 0 the client lets the addon read, else nil (a secret is never compared).
-local function whole(v)
-	if Safe.IsSecret(v) or type(v) ~= "number" or v ~= v or v < 0 or v == huge or v ~= mathFloor(v) then
-		return nil
-	end
-	return v
-end
+local wholeOrNil = ns.Values.WholeOrNil
 
 local function contains(list, value)
 	for _, v in ipairs(list) do
@@ -157,7 +147,7 @@ local function store()
 		obs = { instances = {}, encounters = {}, skipped = 0 }
 		account.dev.observed = obs
 	end
-	if not whole(obs.skipped) then obs.skipped = 0 end
+	if not wholeOrNil(obs.skipped) then obs.skipped = 0 end
 	return obs
 end
 
@@ -172,7 +162,7 @@ local function bossLevel()
 end
 
 local function onStart(encounterID)
-	local id = whole(encounterID)
+	local id = wholeOrNil(encounterID)
 	pending = id and { e = id, bl = bossLevel() } or nil
 end
 
@@ -182,11 +172,7 @@ local function onEngage()
 	if l and (not pending.bl or l > pending.bl) then pending.bl = l end
 end
 
-local function count(t)
-	local n = 0
-	for _ in pairs(t) do n = n + 1 end
-	return n
-end
+local entries = ns.Values.Entries
 
 -- The run of a kill of `id` at t in `inst`: the open one, or a new one (Q30).
 local function runOf(inst, id, difficultyID, t)
@@ -210,14 +196,14 @@ function Export.Observe(encounterID, name, _, _, success)
 	if not obs then return nil end
 	local at = ns.Compat.Instance.Details()
 	if not (at and at.instanceType) then return nil end   -- outside a dungeon or a raid (a world boss)
-	local id, result = whole(encounterID), whole(success)
+	local id, result = wholeOrNil(encounterID), wholeOrNil(success)
 	if not id or (result ~= 0 and result ~= 1) then
 		obs.skipped = obs.skipped + 1
 		return nil
 	end
 	local enc = obs.encounters[id]
 	if not enc then
-		if count(obs.encounters) >= Export.MAX_OBSERVED then
+		if entries(obs.encounters) >= Export.MAX_OBSERVED then
 			obs.skipped = obs.skipped + 1
 			return nil
 		end
@@ -240,13 +226,13 @@ function Export.Observe(encounterID, name, _, _, success)
 	local lo, hi = ns.Compat.Instance.DungeonLevels(at.lfgID)
 	if lo then inst.min, inst.max = lo, hi end
 	if result == 0 then
-		enc.wipes = (whole(enc.wipes) or 0) + 1
+		enc.wipes = (wholeOrNil(enc.wipes) or 0) + 1
 		return enc
 	end
-	enc.kills = (whole(enc.kills) or 0) + 1
+	enc.kills = (wholeOrNil(enc.kills) or 0) + 1
 	local l = bossLevel()
 	if open and open.e == id and open.bl and (not l or open.bl > l) then l = open.bl end
-	if l and (not whole(enc.bl) or l > enc.bl) then enc.bl = l end
+	if l and (not wholeOrNil(enc.bl) or l > enc.bl) then enc.bl = l end
 	local t = ns.Compat.Time.Server() or 0
 	local run = runOf(inst, id, at.difficultyID, t)
 	run.kills[#run.kills + 1] = id
@@ -327,7 +313,7 @@ local function observed(out, stats)
 	local obs = store() or { instances = {}, encounters = {}, skipped = 0 }
 	local byInstance = {}
 	for id, enc in pairs(obs.encounters) do
-		if type(enc) == "table" and whole(id) and whole(enc.i) then
+		if type(enc) == "table" and wholeOrNil(id) and wholeOrNil(enc.i) then
 			byInstance[enc.i] = byInstance[enc.i] or {}
 			byInstance[enc.i][#byInstance[enc.i] + 1] = id
 		end
@@ -335,28 +321,28 @@ local function observed(out, stats)
 	local nInstances, nEncounters = 0, 0
 	for _, iid in ipairs(sortedKeys(obs.instances)) do
 		local inst, list = obs.instances[iid], byInstance[iid]
-		if type(inst) == "table" and whole(iid) and list then
+		if type(inst) == "table" and wholeOrNil(iid) and list then
 			nInstances = nInstances + 1
 			local text = ("V %d raid=%d"):format(iid, inst.raid and 1 or 0)
-			if whole(inst.size) and inst.size > 0 then text = text .. " size=" .. inst.size end
-			if whole(inst.min) and whole(inst.max) then text = text .. (" min=%d max=%d"):format(inst.min, inst.max) end
+			if wholeOrNil(inst.size) and inst.size > 0 then text = text .. " size=" .. inst.size end
+			if wholeOrNil(inst.min) and wholeOrNil(inst.max) then text = text .. (" min=%d max=%d"):format(inst.min, inst.max) end
 			add(out, text, inst.name)
 			tsort(list)
 			for _, id in ipairs(list) do
 				local enc = obs.encounters[id]
 				nEncounters = nEncounters + 1
-				add(out, ("O %d i=%d kills=%d wipes=%d"):format(id, iid, whole(enc.kills) or 0, whole(enc.wipes) or 0)
-					.. (whole(enc.bl) and (" bl=" .. enc.bl) or ""), enc.name)
+				add(out, ("O %d i=%d kills=%d wipes=%d"):format(id, iid, wholeOrNil(enc.kills) or 0, wholeOrNil(enc.wipes) or 0)
+					.. (wholeOrNil(enc.bl) and (" bl=" .. enc.bl) or ""), enc.name)
 			end
 			local best = {}
 			for _, id in ipairs(type(inst.best) == "table" and inst.best or {}) do
-				if whole(id) then best[#best + 1] = id end
+				if wholeOrNil(id) then best[#best + 1] = id end
 			end
 			if #best > 0 then out[#out + 1] = ("S %d %s"):format(iid, concat(best, ",")) end
 		end
 		tick()
 	end
-	stats.skipped = stats.skipped + (whole(obs.skipped) or 0)
+	stats.skipped = stats.skipped + (wholeOrNil(obs.skipped) or 0)
 	stats.observed, stats.observedInstances = nEncounters, nInstances
 	out[#out + 1] = "N observed " .. nEncounters
 end
@@ -526,7 +512,7 @@ local function exportID()
 	local char = C and C.db and C.db.char
 	if type(char) ~= "table" then return nil end
 	if type(char.dev) ~= "table" then char.dev = {} end
-	local v = whole(char.dev.exportID)
+	local v = wholeOrNil(char.dev.exportID)
 	if not v or v < 1 then
 		v = math.random(1, 2147483646)
 		char.dev.exportID = v
@@ -582,7 +568,7 @@ end
 function Export.Running() return running ~= nil end
 
 local function step()
-	slice = { items = 0, start = clock() }
+	slice = { items = 0, start = precise() }
 	local ok, text, stats = co.resume(running)
 	slice = nil
 	if not ok then

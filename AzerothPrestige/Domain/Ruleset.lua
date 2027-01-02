@@ -14,7 +14,7 @@ ns.modules.Ruleset = Ruleset
 ns.Rulesets = ns.Rulesets or {}
 
 local type, pairs, ipairs, pcall, tostring = type, pairs, ipairs, pcall, tostring
-local tsort, mathFloor, huge = table.sort, math.floor, math.huge
+local tsort, mathFloor = table.sort, math.floor
 
 Ruleset.FORMAT = 1
 Ruleset.BOOST = { instant = true, encounter = true, run = true, quest = true, rep = true }
@@ -40,7 +40,7 @@ local function warn(fmt, ...)
 	if Log and Log.Warn then Log.Warn("Ruleset", fmt, ...) end
 end
 
-local function finite(v) return type(v) == "number" and v == v and v > -huge and v < huge end
+local finite = ns.Values.Finite
 local function positiveInteger(v) return finite(v) and v >= 1 and v == mathFloor(v) end
 
 -- A deep copy; functions are shared (they are pure). Cycles are kept as cycles.

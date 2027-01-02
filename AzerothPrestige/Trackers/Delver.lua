@@ -22,7 +22,7 @@ ns.modules.Delver = Delver
 
 local Safe = LibStub("AzerothLib-Safe-1.0")
 local type, pairs, ipairs = type, pairs, ipairs
-local mathFloor, mathMax, mathMin, huge = math.floor, math.max, math.min, math.huge
+local mathMax, mathMin = math.max, math.min
 
 Delver.RUN_TIMEOUT = 4 * 3600      -- Q30: seconds between two encounters of a run
 Delver.WIPES_TO_LEARN = 5          -- DEL_WIPE_LEARN, Q16
@@ -42,20 +42,12 @@ local session = {
 
 local INSTANCES = { party = true, raid = true }
 
-local function finite(v) return type(v) == "number" and v == v and v > -huge and v < huge end
+local finite = ns.Values.Finite
 
 -- A whole number >= 0 that the client lets the addon read, else nil (a secret is never compared).
-local function whole(v)
-	if Safe.IsSecret(v) or not finite(v) or v < 0 or v ~= mathFloor(v) then return nil end
-	return v
-end
+local wholeOrNil = ns.Values.WholeOrNil
 
-local function copy(value)
-	if type(value) ~= "table" then return value end
-	local out = {}
-	for k, v in pairs(value) do out[k] = copy(v) end
-	return out
-end
+local copy = ns.Values.Copy
 
 local function isBoost(why) return type(why) == "string" and why:find("^BOOST:") ~= nil end
 
@@ -82,7 +74,7 @@ end
 ---------------------------------------------------------------------------------------------------------------------
 -- Reading the client and the saved state
 ---------------------------------------------------------------------------------------------------------------------
-local function serverNow() return ns.Compat.Time.Server() end
+local serverNow = ns.Clock.Server
 
 -- The details of the dungeon or raid the player is in, nil outside one (or when the client does not say).
 local function here()
@@ -338,7 +330,7 @@ end
 local function onStart(tracker, encounterID)
 	local state = tracker:State()
 	state.enc = nil
-	local id = whole(encounterID)
+	local id = wholeOrNil(encounterID)
 	if not id then return tracker:Skip("SECRET") end
 	local at = here()
 	if not at then return end   -- the end says why: a world boss is not Delver's
@@ -353,7 +345,7 @@ end
 local function onEnd(tracker, encounterID, _, _, _, success)
 	local state = tracker:State()
 	local enc = openEncounter(state)
-	local id, result = whole(encounterID), whole(success)
+	local id, result = wholeOrNil(encounterID), wholeOrNil(success)
 	local at = here()
 	if id and at and repeated(state, enc, at, id, serverNow()) then
 		return tracker:Skip("REPEAT")   -- the run, and the pull of another boss already started, stay as they are

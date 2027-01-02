@@ -58,7 +58,7 @@ ns.modules.Backfill = Backfill
 local Safe = LibStub("AzerothLib-Safe-1.0")
 local type, pairs, ipairs, next, tostring, pcall = type, pairs, ipairs, next, tostring, pcall
 local mathMax, mathMin = math.max, math.min
-local tsort, concat, tableRemove = table.sort, table.concat, table.remove
+local concat, tableRemove = table.concat, table.remove
 local co = coroutine
 
 Backfill.DELAY = 15          -- seconds after CORE_READY (SPEC-01 §17)
@@ -96,32 +96,19 @@ local session = {
 	more = {},           -- source -> true: a tracker found something since the source last began (Backfill:Late)
 }
 
-local function serverNow() return ns.Compat.Time.Server() end
-local function clock() return ns.Compat.Time.Precise() end
+local serverNow = ns.Clock.Server
+local precise = ns.Clock.Precise
 
 local function note(level, fmt, ...)
 	local Log = ns.Log
 	if Log and Log[level] then Log[level]("Backfill", fmt, ...) end
 end
 
-local function sortedKeys(set)
-	local out = {}
-	for key in pairs(set) do out[#out + 1] = key end
-	tsort(out)
-	return out
-end
+local sortedKeys = ns.Values.SortedKeys
 
-local function copy(value)
-	if type(value) ~= "table" then return value end
-	local out = {}
-	for k, v in pairs(value) do out[k] = copy(v) end
-	return out
-end
+local copy = ns.Values.Copy
 
-local function part(t, name)
-	if type(t[name]) ~= "table" then t[name] = {} end
-	return t[name]
-end
+local subtable = ns.Values.Subtable
 
 -- true while the switch is on and the character's data can be written.
 local function on()
@@ -142,10 +129,10 @@ local function bfState()
 		bf = {}
 		db.trackers.bf = bf
 	end
-	part(bf, "done")
-	part(bf, "keys")
-	part(bf, "late")
-	part(bf, "points")
+	subtable(bf, "done")
+	subtable(bf, "keys")
+	subtable(bf, "late")
+	subtable(bf, "points")
 	return bf
 end
 
@@ -191,7 +178,7 @@ local function tick()
 	local slice = session.slice
 	if not slice then return end
 	slice.items = slice.items + 1
-	if slice.items >= Backfill.SLICE_ITEMS or clock() - slice.start >= Backfill.SLICE_MS then co.yield() end
+	if slice.items >= Backfill.SLICE_ITEMS or precise() - slice.start >= Backfill.SLICE_MS then co.yield() end
 end
 
 -- Gives the frame back and asks to be resumed `seconds` later.
@@ -563,11 +550,11 @@ step = function()
 		return
 	end
 	if blocked() then return schedule(Backfill.RETRY) end
-	local start = clock()
+	local start = precise()
 	session.slice = { start = start, items = 0, asked = 0 }
 	local ok, delay = co.resume(thread)
 	session.slice = nil
-	local spent = clock() - start
+	local spent = precise() - start
 	session.slices = session.slices + 1
 	if spent > session.longest then session.longest = spent end
 	if not ok then

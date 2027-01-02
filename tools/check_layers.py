@@ -61,9 +61,10 @@ SHARED = ("Rulesets",)
 # The longest prefix wins.
 PURE = {
     "Core/Hash.lua": (),
+    "Core/Values.lua": ("AzerothLib-Safe-1.0",),
     "Data/": (),
     "Data/Ruleset_v1.lua": ("Rulesets",),
-    "Domain/Scoring.lua": ("Ladder", "Log"),
+    "Domain/Scoring.lua": ("Ladder", "Log", "Values"),
     "Network/Codec.lua": ("Config", "Hash", "Ladder"),
 }
 

@@ -21,8 +21,7 @@ ns.modules.Pathfinder = Pathfinder
 
 local Safe = LibStub("AzerothLib-Safe-1.0")
 local type, pairs, ipairs, next = type, pairs, ipairs, next
-local mathSqrt, huge = math.sqrt, math.huge
-local tsort = table.sort
+local mathSqrt = math.sqrt
 
 Pathfinder.SECRET_RANGE = 500      -- yards: within this distance of a secret the position is read at SECRET_HZ (§17)
 Pathfinder.SECRET_HZ = 1
@@ -41,9 +40,9 @@ local session = {
 	newPath = nil,   -- the time of the last ERR_NEWTAXIPATH still waiting for its node
 }
 
-local function finite(v) return type(v) == "number" and v == v and v > -huge and v < huge end
+local finite = ns.Values.Finite
 
-local function serverNow() return ns.Compat.Time.Server() end
+local serverNow = ns.Clock.Server
 
 -- The player's map and normalised position, nil when the client does not give them (inside instances too).
 local function whereAmI()
@@ -71,12 +70,7 @@ local function above(mapID)
 	return out
 end
 
-local function sortedKeys(set)
-	local out = {}
-	for key in pairs(set) do out[#out + 1] = key end
-	tsort(out)
-	return out
-end
+local sortedKeys = ns.Values.SortedKeys
 
 ---------------------------------------------------------------------------------------------------------------------
 -- Pure

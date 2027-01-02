@@ -22,7 +22,7 @@ ns.modules.Trackers = Trackers
 local Safe = LibStub("AzerothLib-Safe-1.0")
 local type, pairs, ipairs, tostring, select, setmetatable, pcall = type, pairs, ipairs, tostring, select, setmetatable,
 	pcall
-local mathFloor, huge = math.floor, math.huge
+local mathFloor = math.floor
 local concat, tsort = table.concat, table.sort
 
 Trackers.MAX_KEY = 64   -- SPEC-04 §10.5: a contextKey has at most 64 bytes
@@ -50,14 +50,9 @@ local function note(level, fmt, ...)
 	if Log and Log[level] then Log[level]("Trackers", fmt, ...) end
 end
 
-local function finite(v) return type(v) == "number" and v == v and v > -huge and v < huge end
+local finite = ns.Values.Finite
 
-local function copy(value)
-	if type(value) ~= "table" then return value end
-	local out = {}
-	for k, v in pairs(value) do out[k] = copy(v) end
-	return out
-end
+local copy = ns.Values.Copy
 
 local function sortedCounts(counts)
 	local out = {}

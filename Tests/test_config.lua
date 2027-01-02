@@ -1040,7 +1040,7 @@ describe("the development build", function()
 		local source = Mock.ReadSource("AzerothPrestige/Core/Config.lua")
 		local packaged = source:gsub("%-%-@debug@", "--[==[@debug@"):gsub("%-%-@end%-debug@", "--@end-debug@]==]")
 		local chunk = assert(loadstring(packaged))
-		local ns = { OnEnable = function() end }
+		local ns = { OnEnable = function() end, Values = NS.Values, Clock = NS.Clock }
 		chunk("AzerothPrestige", ns)
 		eq(ns.Config.DEV, false)
 	end)

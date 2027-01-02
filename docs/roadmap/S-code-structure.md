@@ -1,6 +1,6 @@
 # S — The structure of the code
 
-> **Opened by the owner on 2027-01-02, all ten steps** ([Q46](../specs/SPEC-11-risks-open-questions.md), [D-64](../specs/SPEC-00-vision-scope.md)). Until the kit's turn comes, the first unticked step here is the next one; S.9 waits for K.8. **S.1 is done; the next one is S.2.**
+> **Opened by the owner on 2027-01-02, all ten steps** ([Q46](../specs/SPEC-11-risks-open-questions.md), [D-64](../specs/SPEC-00-vision-scope.md)). Until the kit's turn comes, the first unticked step here is the next one; S.9 waits for K.8. **S.1 and S.2 are done; the next one is S.3.**
 
 **Goal:** the code that stays ours is in parts of one job each, each part uses only what is under it, and a check says so when it is no longer true. A design pattern is used where it answers a problem named here, not for its own sake.
 
@@ -89,6 +89,8 @@ Decided in [ADR 0023](../adr/0023-layers-checked-and-behaviour-compared.md), che
 | The kit, K.1 to K.8 | if its turn comes, the open step is finished and S stops; it goes on after K.8. K.2 moves the tests to the kit's mock client, so a step of S is never open during it |
 | K.9, modules | after S.9 |
 | M4.12, M4.13, M5 | after S.10 |
+| Seen by S.1, not fixed: `Sync:Want` for a player whose question is still open queues a second one, which leaves right after the wait in spite of `SILENT` | **before** S.8 |
+| Seen by S.1, not fixed: a quest may give its points when its last objective advances at the very end of a boost, the client is stuck for over a second and the quest leaves the log before the turn-in | **before** S.7 |
 
 ## Steps
 
@@ -161,10 +163,13 @@ Where it says *nobody*, read the number in the diff: a step that only moves code
 - Depends on: S.1
 - Scope: one file in `Core/` for what problem 9 lists; each file keeps a local name, for speed. What differs gets a different name: the number that refuses secret values, and the three meanings of `whole`. What azeroth-lib already has is used from there.
 - Done when:
-  - [ ] No helper of problem 9 is written twice, and two meanings never share a name.
+  - [x] No helper of problem 9 is written twice, and two meanings never share a name.
 - Tests: the files that use them; the comparison of S.1.
 - Docs: SPEC-01 §9.7, CHANGELOG.
 - Real client: nothing.
+- *Done (2027-01-02)*: `Core/Values.lua` (pure: only *Safe*) and `Core/Clock.lua` (the time, through `Compat`), with `Tests/test_values.lua` on the awkward inputs; SPEC-01 §9.7.16 lists the functions. azeroth-lib's *Safe* had none of them.
+- **Counted again**, on `e93cebb`: `finite` 9 copies of the plain one (`Config.isFinite` among them) and `Boost`'s, which refuses a secret value; `serverNow`, under four names, had three meanings; `whole` three, and the two `isWhole` differ from each other on infinity; `copy` 4 and `Config`'s; `sortedKeys` 3 and the ledger's, in pieces. Also written twice: the counter `list[name] + 1` (5), the entries of a table (2 and 2, by what they say of a value that is not a table), the counters as a text (2, and `Attestation`'s, which writes a fraction), `positive`, `part` (the sub-table), the four readings of the time and `epoch`. What differs stayed in its file under a name of its own.
+- **Left as they are**, written more than once and not a value helper of `Core`: `versionIsPossible` (`Codec` and `ProfileStore`, the same rule of the protocol: S.8), the listeners of `Overlay`, `OtherProfile` and `BoostIndicator` (S.3), the repeated functions of the views and of their cards (S.9 and the kit), the one-line loggers of each file; and names shared by unrelated functions: `num` (`Compat`, `Ruleset_v1`), `part` (`Diagnostics`, `Base`), `isUncovered` (`ProfileStore`, `Sync`).
 
 ### S.3 — No name goes up
 - Branch: `step/s-3-no-name-up`

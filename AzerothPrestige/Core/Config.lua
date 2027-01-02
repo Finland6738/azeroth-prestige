@@ -276,16 +276,18 @@ local function L() return ns.L or {} end
 ---------------------------------------------------------------------------------------------------------------------
 -- Helpers
 ---------------------------------------------------------------------------------------------------------------------
-local function copy(value, seen)
+-- Not Values.Copy: this one copies the keys too, keeps one copy of a table met twice and copes with a table that holds
+-- itself, as damaged saved data may.
+local function copyGraph(value, seen)
 	if type(value) ~= "table" then return value end
 	seen = seen or {}
 	if seen[value] then return seen[value] end
 	local out = {}
 	seen[value] = out
-	for k, v in pairs(value) do out[copy(k, seen)] = copy(v, seen) end
+	for k, v in pairs(value) do out[copyGraph(k, seen)] = copyGraph(v, seen) end
 	return out
 end
-Config.Copy = copy
+Config.Copy = copyGraph
 
 local function issue(text)
 	Config.issueCount = Config.issueCount + 1
@@ -294,18 +296,11 @@ local function issue(text)
 end
 Config.Issue = issue   -- a problem another module finds in the saved data (Trackers/Base.lua: a part of trackers)
 
-local function isFinite(v)
-	return type(v) == "number" and v == v and v ~= huge and v ~= -huge
-end
+local isFinite = ns.Values.Finite
 
-local function isEpoch(v)
-	return isFinite(v) and v >= 0 and v == mathFloor(v)
-end
+local isEpoch = ns.Values.IsEpoch
 
-local function serverNow()
-	local t = ns.Compat and ns.Compat.Time.Server()
-	return isEpoch(t) and t or 0
-end
+local epochNow = ns.Clock.Epoch
 
 local function split(path)
 	local parts = {}
@@ -364,14 +359,14 @@ local function defaultAt(scope, parts)
 		if type(node) ~= "table" then return nil end
 		node = node[parts[i]]
 	end
-	return copy(node)
+	return copyGraph(node)
 end
 
 -- Fills what is missing from `defaults`, recursively; an existing value is never overwritten.
 local function mergeDefaults(db, defaults)
 	for k, v in pairs(defaults) do
 		if db[k] == nil then
-			db[k] = copy(v)
+			db[k] = copyGraph(v)
 		elseif type(v) == "table" and type(db[k]) == "table" then
 			mergeDefaults(db[k], v)
 		end
@@ -531,7 +526,7 @@ end
 -- Brings `db` (the working table of `scope`) within the rules. Returns the number of problems found.
 function Config.Sanitize(scope, db, now)
 	local before = Config.issueCount
-	now = isEpoch(now) and now or serverNow()
+	now = isEpoch(now) and now or epochNow()
 	if scope == "char" and type(db.bad) ~= "table" then
 		if db.bad ~= nil then issue("char.bad: reset (expected table, got " .. type(db.bad) .. ")") end
 		db.bad = {}
@@ -612,7 +607,7 @@ end
 -- Runs the steps from + 1 .. target on `db` (a copy); `damaged` as above. Returns true, or false and the reason.
 local function migrate(scope, db, from, target, now, damaged)
 	local steps = Config.migrations[scope] or {}
-	local before = scope == "char" and copy(db) or nil
+	local before = scope == "char" and copyGraph(db) or nil
 	for n = from + 1, target do
 		local step = steps[n]
 		if type(step) ~= "function" then return false, "step " .. n .. " is missing" end
@@ -659,9 +654,9 @@ local function prepare(scope, now)
 			-- A newer addon wrote this: read it, never rewrite it.
 			Config.readOnly[scope] = "NEWER_SCHEMA"
 			issue(("%s: schema %d is newer than %d, read-only"):format(var, version, target))
-			work = copy(raw)
+			work = copyGraph(raw)
 		elseif version < target then
-			local trial = copy(raw)
+			local trial = copyGraph(raw)
 			local ok, why = migrate(scope, trial, version, target, now, damaged)
 			if ok then
 				work, movedFrom = trial, version
@@ -669,10 +664,10 @@ local function prepare(scope, now)
 			else
 				Config.readOnly[scope] = "MIGRATION_FAILED"
 				issue(var .. ": migration " .. why .. ", read-only")
-				work = copy(raw)
+				work = copyGraph(raw)
 			end
 		else
-			work = copy(raw)
+			work = copyGraph(raw)
 		end
 	end
 
@@ -702,7 +697,7 @@ function Config:Load()
 	Config.issues, Config.issueCount = {}, 0
 	Config.warned, Config.keyIssue, Config.loadError = nil, nil, nil
 	Config.db, Config.readOnly, Config.found, Config.moved = {}, {}, {}, false
-	local now = serverNow()
+	local now = epochNow()
 	local works = {}
 	for _, scope in ipairs(Config.SCOPES) do
 		local work, from = prepare(scope, now)
@@ -797,7 +792,7 @@ function Config:Set(path, value)
 		if value == nil then return true end   -- nothing was chosen there: already the default
 		return false, "BAD_PATH"
 	end
-	if rule.type == "timestamp" and value then value = mathMin(value, serverNow()) end
+	if rule.type == "timestamp" and value then value = mathMin(value, epochNow()) end
 	parent[leaf] = value
 	if ns.Bus then ns.Bus:Emit("CONFIG_CHANGED", concat(parts, ".")) end
 	return true
@@ -887,7 +882,7 @@ end
 function Config:RegisterCharacter(now)
 	local account, char = Config.db.account, Config.db.char
 	if not account or not char then return false, "NOT_LOADED" end
-	now = isEpoch(now) and now or serverNow()
+	now = isEpoch(now) and now or epochNow()
 	local wrong = Config.myKey   -- of this session; wrong only if the key below is another one
 	Config.myKey = nil
 	local key = Config:MyCharKey()
@@ -1042,11 +1037,7 @@ function Config.EstimateSize(value, seen)
 	return total
 end
 
-local function count(t)
-	local n = 0
-	if type(t) == "table" then for _ in pairs(t) do n = n + 1 end end
-	return n
-end
+local entriesOrZero = ns.Values.EntriesOrZero
 
 local function addIssues(lines)
 	for i, text in ipairs(Config.issues) do
@@ -1088,10 +1079,10 @@ function Config:DebugLines()
 	for _, entry in pairs(account.myChars or {}) do
 		if type(entry) == "table" and entry.renamedTo then renamed = renamed + 1 end
 	end
-	lines[#lines + 1] = ("Own characters: %d (%d renamed); this one %s"):format(count(account.myChars), renamed,
+	lines[#lines + 1] = ("Own characters: %d (%d renamed); this one %s"):format(entriesOrZero(account.myChars), renamed,
 		Config.myKey and "registered" or "not registered yet")
 	lines[#lines + 1] = ("Character: %d event(s), %d aggregate(s), %d one-time key(s), %d set aside"):format(
-		count(char.ledger), count(char.compact), count(char.oneTime), count(char.bad))
+		entriesOrZero(char.ledger), entriesOrZero(char.compact), entriesOrZero(char.oneTime), entriesOrZero(char.bad))
 	lines[#lines + 1] = ("Development build: %s"):format(Config.DEV and "yes" or "no")
 	lines[#lines + 1] = Config.issueCount == 0 and "Saved data: no problems" or
 		("Saved data: %d problem(s) fixed or noted:"):format(Config.issueCount)

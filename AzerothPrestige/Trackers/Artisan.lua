@@ -28,7 +28,7 @@ ns.modules.Artisan = Artisan
 
 local Safe = LibStub("AzerothLib-Safe-1.0")
 local type, ipairs = type, ipairs
-local mathFloor, mathMax, mathMin, huge = math.floor, math.max, math.min, math.huge
+local mathFloor, mathMax, mathMin = math.floor, math.max, math.min
 local tsort = table.sort
 
 Artisan.LOGIN_DELAY = 5       -- seconds after the login before the first reading of the ranks
@@ -51,20 +51,14 @@ local session = {
 	last = nil,       -- the last one that ended: { line, n, read = { [recipeID] = true }, whole, tries }
 }
 
-local function finite(v) return type(v) == "number" and v == v and v > -huge and v < huge end
+local finite = ns.Values.Finite
 
 -- A whole number above 0 that the client lets the addon read, else nil (a secret is never compared).
-local function positive(v)
-	if Safe.IsSecret(v) or not finite(v) or v < 1 or v ~= mathFloor(v) then return nil end
-	return v
-end
+local positive = ns.Values.PositiveWholeOrNil
 
-local function serverNow() return ns.Compat.Time.Server() end
+local serverNow = ns.Clock.Server
 
-local function part(state, name)
-	if type(state[name]) ~= "table" then state[name] = {} end
-	return state[name]
-end
+local subtable = ns.Values.Subtable
 
 ---------------------------------------------------------------------------------------------------------------------
 -- Pure
@@ -116,7 +110,7 @@ local function checkSkills(tracker, settled)
 	local list = ns.Compat.Professions.List()
 	if #list == 0 and not settled then return end
 	local state = tracker:State()
-	local baseline = part(state, "skill")
+	local baseline = subtable(state, "skill")
 	local readBefore = state.read == true
 	local t = serverNow()
 	for _, profession in ipairs(list) do
@@ -152,7 +146,7 @@ local function onLearned(tracker, id)
 	local recipeID = positive(id)
 	if not recipeID then return tracker:Skip("SECRET") end
 	if not tracker:HasKey() then return end   -- left out of the saved recipes: the next reading of the window finds it
-	local recipes = part(tracker:State(), "recipes")
+	local recipes = subtable(tracker:State(), "recipes")
 	local t = serverNow()
 	local listed = session.baselined[recipeID]
 	session.baselined[recipeID] = nil
@@ -172,7 +166,7 @@ local function keepRecipes(tracker, reading)
 		return
 	end
 	local state = tracker:State()
-	local recipes, scanned = part(state, "recipes"), part(state, "scanned")
+	local recipes, scanned = subtable(state, "recipes"), subtable(state, "scanned")
 	local line = reading.line
 	local live = line ~= nil and scanned[line] ~= nil
 	tsort(reading.learned)

@@ -56,9 +56,9 @@ local SEND, ASK, READ = "attest.send", "attest.ask", "attest.ratio"
 local link                          -- nil: not started
 local stats = { sent = 0, lost = {}, heard = 0, ignored = {}, names = 0, risen = 0, asked = 0, yes = 0 }
 
-local function clock() return Compat.Time.Monotonic() or Compat.Time.Server() end
-local function count(list, name) list[name] = (list[name] or 0) + 1 end
-local function isWhole(v) return type(v) == "number" and v >= 0 and v < 2 ^ 53 and v == floor(v) end
+local steadyNow, tally = ns.Clock.Steady, ns.Values.Tally
+-- A whole number a double holds exactly, 0 .. 2^53 - 1: a yes or no, without a look at secret values.
+local function isExactCount(v) return type(v) == "number" and v >= 0 and v < 2 ^ 53 and v == floor(v) end
 
 -- The character's saved data, nil while nothing may be written in it.
 local function writable()
@@ -80,7 +80,7 @@ function Attestation.Level(ev)
 	if ev.src == "SIM" then return 0 end
 	if ev.tl == 3 then return 3 end
 	if Attestation.IsCorroborated(ev.r) then return 2 end
-	return isWhole(ev.tl) and min(ev.tl, 3) or 1
+	return isExactCount(ev.tl) and min(ev.tl, 3) or 1
 end
 
 local function share(verified, points)
@@ -267,7 +267,7 @@ local function tell(entries, dist)
 			take(leaving, entry)
 			if how == nil then save(entry) end
 		end
-		if how == nil then stats.sent = stats.sent + 1 else count(stats.lost, how) end
+		if how == nil then stats.sent = stats.sent + 1 else tally(stats.lost, how) end
 	end
 	local ok, why = link.tell({ t = entries[1][1], k = keys }, dist, ended)
 	if not ok then ended(why or "REFUSED") end
@@ -302,7 +302,7 @@ local function tooOld(one, now) return now - one.at >= LIMITS.EARLY or now < one
 
 -- Nobody fills the memory: a player has a few, and so have all together.
 local function keepEarly(from, t, keys)
-	local now, own, oldest = clock(), 0, nil
+	local now, own, oldest = steadyNow(), 0, nil
 	for i = #early, 1, -1 do
 		if tooOld(early[i], now) then
 			tremove(early, i)
@@ -318,7 +318,7 @@ end
 
 function Attestation:Heard(from, t, keys)
 	if not link then return end
-	if Config:IsMyChar(from) then return count(stats.ignored, "MINE") end   -- never for our own account, an old name neither
+	if Config:IsMyChar(from) then return tally(stats.ignored, "MINE") end   -- never for our own account, an old name neither
 	stats.heard = stats.heard + 1
 	local left = match(from, t, keys)
 	if left[1] then keepEarly(from, t, left) end
@@ -326,7 +326,7 @@ end
 
 -- Two seconds after the last event of a kill: what came before our events finds them, then ours are told.
 local function settle()
-	local now = clock()
+	local now = steadyNow()
 	for i = #early, 1, -1 do
 		local one = early[i]
 		if not tooOld(one, now) then one.k = match(one.from, one.t, one.k) end
@@ -407,7 +407,7 @@ end
 
 local function pump()
 	while questions[1] do
-		local now = clock()
+		local now = steadyNow()
 		if now < nextAsk then
 			ns.Timers:After(nextAsk - now, pump, ASK)
 			return
@@ -491,15 +491,15 @@ local function clean(char, now)
 		if type(book) ~= "table" then book = {} end
 		local by = {}
 		for name, events in pairs(type(book.by) == "table" and book.by or {}) do
-			if type(name) == "string" and isWhole(events) then by[name] = events end
+			if type(name) == "string" and isExactCount(events) then by[name] = events end
 		end
-		char.witness = { n = isWhole(book.n) and book.n or 0, by = by }
+		char.witness = { n = isExactCount(book.n) and book.n or 0, by = by }
 	end
 	local log = char.witnessLog
 	if log == nil then return end
 	local kept, sorted = {}, true
 	for _, entry in pairs(type(log) == "table" and log or {}) do
-		if type(entry) == "table" and isWhole(entry[1]) and type(entry[2]) == "string" and type(entry[3]) == "table"
+		if type(entry) == "table" and isExactCount(entry[1]) and type(entry[2]) == "string" and type(entry[3]) == "table"
 			and entry[1] >= now - LIMITS.LOG_AGE and entry[1] <= now + 86400 then
 			sorted = sorted and (not kept[1] or kept[#kept][1] <= entry[1])
 			kept[#kept + 1] = entry
@@ -519,7 +519,7 @@ function Attestation:Start(functions)
 	if link then return end
 	link = functions
 	local char, now = writable(), Compat.Time.Server()
-	if char and isWhole(now) then clean(char, now) end
+	if char and isExactCount(now) then clean(char, now) end
 	ns.Bus:On("LEDGER_APPENDED", onAppended)
 end
 
@@ -530,7 +530,8 @@ function Attestation.Stats()
 	return copy
 end
 
-local function counts(list)
+-- Not Values.Tallies: the numbers are written as they are, not with %d.
+local function plainTallies(list)
 	local parts = {}
 	for name, n in pairs(list) do parts[#parts + 1] = name .. " " .. n end
 	tsort(parts)
@@ -546,7 +547,7 @@ function Attestation:DebugLines()
 	for _ in pairs(book and book.by or {}) do names = names + 1 end
 	return {
 		("confirmations: %d told, %d waiting, not told: %s; %d heard, %d without an event yet, ignored: %s"):format(stats.sent,
-			#fresh + #leaving, counts(stats.lost), stats.heard, #early, counts(stats.ignored)),
+			#fresh + #leaving, plainTallies(stats.lost), stats.heard, #early, plainTallies(stats.ignored)),
 		("witnesses: %d name(s) written, %d event(s) confirmed now; saved: %d event(s) with one, %d name(s), %d told"):format(
 			stats.names, stats.risen, book and book.n or 0, names, log and #log or 0),
 		("questions to witnesses: %d asked, %d yes, %d waiting; verified: %s"):format(stats.asked, stats.yes, #questions,

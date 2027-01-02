@@ -32,7 +32,7 @@ ns.modules.CelebrationQueue = Queue
 local type, pairs, ipairs, tostring, pcall = type, pairs, ipairs, tostring, pcall
 local floor, huge, max = math.floor, math.huge, math.max
 local tsort, insertAt, removeAt, concat = table.sort, table.insert, table.remove, table.concat
-local Compat, Config, Ladder, Conditions = ns.Compat, ns.Config, ns.Ladder, ns.CelebrationConditions
+local Config, Ladder, Conditions = ns.Config, ns.Ladder, ns.CelebrationConditions
 
 Queue.COMBINE_WINDOW = 3    -- SPEC-11 Q4 (single point): promotions this close make one celebration
 Queue.SETTLE = 1            -- seconds nothing starts or resumes after a block ends or a celebration ends
@@ -60,19 +60,14 @@ local wasBlocked = true  -- the first look after a start counts as the end of a 
 local clearedAt, endedAt, blockedBy
 local evaluating = false
 
-local function now()
-	return Compat.Time.Server()
-end
-
-local function clock()
-	return Compat.Time.Monotonic() or Compat.Time.Server()
-end
+local serverNow, steadyNow = ns.Clock.Server, ns.Clock.Steady
 
 local function on()
 	return ns.Features.On("celebrations") == true
 end
 
-local function whole(v, low, high)
+-- A whole number between low and high, never infinity. Network/Sync's wholeWithin lets it pass when high is math.huge.
+local function finiteWholeWithin(v, low, high)
 	return type(v) == "number" and v == floor(v) and v >= low and v <= high and v < huge
 end
 
@@ -131,15 +126,15 @@ end
 -- A clean copy of a saved item, or nil. t: the time that replaces one in the future.
 local function cleanItem(raw, t)
 	if type(raw) ~= "table" or not CATEGORY[raw.cat] then return nil end
-	if not whole(raw.at, 0, huge) then return nil end
-	local item = { cat = raw.cat, at = raw.at, n = whole(raw.n, 1, 1000000) and raw.n or 1 }
+	if not finiteWholeWithin(raw.at, 0, huge) then return nil end
+	local item = { cat = raw.cat, at = raw.at, n = finiteWholeWithin(raw.n, 1, 1000000) and raw.n or 1 }
 	if t > 0 and item.at > t then item.at = t end
 	if raw.lost ~= nil then
 		if not APEX[raw.lost] then return nil end
 		item.lost = raw.lost
 		if APEX[raw.apex] then
 			item.apex = raw.apex
-		elseif whole(raw.to, 1, Ladder.STEPS) then
+		elseif finiteWholeWithin(raw.to, 1, Ladder.STEPS) then
 			item.to = raw.to
 		else
 			return nil
@@ -148,7 +143,7 @@ local function cleanItem(raw, t)
 		if not APEX[raw.apex] then return nil end
 		item.apex = raw.apex
 	else
-		if not (whole(raw.from, 1, Ladder.STEPS) and whole(raw.to, 1, Ladder.STEPS) and raw.from < raw.to) then
+		if not (finiteWholeWithin(raw.from, 1, Ladder.STEPS) and finiteWholeWithin(raw.to, 1, Ladder.STEPS) and raw.from < raw.to) then
 			return nil
 		end
 		item.from, item.to = raw.from, raw.to
@@ -207,7 +202,7 @@ local function load(db)
 		db.celebrationQueue = nil
 		return
 	end
-	local t = now()
+	local t = serverNow()
 	local keys = {}
 	for k in pairs(raw) do keys[#keys + 1] = k end
 	tsort(keys, function(a, b)
@@ -225,7 +220,7 @@ local function load(db)
 				local item = cleanItem(saved, t)
 				if item and (entry.kind == "summary" or (item.lost ~= nil) == (entry.kind == "demotion")) then
 					if not target then
-						target = { id = whole(entry.id, 1, 1000000000) and entry.id or nil, kind = entry.kind, items = {} }
+						target = { id = finiteWholeWithin(entry.id, 1, 1000000000) and entry.id or nil, kind = entry.kind, items = {} }
 						byKind[entry.kind] = target
 						list[#list + 1] = target
 					end
@@ -322,7 +317,7 @@ end
 local function expire()
 	local list = entries()
 	if not list then return end
-	local t = now()
+	local t = serverNow()
 	-- one that has waited suspended for a day is given up too (a scene that plays is left alone)
 	if current and state == "SUSPENDED" and current.entry.kind ~= "summary" and allOld(current.entry, t) then
 		current = nil
@@ -369,7 +364,7 @@ end
 local function finish(how)
 	local entry = current.entry
 	current = nil
-	endedAt = clock()
+	endedAt = steadyNow()
 	remove(entry)
 	state = nextEntry() and "QUEUED" or "IDLE"
 	ns.Log.Debug("Celebrations", "celebration %d ended: %s", entry.id, how)
@@ -391,7 +386,7 @@ end
 
 local function start(entry)
 	local token = {}
-	current = { entry = entry, token = token, position = 0, since = clock() }
+	current = { entry = entry, token = token, position = 0, since = steadyNow() }
 	addedAt[entry.id] = nil
 	state = "PLAYING"
 	local celebration = view(entry)
@@ -416,7 +411,7 @@ local function step()
 		state, blockedBy = "IDLE", nil
 		return
 	end
-	local t = clock()
+	local t = steadyNow()
 	blockedBy = Conditions.Blocking()
 	if blockedBy then
 		wasBlocked, clearedAt = true, nil
@@ -460,12 +455,12 @@ end
 local function add(kind, item)
 	if not on() then return false, "OFF" end
 	if not database() then return false, "NOT_LOADED" end
-	local t = now()
+	local t = serverNow()
 	item.at, item.n = t, 1
 	if not cleanItem(item, t) then return false, "BAD_CELEBRATION" end
 	local entry = waiting(kind) or newEntry(kind)
 	merge(entry.items, item)
-	addedAt[entry.id] = clock()
+	addedAt[entry.id] = steadyNow()
 	if state == "IDLE" then state = "QUEUED" end
 	ns.Bus:Emit("CELEBRATION_QUEUED", entry.id, view(entry).level)
 	Queue.Evaluate()

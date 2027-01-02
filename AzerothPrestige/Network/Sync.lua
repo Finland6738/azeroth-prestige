@@ -69,10 +69,10 @@ local started, loginAt = false, 0
 local stats = { built = 0, beacons = {}, asked = 0, answers = 0, failed = {}, sent = 0, ignored = {},
 	confirmed = 0 }
 
-local function clock() return Compat.Time.Monotonic() or Compat.Time.Server() end
-local function count(list, name) list[name] = (list[name] or 0) + 1 end
+local steadyNow, tally = ns.Clock.Steady, ns.Values.Tally
 local function between(range) return range[1] + math.random() * (range[2] - range[1]) end
-local function isWhole(v, low, high) return type(v) == "number" and v >= low and v <= high and v == floor(v) end
+-- A whole number between low and high: with high = math.huge, infinity passes. Celebrations/Queue refuses it.
+local function wholeWithin(v, low, high) return type(v) == "number" and v >= low and v <= high and v == floor(v) end
 
 ---------------------------------------------------------------------------------------------------------------------
 -- The player's own profile
@@ -120,7 +120,7 @@ end
 
 local function level(v)
 	if v == -1 then return Codec.LEVEL_SKULL end
-	return isWhole(v, 1, Codec.LEVEL_SKULL - 1) and v or Codec.LEVEL_UNREAD
+	return wholeWithin(v, 1, Codec.LEVEL_SKULL - 1) and v or Codec.LEVEL_UNREAD
 end
 
 -- The counters, the last events and the best weeks. An event says its day, never its hour nor what it was about.
@@ -140,7 +140,7 @@ local function sectionsOf(summary)
 	for _, ev in ipairs(summary.recent) do
 		if rowOf[ev.r] and #E < MOST.E then
 			E[#E + 1] = { s = rowOf[ev.r], dy = ev.dy, pp = min(ev.pp, 64 ^ 4 - 1), pl = level(ev.pl), gmx = level(ev.gmx),
-				tl = isWhole(ev.tl, 0, 3) and ev.tl or 0 }
+				tl = wholeWithin(ev.tl, 0, 3) and ev.tl or 0 }
 		end
 	end
 	for week, pp in pairs(summary.weeks) do K[#K + 1] = { wk = week, pp = min(pp, 64 ^ 5 - 1) } end
@@ -176,7 +176,7 @@ end
 local function versionOf(char, hash)
 	local minutes = max(floor((Compat.Time.Server() - Codec.VERSION_EPOCH) / 60), 0)
 	local saved = char.profileVersion
-	if not isWhole(saved, 1, minutes + Codec.VERSION_AHEAD - 1) then saved = nil end
+	if not wholeWithin(saved, 1, minutes + Codec.VERSION_AHEAD - 1) then saved = nil end
 	if versioned and saved and char.profileHash == hash then return saved end
 	return max(minutes, (saved or 0) + 1)
 end
@@ -210,7 +210,7 @@ local function assemble()
 	head.v = versionOf(char, hash)
 	char.profileVersion, char.profileHash, versioned = head.v, hash, true
 	stats.built = stats.built + 1
-	return { at = clock(), key = head.key, v = head.v, head = head, sections = sharesDetail() and sectionsOf(summary) or nil,
+	return { at = steadyNow(), key = head.key, v = head.v, head = head, sections = sharesDetail() and sectionsOf(summary) or nil,
 		hel = { v = head.v, rv = head.rv, gp = head.gp, peak = head.peak, fc = head.fc, vr = head.vr, h = hash, fl = head.fl,
 			av = head.av } }
 end
@@ -241,7 +241,7 @@ end })
 
 -- Calls fn with the profile, at once when it was built in the last minute.
 local function withProfile(fn)
-	local why, now = blocked(), clock()
+	local why, now = blocked(), steadyNow()
 	if why then return fn(nil, why) end
 	if mine and mine.key == Config.myKey and now >= mine.at and now - mine.at < RATES.BUILD then return fn(mine) end
 	waiting[#waiting + 1] = fn
@@ -265,7 +265,7 @@ local function arm()
 	local first = huge
 	for _, at in pairs(due) do first = min(first, at) end
 	if first == huge then ns.Timers:Cancel(BEACON)
-	else ns.Timers:After(max(first - clock(), 0), tick, BEACON) end
+	else ns.Timers:After(max(first - steadyNow(), 0), tick, BEACON) end
 end
 
 -- Not later than it was.
@@ -278,7 +278,7 @@ end
 local function again(place)
 	tries[place] = (tries[place] or 0) + 1
 	sentAt[place], sentV[place] = nil, nil
-	plan(place, clock() + min(RATES.RETRY * 2 ^ (tries[place] - 1), RATES.RETRY_MOST))
+	plan(place, steadyNow() + min(RATES.RETRY * 2 ^ (tries[place] - 1), RATES.RETRY_MOST))
 end
 
 local function minutesOf(place)
@@ -300,7 +300,7 @@ end
 
 local function announce(place, profile, promoted)
 	if promoted and sentV[place] == profile.v then return end   -- nothing that the others can see has changed
-	local now, dist = clock(), channelOf(place)
+	local now, dist = steadyNow(), channelOf(place)
 	if dist == nil then
 		if place == "GUILD" and not promoted then due[place] = now + period(place) end   -- there may be a guild then
 		return
@@ -314,12 +314,12 @@ local function announce(place, profile, promoted)
 	end)
 	told = true
 	if not sent or failed then return again(place) end
-	count(stats.beacons, place)
+	tally(stats.beacons, place)
 	sentAt[place], sentV[place], due[place] = now, profile.v, now + period(place)
 end
 
 function tick()
-	local now, places = clock(), {}
+	local now, places = steadyNow(), {}
 	local promoted = due.PROMOTION and due.PROMOTION <= now
 	if promoted then
 		due.PROMOTION, promotedAt = nil, now
@@ -352,7 +352,7 @@ end
 
 -- Some seconds after the last one, and with a profile that has it: the one in hand may be of before.
 local function onPromotion()
-	due.PROMOTION = max(clock() + RATES.PROMOTION, loginAt + RATES.FIRST[1], promotedAt and promotedAt + RATES.AGAIN or 0,
+	due.PROMOTION = max(steadyNow() + RATES.PROMOTION, loginAt + RATES.FIRST[1], promotedAt and promotedAt + RATES.AGAIN or 0,
 		mine and mine.at + RATES.BUILD or 0)
 	arm()
 end
@@ -369,7 +369,7 @@ local function onGroup()
 		due.GROUP, sentV.GROUP = nil, nil
 		arm()
 	elseif grew then
-		plan("GROUP", max(clock() + between(RATES.GROUP), loginAt + RATES.FIRST[1],
+		plan("GROUP", max(steadyNow() + between(RATES.GROUP), loginAt + RATES.FIRST[1],
 			sentAt.GROUP and sentAt.GROUP + RATES.AGAIN or 0))
 	end
 end
@@ -423,7 +423,7 @@ local pump
 -- The end of a question, always once: the answer, or nil and why there is none.
 local function ended(key, want, data, why)
 	asking[key], open = nil, open - 1
-	local now, asked = clock(), want.level
+	local now, asked = steadyNow(), want.level
 	if data then
 		stats.answers = stats.answers + 1
 		restOf(key, now)[asked] = now + RATES.ANSWER[asked]   -- it would not answer before
@@ -432,7 +432,7 @@ local function ended(key, want, data, why)
 			ns.Attestation:Verify(key)
 		end
 	else
-		count(stats.failed, why)
+		tally(stats.failed, why)
 		if want.rank == MEMBER and why == "EXPIRED" then   -- our own lockdown kept it: back in line
 			wanted[key] = wanted[key] or want
 		elseif want.rank == MEMBER and why == "TIMEOUT" and not want.second then
@@ -461,7 +461,7 @@ local function ask(key, want)
 		function(data, info) ended(key, want, data, info) end)
 	if not ok then
 		asking[key], open, member[key] = nil, open - 1, nil
-		count(stats.failed, why)
+		tally(stats.failed, why)
 		return false
 	end
 	stats.asked = stats.asked + 1
@@ -471,7 +471,7 @@ end
 function pump()
 	if pumping then return end
 	pumping = true
-	local now, wait = clock(), nil
+	local now, wait = steadyNow(), nil
 	while open < RATES.OPEN and next(wanted) do
 		if now < nextAsk then
 			wait = nextAsk - now
@@ -496,7 +496,7 @@ local function want(key, asked, rank)
 	local sender, at = Router.SenderOf(key)
 	if not sender or not isHeard(at) then return false, "UNHEARD" end
 	if rank ~= OPENED and isLow() then return false, "LOW" end
-	local now, r = clock(), rest[key]
+	local now, r = steadyNow(), rest[key]
 	local stale, shares = ns.ProfileStore:State(key)
 	if asked == 2 and shares == false then asked = 1 end   -- there is no more than the head
 	if stale == false and (asked == 1 or r and (r[2] or 0) > now) then return false, "FRESH" end
@@ -560,12 +560,12 @@ local function reply(profile, asked, info)
 		data.sections = { S = profile.sections.S, E = profile.sections.E, K = profile.sections.K, W = profile.sections.W, A = alts() }
 	end
 	local text, why = Codec.Encode("PRF", info.seq, data)
-	if not text then return count(stats.ignored, why) end
+	if not text then return tally(stats.ignored, why) end
 	local pieces = #text <= PIECE[1] and 1 or ceil(#text / PIECE[2])
-	local now = clock()
-	if spentUntil(now) + pieces > RATES.PIECES then return count(stats.ignored, "MANY") end
+	local now = steadyNow()
+	if spentUntil(now) + pieces > RATES.PIECES then return tally(stats.ignored, "MANY") end
 	local ok, reason = Net:Send("PRF", data, "WHISPER", info.sender, info.seq)
-	if not ok then return count(stats.ignored, reason) end
+	if not ok then return tally(stats.ignored, reason) end
 	spent[#spent + 1] = { at = now, pieces = pieces }
 	stats.sent = stats.sent + 1
 end
@@ -574,11 +574,11 @@ end
 -- however many ask.
 local function onQuestion(data, from, info)
 	local asked = data.want == 2 and sharesDetail() and 2 or 1
-	local now = clock()
-	if spentUntil(now) + pending >= RATES.PIECES then return count(stats.ignored, "MANY") end
+	local now = steadyNow()
+	if spentUntil(now) + pending >= RATES.PIECES then return tally(stats.ignored, "MANY") end
 	local last = answered[from]
 	if last and last[asked] and now - last[asked] < RATES.ANSWER[asked] and now >= last[asked] then
-		return count(stats.ignored, "OFTEN")
+		return tally(stats.ignored, "OFTEN")
 	end
 	if not last then
 		if answeredCount >= RATES.KEPT then
@@ -595,7 +595,7 @@ local function onQuestion(data, from, info)
 	pending = pending + 1
 	withProfile(function(profile, why)
 		pending = pending - 1
-		if profile then reply(profile, asked, info) else count(stats.ignored, why) end
+		if profile then reply(profile, asked, info) else tally(stats.ignored, why) end
 	end)
 end
 
@@ -607,16 +607,16 @@ local confirmedFrom, confirmedCount = nil, 0   -- the answers to an ATQ of this 
 -- Whether we told the group of this event together with that player. It says with whom we played, so it follows the setting of
 -- the detailed profile; without it there is no answer at all, which means the same as a no.
 local function onWitnessQuestion(data, _, info)
-	if not sharesDetail() then return count(stats.ignored, "DETAIL") end
-	local now = clock()
+	if not sharesDetail() then return tally(stats.ignored, "DETAIL") end
+	local now = steadyNow()
 	if not confirmedFrom or now - confirmedFrom >= RATES.CONFIRM_IN or now < confirmedFrom then
 		confirmedFrom, confirmedCount = now, 0
 	end
-	if confirmedCount >= RATES.CONFIRM then return count(stats.ignored, "MANY") end
+	if confirmedCount >= RATES.CONFIRM then return tally(stats.ignored, "MANY") end
 	confirmedCount = confirmedCount + 1
 	local ok, why = Net:Send("ATA", { a = ns.Attestation:Confirms(data.who, data.t, data.k) and 1 or 0 }, "WHISPER", info.sender,
 		info.seq)
-	if not ok then return count(stats.ignored, why) end
+	if not ok then return tally(stats.ignored, why) end
 	stats.confirmed = stats.confirmed + 1
 end
 
@@ -648,7 +648,7 @@ local function onTraffic()
 		pump()
 	end
 	for _, place in ipairs({ "GUILD", "CHANNEL" }) do
-		if sentAt[place] and due[place] then due[place] = max(clock() + RATES.RETRY, sentAt[place] + period(place)) end
+		if sentAt[place] and due[place] then due[place] = max(steadyNow() + RATES.RETRY, sentAt[place] + period(place)) end
 	end
 	arm()
 end
@@ -661,7 +661,7 @@ local function onConfig(path)
 	if key == "net" or key == "net.traffic" then onTraffic() end
 	if key == "net" or key == "net.channel" then
 		-- at once, not at the next periodic time: a switch turned on and off again and again gives one beacon a minute at most
-		local at = max(clock() + RATES.RETRY, loginAt + RATES.FIRST[1], sentAt.CHANNEL and sentAt.CHANNEL + RATES.AGAIN or 0)
+		local at = max(steadyNow() + RATES.RETRY, loginAt + RATES.FIRST[1], sentAt.CHANNEL and sentAt.CHANNEL + RATES.AGAIN or 0)
 		atOnce.CHANNEL, sentV.CHANNEL, tries.CHANNEL = true, nil, 0
 		plan("CHANNEL", at)
 	end
@@ -674,7 +674,7 @@ local function onRegistered()
 	for _, place in ipairs(PLACES) do
 		if (tries[place] or 0) > 0 then
 			tries[place], soon = 0, true
-			due[place] = min(due[place] or huge, clock() + RATES.RETRY)
+			due[place] = min(due[place] or huge, steadyNow() + RATES.RETRY)
 		end
 	end
 	if soon then arm() end
@@ -690,7 +690,7 @@ end
 
 function Sync:Start()
 	if started then return end
-	started, loginAt = true, clock()
+	started, loginAt = true, steadyNow()
 	warnTrial()
 	ns.Bus:On("RESTRICTIONS_CHANGED", function(name) if name == "trial" then warnTrial() end end)
 	Router:On("HEL", onBeacon)
@@ -720,7 +720,7 @@ end
 -- Part of the section "Network" of /azp debug (Network/Comm.lua). Numbers only: never the name of a player.
 function Sync:DebugLines()
 	if not started then return {} end
-	local now, parts = clock(), {}
+	local now, parts = steadyNow(), {}
 	for _, place in ipairs({ "GUILD", "CHANNEL", "GROUP", "PROMOTION" }) do
 		if due[place] then parts[#parts + 1] = ("%s in %d s"):format(place, max(ceil(due[place] - now), 0)) end
 	end

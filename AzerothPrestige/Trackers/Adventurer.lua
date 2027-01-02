@@ -26,7 +26,7 @@ ns.modules.Adventurer = Adventurer
 
 local Safe = LibStub("AzerothLib-Safe-1.0")
 local type, pairs, ipairs, next = type, pairs, ipairs, next
-local mathFloor, mathMax, mathMin, huge = math.floor, math.max, math.min, math.huge
+local mathMax, mathMin = math.max, math.min
 local tsort = table.sort
 
 Adventurer.ABANDON_WINDOW = 2      -- seconds between a quest leaving the log and its turn-in, in either order
@@ -49,15 +49,12 @@ local session = {
 	gain = nil,      -- { t, pl, gmx } of the first UPDATE_FACTION whose reading still waits
 }
 
-local function finite(v) return type(v) == "number" and v == v and v > -huge and v < huge end
+local finite = ns.Values.Finite
 
 -- A whole number above 0 that the client lets the addon read, else nil (a secret is never compared).
-local function positive(v)
-	if Safe.IsSecret(v) or not finite(v) or v < 1 or v ~= mathFloor(v) then return nil end
-	return v
-end
+local positive = ns.Values.PositiveWholeOrNil
 
-local function serverNow() return ns.Compat.Time.Server() end
+local serverNow = ns.Clock.Server
 
 ---------------------------------------------------------------------------------------------------------------------
 -- Pure

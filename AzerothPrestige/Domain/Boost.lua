@@ -57,11 +57,12 @@ local ASSIST = { A1 = true, A2 = true, A3 = true }
 local SCAN_TAG, EXPIRY_TAG, LEVELS_TAG = "boost.scan", "boost", "boost.levels"
 local REP_TAG, QUEST_TAG = "boost.reputation", "boost.quests"
 
-local function finite(v) return not Safe.IsSecret(v) and type(v) == "number" and v == v and v > -huge and v < huge end
+-- Not Values.Finite: this one refuses a secret value first.
+local function readableFinite(v) return not Safe.IsSecret(v) and type(v) == "number" and v == v and v > -huge and v < huge end
 
 -- A level as the client gives it: a whole number 1..1000, or -1 ("??", far above). nil for anything else.
 local function levelOf(v)
-	if not finite(v) then return nil end
+	if not readableFinite(v) then return nil end
 	if v == -1 then return -1 end
 	if v >= 1 and v <= 1000 then return mathFloor(v) end
 	return nil
@@ -96,7 +97,7 @@ local function validState(state)
 end
 
 local function validSpan(s)
-	return type(s) == "table" and finite(s.a) and RANK[s.g] ~= nil and (s.b == nil or (finite(s.b) and s.b >= s.a))
+	return type(s) == "table" and readableFinite(s.a) and RANK[s.g] ~= nil and (s.b == nil or (readableFinite(s.b) and s.b >= s.a))
 end
 
 -- true when the level `other` counts as 10+ levels above the player's level `pl`: other >= pl + 10, or -1 ("??").
@@ -147,7 +148,7 @@ function Boost.Violations(events)
 	local out = {}
 	if Safe.IsSecret(events) or type(events) ~= "table" then return out end
 	for _, ev in ipairs(events) do
-		if type(ev) == "table" and ev.src ~= "BF" and ev.why == nil and finite(ev.pp) and ev.pp > 0
+		if type(ev) == "table" and ev.src ~= "BF" and ev.why == nil and readableFinite(ev.pp) and ev.pp > 0
 			and Boost.ViolatesG(ev.c) then
 			out[#out + 1] = ev.id
 		end
@@ -176,7 +177,7 @@ end
 -- A1, A2, A3: BOOSTED from now for ASSIST_WINDOW seconds; a signal while the trigger's window is open extends it.
 -- Returns true when the state took the signal.
 function Boost.Signal(state, trigger, now)
-	if not validState(state) or not ASSIST[trigger] or not finite(now) then return false end
+	if not validState(state) or not ASSIST[trigger] or not readableFinite(now) then return false end
 	local b = now + Boost.ASSIST_WINDOW
 	local s = lastSpan(state, trigger)
 	if s and s.b and s.b > now and s.a <= now then
@@ -189,7 +190,7 @@ end
 
 -- G: opens a span when `on` and none is open, closes the open one (b = now) when not.
 function Boost.SetGroup(state, on, now)
-	if not validState(state) or not finite(now) then return false end
+	if not validState(state) or not readableFinite(now) then return false end
 	local s = lastSpan(state, "G")
 	local open = s ~= nil and s.b == nil
 	if on and not open then
@@ -202,7 +203,7 @@ end
 
 -- Ends every span still running at `now` (the player reached level 51: never BOOSTED again).
 function Boost.EndAll(state, now)
-	if not validState(state) or not finite(now) then return end
+	if not validState(state) or not readableFinite(now) then return end
 	for _, s in ipairs(state.spans) do
 		if validSpan(s) and (s.b == nil or s.b > now) then s.b = now >= s.a and now or s.a end
 	end
@@ -210,8 +211,8 @@ end
 
 -- Whether a span touched the interval [from, to] (a span covers a <= t < b), and the trigger of highest priority.
 function Boost.WasBoosted(state, from, to)
-	if not validState(state) or not finite(from) then return false, nil end
-	if not finite(to) or to < from then to = from end
+	if not validState(state) or not readableFinite(from) then return false, nil end
+	if not readableFinite(to) or to < from then to = from end
 	local best
 	for _, s in ipairs(state.spans) do
 		if validSpan(s) and s.a <= to and (s.b == nil or s.b > from) and (not best or RANK[s.g] < RANK[best]) then
@@ -227,7 +228,7 @@ end
 
 -- Marks a quest (or a faction) as advanced while BOOSTED, once: the first trigger stays.
 local function flag(map, id, now, trigger)
-	if type(map) ~= "table" or not finite(id) or not finite(now) or not RANK[trigger] then return false end
+	if type(map) ~= "table" or not readableFinite(id) or not readableFinite(now) or not RANK[trigger] then return false end
 	if type(map[id]) ~= "table" then map[id] = { t = now, g = trigger } end
 	return true
 end
@@ -241,14 +242,14 @@ function Boost.FlagRep(state, factionID, now, trigger)
 end
 
 local function flagWhy(map, id)
-	local f = finite(id) and type(map) == "table" and map[id] or nil
+	local f = readableFinite(id) and type(map) == "table" and map[id] or nil
 	if type(f) == "table" and RANK[f.g] then return "BOOST:" .. f.g end
 	return nil
 end
 
 -- The questID of an event: span.quest, else the contextKey "q:<id>" or "qr:<id>@<t>" (SPEC-03 §7.11).
 local function questOf(ev, span)
-	if finite(span.quest) then return span.quest end
+	if readableFinite(span.quest) then return span.quest end
 	local k = not Safe.IsSecret(ev.k) and type(ev.k) == "string" and ev.k or ""
 	return tonumber(k:match("^qr?:(%d+)"))
 end
@@ -281,8 +282,8 @@ function Boost.Verdict(state, rule, ev, span, limit)
 	local kind = rule.boost or "instant"
 	if kind == "encounter" then
 		local from, to = span.from, span.to
-		if finite(from) then
-			if not finite(to) or to < from then to = finite(t) and t >= from and t or from end
+		if readableFinite(from) then
+			if not readableFinite(to) or to < from then to = readableFinite(t) and t >= from and t or from end
 			return at(from, to)
 		end
 		return at(t, t)
@@ -300,7 +301,7 @@ end
 -- Drops what is not valid or too old (at login): closed spans that ended before now - HORIZON, any span past
 -- MAX_SPANS, bad flags and flags past MAX_FLAGS (the oldest go). Returns how many entries went.
 function Boost.Prune(state, now)
-	if not validState(state) or not finite(now) then return 0 end
+	if not validState(state) or not readableFinite(now) then return 0 end
 	local dropped, kept = 0, {}
 	for _, s in ipairs(state.spans) do
 		if validSpan(s) and (s.b == nil or s.b >= now - Boost.HORIZON) then kept[#kept + 1] = s
@@ -312,7 +313,7 @@ function Boost.Prune(state, now)
 	for _, map in ipairs({ state.quests, state.reps }) do
 		local ids = {}
 		for id, f in pairs(map) do
-			if finite(id) and type(f) == "table" and finite(f.t) and RANK[f.g] then ids[#ids + 1] = id
+			if readableFinite(id) and type(f) == "table" and readableFinite(f.t) and RANK[f.g] then ids[#ids + 1] = id
 			else map[id] = nil dropped = dropped + 1 end
 		end
 		if #ids > Boost.MAX_FLAGS then
@@ -347,9 +348,10 @@ local function note(level, fmt, ...)
 	if Log and Log[level] then Log[level]("Boost", fmt, ...) end
 end
 
-local function serverNow()
+-- Not Clock.Epoch: a fraction and a negative number pass, and Compat is not asked whether it is there.
+local function finiteNow()
 	local t = ns.Compat.Time.Server()
-	return finite(t) and t or 0
+	return readableFinite(t) and t or 0
 end
 
 local function stateOf()
@@ -405,7 +407,7 @@ local readQuests, compareQuests, compareReps
 -- Reads the state again: BOOST_CHANGED when (boosted, trigger) changed, the expiry timer, the quest and reputation
 -- baselines (taken when BOOSTED starts, compared a last time when it ends).
 local function refresh(now)
-	now = now or serverNow()
+	now = now or finiteNow()
 	local boosted, trigger = activeNow(now)
 	if boosted ~= live.boosted or trigger ~= live.trigger then
 		settle()
@@ -468,11 +470,11 @@ end
 
 -- Reads at once the quest log that waits to be read, if any.
 local function settleQuests()
-	if ns.Timers:Cancel(QUEST_TAG) and live.boosted then compareQuests(live.trigger, serverNow()) end
+	if ns.Timers:Cancel(QUEST_TAG) and live.boosted then compareQuests(live.trigger, finiteNow()) end
 end
 
 local function questsDue()
-	if live.boosted then compareQuests(live.trigger, serverNow()) end
+	if live.boosted then compareQuests(live.trigger, finiteNow()) end
 end
 
 -- The quest log changed: while BOOSTED it is read once for the events of QUEST_DELAY seconds. It is read at once where a
@@ -483,7 +485,7 @@ end
 -- What waits is also read before (boosted, trigger) changes, at a turn-in, before a flag is cleared and at the logout.
 local function questLogChanged()
 	if not live.boosted then return end
-	local now = serverNow()
+	local now = finiteNow()
 	local rows, count = ns.Compat.Quests.Count()
 	if rows == live.rows and count == live.count and Boost.IsBoosted(stateOf(), now + Boost.QUEST_DELAY + 1) then
 		ns.Timers:Within(Boost.QUEST_DELAY, questsDue, QUEST_TAG)
@@ -524,7 +526,7 @@ end
 
 -- Trigger G from the roster; above the limit every running span ends.
 evaluateGroup = function(now)
-	now = now or serverNow()
+	now = now or finiteNow()
 	local Compat = ns.Compat
 	local state = stateOf()
 	if ruleOff() then
@@ -571,7 +573,7 @@ local function scan()
 		ns.Timers:Cancel(SCAN_TAG)
 		return
 	end
-	local Compat, now, pl = ns.Compat, serverNow(), currentLevel()
+	local Compat, now, pl = ns.Compat, finiteNow(), currentLevel()
 	local found = false
 	for _, unit in ipairs(Compat.NamePlates.Units()) do
 		local target = unit .. "target"
@@ -618,7 +620,7 @@ local function scanAuras()
 	for _, aura in ipairs(fresh) do
 		local source = aura.sourceUnit
 		if source and source ~= "player" and outsideHelper(source, pl, false) then
-			local now = serverNow()
+			local now = finiteNow()
 			remember("A3", source)
 			if ns.Restrictions.InCombat() then
 				if signal("A3", now) then refresh(now) end
@@ -652,7 +654,7 @@ end
 local function onCombat(inCombat)
 	if not live.started then return end
 	if inCombat and live.preCombat then
-		local now = serverNow()
+		local now = finiteNow()
 		if now - live.preCombat <= Boost.ASSIST_WINDOW and (currentLevel() or huge) <= live.limit then
 			if signal("A3", now) then refresh(now) end
 		end
@@ -702,13 +704,13 @@ end
 function handlers.UPDATE_FACTION()
 	if not live.boosted then return end
 	ns.Timers:Within(Boost.REP_DELAY, function()
-		if live.boosted then compareReps(live.trigger, serverNow()) end
+		if live.boosted then compareReps(live.trigger, finiteNow()) end
 	end, REP_TAG)
 end
 function handlers.PLAYER_LOGOUT()
 	settle()
 	settleQuests()
-	if ns.Timers:Cancel(REP_TAG) and live.boosted then compareReps(live.trigger, serverNow()) end
+	if ns.Timers:Cancel(REP_TAG) and live.boosted then compareReps(live.trigger, finiteNow()) end
 end
 
 -- UNIT_AURA is not among them: Compat.Auras.Watch asks for it, for the player only and only where the rule is on.
@@ -731,7 +733,7 @@ function Boost:Start()
 		Boost.registered[event] = ok or nil
 		if not ok then note("Warn", "event %s could not be registered", event) end
 	end
-	local now = serverNow()
+	local now = finiteNow()
 	local state = stateOf()
 	local dropped = Boost.Prune(state, now)
 	if dropped > 0 then note("Info", "dropped %d old or bad entr(ies) of the saved state", dropped) end
@@ -750,14 +752,14 @@ end
 
 -- BOOSTED now, and the trigger. Never above the limit (level 51 or more with the cap of 60).
 function Boost:Now()
-	return activeNow(serverNow())
+	return activeNow(finiteNow())
 end
 
 -- Why the player is BOOSTED now, for the indicator (SPEC-08 §14.8), or nil when not:
 --   { trigger, level (the player's), name, helper (the helper's level, -1 for "??"), remaining (seconds, A1-A3) }
 -- A field the client does not give (or a helper seen before a /reload) is nil.
 function Boost:Reason()
-	local now = serverNow()
+	local now = finiteNow()
 	local boosted, trigger = activeNow(now)
 	if not boosted then return nil end
 	local pl = currentLevel()
@@ -813,7 +815,7 @@ end
 -- Compares the standings now, while BOOSTED: a tracker that judges a standing at an UPDATE_FACTION calls it first, so
 -- the flag of that very gain does not depend on which handler of the event ran first.
 function Boost:SyncReputation()
-	if live.boosted then compareReps(live.trigger, serverNow()) end
+	if live.boosted then compareReps(live.trigger, finiteNow()) end
 end
 
 -- After the turn-in or the abandon of a quest (the tracker of M2). Another quest may take its place with the log as long as
@@ -821,12 +823,12 @@ end
 function Boost:ClearQuest(questID)
 	settleQuests()
 	live.rows, live.count = nil, nil
-	if finite(questID) then stateOf().quests[questID] = nil end
+	if readableFinite(questID) then stateOf().quests[questID] = nil end
 end
 
 -- After the next standing with a faction is recorded (the tracker of M2).
 function Boost:ClearRep(factionID)
-	if finite(factionID) then stateOf().reps[factionID] = nil end
+	if readableFinite(factionID) then stateOf().reps[factionID] = nil end
 end
 
 -- A4: "BOOST:A4" when the trade partner who gave you items or gold is 10+ levels above you, else nil.
@@ -838,11 +840,7 @@ function Boost:TradeFrom(level)
 	return nil
 end
 
-local function size(t)
-	local n = 0
-	for _ in pairs(t) do n = n + 1 end
-	return n
-end
+local entries = ns.Values.Entries
 
 function Boost:DebugLines()
 	local state = stateOf()
@@ -852,8 +850,8 @@ function Boost:DebugLines()
 	return {
 		("BOOSTED: %s%s; changes this session: %d"):format(tostring(boosted), trigger and (" (" .. trigger .. ")") or "",
 			live.changes),
-		("Spans: %d; quest flags: %d; reputation flags: %d; scan: %s"):format(#state.spans, size(state.quests),
-			size(state.reps), ns.Timers:Waiting(SCAN_TAG) and "on" or "off"),
+		("Spans: %d; quest flags: %d; reputation flags: %d; scan: %s"):format(#state.spans, entries(state.quests),
+			entries(state.reps), ns.Timers:Waiting(SCAN_TAG) and "on" or "off"),
 		"Signals this session: " .. concat(counts, ", "),
 		("Rule on up to level %d; player's auras: %s; group looked at again for an unknown level: %d time(s)%s"):format(
 			live.limit, live.stopAuras and "read" or "not read", live.looks,

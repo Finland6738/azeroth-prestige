@@ -121,7 +121,7 @@ azeroth-prestige/
 │  ├─ Libs/                          # LibStub, CallbackHandler, Ace3 (AceAddon, AceEvent, AceConsole,
 │  │                                 # AceLocale), ChatThrottleLib (M4, da Ace3), LibDataBroker, LibDBIcon, AzerothLib
 │  ├─ Locales/  Locales.xml enUS.lua itIT.lua ...   # una lingua = un file (ADR 0010)
-│  ├─ Core/     Core.xml Init.lua Features.lua Log.lua EventBus.lua Compat.lua Timers.lua
+│  ├─ Core/     Core.xml Init.lua Features.lua Values.lua Log.lua EventBus.lua Compat.lua Clock.lua Timers.lua
 │  │            Restrictions.lua Hash.lua Config.lua Diagnostics.lua Export.lua Commands.lua  # §9.7
 │  ├─ Data/     Ladder.lua Ruleset_v1.lua Encounters.lua Quests.lua Zones.lua Secrets.lua Professions.lua
 │  ├─ Domain/   Ruleset.lua Scoring.lua Boost.lua Ledger.lua ProfileStore.lua Attestation.lua Leaderboard.lua
@@ -204,7 +204,7 @@ Scritto nello step M1.1, prima del codice: ogni step da M1.2 a M1.10 implementa 
 
 - Ogni file inizia con `local ADDON, ns = ...`. Il modulo è una tabella `ns.<Nome>`, registrata anche in `ns.modules.<Nome>` (per i test e per `/azp debug`). In M1 l'addon **non crea globali**: le sole globali sono le due SavedVariables. Da M3.2, con lo switch `ui` o `celebrations` acceso, si aggiungono gli oggetti con nome dell'interfaccia (`AzerothPrestige…`, [ui-style §1](ui-style.md)) e il pulsante della minimappa, che LibDBIcon chiama `LibDBIcon10_AzerothPrestige`. La globale `AzerothPrestige` arriva con l'API pubblica in M7, dietro lo switch `api` (§9.9).
 - Le funzioni senza stato si chiamano con il punto (`Scoring.Rank(pp)`), quelle che usano lo stato del modulo con i due punti (`Ledger:Append(ev)`), come in Azeroth Accord.
-- **Moduli puri**: `Core/Hash`, `Data/*`, `Domain/Ruleset`, `Domain/Scoring` e i nuclei di `Domain/Boost` e `Domain/Ledger` non toccano le API di WoW né `_G`, e ricevono il tempo come argomento (`now`, `t`). Le parti che ascoltano il gioco sono gli adattatori `:Start()`, che leggono il client solo tramite `Compat` e `Restrictions`. Che cosa può nominare un file puro è scritto in `PURE` di `tools/check_layers.py` (oggi `Hash`, `Data/*`, `Scoring` e `Codec`; i nuclei di `Ledger` e `Boost` quando avranno un file loro, con S.6 e S.7).
+- **Moduli puri**: `Core/Hash`, `Core/Values`, `Data/*`, `Domain/Ruleset`, `Domain/Scoring` e i nuclei di `Domain/Boost` e `Domain/Ledger` non toccano le API di WoW né `_G`, e ricevono il tempo come argomento (`now`, `t`). Le parti che ascoltano il gioco sono gli adattatori `:Start()`, che leggono il client solo tramite `Compat` e `Restrictions`. Che cosa può nominare un file puro è scritto in `PURE` di `tools/check_layers.py` (oggi `Hash`, `Values`, `Data/*`, `Scoring` e `Codec`; i nuclei di `Ledger` e `Boost` quando avranno un file loro, con S.6 e S.7).
 - Una funzione pubblica **non solleva mai errori** per un input sbagliato: restituisce `nil` (o `false`) e un motivo, un codice breve in `UPPER_SNAKE` (`"DUP"`, `"READONLY"`).
 - Ogni modulo con stato ha `:DebugLines()`, che restituisce righe in inglese senza nomi di giocatori per `/azp debug` ([ADR 0010](../adr/0010-interface-and-documentation-languages.md) punto 7).
 - Avvio: ogni adattatore registra la sua funzione con `ns.OnEnable(fn)`. `Core/Init.lua` le chiama al `PLAYER_LOGIN`, nell'ordine del TOC, ciascuna in `pcall`, poi emette `CORE_READY`.
@@ -217,7 +217,7 @@ embeds.xml                LibStub, CallbackHandler, AceAddon, AceEvent, AceConso
                           AzerothLib-Safe-1.0, da L.5 AzerothLib-Client-1.0, da L.7 AzerothLib-Report-1.0;
                           da M4.3 ChatThrottleLib e AzerothLib-Comm-1.0, da M4.4 AzerothLib-Jobs-1.0
 Locales\Locales.xml       enUS.lua, itIT.lua
-Core\Core.xml             Init, Features, Log, EventBus, Compat, Timers, Restrictions, Hash, Config,
+Core\Core.xml             Init, Features, Values (S.2), Log, EventBus, Compat, Clock (S.2), Timers, Restrictions, Hash, Config,
                           Diagnostics, Commands
 Data\Data.xml             Ladder, Ruleset_v1
 Domain\Domain.xml         Ruleset, Scoring, Boost, Ledger, ProfileStore (M4.4)
@@ -250,6 +250,7 @@ Network\Network.xml       Codec, Comm, Router, Discovery (M4)
 | M1.9 | `Boost` | `Domain/Boost.lua` | Stato BOOSTED e verdetti di §8.6 |
 | M1.10 | `Diagnostics` | `Core/Diagnostics.lua` | Report di `/azp debug`, errori dell'addon |
 | M1.10 | `Commands` | `Core/Commands.lua` | `/azp stats`, `/azp debug`, `/azp sim` |
+| S.2 | `Values`, `Clock` | `Core/Values.lua`, `Core/Clock.lua` | Le piccole funzioni su valori e tabelle, e le letture del tempo (§9.7.16) |
 
 #### 9.7.1 `Core/Init.lua` (M1.2)
 
@@ -715,6 +716,31 @@ Il rapporto è del modulo `AzerothLib-Report-1.0` di azeroth-lib (L.7, [ADR 0020
 | `/azp debug` | Report: versione, client, Interface, locale, tipo di realm, switch, ultimi errori, restrizioni, schemi e sola lettura, dimensioni, stato BOOSTED, listener del bus, timer, ultimi avvisi. Nessun nome | tutti |
 | `/azp sim <ruleId> [n]` | `n` eventi (1–50, default 1) della regola, registrati con `Ledger:Record` (quindi con verdetto anti-boost, DR e limiti veri), ciascuno con un soggetto diverso (`sim:<ora>-<numero>`), il contesto `sample` della regola, `tl = 0`, `src = "SIM"`, mai trasmessi. Risponde con eventi aggiunti e PP, il motivo di quelli a 0 punti (`WHY_<MOTIVO>`) e il codice di quelli rifiutati | solo build di sviluppo (Q22) |
 | `/azp sim clear` | Toglie dal ledger gli eventi `SIM` e ricalcola | solo build di sviluppo (Q22) |
+
+#### 9.7.16 `Core/Values.lua` e `Core/Clock.lua` (S.2)
+
+Le piccole funzioni che erano copiate di file in file, scritte una volta. Ogni file che le usa spesso ne tiene un nome locale, catturato al caricamento: per questo `Core.xml` carica `Values` subito dopo `Features` e `Clock` subito dopo `Compat`. `Values` è **puro** (di fuori nomina solo *Safe*); `Clock` legge il tempo attraverso `Compat`, cercato a ogni chiamata, e sta per questo in un file suo.
+
+```lua
+Values.Finite(v) -> bool                   -- numero, né NaN né infinito; non guarda se è secret
+Values.IsEpoch(v) -> bool                  -- intero >= 0; non guarda se è secret
+Values.WholeOrNil(v) -> v | nil            -- intero >= 0 e leggibile: rifiuta i secret
+Values.PositiveWholeOrNil(v) -> v | nil    -- intero >= 1 e leggibile: un id; rifiuta i secret
+Values.Copy(v) -> copia                    -- copia profonda dei valori, non delle chiavi; una tabella che contiene sé stessa esaurisce lo stack
+Values.SortedKeys(t) -> list               -- le chiavi in ordine, in una lista nuova
+Values.Entries(t) -> n                     -- quante voci; ciò che non è una tabella solleva un errore
+Values.EntriesOrZero(t) -> n               -- lo stesso, 0 per ciò che non è una tabella (dati salvati)
+Values.Tally(list, name)                   -- un contatore in più
+Values.Tallies(list) -> testo              -- "A 3, B 1" (anche Net.Counts)
+Values.Subtable(t, name) -> table          -- t[name], creata se non è una tabella
+
+Clock.Server() -> secondi                  -- l'ora del server come la dà Compat
+Clock.Epoch() -> secondi                   -- la stessa per una data salvata: intero >= 0, altrimenti 0
+Clock.Steady() -> secondi                  -- per misurare un'attesa: l'orologio monotono, altrimenti quello del server
+Clock.Precise() -> millisecondi            -- per le fette di un lavoro lungo
+```
+
+Le funzioni di significato vicino ma **diverso** restano nel loro file, con un nome loro e la differenza scritta accanto: `Config.Copy` (copia anche le chiavi e regge i cicli); in `Boost`, `readableFinite` (rifiuta prima i secret) e `finiteNow` (l'ora del server, anche frazionaria o negativa); in `Ledger`, `floorOrZero` e `sortedKeysInPieces`; in `Attestation`, `isExactCount` (intero sotto 2^53) e `plainTallies` (i numeri come sono, non con `%d`); in `Sync`, `wholeWithin`, e in `Celebrations/Queue`, `finiteWholeWithin` (che a differenza della prima rifiuta l'infinito).
 
 ### 9.8 Eventi del bus interno (M1)
 
