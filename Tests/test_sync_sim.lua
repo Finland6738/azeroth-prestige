@@ -501,6 +501,35 @@ describe("a character deleted and made again with the same name", function()
 			s:check()
 		end)
 	end
+
+	it("but one that only moved to another realm stays the same for the others", function()
+		local moved = false
+		local s = new({ clients = 4, seed = 42, guild = function() return "Dawn" end,
+			setup = function(Mock, _, i) if moved and i == 1 then Mock.player.guid = "Player-2-0000F001" end end })
+		local c = s:client(1)
+		history(c)
+		promote(c, 1)
+		s:advance(900)
+		local before = s:client(2).ns.ProfileStore:Get(c.key)
+		local id, gp = char(c).id, c.ns.Ledger:GP()
+		truthy(char(c).played > 0)
+		c:logout()
+		s:advance(3600)
+		moved = true
+		c:login()
+		isNil(c.ns.Config.myKey, "it waits for the time played")
+		s:advance(1800)
+		eq(char(c).id, id)
+		isNil(char(c).former)
+		eq(c.ns.Ledger:GP(), gp)
+		for i = 2, 4 do
+			local p = s:client(i).ns.ProfileStore:Get(c.key)
+			eq(p.gp, gp, "client " .. i)
+			truthy(p.v >= before.v)
+			falsy(p.flagged)
+		end
+		s:check()
+	end)
 end)
 
 ---------------------------------------------------------------------------------------------------------------------

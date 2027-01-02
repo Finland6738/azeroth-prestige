@@ -176,7 +176,7 @@ function addon:OnEnable()   -- PLAYER_LOGIN
 		self.warnedNotLoaded = true
 		return
 	end
-	-- The saved file follows the name: what a deleted character left in it is put aside before anything reads it (D-65)
+	-- The saved file follows the name: what a deleted character left in it is put aside before anything reads it (D-65, D-66)
 	if ns.Config then
 		local ok, err = pcall(ns.Config.SetAsideFormer, ns.Config)
 		if not ok and geterrorhandler then geterrorhandler()(err) end

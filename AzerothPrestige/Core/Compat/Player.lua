@@ -19,6 +19,7 @@ api(10, {
 	{ id = "Player.GUID", path = "UnitGUID" },
 	{ id = "Player.Level", path = "UnitLevel" },
 	{ id = "Player.MaxLevel", path = "GetMaxPlayerLevel" },
+	{ id = "Player.AskPlayed", path = "RequestTimePlayed", note = "the answer is TIME_PLAYED_MSG 🔍" },
 	{ id = "Player.ClassID", path = "UnitClass" },
 	{ id = "Player.Faction", path = "UnitFactionGroup" },
 	{ id = "Player.Class", path = "UnitClass", note = "the profile (M3.5)" },
@@ -86,6 +87,10 @@ function Player.MaxLevel()
 	if v and v >= 1 and v <= 1000 and v == floor(v) then return v end
 	return 60
 end
+
+-- Asks the game for the time played; the answer comes as the event TIME_PLAYED_MSG(total, this level), in seconds, and
+-- the chat windows print it unless Chat.Mute holds them. false when the client has no such function.
+function Player.AskPlayed() return call("RequestTimePlayed") ~= nil end
 
 function Player.ClassID()
 	local values = call("UnitClass", "player")

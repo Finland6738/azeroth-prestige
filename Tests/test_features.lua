@@ -202,6 +202,7 @@ describe("with the M2 switches off nothing of the trackers runs", function()
 	end)
 
 	it("registers no game event, starts no timer and writes no state", function()
+		NS.Timers:Cancel("played.ask")   -- of Core/Played.lua, which every session has
 		eq(NS.Timers:DebugLines()[1], "Timers: 0 waiting, 0 error(s)")
 		for name, events in pairs(M2_EVENTS) do
 			falsy(NS.Trackers.Get(name).running, name)

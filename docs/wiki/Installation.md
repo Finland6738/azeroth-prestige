@@ -27,12 +27,16 @@ To update, replace the `AzerothPrestige` folder with the new one. To remove the 
 
 If you go back to an older version after a newer one has saved your data, the older version does not understand it and does not touch it: it shows your points but changes and saves nothing, and says so once in the chat ("Your saved data comes from a newer version of Azeroth Prestige…"). Install the newer version again to go on.
 
-## A new character with an old name
+## A new character with an old name, and a character that moves
 
 The game keeps a character's saved file by its **name**. If you delete a character and make a new one with the same name, the game may give the new one the old file. When the addon sees it, the new character **starts from zero**: its own points, its own history, and the one-time activities to earn again. Your settings stay.
 
 **Nothing is deleted.** The old character's data is kept aside in the same file, and the chat says so once ("This character has the same name as one you had before…"). There is no command to bring it back. Each character you make again is kept, so the file grows a little every time.
 
-The addon is careful not to take your points away by mistake: it does this only when the new character has a **lower level** than the old one had reached. If you die at level 1 and start again at level 1, or play the new one without the addon up to the old one's level, it cannot tell them apart and the old points stay. This has not been tried in the real game yet.
+The addon tells the two apart by what never goes down: the **level** and the **time played** (what `/played` says). If the new character has played less than the old one, it starts from zero. The addon asks the game at the login, a second or so, and counts nothing while it waits; nothing is written in the chat. When it cannot be sure, the old points stay. This happens if you play the new character without the addon for longer than the old one, and with data saved by an older version of the addon.
+
+**If your character moves** to another realm, or to one with other rules (normal, PvP, Hardcore), it is still the same character: it keeps its points and its history. The addon can only do this if the game moves the saved file too, and we do not know that yet. If your points are missing after a move, do not delete anything: the old file should still be in the folder of the old realm.
+
+None of this has been tried in the real game yet.
 
 [[Back to the home page|Home]]

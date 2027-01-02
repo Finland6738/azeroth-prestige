@@ -230,7 +230,7 @@ Where it says *nobody*, read the number in the diff: a step that only moves code
 - Scope: the jobs of problem 5 in files of their own; `ns.Config` keeps every function. Each migration is one function with its number, in a list. The code that repairs data touches nothing but the data it is given.
 - Done when:
   - [ ] Data of every older schema, and damaged data, load with the same result as before.
-  - [ ] The identity of the character behaves as [ADR 0021](../adr/0021-the-character-key-keeps-its-form-and-waits-for-the-client.md) says, and a character made again as [SPEC-04 §10.2.1](../specs/SPEC-04-data-model.md) says (`Config:SetAsideFormer`; `Tests/test_recreated.lua` and the play `recreated`).
+  - [ ] The identity of the character behaves as [ADR 0021](../adr/0021-the-character-key-keeps-its-form-and-waits-for-the-client.md) says, and a character made again as [SPEC-04 §10.2.1](../specs/SPEC-04-data-model.md) says (`Config:SetAsideFormer`, `Config:SetPlayed`, `Config.undecided`; `Tests/test_recreated.lua` and the play `recreated`).
 - Tests: config, identity, settings, ledger, privacy; the comparison of S.1.
 - Docs: SPEC-01 §9.7, SPEC-04, CHANGELOG.
 - Real client: a login with the data of `v0.3.0` (checklist).

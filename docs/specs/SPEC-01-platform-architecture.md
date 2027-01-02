@@ -123,7 +123,7 @@ azeroth-prestige/
 │  ├─ Locales/  Locales.xml enUS.lua itIT.lua ...   # una lingua = un file (ADR 0010)
 │  ├─ Core/     Core.xml Init.lua Features.lua Values.lua Pages.lua HiddenChannel.lua Log.lua EventBus.lua
 │  │            Compat/ (Common Player Units Instances Quests Maps Professions Time Sound Chat Frames Close)
-│  │            Clock.lua Timers.lua Restrictions.lua Hash.lua Config.lua Diagnostics.lua                    # §9.7
+│  │            Clock.lua Timers.lua Restrictions.lua Hash.lua Config.lua Played.lua Diagnostics.lua         # §9.7
 │  ├─ Data/     Ladder.lua Ruleset_v1.lua Encounters.lua Quests.lua Zones.lua Secrets.lua Professions.lua
 │  ├─ Domain/   Ruleset.lua Scoring.lua Boost.lua Ledger.lua Codec.lua ProfileStore.lua Attestation.lua Leaderboard.lua
 │  ├─ Trackers/ Base.lua Vanguard.lua Delver.lua Pathfinder.lua Adventurer.lua
@@ -232,7 +232,7 @@ Commands\Commands.xml     Export, Commands: dopo tutte le altre (S.3)
 **Ciclo di vita**
 
 1. `ADDON_LOADED` → `addon:OnInitialize()` → registra `/prestige` e `/azp` → `Config:Load()` (migrazioni, sola lettura) → `CONFIG_LOADED`. Se il caricamento solleva un errore, questo va a `geterrorhandler()` e al punto 2 `OnEnable` dice `WARN_NOT_LOADED` e si ferma: nessuna funzione di avvio, niente `CORE_READY`; risponde solo `/azp debug` ([SPEC-04 §10.6](SPEC-04-data-model.md), punto 10).
-2. `PLAYER_LOGIN` → `addon:OnEnable()` → controllo Forever (avviso `WARN_NOT_FOREVER` una volta) → `Config:SetAsideFormer()`, che mette da parte i dati di un personaggio di prima con lo stesso nome ([SPEC-04 §10.2.1](SPEC-04-data-model.md)) → `Client.Listen(fn, true)` di azeroth-lib, che dice subito chi è il giocatore se il client l'ha già detto → `Config:UpdateCharacter(now)` → le funzioni di avvio (`Restrictions:Start`, `Boost:Start`, `Ledger:Start`, …) → `CORE_READY`. Il personaggio si registra qui solo se il client dà il realm; altrimenti (sempre su WoW Forever) serve la chiave salvata, fino al punto 4.
+2. `PLAYER_LOGIN` → `addon:OnEnable()` → controllo Forever (avviso `WARN_NOT_FOREVER` una volta) → `Config:SetAsideFormer()`, che mette da parte i dati di un personaggio cancellato con lo stesso nome, o aspetta il tempo giocato per saperlo ([SPEC-04 §10.2.1](SPEC-04-data-model.md)) → `Client.Listen(fn, true)` di azeroth-lib, che dice subito chi è il giocatore se il client l'ha già detto → `Config:UpdateCharacter(now)` → le funzioni di avvio (`Restrictions:Start`, `Boost:Start`, `Ledger:Start`, …) → `CORE_READY`. Il personaggio si registra qui solo se il client dà il realm; altrimenti (sempre su WoW Forever) serve la chiave salvata, fino al punto 4.
 3. `Ledger:Start` ricostruisce gli indici, ricalcola i punti dal CharDB e rinvia di 10 s la compattazione quando c'è qualcosa da compattare (§17, [SPEC-04 §10.3](SPEC-04-data-model.md)).
 4. `PLAYER_ENTERING_WORLD` → `Config:UpdateCharacter(now)`: da qui un realm o un cognome che mancano mancano davvero, e il personaggio si registra (`CHARACTER_REGISTERED`). Quando la chiave arriva o cambia lo dice l'ascolto di *Client* (L.5): sente da sé le schermate di caricamento e la fine di un combattimento, e finché il client non dice chi è il giocatore continua a guardare. Di nostro resta uno sguardo a ogni schermata di caricamento e, se il client non dà il realm, uno **1 s dopo** (`addon.LOOK_SOON`): quando la chiave è il solo nome, la libreria non promette di dire un cognome che arriva tardi. Se la chiave cambia, il personaggio si registra di nuovo (L.3b, [ADR 0021](../adr/0021-the-character-key-keeps-its-form-and-waits-for-the-client.md)).
 
@@ -247,6 +247,7 @@ Commands\Commands.xml     Export, Commands: dopo tutte le altre (S.3)
 | M1.4 | `Timers` | `Core/Timers.lua` | Timer di azeroth-lib (L.2), mai `OnUpdate` permanenti |
 | M1.4 | `Restrictions` | `Core/Restrictions.lua` | Stato delle restrizioni |
 | M1.5 | `Config` | `Core/Config.lua` | SavedVariables, schema 1, migrazioni, sola lettura, `myChars` ([SPEC-04 §10](SPEC-04-data-model.md)) |
+| D-66 | `Played` | `Core/Played.lua` | Il tempo giocato secondo il gioco, senza righe in chat ([SPEC-04 §10.2.1](SPEC-04-data-model.md)) |
 | M1.6 | `Ladder` | `Data/Ladder.lua` | Categorie, 26 rank di materiale × 4 divisioni, famiglie, apex (M2.11) |
 | M1.6 | `Scoring` | `Domain/Scoring.lua` | Funzioni pure di §6.4 e §8.1 |
 | M1.7 | `Ruleset` | `Domain/Ruleset.lua`, `Data/Ruleset_v1.lua` | Ruleset versionati ([SPEC-04 §10.7](SPEC-04-data-model.md)) |
@@ -372,6 +373,7 @@ Compat.Player.RealmKey()                    -- Realm(), o Player.NO_REALM ("Fore
 Compat.Player.Identified() -> bool          -- (L.3b) il client ha detto chi è il giocatore: Client.PlayerKey() non è nil (L.5).
                                             -- Punto unico; quella chiave non si salva: la nostra la fa Config.CharKey
 Compat.Player.GUID()  .Level()  .MaxLevel()  .ClassID()  .RaceID() (M4.5)  .Faction()   -- Faction: "A" | "H"; MaxLevel: 60 se il client non lo dice
+Compat.Player.AskPlayed() -> bool           -- (D-66) RequestTimePlayed: la risposta è l'evento TIME_PLAYED_MSG 🔍
 Compat.Player.IsTrial() -> bool | nil       -- IsTrialAccount() o IsVeteranTrialAccount(); nil se non si sa
 
 Compat.Client.Locale()  .Build()  .Interface()
@@ -403,6 +405,7 @@ Compat.Time.RealmDate() -> { year, month, day, hour, minute }   -- calendario e 
                                             -- (C_DateAndTime.GetCurrentCalendarTime 🔍), altrimenti la data UTC di
                                             -- Time.Server(); hour e minute nil tutti e due se uno non è leggibile
 Compat.Chat.Line(text)                      -- una riga nella chat frame di default
+Compat.Chat.Mute(evento) -> fn              -- (D-66) le finestre della chat non ascoltano l'evento finché non si chiama fn 🔍
 Compat.Channel.Join(name)  .Leave(name) -> bool       -- (M4.3) true se il client ha preso la richiesta 🔍 V4
 Compat.Channel.Number(name) -> n | nil      -- (M4.3) il numero del canale in cui siamo; cambia 🔍 V4
 Compat.Channel.Hide(name) -> bool           -- (M4.3) lo toglie da tutti i riquadri della chat 🔍 V4
@@ -485,10 +488,13 @@ Config:MyCharKey()                          -- quella registrata nella sessione;
 Config:UpdateCharacter(now) -> ok, reason   -- (L.3b) registra il personaggio quando il client dice chi è, e di nuovo se la chiave
                                             -- cambia; "WAIT" = non l'ha ancora detto, e non si scrive nulla
 Config:RegisterCharacter(now) -> ok, reason -- myChars, guid, firstSeen/lastSeen, charKey e createdAt del CharDB; emette
-                                            -- CHARACTER_REGISTERED(charKey, late); "NOT_LOADED", "NO_CHARKEY"
-Config:SetAsideFormer(now) -> bool          -- (D-65) i dati di un personaggio di prima con lo stesso nome vanno in char.former
+                                            -- CHARACTER_REGISTERED(charKey, late); "NOT_LOADED", "NO_CHARKEY", "UNDECIDED"
+Config:SetAsideFormer(now) -> bool          -- (D-65, D-66) i dati di un personaggio cancellato con lo stesso nome vanno in char.former
                                             -- e Config:Char() è un'altra tabella, da zero (SPEC-04 §10.2.1)
 Config:SayRecreated() -> bool               -- WARN_RECREATED, al login che l'ha fatto
+Config.undecided                            -- true mentre si aspetta il tempo giocato per sapere di chi sono i dati: MyCharKey è nil
+Config:SetPlayed(seconds|nil, now) -> bool  -- il tempo giocato secondo il gioco, da Core/Played.lua: decide chi aspettava, poi lo salva;
+                                            -- nil = il gioco non risponde, e non si aspetta più
 Config:IsPlaying(key) -> bool               -- il personaggio che gioca, anche prima che sia in myChars (S.3, era Viewer.IsMine)
 Config:IsMyChar(charKeyOrGuid) -> bool      -- regola anti-alt (§8.5)
 Config:WarnReadOnly() -> bool               -- WARN_NEWER_SCHEMA e/o WARN_MIGRATION_FAILED, una volta per sessione (al login, con ns.OnEnable)
@@ -803,7 +809,7 @@ Regole: nome in `UPPER_SNAKE`, nella forma `<AREA>_<FATTO>` al passato; argoment
 | --- | --- | --- | --- |
 | `CONFIG_LOADED` | `readOnly` (bool) | `Config:Load` | `Ledger` |
 | `CONFIG_CHANGED` | `path` | `Config:Set` | UI (M3), `Discovery` (M4.3) e `Sync` (M4.5), solo con `network` acceso; `Overlay` (M4.9, solo con `badges` acceso) |
-| `CHARACTER_REGISTERED` | `charKey`, `late` | `Config:RegisterCharacter`: al login o quando il client dice chi è il giocatore, e di nuovo se la chiave cambia (L.3b). `late` è `true` solo se i dati di un personaggio di prima sono stati messi da parte con i moduli già partiti (D-65) | `Trackers/Base` e `Backfill`, per ciò che aspettava una chiave; `ProfileStore` (M4.4) e `Sync` (M4.5), solo con `network` acceso; `Overlay` (M4.9, solo con `badges` acceso) |
+| `CHARACTER_REGISTERED` | `charKey`, `late` | `Config:RegisterCharacter`: al login o quando il client dice chi è il giocatore, e di nuovo se la chiave cambia (L.3b). `late` è `true` solo se i dati di un personaggio cancellato sono stati messi da parte con i moduli già partiti (D-65, D-66) | `Trackers/Base` e `Backfill`, per ciò che aspettava una chiave; `ProfileStore` (M4.4) e `Sync` (M4.5), solo con `network` acceso; `Overlay` (M4.9, solo con `badges` acceso) |
 | `CORE_READY` | — | `Init`, dopo le funzioni di avvio | tracker (M2), rete (M4) |
 | `RESTRICTIONS_CHANGED` | `key`, `value` (`key`: `combat`, `encounter`, `chatLockdown`, `restrictedMap`, `trial`) | `Restrictions` | `Boost`; `Net`, la coda di invio (M4.3, solo con `network` acceso), celebrazioni (M3) |
 | `BOOST_CHANGED` | `boosted`, `trigger` | `Boost` | avviso di [§14.8](SPEC-08-ui-badges.md) (M3) |

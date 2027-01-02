@@ -21,7 +21,7 @@ Quando **tu** apri il profilo di un altro giocatore, il tuo gioco glielo chiede,
 
 ## Che cosa non esce mai
 
-Account o BattleTag, gli altri personaggi salvo che tu li mostri, oro, prezzi, scambi, aste, avversari dei duelli, dove ti trovi, le tue impostazioni.
+Account o BattleTag, quanto hai giocato, l'id che l'addon dà a ogni tuo personaggio, gli altri personaggi salvo che tu li mostri, oro, prezzi, scambi, aste, avversari dei duelli, dove ti trovi, le tue impostazioni.
 
 ## Che cosa resta agli altri
 

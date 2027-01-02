@@ -1,5 +1,6 @@
 -- A character deleted and made again with the same name (issue 70): the game gives it the old one's saved file. What the old one
--- leaves, with a run open and a boost that lasts, then the new one's first hour; and the characters that are only in doubt.
+-- leaves, with a run open and a boost that lasts, then the new one's first hour; the character that only moved to another realm,
+-- the one the game says nothing of, and those in doubt.
 local KEY = "Testchar-TestRealm"
 
 local function setup(M)
@@ -31,6 +32,7 @@ end
 -- Another character takes the name, and the client says of it what a new one has.
 local function again(guid, level, more)
 	play.relog(7200, function()
+		if Mock.played then Mock.played.total = 0 end
 		Mock.EnterInstance(nil)   -- the client of the old one still hears this: the new one comes after
 		Mock.group.Leave()
 		Mock.player.guid, Mock.player.level = guid, level
@@ -90,6 +92,36 @@ end, function()
 		end
 	end)
 	firstHour()
+	play.finish()
+end)
+
+play.scene("a new character at the same level, told by the time played", setup, function()
+	life()
+	again("Player-1-0000B001", 30)
+	Mock.Advance(0.5)
+	play.quest(812, { l = 2 })   -- before the game has answered: nobody gets it
+	firstHour()
+	play.finish()
+end)
+
+play.scene("the same character in another realm, on a Hardcore one", setup, function()
+	life()
+	play.relog(7200, function() Mock.player.guid, Mock.player.realmType = "Player-2-0000C001", "hardcore" end)
+	play.saved()
+	Mock.Advance(40)
+	play.quest(814)
+	play.commands({ "/azp stats", "/azp debug" })
+	play.reload()
+	Mock.Advance(20)
+	play.finish()
+end)
+
+play.scene("no answer from the game", setup, function()
+	life()
+	play.relog(600, function() Mock.player.guid, Mock.played.answers = "Player-2-0000C001", false end)
+	Mock.Advance(50)
+	play.quest(815)
+	play.commands({ "/azp debug" })
 	play.finish()
 end)
 

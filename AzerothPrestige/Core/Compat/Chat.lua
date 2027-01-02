@@ -26,6 +26,7 @@ api(310, {
 })
 api(330, {
 	{ id = "Channel.Hide", path = "ChatFrame1", absent = true, note = "a FrameXML frame, and ChatFrame2 to ChatFrame10" },
+	{ id = "Chat.Mute", path = "ChatFrame1", absent = true, note = "the same frames, which listen to TIME_PLAYED_MSG 🔍" },
 })
 api(350, {
 	{ id = "Chat.AddFilter", path = "ChatFrameUtil.AddMessageEventFilter", absent = true, note = "FrameXML 🔍 V12" },
@@ -110,13 +111,31 @@ function Chat.AddFilter(event, fn)
 	return (Safe.Call(add, event, fn)) == "ok"
 end
 
+local WINDOWS, WINDOW = 10, "ChatFrame%d"   -- NUM_CHAT_WINDOWS, a FrameXML constant
+
+-- Takes a game event from the chat windows that listen to it, so that they print nothing, and returns the function that gives
+-- it back (safe to call twice). Nothing of the game is replaced. 🔍 that the windows listen to it themselves
+-- Adapted from Azeroth Accord (Compat.Played.Mute), same owner, GPL-3.0 (ADR 0013).
+function Chat.Mute(event)
+	local muted = {}
+	for i = 1, WINDOWS do
+		local frame = Safe.Find(WINDOW:format(i))
+		if type(frame) == "table" and frame.IsEventRegistered and frame.UnregisterEvent then
+			local ok, listens = pcall(frame.IsEventRegistered, frame, event)
+			if ok and listens == true and pcall(frame.UnregisterEvent, frame, event) then muted[#muted + 1] = frame end
+		end
+	end
+	return function()
+		for _, frame in ipairs(muted) do pcall(frame.RegisterEvent, frame, event) end
+		muted = {}
+	end
+end
+
 ---------------------------------------------------------------------------------------------------------------------
 -- Custom channels (M4.3, Network/Discovery.lua) 🔍 V4
 ---------------------------------------------------------------------------------------------------------------------
 local Channel = {}
 Compat.Channel = Channel
-
-local WINDOWS, WINDOW = 10, "ChatFrame%d"   -- NUM_CHAT_WINDOWS, a FrameXML constant
 
 -- Asks the client to join the channel until the logout. true when the client took the request: whether the player is in
 -- it, Channel.Number says, a moment later.

@@ -1,6 +1,6 @@
 -- A character made again with the name of a deleted one (issue 70, D-65, SPEC-04 §10.2.1): the game gives it the old
 -- one's saved file. What belongs to the old one is put aside whole in char.former, and the new one starts from zero. New in
--- Azeroth Prestige. The same GUID, one that cannot be read and a level that is not lower never move anything.
+-- Azeroth Prestige. The same GUID, one that cannot be read, and a character that moved to another realm never lose anything (D-66).
 local KEY, OLD, NEW = "Testchar-TestRealm", "Player-1-0000A001", "Player-1-0000B002"
 local FOREVER = "Testchar-Ashgrove-Forever"
 
@@ -204,7 +204,7 @@ describe("who was not made again", function()
 		eq(#char().ledger, 3)
 	end)
 
-	it("with another GUID at the same or a higher level is in doubt: the data stays, with the new GUID and a line in the log", function()
+	it("with another GUID at the same or a higher level, and no time played saved, is in doubt: the data stays, with the new GUID and a line in the log", function()
 		for _, level in ipairs({ 30, 31, 60 }) do
 			T.boot()
 			stays(function() Mock.player.guid, Mock.player.level = NEW, level end, NEW, "level " .. level)
@@ -333,5 +333,339 @@ describe("the import of the past", function()
 		isNil(char().oneTime["ADV_QUEST:q:701"])
 		eq(#char().ledger, 1)
 		notNil(char().trackers.bf.finished)
+	end)
+end)
+
+---------------------------------------------------------------------------------------------------------------------
+-- The id of a character, and the time played that tells who moved from who is new (D-66)
+---------------------------------------------------------------------------------------------------------------------
+local HOUR = 3600
+
+-- A life whose time played is known: the game answered, and the saved data has it.
+local function known()
+	live()
+	Mock.Advance(5)
+	truthy(char().played > 0)
+end
+
+-- The next login, as another GUID at the same level; `more` seconds played more (or fewer) than at the logout.
+local function another(more, change)
+	Mock.Relog(HOUR, function()
+		Mock.player.guid = NEW
+		Mock.played.total = math.max(0, Mock.played.total + more)
+		if change then change() end
+	end)
+end
+
+describe("the id of a character", function()
+	it("is made once, and stays at every login and /reload", function()
+		local id = char().id
+		truthy(id:find("^%x+$") and #id == 16)
+		Mock.Reload()
+		eq(char().id, id)
+		Mock.Relog(HOUR)
+		eq(char().id, id)
+	end)
+
+	it("is given to data saved before it, which changes in nothing else", function()
+		live()
+		char().id, char().played = nil, nil
+		local before = C().Copy(char())
+		Mock.Relog(60)
+		local after = C().Copy(char())
+		truthy(after.id)
+		after.id = nil
+		deepEq(after, before)
+	end)
+
+	it("is another one for a new character of the same name, and the old one keeps its own", function()
+		live()
+		local id = char().id
+		recreate()
+		truthy(char().id and char().id ~= id)
+		eq(char().former[1].id, id)
+		eq(char().former[1].data.id, id)
+		local second = char().id
+		Mock.player.level = 9
+		record("PAT_FLIGHT", "node:1")
+		recreate{ guid = OLD }
+		truthy(char().id ~= id and char().id ~= second, "also with a GUID seen before")
+	end)
+
+	it("is given to a deleted character whose data had none", function()
+		live()
+		char().id = nil
+		recreate()
+		truthy(char().former[1].id)
+		truthy(char().former[1].id ~= char().id)
+	end)
+
+	it("that is broken is made again, and read-only data gets none", function()
+		char().id = "not an id"
+		Mock.Relog(60)
+		truthy(char().id:find("^%x+$"))
+		T.boot(function(M) M.SetSavedVariables{ AzerothPrestigeCharDB = { schema = 99, charKey = KEY, guid = OLD } } end)
+		isNil(C():Char().id)
+	end)
+
+	it("does not enter the profile, the messages or the report", function()
+		local report = table.concat(C():DebugLines(), "\n")
+		falsy(report:find(char().id, 1, true))
+	end)
+end)
+
+describe("a character that moved to another realm or ruleset", function()
+	for _, more in ipairs({ 0, 10 * HOUR }) do
+		it("keeps its points, its history and its id: another GUID, " .. more / HOUR .. " hours played more", function()
+			known()
+			local before = C().Copy(char())
+			another(more, function() Mock.player.realmType = "hardcore" end)
+			Mock.Advance(5)
+			local db = char()
+			eq(db.guid, NEW)
+			isNil(db.former)
+			eq(said(), 0)
+			for _, field in ipairs({ "id", "points", "peak", "ledger", "compact", "oneTime", "createdAt", "charKey", "settings" }) do
+				deepEq(db[field], before[field], field)
+			end
+			truthy(db.played >= before.played)
+			eq(C():MyCharKey(), KEY)
+			isNil(record("PAT_FLIGHT", "node:23"), "its one-time activities stay used")
+			notNil(record("PAT_FLIGHT", "node:24"))
+			Mock.Relog(60)
+			eq(#char().ledger, 4)
+			eq(char().id, before.id)
+		end)
+	end
+
+	it("on WoW Forever too", function()
+		T.boot(function(M) M.player.realm, M.player.surname = "", "Ashgrove" end)
+		known()
+		local id = char().id
+		another(0)
+		Mock.Advance(5)
+		eq(char().id, id)
+		eq(#char().ledger, 3)
+		eq(C():MyCharKey(), FOREVER)
+	end)
+
+	it("keeps its data also when the count of the addon was a little ahead of the game's", function()
+		known()
+		another(-C().PLAYED_MARGIN)
+		Mock.Advance(5)
+		isNil(char().former)
+		eq(#char().ledger, 3)
+	end)
+end)
+
+describe("a new character at the level of the deleted one", function()
+	it("is told by the time played, which is less", function()
+		known()
+		another(-math.huge)
+		eq(#char().ledger, 3, "the game has not answered yet")
+		Mock.Advance(5)
+		eq(#char().ledger, 0)
+		eq(char().former[1].why, "PLAYED")
+		eq(#char().former[1].data.ledger, 3)
+		truthy(char().played < 10)
+		eq(said(), 1)
+		notNil(record("PAT_FLIGHT", "node:23"))
+		Mock.Relog(60)
+		Mock.Advance(5)
+		eq(#char().former, 1)
+		eq(said(), 1)
+	end)
+
+	it("is not asked about when the level already says it", function()
+		known()
+		another(-math.huge, function() Mock.player.level = 2 end)
+		eq(char().former[1].why, "LEVEL")
+		eq(C():MyCharKey(), KEY)
+	end)
+end)
+
+describe("while the game has not said the time played", function()
+	it("nothing is scored on either side, and then it is on the right one", function()
+		for _, case in ipairs({ { -math.huge, 1 }, { 0, 4 } }) do
+			T.boot()
+			known()
+			Mock.played.delay = 8
+			another(case[1])
+			isNil(C():MyCharKey())
+			eq(C().undecided, true)
+			local _, why = record("PAT_FLIGHT", "node:50")
+			eq(why, "NO_CHARKEY")
+			eq(#char().ledger, 3)
+			eq(char().guid, OLD, "the evidence stays")
+			contains(table.concat(C():DebugLines(), "\n"), "waiting for the time played")
+			Mock.Advance(9)
+			falsy(C().undecided)
+			notNil(record("PAT_FLIGHT", "node:50"))
+			eq(#char().ledger, case[2])
+		end
+	end)
+
+	it("the trackers and the import wait too, and begin with who it is", function()
+		for _, more in ipairs({ -math.huge, 0 }) do
+			T.boot(function(M)
+				M.features.backfill, M.features.adventurer = true, true
+				M.player.level = 30
+				M.questData[701], M.questData[702], M.questData[703] = { l = 20 }, { l = 20 }, { l = 20 }
+				M.completed[701] = true
+				M.reputation.Set({ { factionID = 69, standing = 9000, reaction = 6 } })
+			end)
+			Mock.Advance(60)
+			record("PAT_FLIGHT", "node:1")
+			record("PAT_FLIGHT", "node:2")
+			local had = #char().ledger
+			Mock.played.delay = 25   -- longer than the delay of the import
+			another(more, function()
+				Mock.completed[701] = more == 0 or nil
+				Mock.completed[702] = true
+				Mock.reputation.Set({ { factionID = 69, standing = 100, reaction = more == 0 and 6 or 4 } })
+			end)
+			Mock.Advance(20)
+			eq(#char().ledger, had, "nothing yet")
+			eq(NS.Adventurer.tracker.counts.recorded, 0)
+			Mock.Advance(60)
+			if more == 0 then
+				isNil(char().former)
+				notNil(char().oneTime["ADV_QUEST:q:701"])
+				truthy(#char().ledger >= had)
+			else
+				isNil(char().oneTime["ADV_QUEST:q:701"])
+				notNil(char().oneTime["ADV_QUEST:q:702"])
+				eq(char().trackers.adventurer.rep[69], 4)
+				eq(#char().former[1].data.ledger, had)
+				eq(#char().ledger, 1)
+			end
+		end
+	end)
+
+	it("a celebration of the saved queue does not start", function()
+		T.boot(function(M) M.features.celebrations = true end)
+		known()
+		Mock.played.delay = 20
+		another(-math.huge)
+		NS.CelebrationQueue.Evaluate()
+		eq(NS.CelebrationQueue.BlockedBy(), "character")
+		Mock.Advance(25)
+		isNil(char().celebrationQueue)
+	end)
+
+	it("without an answer the data stays, the play goes on, and the next login decides", function()
+		known()
+		Mock.played.answers = false
+		another(-math.huge)
+		Mock.Advance(NS.Played.LIMIT - 1)
+		eq(C().undecided, true)
+		eq(Mock.played.asked, 3)
+		Mock.Advance(2)
+		falsy(C().undecided)
+		notNil(record("PAT_FLIGHT", "node:60"))
+		eq(char().guid, OLD, "still not decided")
+		isNil(char().former)
+		Mock.Relog(60, function() Mock.played.answers = true end)
+		Mock.Advance(5)
+		eq(#char().former, 1)
+		eq(#char().former[1].data.ledger, 4)
+		eq(#char().ledger, 0)
+	end)
+
+	it("an answer that comes after the wait decides at once", function()
+		known()
+		Mock.played.delay = NS.Played.LIMIT + 5
+		another(-math.huge)
+		Mock.Advance(NS.Played.LIMIT + 6)
+		eq(#char().former, 1)
+		eq(char().guid, NEW)
+	end)
+
+	it("a client that cannot be asked makes nobody wait", function()
+		known()
+		another(-math.huge, function() Mock.world.beforeWorld = function() RequestTimePlayed = nil end end)
+		falsy(C().undecided)
+		eq(#char().ledger, 3)
+		eq(C():MyCharKey(), KEY)
+	end)
+
+	it("a secret answer is no answer", function()
+		known()
+		another(0, function()
+			Mock.world.beforeWorld = function() Mock.PlayedNow = function() return Mock.Secret(5) end end
+		end)
+		Mock.Advance(NS.Played.LIMIT + 2)
+		isNil(char().former)
+		eq(char().guid, OLD)
+		eq(#char().ledger, 3)
+	end)
+
+	it("the same GUID never waits", function()
+		known()
+		Mock.Relog(60, function() Mock.played.total = 0 end)
+		eq(C():MyCharKey(), KEY)
+		Mock.Advance(5)
+		isNil(char().former)
+		truthy(char().played < 10, "the game's word")
+	end)
+end)
+
+describe("the time played", function()
+	local function printedPlayed() return select(2, printed():gsub("Total time played", "")) end
+
+	it("is asked once per login without a line in the chat, and a /played of the player prints", function()
+		Mock.Advance(30)
+		eq(Mock.played.asked, 1)
+		eq(printedPlayed(), 0)
+		Mock.SetInstance("party")
+		Mock.SetInstance(nil)
+		Mock.Advance(30)
+		eq(Mock.played.asked, 1)
+		RequestTimePlayed()
+		Mock.Advance(2)
+		eq(printedPlayed(), 1)
+	end)
+
+	it("gives the chat windows their event back when the game does not answer", function()
+		T.boot(function(M) M.world.afterLoad = function() Mock.played.answers = false end end)
+		falsy(ChatFrame1:IsEventRegistered("TIME_PLAYED_MSG"))
+		Mock.Advance(NS.Played.RETRY + 1)
+		truthy(ChatFrame1:IsEventRegistered("TIME_PLAYED_MSG"))
+		isNil(char().played)
+		eq(Mock.played.asked, 1)
+	end)
+
+	it("is counted between the answers, never ahead, also when the computer slept", function()
+		Mock.Advance(5)
+		local start = char().played
+		Mock.Advance(HOUR)
+		truthy(char().played <= Mock.PlayedNow() and char().played >= Mock.PlayedNow() - NS.Played.TICK)
+		truthy(char().played > start)
+		local before = char().played
+		Mock.StepClock(8 * HOUR)
+		Mock.Advance(1)
+		truthy(char().played <= before + 2 * NS.Played.TICK)
+	end)
+
+	it("is not saved over the one of a character whose GUID cannot be read", function()
+		known()
+		local played = char().played
+		Mock.Relog(60, function() Mock.player.guid, Mock.played.total = nil, 0 end)
+		Mock.Advance(5)
+		eq(char().played, played)
+		Mock.Relog(60, function() Mock.player.guid = NEW end)
+		Mock.Advance(5)
+		eq(char().former[1].why, "PLAYED")
+	end)
+
+	it("of data saved before it was kept is missing: another GUID at the same level keeps the data", function()
+		live()
+		char().played = nil
+		another(-math.huge)
+		eq(C():MyCharKey(), KEY, "nothing to wait for")
+		Mock.Advance(5)
+		isNil(char().former)
+		eq(#char().ledger, 3)
+		truthy(char().played < 10)
 	end)
 end)

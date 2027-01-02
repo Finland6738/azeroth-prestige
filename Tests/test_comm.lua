@@ -68,6 +68,7 @@ describe("with the switch network off", function()
 		falsy(C_ChatInfo.IsAddonMessagePrefixRegistered("AZPRES"))
 		deepEq(Mock.chat.joins, {})
 		eq(NS.Bus:Count("CONFIG_CHANGED"), 0)
+		NS.Timers:Cancel("played.count")   -- of Core/Played.lua, which every session has
 		eq(NS.Timers:DebugLines()[1], "Timers: 0 waiting, 0 error(s)")
 		falsy(NS.Net:IsOn())
 		for _, kind in ipairs({ "HEL", "ATT", "PRQ" }) do

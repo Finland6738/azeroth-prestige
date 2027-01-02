@@ -88,6 +88,8 @@ describe("the bus", function()
 end)
 
 describe("the timers", function()
+	before_boot(function(M) M.world.afterLoad = function() RequestTimePlayed = nil end end)   -- its timer would be counted here
+
 	it("are those of azeroth-lib, with their errors kept out of the client's handler", function()
 		eq(getmetatable(NS.Timers), LibStub("AzerothLib-Timers-1.0").meta)
 		eq(NS.modules.Timers, NS.Timers)

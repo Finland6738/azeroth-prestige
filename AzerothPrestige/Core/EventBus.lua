@@ -10,7 +10,7 @@
 --   CONFIG_CHANGED(path)                  Core/Config.lua; Config:Set stored a value.
 --   CHARACTER_REGISTERED(charKey, late)   Core/Config.lua; the character has its key: at the login or when the client says
 --                                         it, and again when a late answer changes it (ADR 0021). late = true: the data of
---                                         an older character was put aside with the modules running (D-65), else nil.
+--                                         a deleted character was put aside with the modules running (D-66), else nil.
 --   CORE_READY()                          Core/Init.lua; after the start functions of PLAYER_LOGIN.
 --   RESTRICTIONS_CHANGED(key, value)      Core/Restrictions.lua; key: combat, encounter, chatLockdown, restrictedMap,
 --                                         trial.

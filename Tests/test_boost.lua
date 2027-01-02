@@ -11,6 +11,13 @@ end)
 
 local T0 = 1767225600
 
+-- The only timer that waits is the one of the time played (Core/Played.lua), which every session has.
+local function noTimer()
+	NS.Timers:Cancel("played.ask")
+	NS.Timers:Cancel("played.count")
+	eq(NS.Timers:DebugLines()[1], "Timers: 0 waiting, 0 error(s)")
+end
+
 local function B() return NS.Boost end
 local function S() return NS.Boost.State() end
 local function L() return NS.Ledger end
@@ -360,7 +367,7 @@ describe("trigger G in the game", function()
 
 	it("starts idle: no state, no timer", function()
 		deepEq({ NS.Boost:Now() }, { false })
-		eq(NS.Timers:DebugLines()[1], "Timers: 0 waiting, 0 error(s)")
+		noTimer()
 		for _, event in ipairs(B().EVENTS) do truthy(B().registered[event], event) end
 	end)
 
@@ -597,7 +604,7 @@ describe("A1 and A2: the nameplate scan", function()
 		falsy(NS.Boost:Now())
 		deepEq(seen, { "true/A1", "false/nil" })
 		eq(S().spans[1].b, last + 60)
-		eq(NS.Timers:DebugLines()[1], "Timers: 0 waiting, 0 error(s)", "no timer left")
+		noTimer()
 	end)
 
 	it("a helper that stays keeps extending the window", function()
@@ -1244,7 +1251,7 @@ describe("a member whose level comes late (#121)", function()
 		truthy(waits())
 		Mock.group.Leave()
 		falsy(waits())
-		eq(NS.Timers:DebugLines()[1], "Timers: 0 waiting, 0 error(s)")
+		noTimer()
 	end)
 
 	it("stops after the last try, and an unreadable level never makes BOOSTED", function()

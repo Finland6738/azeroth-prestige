@@ -412,7 +412,8 @@ local function step()
 		return
 	end
 	local t = steadyNow()
-	blockedBy = Conditions.Blocking()
+	-- Not while the saved queue may be of a deleted character (D-66)
+	blockedBy = Config.undecided and "character" or Conditions.Blocking()
 	if blockedBy then
 		wasBlocked, clearedAt = true, nil
 	elseif wasBlocked then

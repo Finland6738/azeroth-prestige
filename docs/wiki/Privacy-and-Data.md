@@ -21,7 +21,7 @@ When **you** open another player's profile, your game asks them for it, and asks
 
 ## What never leaves
 
-Your account or BattleTag, your other characters unless you show them, gold, prices, trades, auctions, duel opponents, where you are, your settings.
+Your account or BattleTag, how long you have played, the id the addon gives each of your characters, your other characters unless you show them, gold, prices, trades, auctions, duel opponents, where you are, your settings.
 
 ## What stays with others
 

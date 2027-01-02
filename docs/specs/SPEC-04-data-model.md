@@ -13,7 +13,9 @@ AzerothPrestigeCharDB = {
   schema = 2,
   charKey = "Thrall-Forever",               -- Config:MyCharKey() alla registrazione ("Nome-RealmNormalizzato", §6.1;
                                             -- su WoW Forever "Nome-Cognome-Forever", Q32)
+  id = "3f9a0c51d27be846",                  -- l'id del personaggio, fatto una volta sola (§10.2.1, D-66)
   guid = "Player-0000-00000000",            -- nil finché il client non lo dà
+  played = 183600,                          -- secondi giocati, come li conta il gioco (§10.2.1)
   createdAt = 1764115200,                   -- primo login con l'addon (ora del server, UTC); mai cambiato
   rv = 1,                                   -- ruleset dell'ultimo evento aggiunto
   points = { VAN = 0, DEL = 0, PAT = 0, ADV = 0, DIP = 0, ART = 0, MER = 0, STE = 0 },  -- interi ≥ 0, cache del ricalcolo
@@ -43,6 +45,8 @@ AzerothPrestigeCharDB = {
 | `schema` | intero | `Config.SCHEMA` (§10.6) |
 | `charKey` | stringa | Al caricamento sono ammesse solo le due forme di `Config.CharKey`, fino a 64 byte: `Nome-Realm` (due parti) e `Nome-Cognome-Forever` (tre parti, l'ultima è `Forever`), nessuna vuota; ogni altro valore torna a nil, con un problema in `Config.issues`. Si scrive quando il client ha detto chi è il giocatore, su WoW Forever da `PLAYER_ENTERING_WORLD`; fino ad allora serve il valore salvato, e uno più povero non lo sostituisce mai ([SPEC-02 §6.1](SPEC-02-progression-scoring.md), [ADR 0021](../adr/0021-the-character-key-keeps-its-form-and-waits-for-the-client.md)). Se cambia (rename 🔍, o una risposta arrivata tardi), il nuovo valore sostituisce il vecchio e `myChars` tiene entrambi (§10.2). Se il client non dà il realm (WoW Forever), la chiave è `Nome-Cognome-Forever` ([SPEC-02 §6.1](SPEC-02-progression-scoring.md), Q32). Se il client non dà nemmeno il nome, `Config:MyCharKey()` usa quello salvato qui; senza nessuno dei due `RegisterCharacter` non registra nulla (`"NO_CHARKEY"`, un problema in `Config.issues`) |
 | `guid` | stringa o nil | Aggiornato a ogni login in cui è leggibile. Prima di scriverlo si confronta con quello salvato: se sono diversi, §10.2.1 dice di chi sono i dati |
+| `id` | 16 cifre esadecimali, assente fino alla prima registrazione | L'id del personaggio (§10.2.1, D-66). Opzionale: nessun nuovo schema. Uno rovinato si rifà |
+| `played` | intero ≥ 0, assente fino alla prima risposta del gioco | Secondi giocati. Opzionale: nessun nuovo schema. Si scrive solo se il GUID si legge ed è quello salvato |
 | `createdAt` | intero | Scritto una volta sola; serve ai controlli di plausibilità (§11.5) |
 | `rv` | intero | `Ruleset.Current()` al momento dell'ultimo evento |
 | `points` | 8 interi | Ricalcolati dal ledger e da `compact` a ogni login (`Ledger:Start`, §10.8): un ricalcolo non li abbassa mai. Un numero con decimali o negativo si arrotonda per difetto e si porta a ≥ 0; un valore non numerico torna a 0 |
@@ -53,7 +57,7 @@ AzerothPrestigeCharDB = {
 | `boost` | tabella | `spans` chiusi da più di 24 h si tolgono al login, e ne restano al massimo 200; `quests` si tolgono al turn-in o all'abbandono, `reps` allo standing successivo, al massimo 200 per tabella (si tolgono le più vecchie); ogni flag tiene `t` e il trigger `g`. Config controlla solo che le tre tabelle esistano; le voci le controlla `Boost.Prune` al login (M1.9): una voce non valida si toglie |
 | `bad` | lista | Voce `{ why, at, from, e }`: il motivo (`"BAD_ID"`, `"BAD_RULE"`, `"BAD_TIME"`, … di `Config.ValidateEvent`, `"BAD_INDEX"` per una voce fuori dalla lista, `"NOT_TABLE"` per una tabella di dati di tipo sbagliato), il momento, da dove viene (`"ledger"`, `"oneTime"`, `"compact"`, `"char.ledger"`, …) e il valore com'era. Resta per il debug; oltre 100 voci si scarta la più vecchia |
 | `settings` | tabella | Vuota in M1 |
-| `former` | lista, assente finché non serve | I personaggi di prima con lo stesso nome, interi (§10.2.1, D-65). Opzionale e senza default: nessun nuovo schema. Se non è una tabella va in `bad` (`"char.former"`) |
+| `former` | lista, assente finché non serve | I personaggi cancellati che avevano lo stesso nome, interi (§10.2.1, D-65). Opzionale e senza default: nessun nuovo schema. Se non è una tabella va in `bad` (`"char.former"`) |
 
 Da M3.2 `settings` accetta le chiavi dell'aspetto (`account.settings.theme`, `font`, `animations`, `effects`) e `char.settings.tableSort`, tutte opzionali e senza migrazione ([ui-style §2](ui-style.md)). M3.7 aggiunge allo stesso modo `highContrast`, `reduceEffects`, `logLevel` e le tabelle `cel` (con `wait`) e `sound`, che nascono solo alla prima scelta: una che non è una tabella torna assente. M4.3 aggiunge la tabella `net`, con `channel` (booleano, predefinito `true`): il canale del reame ([Q42](SPEC-11-risks-open-questions.md)). M4.5 vi aggiunge `detail` (booleano, predefinito `true`): il profilo dettagliato va a chi apre il mio profilo ([Q39](SPEC-11-risks-open-questions.md)). M4.11 vi aggiunge `traffic` (`low` o `normal`, predefinito `normal`, [SPEC-06 §12.2.8](SPEC-06-network-protocol.md)).
 
@@ -129,31 +133,46 @@ AzerothPrestigeDB = {
 - **Solo nelle build di sviluppo** (M2.13, [SPEC-11 Q33, Q34](SPEC-11-risks-open-questions.md)): `AzerothPrestigeDB.dev.observed` tiene i boss osservati per l'export dei contenuti (istanze, encounter, run più lunga; formato in testa a `Commands/Export.lua`) e `AzerothPrestigeCharDB.dev.exportID` l'id casuale del personaggio nella riga `C` dell'export. Da M4.5 `AzerothPrestigeCharDB.dev.peak` tiene i `peak` di prima del primo evento `SIM`, finché ce ne sono (§10.8). Nessuna regola di `Config` li tocca, nessun pacchetto di rilascio li scrive, e non contengono nomi di personaggi.
 - `publicAlt` è falso di default; lo usa il collegamento pubblico degli alt (§6.1, M4). Dalle Impostazioni (M4.11) lo cambia `Config:SetPublicAlt`, un personaggio alla volta; un altro viaggia come alt solo se sono `true` sia il suo sia quello del personaggio in gioco.
 
-#### 10.2.1 Un personaggio ricreato con lo stesso nome
+#### 10.2.1 L'id del personaggio, e chi prende un nome già usato
 
-Il file salvato per personaggio segue il **nome** 🔍: chi cancella un personaggio e ne crea un altro con lo stesso nome può ritrovare i dati del vecchio, soprattutto in Hardcore ([#70](https://github.com/Finland6738/azeroth-prestige/issues/70)). Decisione del proprietario, 2027-01-02 ([D-65](SPEC-00-vision-scope.md), [Q47](SPEC-11-risks-open-questions.md)): **i dati vecchi si mettono da parte e il nuovo parte da zero; nulla si cancella.** Lo fa `Config:SetAsideFormer`.
+Il file salvato per personaggio segue il **nome** 🔍: chi cancella un personaggio e ne crea un altro con lo stesso nome può ritrovare i dati del vecchio, soprattutto in Hardcore ([#70](https://github.com/Finland6738/azeroth-prestige/issues/70)). Regola del proprietario, 2027-01-02 ([D-65, D-66](SPEC-00-vision-scope.md), [Q47, Q48](SPEC-11-risks-open-questions.md)):
 
-**Di chi sono i dati.** Servono due prove insieme:
+- **ogni personaggio ha un id suo**, fatto dall'addon e salvato con i suoi dati, che resta lo stesso per tutta la sua vita;
+- **si riparte da zero solo se il personaggio è stato cancellato** e uno nuovo ne ha preso nome e cognome: il nuovo ha un altro id, e i dati del vecchio si mettono da parte interi, senza cancellare nulla;
+- **chi si sposta di reame o di ruleset** (normale, PvP, Hardcore…) **tiene punti, cronologia e id**.
 
-1. il GUID salvato e quello del client si leggono tutti e due e sono **diversi**. Uno mancante, secret o illeggibile non è mai una differenza: non cambia nulla;
-2. il **livello di adesso è più basso del più alto visto nel ledger**, cioè del `c.pl` degli eventi registrati dal vivo. Un personaggio non perde mai livelli. Gli eventi con `src` (`"BF"`, `"SIM"`) non contano: un import mette in `pl` il livello della quest (Q27).
+**L'id** (`id`) sono 16 cifre esadecimali: l'inizio dello SHA-256 di GUID, chiave, ora e un contatore, presi una volta sola. Non si può risalire al GUID. Nasce alla prima registrazione; chi ha dati di prima lo riceve al primo login. Non entra nel profilo, nei messaggi né nel rapporto di `/azp debug` ([Q50](SPEC-11-risks-open-questions.md)).
 
-Il solo GUID non basta: può cambiare anche per lo stesso personaggio (un trasferimento, una fusione di reami), e toglierebbe i punti a chi non ha fatto nulla.
+**Di chi sono i dati.** Il client non dice che un personaggio è stato cancellato. Il GUID è solo un indizio, perché può cambiare anche per chi si sposta. Decide ciò che **nella vita di un personaggio non scende mai**: il livello e il tempo giocato.
 
-| GUID | Livello di adesso | Che cosa succede |
+| GUID | Livello e tempo giocato | Che cosa succede |
 | --- | --- | --- |
-| uguale, o uno dei due non si legge | qualsiasi | Nulla |
-| diverso | più basso del più alto visto | Un altro personaggio: i dati vecchi vanno in `former` |
-| diverso | uguale o più alto, o nessun evento dal vivo che lo dica | **Dubbio**: i dati restano, si prende il GUID nuovo, una riga nel log. Non si decide più |
-| diverso | il client non lo dà ancora | Si guarda di nuovo alla prossima occasione; il GUID salvato resta |
+| uguale, o uno dei due manca, è secret o non si legge | qualsiasi | Nulla: non è mai una differenza |
+| diverso | livello **più basso** del più alto visto nel ledger | **Un personaggio nuovo** (`why = "LEVEL"`), subito |
+| diverso | tempo giocato **più basso** di quello salvato, di più di 2 minuti | **Un personaggio nuovo** (`why = "PLAYED"`) |
+| diverso | tempo giocato uguale o più alto | **Lo stesso, spostato**: tiene tutto, si salva il GUID nuovo, una riga nel log |
+| diverso | dati senza tempo giocato (salvati prima di questa versione), livello non più basso | **Dubbio**: i dati restano, si salva il GUID nuovo, una riga nel log. Non si decide più |
+| diverso | il gioco non risponde, o non dà ancora il livello | I dati restano **e resta anche il GUID salvato**: si guarda di nuovo appena si può, o al login dopo |
 
-**Che cosa sbaglia.** Non riconosce (e il nuovo eredita, come prima): un personaggio morto senza un evento dal vivo sopra il livello del nuovo, per esempio tutto al livello 1; uno entrato con l'addon per la prima volta quando aveva già raggiunto il livello del vecchio; uno con soli eventi importati, o compattati (un aggregato non ricorda il livello; di solito gli ultimi 30 giorni restano eventi); chi è stato ricreato prima di questa versione, che ha già il GUID nuovo. Sposterebbe i dati di chi non c'entra solo se allo stesso personaggio cambiasse il GUID **e** il client desse un livello più basso di uno già visto. Il resto dei dati non aiuta: un mestiere si può disimparare, le quest completate al login possono non essere ancora arrivate (il silenzio sembrerebbe un personaggio nuovo), la parte del reame nel GUID non dice nulla dopo un trasferimento e ritorno.
+- Il livello più alto è il `c.pl` degli eventi registrati dal vivo. Quelli con `src` (`"BF"`, `"SIM"`) non contano: un import mette in `pl` il livello della quest (Q27).
+- **Il tempo giocato** (`played`, secondi) lo chiede `Core/Played.lua` con `RequestTimePlayed()`, una volta per login; la risposta è l'evento `TIME_PLAYED_MSG`. Tutti e due sono nel dump 🔍. Nell'attesa, al massimo 10 s, le finestre della chat non ascoltano quell'evento, quindi non stampano nulla; un `/played` del giocatore si vede come sempre. Tra una risposta e l'altra l'addon conta da sé, un minuto alla volta: un minuto più lungo (il computer in sospensione) vale uno, così il valore salvato non corre avanti. I 2 minuti di margine coprono il resto.
+- **Nell'attesa non si segna nulla.** Solo se il GUID è diverso e serve il tempo giocato, `Config.undecided` è vero: `MyCharKey()` è nil e il personaggio non è registrato, come quando il client non ha ancora detto chi è ([ADR 0021](../adr/0021-the-character-key-keeps-its-form-and-waits-for-the-client.md)). Il ledger rifiuta (`NO_CHARKEY`), i tracker, l'import e la rete aspettano `CHARACTER_REGISTERED`, le celebrazioni salvate non partono. Di solito dura un secondo. Senza risposta si richiede ogni 10 s, e dopo 30 s si va avanti con i dati che ci sono. Ciò che accade in quei secondi non dà punti a nessuno; le quest e le altre attività una tantum che il server conferma le può riprendere l'import, un boss no.
+
+**Che cosa non si usa.** Le uccisioni onorevoli a vita: il client può dire 0 finché non le ha caricate, e un sì sbagliato è il caso peggiore. Le quest completate: possono arrivare dopo il login, e il silenzio sembrerebbe un personaggio nuovo. I mestieri: si possono disimparare.
+
+**Che cosa sbaglia.**
+
+- *Non riconosce un personaggio nuovo*, che eredita: se è stato giocato **senza l'addon** più a lungo del vecchio e fino al suo livello; se i dati del vecchio non hanno il tempo giocato e il livello non basta; se il vecchio è stato giocato meno di 2 minuti; se è stato ricreato prima di questa regola, perché ha già il GUID nuovo.
+- *Toglie i dati a chi si è spostato* solo se, insieme al GUID, il gioco gli desse un livello più basso o **azzerasse il tempo giocato** 🔍 (passo 25g di `docs/checklists/M1.md`). I dati sarebbero comunque interi in `former`.
+- *Senza risposta per tutta una sessione* gli eventi di quella sessione vanno con i dati salvati: se poi si scopre che era un personaggio nuovo, vanno da parte con quelli del vecchio.
+
+**Dopo uno spostamento il file potrebbe non seguire il personaggio** 🔍: il gioco tiene i dati per personaggio in una cartella per reame e nome (`WTF/Account/<account>/<reame>/<nome>/SavedVariables`), e né il dump né il codice dicono se la sposta. Se il file arriva vuoto, l'addon non ha nulla da riconoscere: punti e id sembrano persi, anche se restano nella cartella vecchia. I dati dell'account hanno solo `myChars` (GUID, date), non il ledger. La proposta è in [Q49](SPEC-11-risks-open-questions.md).
 
 **Da che parte sta ogni campo:**
 
 | Va in `former`, con il vecchio | Resta |
 | --- | --- |
-| `charKey`, `guid`, `createdAt`, `rv`, `points`, `peak`, `ledger`, `compact`, `oneTime`, `boost`, `bad` | `schema` |
+| `charKey`, `guid`, `createdAt`, `rv`, `points`, `peak`, `ledger`, `compact`, `oneTime`, `boost`, `bad`, `id`, `played` | `schema` |
 | `trackers` (linee di base, run aperta, stato dell'import) | `settings`: le scelte del giocatore, categoria in evidenza compresa |
 | `celebrationQueue`, `witness`, `witnessLog`, `profileHash`, `dev` | `profileVersion`: gli altri conoscono la chiave, e rifiutano una versione più bassa (una copia va anche in `former`) |
 | ogni campo che questa versione non conosce | `former`, con i personaggi di prima |
@@ -162,21 +181,21 @@ L'account non cambia: la voce di `myChars` è del nome e riceve il GUID nuovo, c
 
 ```lua
   former = {                                -- dal più vecchio
-    { why = "LEVEL", at = 1767232800,       -- il motivo e quando è stato messo da parte
-      guid = "Player-0000-00000000", charKey = "Thrall-Forever",
+    { why = "PLAYED", at = 1767232800,      -- il motivo ("LEVEL" o "PLAYED") e quando è stato messo da parte
+      id = "3f9a0c51d27be846", guid = "Player-0000-00000000", charKey = "Thrall-Forever",
       level = 30,                           -- il più alto visto
       last = 1767225600, seen = 1767225700, -- il suo ultimo evento e il suo ultimo login
       data = { schema = 2, ... } },         -- i suoi dati, com'erano: le migrazioni non li toccano, lo `schema` dice la forma
   },
 ```
 
-- **Quando**: al `PLAYER_LOGIN`, prima che parta qualsiasi modulo. Se il client dà il GUID o il livello più tardi, alla registrazione del personaggio (`PLAYER_ENTERING_WORLD`): gli eventi registrati in quei secondi restano con il vecchio; `CHARACTER_REGISTERED` porta `true`, i tracker rifanno le linee di base e l'import ricomincia.
+- **Quando**: se basta il livello, al `PLAYER_LOGIN`, prima che parta qualsiasi modulo. Altrimenti quando arriva la risposta del gioco, o il GUID (su WoW Forever può arrivare al `PLAYER_ENTERING_WORLD`; ciò che si registra prima che il GUID arrivi resta con il vecchio): `CHARACTER_REGISTERED` porta `true`, i tracker rifanno le linee di base e l'import ricomincia.
 - **In una volta sola**: si costruisce una tabella nuova, che prende il posto della vecchia con una sola assegnazione. Un errore a metà lascia tutto com'era, e il login dopo ci riprova. Il GUID nuovo è già dentro, quindi un secondo login non rifà nulla.
 - **Dopo**: il personaggio è come uno nuovo. Le una tantum si guadagnano di nuovo, l'import del passato gira e prende solo ciò che il client dice di lui.
 - **Il giocatore** legge una riga sola in chat (`WARN_RECREATED`); `/azp debug` dice quanti personaggi sono da parte, con quanti eventi e quanto spazio. Non c'è un comando per riprenderli.
 - **In sola lettura** (§10.6) non si sposta mai nulla.
 - **Quanto cresce il file**: quanto il vecchio personaggio occupava già, circa 180 byte per evento con la sua chiave una tantum; un ledger pieno (5 000 eventi) è meno di 1 MB. Nessun limite: nulla si butta da solo.
-- **Gli altri giocatori** hanno sotto la stessa chiave il profilo del vecchio, con più punti. Lo sostituiscono da soli: la versione è più alta e `cr` è un altro, quindi C4–C6 non confrontano ([SPEC-05 §11.5](SPEC-05-ledger-trust.md)). Provato nel simulatore (`Tests/test_sync_sim.lua`). Un segno di C4–C6 preso dal vecchio resta i suoi 7 giorni.
+- **Gli altri giocatori** hanno sotto la stessa chiave il profilo del vecchio, con più punti. Lo sostituiscono da soli: la versione è più alta e `cr` è un altro, quindi C4–C6 non confrontano ([SPEC-05 §11.5](SPEC-05-ledger-trust.md)). Chi si è spostato per loro non cambia: stessa chiave, stesso `cr`. Provato nel simulatore (`Tests/test_sync_sim.lua`). Un segno di C4–C6 preso dal vecchio resta i suoi 7 giorni.
 
 Nomi riservati: `profiles` (M4, forma definita da M4.1), `snapshots` (M6, §13.3) e `hallOfPrestige` (M6, §13.4), con la forma indicativa sotto fino a M6.1.
 

@@ -4,6 +4,7 @@
 
 -- These tests count the timers of one module, so no tracker and no import of the first start runs beside it.
 before_boot(function(M)
+	M.world.afterLoad = function() RequestTimePlayed = nil end   -- its timer (Core/Played.lua) would be counted here
 	M.features = { delver = false, adventurer = false, pathfinder = false, artisan = false, backfill = false }
 end)
 
