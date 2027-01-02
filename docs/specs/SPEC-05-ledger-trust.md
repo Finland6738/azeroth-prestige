@@ -87,7 +87,7 @@ Ogni peer li esegue alla ricezione di un profilo di prima mano, dopo i controlli
 | C7 | Il bit "punti non coperti dal ledger" è acceso | `HEL`, testata | `check: points the ledger does not hold` (**A6**) |
 | C8 | La somma dei PP di `S` copre i `pts` di ogni categoria, con una tolleranza del maggiore tra 500 PP e l'1%; PP verificati ≤ PP | sezione `S` | `check: counters that do not add up` (**A6**) |
 | C9 | Le regole una tantum non superano il totale che esiste | sezione `S` | `check: more flight paths than there are` |
-| C10 | Nessun evento di `E` con PP viola il trigger G (`Boost.ViolatesG`) | sezione `E` | `check: a full-point event in a boosted group` (**A19**) |
+| C10 | Nessun evento di `E` con PP viola il trigger G (`Boost.ViolatesG`, in `Domain/Boost/Rule.lua`, che non legge nulla di questo client) | sezione `E` | `check: a full-point event in a boosted group` (**A19**) |
 
 - **Import**: quanto può arrivare in una volta dal backfill o dall'import ritardato ([SPEC-03 §7.12.6](SPEC-03-activity-catalog.md)): ADV 200 000, ART 100 000, PAT 80 000, le altre 0. 20 000 PP al giorno sono circa 36 ore al ritmo di riferimento di 550 PP l'ora: nessuno che gioca li raggiunge in una categoria.
 - **Totali di C9**: dalle tabelle di `Data/` quando sono piene; fino ad allora un tetto largo: 300 `PAT_FLIGHT`, 3 000 `PAT_AREA`, 150 `PAT_ZONE_FULL`, 10 `PAT_CONTINENT`, 12 000 quest più 200 per ogni giorno da `cr` (le quest ripetibili non hanno fine), 6 000 ricette, 1 000 `DEL_FIRST_KILL`.

@@ -5,7 +5,7 @@
 -- (ns.OnEnable, after Ledger:Start) only while its switch is on. It listens to the game through tracker:Listen, reads
 -- the client only through ns.Compat and ns.Restrictions, and hands every Prestige event to tracker:Record, which
 -- checks the switch, the category of the rule, the contextKey, the context fields and the one-time key, then calls
--- Ledger:Record. The Ledger adds the context fields pl, gmx and dy, gives the anti-boost verdict (Domain/Boost.lua)
+-- Ledger:Record. The Ledger adds the context fields pl, gmx and dy, gives the anti-boost verdict (Domain/Boost/)
 -- and applies the anti-alt rule (SPEC-02 §8.5); Trackers.IsAlt is there for the trackers with counterparties (M5).
 --
 -- A tracker that compares the game with a saved baseline asks tracker:HasKey() before it moves it: without a character

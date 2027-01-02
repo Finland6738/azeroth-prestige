@@ -2,7 +2,9 @@
 	<!-- Load order of SPEC-01 §9.7; a step adds its file here. -->
 	<Script file="Ruleset.lua"/>
 	<Script file="Scoring.lua"/>
-	<Script file="Boost.lua"/>
+	<!-- Boost: the rule, pure, then its eyes and door. -->
+	<Script file="Boost\Rule.lua"/>
+	<Script file="Boost\Boost.lua"/>
 	<!-- Ledger: the pure parts, each needs those above it to load, then the door. -->
 	<Script file="Ledger\Events.lua"/>
 	<Script file="Ledger\Windows.lua"/>

@@ -8,7 +8,7 @@
 -- abandoning a quest gives nothing. ADV_LEGACY has no code (🔍 V7, risk R11): no Legacy source is known until M0.9.
 -- ADV_STORY needs the storylines of Data/Quests.lua, which ships empty until the owner chooses them (Q28).
 --
--- The anti-boost flags are those of Domain/Boost.lua (an objective advanced, or reputation gained, while BOOSTED): the
+-- The anti-boost flags are those of Domain/Boost/ (an objective advanced, or reputation gained, while BOOSTED): the
 -- tracker passes the quest or the faction to the ledger, then clears the flag (turn-in, abandon, recorded standing).
 --
 -- The client sends many UPDATE_FACTION together and says nothing of what changed: the list is read once for all of them,

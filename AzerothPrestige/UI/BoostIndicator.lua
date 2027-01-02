@@ -1,7 +1,7 @@
 -- BoostIndicator: the warning of the anti-boost rule (SPEC-08 §14.8, ui-style §5.9). Lua 5.1. The toast follows the
 -- on-screen notice of Azeroth Accord (UI/Toast.lua, same owner, GPL-3.0, ADR 0013), much simpler; the rest is new.
 --
--- While the player is BOOSTED (Domain/Boost.lua, BOOST_CHANGED) there is a mark on every surface of the interface: the
+-- While the player is BOOSTED (Domain/Boost/, BOOST_CHANGED) there is a mark on every surface of the interface: the
 -- tag of the title bar (BoostIndicator.Tag), the dot of the minimap button and the sign before the broker's text
 -- (UI/Minimap.lua). Each is an icon with words or a tooltip, never a colour alone. The tooltip says why and is read
 -- again every second while it is open. Joining a group with a member 10 or more levels above shows one notice at the
@@ -217,7 +217,7 @@ local function update(boosted, trigger)
 	if reread then reread() end   -- after the listeners: they hide the marks that ended
 end
 
--- PLAYER_LOGIN, after Domain/Boost.lua: takes the state of now (its BOOST_CHANGED of the login is already gone).
+-- PLAYER_LOGIN, after Domain/Boost/Boost.lua: takes the state of now (its BOOST_CHANGED of the login is already gone).
 function Indicator.Start()
 	if state.started or not ns.Features.On("ui") then return false end
 	state.started = true

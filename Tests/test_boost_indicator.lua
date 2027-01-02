@@ -1,6 +1,6 @@
 -- UI/BoostIndicator (M3.4, SPEC-08 §14.8, ui-style §5.9): the mark of the BOOSTED state on the title bar, the minimap
 -- button and the broker, its tooltip with the reason, and the notice on joining a group with a much higher member. It
--- follows BOOST_CHANGED of Domain/Boost.lua. New in Azeroth Prestige.
+-- follows BOOST_CHANGED of Domain/Boost/Boost.lua. New in Azeroth Prestige.
 
 before_boot(function(M)
 	M.features = { ui = true, delver = false, adventurer = false, pathfinder = false, artisan = false,

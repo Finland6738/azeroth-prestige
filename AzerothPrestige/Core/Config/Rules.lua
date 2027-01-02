@@ -71,7 +71,7 @@ Config.defaults = {
 		ledger = {},              -- the events of SPEC-04 §10.4
 		compact = {},             -- ["ruleId:subject"] = { n, pp, pv, t1, t2 }
 		oneTime = {},             -- ["ruleId:subject"] = time it was used
-		boost = { spans = {}, quests = {}, reps = {} },   -- the anti-boost state (Domain/Boost.lua, M1.9)
+		boost = { spans = {}, quests = {}, reps = {} },   -- the anti-boost state (Domain/Boost/, M1.9)
 		trackers = {},            -- the state of the trackers, one table per tracker (Trackers/Base.lua, M2.2)
 		bad = {},                 -- { why, at, from, e }: data that failed the validation, kept for debugging
 		settings = {},            -- the character's settings (M3, M4)

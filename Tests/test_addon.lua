@@ -61,7 +61,7 @@ describe("loading", function()
 			"AzerothPrestige/Data/Ruleset_v1.lua",
 			"AzerothPrestige/Domain/Ruleset.lua",
 			"AzerothPrestige/Domain/Scoring.lua",
-			"AzerothPrestige/Domain/Boost.lua",
+			"AzerothPrestige/Domain/Boost/Boost.lua",
 			"AzerothPrestige/Domain/Ledger/Ledger.lua",
 			"AzerothPrestige/Domain/Codec.lua",
 			"AzerothPrestige/Domain/ProfileStore.lua",

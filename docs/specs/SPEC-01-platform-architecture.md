@@ -127,7 +127,7 @@ azeroth-prestige/
 │  │            Config/ (Rules Repair Migrations Load Access Character Report)
 │  │            Played.lua Diagnostics.lua                       # §9.7
 │  ├─ Data/     Ladder.lua Ruleset_v1.lua Encounters.lua Quests.lua Zones.lua Secrets.lua Professions.lua
-│  ├─ Domain/   Ruleset.lua Scoring.lua Boost.lua Ledger/ (Events Windows Compaction Index Digest Ledger)
+│  ├─ Domain/   Ruleset.lua Scoring.lua Boost/ (Rule Boost) Ledger/ (Events Windows Compaction Index Digest Ledger)
 │  │            Codec.lua ProfileStore.lua Attestation.lua Leaderboard.lua
 │  ├─ Trackers/ Base.lua Vanguard.lua Delver.lua Pathfinder.lua Adventurer.lua
 │  │            Diplomat.lua Artisan.lua Merchant.lua Steward.lua Backfill.lua
@@ -210,7 +210,7 @@ Scritto nello step M1.1, prima del codice: ogni step da M1.2 a M1.10 implementa 
 
 - Ogni file inizia con `local ADDON, ns = ...`. Il modulo è una tabella `ns.<Nome>`, registrata anche in `ns.modules.<Nome>` (per i test e per `/azp debug`). In M1 l'addon **non crea globali**: le sole globali sono le due SavedVariables. Da M3.2, con lo switch `ui` o `celebrations` acceso, si aggiungono gli oggetti con nome dell'interfaccia (`AzerothPrestige…`, [ui-style §1](ui-style.md)) e il pulsante della minimappa, che LibDBIcon chiama `LibDBIcon10_AzerothPrestige`. La globale `AzerothPrestige` arriva con l'API pubblica in M7, dietro lo switch `api` (§9.9).
 - Le funzioni senza stato si chiamano con il punto (`Scoring.Rank(pp)`), quelle che usano lo stato del modulo con i due punti (`Ledger:Append(ev)`), come in Azeroth Accord.
-- **Moduli puri**: `Core/Hash`, `Core/Values`, `Data/*`, `Domain/Ruleset`, `Domain/Scoring`, le parti di `Domain/Ledger/` tranne `Ledger.lua` e il nucleo di `Domain/Boost` non toccano le API di WoW né `_G`, e ricevono il tempo come argomento (`now`, `t`). Le parti che ascoltano il gioco sono gli adattatori `:Start()`, che leggono il client solo tramite `Compat` e `Restrictions`. Che cosa può nominare un file puro è scritto in `PURE` di `tools/check_layers.py` (oggi `Hash`, `Values`, `Data/*`, `Scoring`, `Codec`, da S.5 `Repair` e `Migrations` di `Core/Config/`, da S.6 le cinque parti del ledger; il nucleo di `Boost` quando avrà un file suo, con S.7).
+- **Moduli puri**: `Core/Hash`, `Core/Values`, `Data/*`, `Domain/Ruleset`, `Domain/Scoring`, le parti di `Domain/Ledger/` tranne `Ledger.lua` e `Domain/Boost/Rule` non toccano le API di WoW né `_G`, e ricevono il tempo come argomento (`now`, `t`). Le parti che ascoltano il gioco sono gli adattatori `:Start()`, che leggono il client solo tramite `Compat` e `Restrictions`. Che cosa può nominare un file puro è scritto in `PURE` di `tools/check_layers.py` (oggi `Hash`, `Values`, `Data/*`, `Scoring`, `Codec`, da S.5 `Repair` e `Migrations` di `Core/Config/`, da S.6 le cinque parti del ledger, da S.7 la regola dell'anti-boost).
 - Una funzione pubblica **non solleva mai errori** per un input sbagliato: restituisce `nil` (o `false`) e un motivo, un codice breve in `UPPER_SNAKE` (`"DUP"`, `"READONLY"`).
 - Ogni modulo con stato ha `:DebugLines()`, che restituisce righe in inglese senza nomi di giocatori per `/azp debug` ([ADR 0010](../adr/0010-interface-and-documentation-languages.md) punto 7).
 - Avvio: ogni adattatore registra la sua funzione con `ns.OnEnable(fn)`. `Core/Init.lua` le chiama al `PLAYER_LOGIN`, nell'ordine del TOC, ciascuna in `pcall`, poi emette `CORE_READY`.
@@ -227,7 +227,7 @@ Core\Core.xml             Init, Features, Values (S.2), Pages, HiddenChannel (S.
                           Close), Clock (S.2), Timers,
                           Restrictions, Hash, Config, Diagnostics
 Data\Data.xml             Ladder, Ruleset_v1
-Domain\Domain.xml         Ruleset, Scoring, Boost, Ledger/ (S.6: le parti, poi Ledger), Codec (M4.2), ProfileStore (M4.4)
+Domain\Domain.xml         Ruleset, Scoring, Boost/ (S.7: Rule, poi Boost), Ledger/ (S.6: le parti, poi Ledger), Codec (M4.2), ProfileStore (M4.4)
 Network\Network.xml       Comm, Router, Discovery (M4)
 Commands\Commands.xml     Export, Commands: dopo tutte le altre (S.3)
 ```
@@ -256,7 +256,7 @@ Commands\Commands.xml     Export, Commands: dopo tutte le altre (S.3)
 | M1.7 | `Ruleset` | `Domain/Ruleset.lua`, `Data/Ruleset_v1.lua` | Ruleset versionati ([SPEC-04 §10.7](SPEC-04-data-model.md)) |
 | M1.8 | `Hash` | `Core/Hash.lua` | SHA-256 per l'`eventId` |
 | M1.8 | `Ledger` | `Domain/Ledger/` (un file per compito da S.6) | Append idempotente, compattazione, ricalcolo, promozioni |
-| M1.9 | `Boost` | `Domain/Boost.lua` | Stato BOOSTED e verdetti di §8.6 |
+| M1.9 | `Boost` | `Domain/Boost/` (la regola e i suoi occhi da S.7) | Stato BOOSTED e verdetti di §8.6 |
 | M1.10 | `Diagnostics` | `Core/Diagnostics.lua` | Report di `/azp debug`, errori dell'addon |
 | M1.10 | `Commands` | `Commands/Commands.lua` | `/azp stats`, `/azp debug`, `/azp sim` |
 | S.2 | `Values`, `Clock` | `Core/Values.lua`, `Core/Clock.lua` | Le piccole funzioni su valori e tabelle, e le letture del tempo (§9.7.16) |
@@ -679,10 +679,25 @@ Ledger.rejected   Ledger.lowered   Ledger.lastCompact   -- contatori della sessi
 
 Dopo ogni aggiunta accettata in fondo al ledger: `LEDGER_APPENDED`, poi `POINTS_CHANGED` per la categoria (se i punti cambiano), poi `PROMOTION` per la categoria e per il Global se il loro `peak` sale: **un evento per ognuno**, dallo step di prima a quello nuovo, anche quando salta più step. Un evento aggiunto prima di eventi già presenti nella **sua finestra** (una famiglia limitata, ordine `(t, id)`) fa ricalcolare solo quelli, mai tutto il ledger ([SPEC-04 §10.8](SPEC-04-data-model.md)); in ogni altro caso non cambia il DR né i cap di nessun altro, e i punti si sommano come in fondo (M2.7: il backfill aggiunge migliaia di eventi una tantum nello stesso secondo). Il ricalcolo emette `POINTS_CHANGED` e `PROMOTION` per quello che cambia. Ogni rifiuto emette `LEDGER_REJECTED`. In sola lettura `Record` e `Append` rispondono `READONLY` e non contano nulla; il giocatore lo legge una volta per sessione (`WARN_READ_ONLY`).
 
-#### 9.7.14 `Domain/Boost.lua` (M1.9)
+#### 9.7.14 `Domain/Boost/` (M1.9, la regola e i suoi occhi da S.7)
+
+Da S.7 è una cartella con due file. Chi sta fuori usa un nome solo, `ns.Boost`, con le stesse funzioni e gli stessi valori di prima:
+
+| File | Nome | Che cosa fa |
+|---|---|---|
+| `Rule.lua` | `ns.BoostRule` | La regola: livelli, trigger, span, flag, il verdetto, le violazioni che cercano gli altri, la pulizia. **Puro** |
+| `Boost.lua` | `ns.Boost` | Gli occhi e la porta: legge gruppo, targhette, aure, registro delle quest e standing, tiene i timer e la memoria della sessione, scrive lo stato del personaggio, emette `BOOST_CHANGED` e risponde agli altri |
+
+- **Puro** vuol dire che la regola riceve lo stato, l'evento, i livelli e il tempo: niente gioco, orologio, impostazioni, dati salvati cercati da sé. Nomina solo il modulo *Safe* di azeroth-lib, per rifiutare un valore secret. Gli altri giocatori la ripetono sugli eventi che ricevono (A19), quindi non deve poter leggere questo client. Lo controllano `tools/check_layers.py` (`PURE`) e `Tests/test_boost_parts.lua`, che la fa girare in un mondo con la sola libreria di Lua.
+- **Il limite di questo client è un argomento** (`limit`): viene dal level cap del gioco, e lo passa `Boost.lua`. `ViolatesG` e `Violations` non ne prendono uno: usano `MAX_LEVEL`, fisso, uguale per tutti.
+- **La tabella del personaggio può cambiare durante la sessione** (`Config:SetAsideFormer`): `Boost.lua` chiede lo stato a ogni chiamata, anche quando scatta un timer, e non lo tiene.
+- **Gli occhi sono un file solo**: gruppo, targhette, aure, quest e standing usano lo stesso livello, lo stesso stato e la stessa rilettura (`refresh`), e l'ordine tra un'ultima lettura e il cambio di stato è ciò che decide un verdetto.
+- `Tests/test_boost_parts.lua` tiene scritte le funzioni e i valori fissi di `ns.Boost`.
+
+Le funzioni del primo blocco stanno in `Rule.lua` e `ns.Boost` le ripete con lo stesso nome; i valori che riguardano le letture (`SCAN_HZ`, `LEVEL_WAIT`, `LEVEL_TRIES`, `REP_DELAY`, `QUEST_DELAY`) stanno in `Boost.lua`. `Rule.lua` ha in più, per gli occhi: `IsReadable`, `PlayerLevel`, `IsState`, `LastSpan`, `NextExpiry`, `FlagWhy`, `QuestOf`.
 
 ```lua
--- nucleo puro (il tempo è un argomento; un valore secret si salta, mai letto)
+-- la regola, pura (il tempo è un argomento; un valore secret si salta, mai letto)
 Boost.LEVEL_GAP = 10   Boost.ASSIST_WINDOW = 60 (Q12)   Boost.SCAN_HZ = 2   Boost.MAX_LEVEL = 50
                                              -- MAX_LEVEL è il limite fisso di ViolatesG; quello di questo client viene
                                              -- dal level cap del gioco (Compat.Player.MaxLevel() - LEVEL_GAP)
@@ -709,7 +724,7 @@ Boost.Violations(events) -> ids              -- gli eventi a punti (pp > 0, senz
                                              -- arrivano con SPEC-05 in M4/M5)
 Boost.Prune(state, now) -> n                 -- al login: span chiusi da più di HORIZON, voci non valide, oltre i limiti
 
--- adattatore
+-- gli occhi e la porta
 Boost:Start()                                -- GROUP_ROSTER_UPDATE, UNIT_LEVEL (party/raid), PLAYER_LEVEL_UP,
                                              -- PLAYER_ENTERING_WORLD, ZONE_CHANGED_NEW_AREA,
                                              -- QUEST_LOG_UPDATE, UNIT_QUEST_LOG_CHANGED("player"), UPDATE_FACTION,

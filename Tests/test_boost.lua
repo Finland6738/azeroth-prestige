@@ -1,4 +1,4 @@
--- Domain/Boost.lua (M1.9, SPEC-01 §9.7.14, SPEC-02 §8.6, §8.7, SPEC-11 Q12, Q13): the BOOSTED state with trigger G
+-- Domain/Boost/ (M1.9, SPEC-01 §9.7.14, SPEC-02 §8.6, §8.7, SPEC-11 Q12, Q13): the BOOSTED state with trigger G
 -- (group levels, -1 as "+10") and the assist signals A1-A4, the 60 s window, the verdict per kind of event, the quest
 -- and reputation flags, the context fields pl and gmx, the one-time events that stay consumed, and the acceptance
 -- cases A15-A19 of SPEC-10 §20. New in Azeroth Prestige.

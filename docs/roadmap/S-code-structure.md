@@ -1,6 +1,6 @@
 # S — The structure of the code
 
-> **Opened by the owner on 2027-01-02, all ten steps** ([Q46](../specs/SPEC-11-risks-open-questions.md), [D-64](../specs/SPEC-00-vision-scope.md)). Until the kit's turn comes, the first unticked step here is the next one; S.9 waits for K.8. **S.1 to S.6 are done; the next one is S.7.**
+> **Opened by the owner on 2027-01-02, all ten steps** ([Q46](../specs/SPEC-11-risks-open-questions.md), [D-64](../specs/SPEC-00-vision-scope.md)). Until the kit's turn comes, the first unticked step here is the next one; S.9 waits for K.8. **S.1 to S.7 are done; the next one is S.8.**
 
 **Goal:** the code that stays ours is in parts of one job each, each part uses only what is under it, and a check says so when it is no longer true. A design pattern is used where it answers a problem named here, not for its own sake.
 
@@ -23,7 +23,7 @@ The code was not built without a design. These patterns are in place and work: n
 | Registry | a part adds itself and the list does not know it beforehand | `Trackers.Register`, `Router:On`, `MainFrame.AddView` and `AddPage`, the pages others may ask for in `Core/Pages.lua`, the words of `/azp` in `Core/Init.lua` |
 | Rules as data | the points change by version, and every client must count the same | `Data/Ruleset_v1.lua`, `Domain/Ruleset.lua` ([ADR 0003](../adr/0003-points-recomputed-from-events.md)) |
 | Event log | points that can always be counted again from what happened | `Domain/Ledger/` |
-| Pure core | rules that can be tested without the game | `Domain/Scoring.lua`, the first half of `Domain/Boost.lua` |
+| Pure core | rules that can be tested without the game | `Domain/Scoring.lua`, `Domain/Boost/Rule.lua` |
 | Model and view apart | what to show can be tested without a window | `UI/OtherProfile.lua`, which draws nothing |
 | One place for a dangerous rule | a protected frame must not be touched in a fight | `Badges/Overlay.lua` |
 | Work in slices | a long job must not stop the game | azeroth-lib's *Jobs*; `Trackers/Backfill.lua` has its own ([L.10](L-azeroth-lib.md)) |
@@ -149,7 +149,7 @@ S.1 is first, always. S.2 to S.4 are small and independent. S.6 comes after S.2 
 | S.5 | `MAX_ISSUES` (50 notes on bad data) | `test_config`, since S.5 |
 | S.6 | `Ledger.PIECE`, and how the digest is shared among frames | `test_ledger`, `test_attestation`, since S.6 `test_ledger_parts` |
 | S.6 | `APEX_MIN_VR`; the steps and the gap that `Scoring` uses when a ruleset gives none | `test_ruleset`, `test_scoring` |
-| S.7 | In `refresh`, the last reading of the quests and of the reputation before the state changes is done in two places. Either of the two can go and no play says it: keep both, or show why one is enough | `test_boost` |
+| S.7 | In `refresh`, the last reading of the quests and of the reputation before the state changes is done in two places. Either of the two can go and no play says it: keep both, or show why one is enough. S.7 kept both | since S.7 `test_boost_parts` and `test_boost`, which find each of the four if it goes |
 | S.8 | The size of the store: `TARGET`, `TRIGGER`, `DETAILS`. The play *when there is no room for all* makes the store small, so it sees the rules and not these numbers | `test_profile_store` |
 | S.8 | `CEILING`, `TOPS`, `OPENED`, `LOGIN_WAIT` of the store and `KEPT` of `Sync`: the numbers alone | **nobody** |
 | S.8 | In `Sync`, the 50 pieces a minute are counted when a question comes and again when the answer leaves: either count can go and no play says it | `test_sync` sees the limit, not which count holds it |
@@ -288,11 +288,23 @@ Where it says *nobody*, read the number in the diff: a step that only moves code
 - Spec: SPEC-02 §8.6, SPEC-05
 - Scope: the pure core in a file that cannot reach the client; what looks at the group, the auras and the nameplates in another. `ns.Boost` keeps every function.
 - Done when:
-  - [ ] The file of the rule names no other part but *Safe*, and the check of S.1 enforces it.
-  - [ ] Every verdict is the same as before.
+  - [x] The file of the rule names no other part but *Safe*, and the check of S.1 enforces it.
+  - [x] Every verdict is the same as before.
 - Tests: boost, boost indicator, ledger, adventurer, attestation; the comparison of S.1.
 - Docs: SPEC-01 §9.7, CHANGELOG.
 - Real client: nothing new.
+- *Done (2027-01-02)*: `Domain/Boost.lua` (893 lines) is `Domain/Boost/`, with the same bodies in the same order:
+
+  | File | Lines | Its job |
+  |---|---|---|
+  | `Rule.lua` | 338 | the rule: levels, triggers, spans, flags, the verdict, the violations that the others look for, the pruning; **pure** |
+  | `Boost.lua` | 609 | its eyes and its door: group, nameplates, auras, quest log, standings, the timers, the memory of the session, the state of the character, `BOOST_CHANGED`, and what others ask |
+
+- **The rule names only *Safe***, and its line in `PURE` says so. It did not need `ns.Values`: the one function that is close, `Finite`, does not refuse a secret value. The limit of this client comes to it as an argument; `ViolatesG` and `Violations` take none and use `MAX_LEVEL`, so two clients give the same answer. The only new name on `ns` is `BoostRule`; `ns.Boost` has every function and constant as before.
+- **The eyes are one file**: group, nameplates, auras, quests and standings share the level, the state and the same `refresh`, and the order between a last reading and the change of the state is what decides a verdict. Apart they would share all of it.
+- **Checked**: the comparison of S.1 finds no difference in its 11 plays (54 scenes, 52,118 lines). `Tests/test_boost_parts.lua` holds the 32 functions and the fixed values of `ns.Boost`, runs the rule with the Lua library and a stand-in of *Safe* alone, with secret values that raise when they are read, and replaces the saved table of the character during a session; what it says of the eyes also passes on the code of before the step. 96 changes were made on purpose, one at a time: 95 are found, and the last changes nothing (the readings of a boost that is over, kept in memory: the next one takes its own). `test_boost` did not see at least 21 of them, among them who is warned before a change, the standings read at a new trigger and at the end of a window, the spans that end at level 51, a secret level in `PLAYER_LEVEL_UP`, and a buff that counts for two fights: they have their tests now.
+- **The cost**, before and after, on the same computer with the same script, the versions in turn (lowest and median, in milliseconds): the context and the verdict of 6 events 0.130 and 0.139, now 0.130 and 0.138, and with 200 spans saved 2.53 and 2.60, the same now; one `Record` with 200 spans 1.76 and 1.80, the same; a log event 0.004 and 0.005 while not BOOSTED, the same, and while BOOSTED 0.420 and 0.435, now 0.415 and 0.435; with its reading of 25 quests 1.27 and 1.33, the same; a scan of 40 nameplates 1.07 and 1.13, the same, and 1.87 and 2.07 when the last one helps, now 1.93 and 2.07. The differences are of one tick of the clock.
+- **Seen, and the same before the step**: when the saved table is replaced while a group member is far above, `Boost:Now()` says no until the next event of the roster, so the mark of the boost may be missing; the events are void all the same, because their context says who was there.
 
 ### S.8 — The profiles of others and the questions
 - Branch: `step/s-8-profiles`

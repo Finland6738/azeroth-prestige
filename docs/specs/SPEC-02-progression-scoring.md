@@ -243,7 +243,7 @@ La finestra di default è il giorno (reset alle 00:00 server time). Le finestre 
 
 #### 8.6.1 Stato BOOSTED
 
-Il modulo `Domain/Boost.lua` mantiene uno stato `BOOSTED` per il giocatore. Ogni evento creato mentre lo stato è attivo, o il cui intervallo di attività lo ha attraversato, è registrato con `pp = 0` e motivo `BOOST`.
+Il modulo `Domain/Boost/` (la regola in `Rule.lua`, chi legge il gioco in `Boost.lua`, [SPEC-01 §9.7.14](SPEC-01-platform-architecture.md)) mantiene uno stato `BOOSTED` per il giocatore. Ogni evento creato mentre lo stato è attivo, o il cui intervallo di attività lo ha attraversato, è registrato con `pp = 0` e motivo `BOOST`.
 
 | Trigger | Rilevamento | Durata dello stato |
 | --- | --- | --- |
@@ -274,7 +274,7 @@ Un buff ricevuto **fuori dal combattimento** (es. un buff di passaggio in città
 | Esplorazione (`PAT_*`) | BOOSTED al momento della scoperta, del flight path o del segreto |
 | Artisan, Merchant, Diplomat, Steward | BOOSTED al momento dell'evento (craft, vendita, check-in, Commendation ricevuta, ecc.) |
 
-Il tracker passa a `Ledger:Record` quello che il tipo richiede (inizio e fine dell'encounter, il boss annullato della run, la quest, la fazione, il livello di chi ti ha dato qualcosa nel trade): il verdetto lo dà `Domain/Boost.lua` ([SPEC-01 §9.7.14](SPEC-01-platform-architecture.md)).
+Il tracker passa a `Ledger:Record` quello che il tipo richiede (inizio e fine dell'encounter, il boss annullato della run, la quest, la fazione, il livello di chi ti ha dato qualcosa nel trade): il verdetto lo dà `Domain/Boost/Rule.lua` ([SPEC-01 §9.7.14](SPEC-01-platform-architecture.md)).
 
 **Eventi una tantum annullati:** restano **consumati**. Il gioco non permette di riscoprire una zona o di riconsegnare una quest, quindi la prima volta fatta con un boost non si recupera. Per questo la UI avvisa in modo molto visibile ([§14.8](SPEC-08-ui-badges.md)).
 

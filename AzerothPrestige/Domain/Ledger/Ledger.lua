@@ -242,7 +242,7 @@ function Ledger:Append(ev, now)
 end
 
 -- For the trackers: builds the event and adds it. t = opts.t or the server time, rv = Ruleset.Current(); c.pl = the
--- player's level and c.gmx = the group's highest level (Domain/Boost.lua, §8.6.3) unless given, c.gmx = c.pl for a
+-- player's level and c.gmx = the group's highest level (Domain/Boost/, §8.6.3) unless given, c.gmx = c.pl for a
 -- backfill event (src "BF"); c.dy for a rule with a window. why = opts.why for an anti-boost verdict ("BOOST:*") the
 -- tracker decided, else the verdict of Boost:Judge on the current state (§8.6.2; never for backfill), else "ALT" when
 -- the counterpart c.o is one of the account's characters (§8.5). opts = { t, tl (default 1, §11.2), w, src, why, span }

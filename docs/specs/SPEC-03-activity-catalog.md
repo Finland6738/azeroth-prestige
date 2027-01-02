@@ -187,7 +187,7 @@ Scritto nello step M2.1, prima del codice di M2: gli step M2.2–M2.8 implementa
 - **Una tantum già consumate.** Prima di una regola `once` il tracker chiede `Ledger:IsConsumed` e non registra nulla se la chiave è già usata. Per le coppie che si sostituiscono ([Q24](SPEC-11-risks-open-questions.md): `ADV_QUEST` / `ADV_QUEST_ELITE`, `ART_RECIPE` / `ART_RECIPE_RARE`) controlla tutte e due le chiavi, così un flag elite o raro che cambia non dà due eventi.
 - **Linea di base.** Le regole che nascono dal confronto di uno stato (skill, standing, aree, nodi, ricette) partono da una linea di base salvata nel CharDB (`trackers`, [SPEC-04 §10.1](SPEC-04-data-model.md)). La prima lettura dopo l'installazione è la linea di base: con lo switch `backfill` acceso ciò che contiene si importa (§7.12.6), altrimenti non dà punti. È un evento dal vivo solo ciò che cambia **dopo** la linea di base. Una linea di base non scende mai (un rank perso e riguadagnato non conta due volte).
 - **Sola lettura** ([SPEC-04 §10.6](SPEC-04-data-model.md)): il tracker non registra e tiene le linee di base solo per la sessione.
-- **Anti-boost**: il tracker passa a `Ledger:Record` lo `span` che il tipo di regola chiede (§8.6.2, [SPEC-01 §9.7.14](SPEC-01-platform-architecture.md)); il verdetto resta di `Domain/Boost.lua`. Nessuna regola dei tracker di M2 ha una controparte (`c.o`): la regola anti-alt di §8.5 entra con `ART_CRAFT_FOR_OTHER` (M5.3). `Trackers/Base.lua` offre comunque `IsAlt` ai tracker di M5.
+- **Anti-boost**: il tracker passa a `Ledger:Record` lo `span` che il tipo di regola chiede (§8.6.2, [SPEC-01 §9.7.14](SPEC-01-platform-architecture.md)); il verdetto resta di `Domain/Boost/`. Nessuna regola dei tracker di M2 ha una controparte (`c.o`): la regola anti-alt di §8.5 entra con `ART_CRAFT_FOR_OTHER` (M5.3). `Trackers/Base.lua` offre comunque `IsAlt` ai tracker di M5.
 
 #### 7.12.2 Delver
 
@@ -255,7 +255,7 @@ Non serve un gruppo: un boss ucciso da soli conta. Il livello del boss rispetto 
 | Turn-in | `QUEST_TURNED_IN(questID, xpReward, moneyReward)` 🔍 V6 | `QUEST_REMOVED(questID)` + `C_QuestLog.IsQuestFlaggedCompleted(questID)` letto 1 s dopo |
 | Abbandono | `QUEST_REMOVED` senza turn-in nei 2 s prima e con la quest non completata | — |
 | Tratti della quest: livello, elite o di gruppo, ripetibile | letti al `QUEST_ACCEPTED` e alle scansioni del log, salvati per questID finché la quest è nel log (`trackers.adventurer.log`): `C_QuestLog.GetQuestDifficultyLevel`, `C_QuestLog.GetQuestTagInfo` (`isElite`, `tagID` di gruppo, dungeon o raid), `C_QuestLog.IsRepeatableQuest`, la `frequency` del log 🔍 V6, L | i valori di `Data/Quests.lua`, che dove ci sono vincono sul client |
-| Obiettivi avanzati da BOOSTED | `Domain/Boost.lua` (M1.9: `QUEST_LOG_UPDATE`, `UNIT_QUEST_LOG_CHANGED`) | — |
+| Obiettivi avanzati da BOOSTED | `Domain/Boost/Boost.lua` (M1.9: `QUEST_LOG_UPDATE`, `UNIT_QUEST_LOG_CHANGED`) | — |
 | Standing | `UPDATE_FACTION` → `Compat.Reputation.Reactions()` (lo standing 1–8, non il valore di reputazione di `Standings()`), confronto con la linea di base (🔍 checklist M1: righe e `reaction` di `C_Reputation`) | un header chiuso nasconde le sue fazioni: lo standing si registra quando la riga torna visibile (è una tantum, non si perde nulla) |
 | Storyline | catene di `Data/Quests.lua`, complete quando tutte le loro quest sono `IsQuestFlaggedCompleted` | — |
 | Legacy | 🔍 V7 (il dump non ha un namespace Legacy) | finché M0.9 non trova una fonte, `ADV_LEGACY` non ha codice (rischio R11) |
@@ -497,7 +497,7 @@ ns.Professions = {
 | Switch | Cosa accende | Spento |
 | --- | --- | --- |
 | `delver` | `Trackers/Delver.lua`: encounter, run, kill non viste | nessun evento di gioco registrato, nessuno stato `trackers.delver` scritto |
-| `adventurer` | `Trackers/Adventurer.lua`: turn-in, tratti delle quest, standing, storyline | idem; i flag di boost di quest e fazioni restano di `Domain/Boost.lua` (M1.9), che non dipende dagli switch |
+| `adventurer` | `Trackers/Adventurer.lua`: turn-in, tratti delle quest, standing, storyline | idem; i flag di boost di quest e fazioni restano di `Domain/Boost/` (M1.9), che non dipende dagli switch |
 | `pathfinder` | `Trackers/Pathfinder.lua`: aree, zone, continenti, nodi, segreti | idem, e nessun timer di polling |
 | `artisan` | `Trackers/Artisan.lua`: skill, ricette, craft | idem |
 | `backfill` | `Trackers/Backfill.lua`: l'import di §7.12.6, fonte per fonte, per le categorie accese | nessun import e nessun benvenuto; i tracker accesi fissano comunque le loro linee di base, e quando `backfill` si accende importa anche ciò che vi era già |

@@ -15,7 +15,7 @@
 --   CORE_READY()                          Core/Init.lua; after the start functions of PLAYER_LOGIN.
 --   RESTRICTIONS_CHANGED(key, value)      Core/Restrictions.lua; key: combat, encounter, chatLockdown, restrictedMap,
 --                                         trial.
---   BOOST_CHANGED(boosted, trigger)       Domain/Boost.lua.
+--   BOOST_CHANGED(boosted, trigger)       Domain/Boost/Boost.lua.
 --   LEDGER_APPENDED(ev)                   Domain/Ledger/Ledger.lua; the event table is saved data: never change it.
 --   LEDGER_REJECTED(reason, ruleId)       Domain/Ledger/Ledger.lua.
 --   POINTS_CHANGED(cat, old, new)         Domain/Ledger/Ledger.lua.
