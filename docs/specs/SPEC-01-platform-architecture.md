@@ -126,11 +126,11 @@ azeroth-prestige/
 │  │            Encoding Close)
 │  │            Clock.lua Timers.lua Restrictions.lua Hash.lua
 │  │            Config/ (Rules Repair Migrations Load Access Character Report)
-│  │            Played.lua Diagnostics.lua                       # §9.7
+│  │            Played.lua Diagnostics.lua AskBox.lua            # §9.7
 │  ├─ Data/     Ladder.lua Ruleset_v1.lua Encounters.lua Quests.lua Zones.lua Secrets.lua Professions.lua
 │  ├─ Domain/   Ruleset.lua Scoring.lua Boost/ (Rule Boost) Ledger/ (Events Windows Compaction Index Digest Ledger)
 │  │            Codec.lua Profiles/ (Plausibility Line Eviction ProfileStore) Attestation.lua
-│  │            Backup/ (Text Backup) Leaderboard.lua
+│  │            Backup/ (Text Join Backup) Leaderboard.lua
 │  ├─ Trackers/ Base.lua Vanguard.lua Delver.lua Pathfinder.lua Adventurer.lua
 │  │            Diplomat.lua Artisan.lua Merchant.lua Steward.lua Backfill.lua
 │  ├─ Network/  Comm.lua Router.lua Discovery.lua
@@ -213,7 +213,7 @@ Scritto nello step M1.1, prima del codice: ogni step da M1.2 a M1.10 implementa 
 
 - Ogni file inizia con `local ADDON, ns = ...`. Il modulo è una tabella `ns.<Nome>`, registrata anche in `ns.modules.<Nome>` (per i test e per `/azp debug`). In M1 l'addon **non crea globali**: le sole globali sono le due SavedVariables. Da M3.2, con lo switch `ui` o `celebrations` acceso, si aggiungono gli oggetti con nome dell'interfaccia (`AzerothPrestige…`, [ui-style §1](ui-style.md)) e il pulsante della minimappa, che LibDBIcon chiama `LibDBIcon10_AzerothPrestige`. La globale `AzerothPrestige` arriva con l'API pubblica in M7, dietro lo switch `api` (§9.9).
 - Le funzioni senza stato si chiamano con il punto (`Scoring.Rank(pp)`), quelle che usano lo stato del modulo con i due punti (`Ledger:Append(ev)`), come in Azeroth Accord.
-- **Moduli puri**: `Core/Hash`, `Core/Values`, `Data/*`, `Domain/Ruleset`, `Domain/Scoring`, le parti di `Domain/Ledger/` tranne `Ledger.lua`, `Domain/Boost/Rule` e le parti di `Domain/Profiles/` tranne `ProfileStore.lua` e `Domain/Backup/Text` (E.2) non toccano le API di WoW né `_G`, e ricevono il tempo come argomento (`now`, `t`). Le parti che ascoltano il gioco sono gli adattatori `:Start()`, che leggono il client solo tramite `Compat` e `Restrictions`. Che cosa può nominare un file puro è scritto in `PURE` di `tools/check_layers.py` (oggi `Hash`, `Values`, `Data/*`, `Scoring`, `Codec`, da S.5 `Repair` e `Migrations` di `Core/Config/`, da S.6 le cinque parti del ledger, da S.7 la regola dell'anti-boost, da S.8 le tre parti dei profili, da E.2 il testo dell'export).
+- **Moduli puri**: `Core/Hash`, `Core/Values`, `Data/*`, `Domain/Ruleset`, `Domain/Scoring`, le parti di `Domain/Ledger/` tranne `Ledger.lua`, `Domain/Boost/Rule` e le parti di `Domain/Profiles/` tranne `ProfileStore.lua` e, in `Domain/Backup/`, `Text` (E.2) e `Join` (E.3) non toccano le API di WoW né `_G`, e ricevono il tempo come argomento (`now`, `t`). Le parti che ascoltano il gioco sono gli adattatori `:Start()`, che leggono il client solo tramite `Compat` e `Restrictions`. Che cosa può nominare un file puro è scritto in `PURE` di `tools/check_layers.py` (oggi `Hash`, `Values`, `Data/*`, `Scoring`, `Codec`, da S.5 `Repair` e `Migrations` di `Core/Config/`, da S.6 le cinque parti del ledger, da S.7 la regola dell'anti-boost, da S.8 le tre parti dei profili, da E.2 il testo dell'export).
 - Una funzione pubblica **non solleva mai errori** per un input sbagliato: restituisce `nil` (o `false`) e un motivo, un codice breve in `UPPER_SNAKE` (`"DUP"`, `"READONLY"`).
 - Ogni modulo con stato ha `:DebugLines()`, che restituisce righe in inglese senza nomi di giocatori per `/azp debug` ([ADR 0010](../adr/0010-interface-and-documentation-languages.md) punto 7).
 - Avvio: ogni adattatore registra la sua funzione con `ns.OnEnable(fn)`. `Core/Init.lua` le chiama al `PLAYER_LOGIN`, nell'ordine del TOC, ciascuna in `pcall`, poi emette `CORE_READY`.
@@ -228,11 +228,11 @@ embeds.xml                LibStub, CallbackHandler, AceAddon, AceEvent, AceConso
 Locales\Locales.xml       enUS.lua, itIT.lua
 Core\Core.xml             Init, Features, Values (S.2), Pages, HiddenChannel (S.3), Log, EventBus, Compat/ (S.4: Common, le parti,
                           Close), Clock (S.2), Timers,
-                          Restrictions, Hash, Config, Diagnostics
+                          Restrictions, Hash, Config, Diagnostics, AskBox (E.3)
 Data\Data.xml             Ladder, Ruleset_v1
 Domain\Domain.xml         Ruleset, Scoring, Boost/ (S.7: Rule, poi Boost), Ledger/ (S.6: le parti, poi Ledger), Codec (M4.2),
                           Profiles/ (M4.4; S.8: le parti, poi ProfileStore), Attestation (M4.6),
-                          Backup/ (E.2: Text, poi Backup)
+                          Backup/ (E.2: Text; E.3: Join; poi Backup)
 Network\Network.xml       Comm, Router, Discovery (M4.3), Sync/ (M4.5; S.8: le parti, poi Sync)
 Commands\Commands.xml     Export, Commands: dopo tutte le altre (S.3)
 ```
@@ -266,6 +266,7 @@ Commands\Commands.xml     Export, Commands: dopo tutte le altre (S.3)
 | M1.10 | `Commands` | `Commands/Commands.lua` | `/azp stats`, `/azp debug`, `/azp sim` |
 | S.2 | `Values`, `Clock` | `Core/Values.lua`, `Core/Clock.lua` | Le piccole funzioni su valori e tabelle, e le letture del tempo (§9.7.16) |
 | E.2 | `BackupText`, `Backup` | `Domain/Backup/Text.lua`, `Domain/Backup/Backup.lua` | Il testo dell'export, puro; `/azp export` ([SPEC-04 §10.9](SPEC-04-data-model.md)) |
+| E.3 | `BackupJoin`, `AskBox` | `Domain/Backup/Join.lua`, `Core/AskBox.lua` (e `Backup.lua`) | Due storie unite in una, puro; il riquadro in cui si incolla e si dice di sì; `/azp import` e `/azp import undo` |
 | S.3 | `Pages`, `HiddenChannel` | `Core/Pages.lua`, `Core/HiddenChannel.lua` | Chi vuole una pagina la chiede per id; il nome del nostro canale nascosto (§9.7.17) |
 
 #### 9.7.1 `Core/Init.lua` (M1.2)
@@ -499,7 +500,7 @@ Da S.5 è una cartella con un file per compito. Il nome resta uno solo, `ns.Conf
 
 - **Puro** vuol dire che il file tocca solo la tabella che riceve: niente globali, gioco, orologio, log o stato di `ns.Config`. L'ora è un argomento, e ciò che la riparazione trova lo dice a una funzione che le si passa (`tell`). `Load.lua` mette l'una e l'altra: `Config.Sanitize` e `Config.SetAside` sono la porta, `Config.Repair` le funzioni pure. Lo controllano `tools/check_layers.py` (`PURE`) e `Tests/test_config_parts.lua`, che fa girare questi file in un mondo con la sola libreria di Lua.
 - Le migrazioni stanno in un file loro e non con il caricamento perché sono pure e il caricamento no, e perché uno schema nuovo cambia così un file che non scrive i dati di nessuno.
-- **La tabella del personaggio può cambiare durante la sessione** (`Config:SetAsideFormer`): nessuna parte, e nessun altro file, tiene `Config.db.char` da un evento all'altro.
+- **La tabella del personaggio può cambiare durante la sessione** (`Config:SetAsideFormer`; da E.3 anche `Config:PutHistory` e `PutBack`): nessuna parte, e nessun altro file, tiene `Config.db.char` da un evento all'altro.
 - Le due variabili salvate si leggono per nome solo in `Load.lua` e, per il personaggio ricreato, in `Character.lua`.
 - `Tests/test_config_parts.lua` tiene scritti le funzioni, i valori fissi, la regola con i limiti di ogni campo e il default di ogni impostazione: chi aggiunge un'impostazione o un campo salvato aggiorna anche quegli elenchi.
 
@@ -526,6 +527,10 @@ Config:RegisterCharacter(now) -> ok, reason -- myChars, guid, firstSeen/lastSeen
                                             -- CHARACTER_REGISTERED(charKey, late); "NOT_LOADED", "NO_CHARKEY", "UNDECIDED"
 Config:SetAsideFormer(now) -> bool          -- (D-65, D-66) i dati di un personaggio cancellato con lo stesso nome vanno in char.former
                                             -- e Config:Char() è un'altra tabella, da zero (SPEC-04 §10.2.1)
+Config:PutHistory(history) -> vecchia       -- (E.3) una tabella nuova con la storia data e tutto il resto di adesso, al suo posto con
+                                            -- una sola assegnazione; dà quella di prima, intatta
+Config:PutBack(vecchia)                     -- (E.3) rimette quella
+Config.MAX_JOINED = 20                      -- (E.3) gli id in char.joined
 Config:SayRecreated() -> bool               -- WARN_RECREATED, al login che l'ha fatto
 Config.undecided                            -- true mentre si aspetta il tempo giocato per sapere di chi sono i dati: MyCharKey è nil
 Config:SetPlayed(seconds|nil, now) -> bool  -- il tempo giocato secondo il gioco, da Core/Played.lua: decide chi aspettava, poi lo salva;
@@ -668,7 +673,8 @@ Ledger:Record(ruleId, k, c, opts) -> ev | nil, reason
 Ledger:Append(ev, now) -> ok, reason         -- un evento completo (test, backfill); now facoltativo (orizzonte);
                                              -- reason: "DUP" | "ONCE" | "READONLY" | "STALE" | "BAD_EVENT" | "NOT_LOADED"
 Ledger:Recompute(opts) -> points             -- da compact + ledger; non abbassa mai points né peak (SPEC-04 §10.6, §10.8);
-                                             -- opts = { allowLower } (solo per ClearSim)
+                                             -- opts = { allowLower } (solo per ClearSim); { always } manda
+                                             -- LEDGER_RECOMPUTED in ogni caso (E.3: i dati sono altri)
 Ledger:Compact(now) -> moved                 -- SPEC-04 §10.3; 0, "READONLY" in sola lettura
 Ledger:ScheduleCompaction(now)               -- il timer "ledger" di §10.3
 Ledger:ClearSim() -> removed | nil, reason   -- solo build di sviluppo (Q22): toglie gli eventi SIM, libera le loro
@@ -801,6 +807,13 @@ Diagnostics.Open(testo, titolo, riga, perso) -> bool -- (E.2) un testo nel riqua
                                              -- niente in chat. perso() si chiama una volta, quando il riquadro si chiude o
                                              -- prende il testo di un altro; chi riapre con la stessa funzione non l'ha perso
 Diagnostics.Box() -> frame | nil             -- il riquadro, dopo il primo Show
+Diagnostics.PlainBox(sotto) -> frame | nil   -- (E.3) un riquadro semplice nuovo, con `sotto` pixel per i pulsanti
+Diagnostics.SetNote(frame, testo)            -- (E.3) la riga sopra il testo
+
+AskBox.Open(vista) -> bool                   -- (E.3, Core/AskBox.lua) { title, note, text, fixed, buttons = { { text, run } }, lost }:
+                                             -- fixed = il testo non si cambia; lost() quando si chiude o passa ad altro
+AskBox.Say(riga, occupato)                   -- cambia la riga; occupato = il primo pulsante è spento
+AskBox.Text() -> testo   AskBox.Close()   AskBox.Box() -> frame | nil
 
 ns.Report                                    -- AzerothLib-Report-1.0 (L.7), chiamato direttamente:
 ns.Report:Error(testo)                       -- un errore (Log.Error e l'error handler); ne tiene 10 diversi
@@ -828,6 +841,7 @@ Il rapporto è del modulo `AzerothLib-Report-1.0` di azeroth-lib (L.7, [ADR 0020
 | `/azp debug` | Report: versione, client, Interface, locale, tipo di realm, switch, ultimi errori, restrizioni, schemi e sola lettura, dimensioni, stato BOOSTED, listener del bus, timer, ultimi avvisi. Nessun nome | tutti |
 | `/azp sim <ruleId> [n]` | `n` eventi (1–50, default 1) della regola, registrati con `Ledger:Record` (quindi con verdetto anti-boost, DR e limiti veri), ciascuno con un soggetto diverso (`sim:<ora>-<numero>`), il contesto `sample` della regola, `tl = 0`, `src = "SIM"`, mai trasmessi. Risponde con eventi aggiunti e PP, il motivo di quelli a 0 punti (`WHY_<MOTIVO>`) e il codice di quelli rifiutati | solo build di sviluppo (Q22) |
 | `/azp export` | Il testo con i punti e la storia del personaggio, da copiare ([SPEC-04 §10.9.10](SPEC-04-data-model.md)); `content` e `cancel` restano delle build di sviluppo | tutti, con lo switch `backup` (E.2) |
+| `/azp import` · `/azp import undo` | Rimette un testo esportato, dopo un'anteprima e un sì; torna a prima dell'ultimo import, per 7 giorni ([SPEC-04 §10.9](SPEC-04-data-model.md)) | tutti, con lo switch `backup` (E.3) |
 | `/azp sim clear` | Toglie dal ledger gli eventi `SIM` e ricalcola | solo build di sviluppo (Q22) |
 
 #### 9.7.16 `Core/Values.lua` e `Core/Clock.lua` (S.2)
@@ -888,7 +902,7 @@ Regole: nome in `UPPER_SNAKE`, nella forma `<AREA>_<FATTO>` al passato; argoment
 | --- | --- | --- | --- |
 | `CONFIG_LOADED` | `readOnly` (bool) | `Config:Load` | `Ledger` |
 | `CONFIG_CHANGED` | `path` | `Config:Set` | UI (M3), `Discovery` (M4.3) e `Sync` (M4.5), solo con `network` acceso; `Overlay` (M4.9, solo con `badges` acceso) |
-| `CHARACTER_REGISTERED` | `charKey`, `late` | `Config:RegisterCharacter`: al login o quando il client dice chi è il giocatore, e di nuovo se la chiave cambia (L.3b). `late` è `true` solo se i dati di un personaggio cancellato sono stati messi da parte con i moduli già partiti (D-65, D-66) | `Trackers/Base` e `Backfill`, per ciò che aspettava una chiave; `Boost`, solo con `late`, per guardare di nuovo il gruppo; `ProfileStore` (M4.4) e `Sync` (M4.5), solo con `network` acceso; `Overlay` (M4.9, solo con `badges` acceso) |
+| `CHARACTER_REGISTERED` | `charKey`, `late` | `Config:RegisterCharacter`: al login o quando il client dice chi è il giocatore, e di nuovo se la chiave cambia (L.3b). `late` è `true` solo se la tabella salvata è diventata un'altra con i moduli già partiti: i dati di un personaggio cancellato messi da parte (D-65, D-66), un import o il suo annullamento (E.3) | `Trackers/Base` e `Backfill`, per ciò che aspettava una chiave; `Boost`, solo con `late`, per guardare di nuovo il gruppo; `Celebrations/Queue`, solo con `late`, per fermare ciò che si mostrava (E.3); `ProfileStore` (M4.4) e `Sync` (M4.5), solo con `network` acceso; `Overlay` (M4.9, solo con `badges` acceso) |
 | `CORE_READY` | — | `Init`, dopo le funzioni di avvio | tracker (M2), rete (M4) |
 | `RESTRICTIONS_CHANGED` | `key`, `value` (`key`: `combat`, `encounter`, `chatLockdown`, `restrictedMap`, `trial`) | `Restrictions` | `Boost`; `Net`, la coda di invio (M4.3, solo con `network` acceso), celebrazioni (M3) |
 | `BOOST_CHANGED` | `boosted`, `trigger` | `Boost` | avviso di [§14.8](SPEC-08-ui-badges.md) (M3) |
@@ -896,7 +910,7 @@ Regole: nome in `UPPER_SNAKE`, nella forma `<AREA>_<FATTO>` al passato; argoment
 | `LEDGER_REJECTED` | `reason`, `ruleId` | `Ledger` | nessuno in M1 (i contatori di `/azp debug` sono in `Ledger.rejected`) |
 | `POINTS_CHANGED` | `cat`, `old`, `new` | `Ledger` | UI (M3) |
 | `PROMOTION` | `cat` (o `"GP"`), `fromStep`, `toStep`, `t`, `src` | `Ledger` | celebrazioni (M3), `Sync` (M4.5, solo con `network` acceso), `Overlay` (M4.9, solo con `badges` acceso, un momento dopo: i `peak` si stanno ancora aggiornando); uno per categoria e uno per il Global, anche per un salto di più step; `src = "BF"` quando la promozione nasce da un evento del backfill (M2.7), che le celebrazioni saltano |
-| `LEDGER_RECOMPUTED` | `points` | `Ledger:Recompute`, e un evento aggiunto fuori ordine nella sua finestra | UI (M3), `Overlay` (M4.9, solo con `badges` acceso); solo quando il ricalcolo ha cambiato qualcosa (punti, `peak`, `pp` salvati) |
+| `LEDGER_RECOMPUTED` | `points` | `Ledger:Recompute`, e un evento aggiunto fuori ordine nella sua finestra | UI (M3), `Overlay` (M4.9, solo con `badges` acceso); solo quando il ricalcolo ha cambiato qualcosa (punti, `peak`, `pp` salvati), e sempre dopo un import o il suo annullamento (E.3) |
 | `PROFILE_QUESTION_ENDED` | `charKey`, `why` | `Sync` (M4.11, solo con `network` acceso) | Pagina di un altro (`UI/OtherProfile.lua`): la domanda di un profilo è finita e nulla è in fila per quel giocatore; `why` è `nil` con una risposta, altrimenti il motivo (`TIMEOUT`, `REFUSED`, `UNSENT`, `DROPPED`…) |
 | `PROFILE_CHANGED` | `charKey` | `ProfileStore` (M4.4, solo con `network` acceso) | Badge e pagine (M4.8 e dopo): il profilo di un altro giocatore è nuovo o cambiato; al più uno al secondo per profilo. Anche `Attestation` (M4.6), quando un testimone di quel profilo dice sì |
 | `LEDGER_WITNESSED` | `id`, `tl` | `Attestation` (M4.6, solo con `network` acceso) | Profilo: un evento è stato confermato ed è salito a questo livello; punti e rank sono gli stessi |
@@ -926,7 +940,7 @@ Le callback dell'API pubblica di §19.2 (`PROMOTION`, `PROFILE_UPDATED`, `LEGEND
 | `hardcore` | M5 | Memoriale Hardcore e sigillo "Caduto" |
 | `leaderboards` | M6 | Classifiche, `RLY`, `LBD`, snapshot |
 | `apex` | M6 | Posti apex, albo dei titoli, Hall of Prestige |
-| `backup` | E | `/azp export` (E.2); con E.3 anche `/azp import`, `/azp import undo` e il segno "importato" ([SPEC-04 §10.9](SPEC-04-data-model.md)). Spento fino a E.3; `/azp export content` delle build di sviluppo non ne dipende |
+| `backup` | E | `/azp export` (E.2), `/azp import`, `/azp import undo` e il segno "importato" (E.3, [SPEC-04 §10.9](SPEC-04-data-model.md)). **Acceso** da E.3; `/azp export content` delle build di sviluppo non ne dipende |
 | `api` · `contracts` · `adapters` · `lists` | M7 | API pubblica, Prestige Contracts, adapter per altri addon, liste gilda e amici |
 
 `Features.IMPLIES`: `network` è acceso anche quando lo sono `badges` (**confermato da M4.1**), `leaderboards`, `apex` o `contracts`; `leaderboards` anche quando lo è `apex` (proposte, confermate dallo step `.1` della loro milestone). `On` non segue le implicazioni a catena (come in Accord), perciò `apex` compare in entrambe le liste.
@@ -1383,7 +1397,7 @@ Ledger:Near(t, seconds) -> iteratore di eventi   Ledger:Confirm(ev, witness, tl)
 
 | File | Nome | Che cosa fa |
 | --- | --- | --- |
-| `Plausibility.lua` | `ns.Plausibility` | Che cosa si crede: `LIMITS` e l'elenco `CHECKS` dei controlli C1–C10 ([SPEC-05 §11.5](SPEC-05-ledger-trust.md)). **Puro** |
+| `Plausibility.lua` | `ns.Plausibility` | Che cosa si crede: `LIMITS` e l'elenco `CHECKS` dei controlli C1–C10 ([SPEC-05 §11.5](SPEC-05-ledger-trust.md)); `IsUncovered(summary)`, il bit di C7, che usano il profilo e l'import (E.3). **Puro** |
 | `Line.lua` | `ns.ProfileLine` | Come si scrive e si legge la riga salvata ([SPEC-04 §10.2](SPEC-04-data-model.md)). **Puro** |
 | `Eviction.lua` | `ns.ProfileEviction` | Chi esce quando non c'è posto ([SPEC-04 §10.3](SPEC-04-data-model.md)): non scrive, dice chi togliere. **Puro** |
 | `ProfileStore.lua` | `ns.ProfileStore` | La porta: decide quale versione resta (G1–G18), scrive, emette `PROFILE_CHANGED`, risponde, avvia l'eviction |

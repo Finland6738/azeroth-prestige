@@ -16,7 +16,7 @@ local MILESTONES = {
 
 -- The milestones that are complete: the last step of a milestone adds it here when it turns its switches on
 -- (docs/RELEASING.md checks that every other switch is off).
-local COMPLETE = { M2 = true, M3 = true }
+local COMPLETE = { M2 = true, M3 = true, E = true }
 
 local function allSwitches()
 	local names = {}
@@ -115,8 +115,8 @@ describe("IMPLIES", function()
 end)
 
 describe("features: backup", function()
-	it("is off, implies nothing and nothing implies it: no event, no timer, no field saved", function()
-		eq(NS.Features.backup, false)
+	it("is on, implies nothing and nothing implies it: no event, no timer, no field saved until somebody asks", function()
+		eq(NS.Features.backup, true)
 		isNil(NS.Features.IMPLIES.backup)
 		for _, others in pairs(NS.Features.IMPLIES) do
 			for _, other in ipairs(others) do truthy(other ~= "backup") end
@@ -124,9 +124,16 @@ describe("features: backup", function()
 		local function state()
 			return { NS.Bus:Count("CHARACTER_REGISTERED"), NS.Bus:Count("LEDGER_APPENDED"), Mock.PendingTimers(), NS.Config.Copy(AzerothPrestigeCharDB), NS.Config.Copy(AzerothPrestigeDB) }
 		end
-		local off = state()
-		T.boot(function(M) M.features = { backup = true } end)
-		deepEq(state(), off, "on, it does nothing until somebody asks")
+		local on = state()
+		T.boot(function(M) M.features = { backup = false } end)
+		deepEq(state(), on)
+		T.boot()
+		for _, line in ipairs({ "/azp export", "/azp import", "/azp import undo", "/azp import x" }) do Mock.Slash(line) end
+		NS.AskBox.Close()
+		NS.Diagnostics.Box():Hide()
+		Mock.Advance(5)
+		deepEq(NS.Config.Copy(AzerothPrestigeCharDB).before, nil)
+		for _, field in ipairs({ "joined", "imported", "before" }) do isNil(AzerothPrestigeCharDB[field], field) end
 	end)
 end)
 
@@ -251,7 +258,7 @@ describe("the M3 switches as shipped", function()
 		for _, name in ipairs(NS.Features.Names()) do
 			if NS.Features.On(name) then on[#on + 1] = name end
 		end
-		deepEq(on, { "adventurer", "artisan", "backfill", "celebrations", "delver", "pathfinder", "ui" })
+		deepEq(on, { "adventurer", "artisan", "backfill", "backup", "celebrations", "delver", "pathfinder", "ui" })
 		for _, milestone in ipairs({ "M4", "M5", "M6", "M7" }) do
 			for _, name in ipairs(MILESTONES[milestone]) do
 				eq(NS.Features[name], false, name)
@@ -281,9 +288,9 @@ describe("the M3 switches as shipped", function()
 		eq(#Mock.errors, 0)
 	end)
 
-	it("keep sim, export and where for development builds only", function()
+	it("keep sim, the export of the content and where for development builds only", function()
 		NS.Config.DEV = false
-		for _, name in ipairs({ "sim", "export", "where" }) do
+		for _, name in ipairs({ "sim", "where" }) do
 			eq(registeredCommand(name).dev, true, name)
 			Mock.ClearOutput()
 			Mock.Slash("/azp " .. name)
@@ -325,6 +332,8 @@ local function m1Behaviour()
 				"Azeroth Prestige: /azp where - your map and position, for measuring a secret",
 			}
 			if NS.Features.backup then
+				table.insert(lines, 7, "Azeroth Prestige: /azp import - put back an exported text, to paste; undo: goes back "
+					.. "to before the last import")
 				table.insert(lines, 6, "Azeroth Prestige: /azp export - this character's points and history as a text, to copy "
 					.. "and keep")
 			end

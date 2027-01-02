@@ -319,7 +319,8 @@ local function nextText(entry, global)
 end
 
 -- The line above the profile of another player: the way back to our own, their name and where their data stands. A
--- profile that fails a check (SPEC-05 §11.5) is said with a neutral sentence, never as an accusation.
+-- profile that fails a check (SPEC-05 §11.5) is said with a neutral sentence, never as an accusation, and so is one with points
+-- that came from an exported text (SPEC-04 §10.9.8).
 local function newHeader(holder)
 	local f = CreateFrame("Frame", nil, holder)
 	f.back = Widgets.Button(f, { style = "tonal", text = L["UI_OTHER_MINE"], icon = "arrow_left", height = 32,
@@ -332,6 +333,7 @@ end
 local function headerText(other)
 	local text = L["UI_OTHER_HEADER"]:format(other.name, L["UI_OTHER_STATE_" .. other.state:upper()])
 	if other.flagged then text = text .. " " .. L["UI_OTHER_FLAGGED"] end
+	if other.imported then text = text .. " " .. L["UI_OTHER_IMPORTED"] end
 	return text
 end
 

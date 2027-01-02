@@ -333,7 +333,7 @@ describe("the report", function()
 		contains(text, "AzerothPrestige dev\nclient 1.60.1, build 70170, interface 16001\n\n== Errors: none ==\n")
 		contains(text, "\n\n== Client ==\naddon: dev (development build)\nclient: 1.60.1 (build 70170)\n"
 			.. "interface: 16001 (WoW Forever)\nlocale: enUS\nrealm type: unknown (not Hardcore)\n"
-			.. "switches on: adventurer, artisan, backfill, celebrations, delver, pathfinder, ui\n\n")
+			.. "switches on: adventurer, artisan, backfill, backup, celebrations, delver, pathfinder, ui\n\n")
 	end)
 
 	it("says Hardcore, a release build and the switches that are on", function()

@@ -10,8 +10,8 @@
 --   Digest.lua      what the network tells of the ledger
 --
 -- The saved data is AzerothPrestigeCharDB (Core/Config/): ledger, compact, oneTime, points, peak, rv. Its table can be
--- replaced during a session (Config:SetAsideFormer), so nothing here keeps it: each function asks Config for it, and the index
--- says of which table it is. Only Record (for the trackers), Append and Start read the client, through ns.Compat, ns.Clock
+-- replaced during a session (Config:SetAsideFormer, Config:PutHistory), so nothing here keeps it: each function asks Config
+-- for it, and the index says of which table it is. Only Record (for the trackers), Append and Start read the client, through ns.Compat, ns.Clock
 -- (the server time, the realm's date, the player's level) and ns.Boost (the context fields pl and gmx and the anti-boost
 -- verdict, SPEC-02 §8.6).
 --
@@ -151,8 +151,9 @@ local function rememberPeaks(db)
 end
 
 -- The saved points after a recompute, from the totals of the index: a category that comes out lower keeps the saved value
--- (logged, Ledger.lowered) unless `allowLower`. Then the peaks, and LEDGER_RECOMPUTED when something changed here or `changed`.
-local function settle(db, t, changed, allowLower)
+-- (logged, Ledger.lowered) unless `allowLower`. Then the peaks, and LEDGER_RECOMPUTED when something changed here or `changed`,
+-- or when somebody else changed it (`always`).
+local function settle(db, t, changed, allowLower, always)
 	local changes = {}
 	Ledger.lowered = {}
 	for _, cat in ipairs(ns.Ladder.CATEGORIES) do
@@ -173,7 +174,7 @@ local function settle(db, t, changed, allowLower)
 	touch()   -- as in `append`
 	local points = copy(db.points)
 	-- Only when something changed: a login with nothing to fix stays quiet.
-	if changed or #changes > 0 or rose or allowLower then emit("LEDGER_RECOMPUTED", copy(points)) end
+	if changed or #changes > 0 or rose or allowLower or always then emit("LEDGER_RECOMPUTED", copy(points)) end
 	return points
 end
 
@@ -289,7 +290,8 @@ end
 -- the compaction), and so do those whose ruleset or rule this version does not know; the others get their pp and why
 -- again. A duplicate id, or a second event of a consumed one-time key, goes to char.bad. A category that comes out lower
 -- than saved keeps the saved value (logged, Ledger.lowered), unless opts.allowLower (Ledger:ClearSim only). Peaks only
--- rise, with PROMOTION. LEDGER_RECOMPUTED only when something changed. In read-only mode nothing is written: the points
+-- rise, with PROMOTION. LEDGER_RECOMPUTED only when something changed, and with opts.always in any case: the saved data is
+-- another one, and may have all it needs already (Domain/Backup/Backup.lua). In read-only mode nothing is written: the points
 -- are only returned. Returns a copy of them.
 function Ledger:Recompute(opts)
 	local db = charDB()
@@ -312,7 +314,7 @@ function Ledger:Recompute(opts)
 	if rewritten > 0 then note("Info", "recompute: %d event(s) scored again", rewritten) end
 	if unknown > 0 then note("Warn", "recompute: %d event(s) of a ruleset or rule unknown to this version", unknown) end
 	setIndex(db, index)
-	return settle(db, now, removed > 0 or rewritten > 0, opts.allowLower)
+	return settle(db, now, removed > 0 or rewritten > 0, opts.allowLower, opts.always)
 end
 
 ---------------------------------------------------------------------------------------------------------------------

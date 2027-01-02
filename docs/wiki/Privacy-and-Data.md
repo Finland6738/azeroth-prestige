@@ -11,7 +11,7 @@ The addon has no server. What other players know about you is what your own copy
 | What | To whom | Can you turn it off? |
 |---|---|---|
 | Your ranks, your Global points, the category your [[badge|Badges]] shows, how much of your record is [[verified|Trust-and-Verification]], the addon version | Your guild, your group and the channel of the realm, in a short message | The realm channel, yes. The badge itself, no |
-| Level, class, race, faction, guild, points in each category, when you started using the addon | Whoever opens your profile | No |
+| Level, class, race, faction, guild, points in each category, when you started using the addon, whether you [[imported your data|Backup-and-Restore]] (not when, nor how many points) | Whoever opens your profile | No |
 | How often you did each activity, your last 40 events (the day, not the hour), your best weeks, who confirmed your events (up to 10, with the boss, date and time) | Whoever opens your profile | Yes: **Share your detailed profile** |
 | The names of your other characters | Whoever opens your profile | Off at first. You turn them on one by one |
 | A short "I was there" when you defeat a boss | Your group | No |
@@ -46,5 +46,9 @@ A trial account cannot send addon messages. Your points are counted, but nobody 
 ## What is kept of other players
 
 The addon saves what it receives of others in your saved variables, to show their badges and profiles. Old and little used entries are removed on their own. The report of `/azp debug` holds no names.
+
+## The text of `/azp export`
+
+It is made only when you ask for it and goes nowhere by itself: it is in a window, for you to copy. It holds your character's name, its history and the names of players who confirmed your bosses. See [[Backup and Restore|Backup-and-Restore]].
 
 [[Back to the home page|Home]]

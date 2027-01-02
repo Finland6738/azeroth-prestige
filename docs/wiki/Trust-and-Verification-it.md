@@ -13,6 +13,7 @@ Azeroth Prestige non ha un server. I file di un addon stanno sul tuo computer, q
 | Quest, reputazioni, aree e zone, punti di volo, abilità e ricette | **Sì, sempre**: li conosce il server del gioco. Non cambia nulla se li hai fatti con l'addon o prima |
 | Boss e run di dungeon o raid | **Sì, quando qualcuno li conferma**: un altro giocatore con l'addon che era lì |
 | Boss senza nessun altro con l'addon, segreti | No |
+| Boss confermati prima dell'export, in un profilo [[importato da un testo|Backup-and-Restore-it]] | **Non finché c'è il segno "importato"**: chi scrive un testo può scrivere anche i testimoni |
 
 La quota verificata è la parte dei tuoi punti che è verificata, in percentuale, per ogni categoria e in totale. Giocare da soli non è una colpa: una quota bassa **non toglie né punti né rank**. Solo i rank apex, che non ci sono ancora, chiederanno una quota del 60% nella loro categoria.
 

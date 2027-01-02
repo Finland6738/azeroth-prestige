@@ -1,6 +1,6 @@
--- Commands: /azp stats [category], /azp debug, /azp privacy (with the switch "network" on), /azp export (with the switch
--- "backup" on) and, in development builds, /azp sim, /azp export content and /azp where (SPEC-01 §9.7.15, SPEC-04 §10.9.10,
--- SPEC-10 §20.2, SPEC-11 Q22, Q28, Q29). Lua 5.1. New in Azeroth Prestige.
+-- Commands: /azp stats [category], /azp debug, /azp privacy (with the switch "network" on), /azp export and /azp import
+-- (with the switch "backup" on) and, in development builds, /azp sim, /azp export content and /azp where (SPEC-01 §9.7.15,
+-- SPEC-04 §10.9.10, SPEC-10 §20.2, SPEC-11 Q22, Q28, Q29). Lua 5.1. New in Azeroth Prestige.
 --
 -- Every answer is localized (Locales/); category and tier names are English proper names (ADR 0010 point 3). The
 -- file loads last, and reads the other parts only when a command runs.
@@ -349,6 +349,14 @@ function Commands.Export(args)
 	Export.Start(parts, function(text, stats) exportDone(parts, text, stats) end, exportProgress)
 end
 
+-- /azp import: a box for the text of an export; /azp import undo: back to before the last one (Domain/Backup/Backup.lua).
+-- args = the words after "import".
+function Commands.Import(args)
+	if not args[1] then return ns.Backup:Import() end
+	if #args == 1 and args[1]:lower() == "undo" then return ns.Backup:Undo() end
+	addon:Print(L["CMD_IMPORT_USAGE"])
+end
+
 -- /azp where: the map, the position and a line for Data/Secrets.lua (Q28).
 function Commands.Where(args)
 	if devOnly("where") then return end
@@ -368,5 +376,6 @@ addon:RegisterCommand("stats", Commands.Stats, "HELP_STATS")
 addon:RegisterCommand("debug", Commands.Debug, "HELP_DEBUG")
 addon:RegisterCommand("sim", Commands.Sim, "HELP_SIM", { dev = true })
 addon:RegisterCommand("export", Commands.Export, "HELP_EXPORT", { dev = true, open = "backup", openHelp = "HELP_BACKUP" })
+addon:RegisterCommand("import", Commands.Import, "HELP_IMPORT", { switch = "backup" })
 addon:RegisterCommand("where", Commands.Where, "HELP_WHERE", { dev = true })
 addon:RegisterCommand("privacy", Commands.Privacy, "HELP_PRIVACY", { switch = "network" })

@@ -21,5 +21,6 @@
 	<Script file="Attestation.lua"/>
 	<!-- Backup: the text, pure, then the door. -->
 	<Script file="Backup\Text.lua"/>
+	<Script file="Backup\Join.lua"/>
 	<Script file="Backup\Backup.lua"/>
 </Ui>

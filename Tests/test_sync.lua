@@ -387,6 +387,120 @@ describe("an honest profile is never flagged:", function()
 	end)
 end)
 
+-- Plan E: Alice loses her saved data and puts an export back (SPEC-04 §10.9). Bob has the real store of the profiles.
+describe("one who lost the data and puts it back is not flagged:", function()
+	before_boot(config())
+
+	local function export()
+		local Text = NS.BackupText
+		return Text.Write("0.4.0", now(), Text.Tidy(Text.Take(char(), NS.Ledger:Summary(), NS.Compat.Player.Level()), now()))
+	end
+	local function press()
+		local box = NS.AskBox.Box()
+		box.buttons[1]:Click()
+		Mock.Advance(1)
+		return box
+	end
+	local function import(text)
+		Mock.Slash("/azp import")
+		NS.AskBox.Box().edit:SetText(text)
+		local box = press()
+		contains(box.note:GetText(), "Import it?")
+		press()
+		falsy(box:IsShown())
+	end
+	local function undo()
+		Mock.Slash("/azp import undo")
+		falsy(press():IsShown())
+	end
+	local function bosses(n, from, ago)
+		for i = 1, n do
+			local t = now() - (ago or 0) + i
+			truthy(NS.Ledger:Append({ id = ("%016x"):format(from + i), t = t, r = "DEL_BOSS", k = "enc:" .. from + i, rv = 1,
+				c = { l = 60, pl = 60, gmx = 60 } }, t))
+		end
+	end
+	-- What Bob has of Alice when he opens her profile, after her next beacon of every 15 minutes: an import sends none at once.
+	local function look()
+		for _, one in ipairs(both) do
+			T.switchTo(one.client)
+			Mock.Advance(1100, 1)
+			carry(one)
+		end
+		T.switchTo(both[1].client)
+		local p
+		as(BOB, function()
+			truthy(NS.Sync:Want(A, 2))
+			run(8)
+			p = NS.ProfileStore:Get(A)
+			falsy(p.stale, "stale")
+			falsy(p.flagged, "check C" .. tostring(p.why))
+			eq(NS.ProfileStore.Stats().rewritten, 0, "no profile under the same version twice")
+		end)
+		return p, NS.Codec.HasFlag(p.fl, NS.Codec.FLAG_IMPORTED)
+	end
+
+	-- Thirty days of play, part of it compacted; `seen`: when Bob looks.
+	local function history(seen)
+		meet(function(M) M.SetSavedVariables{ AzerothPrestigeCharDB = { schema = 2, createdAt = NOW - 30 * DAY } } end)
+		bosses(40, 100, 20 * DAY)
+		bosses(30, 200, 2 * DAY)
+		truthy(NS.Ledger:Compact(now() + 11 * DAY) > 0)
+		for i = 1, 200 do NS.Ledger:Record("ADV_QUEST", "q:" .. i, { l = 30 }, { src = "BF" }) end
+		NS.Ledger:Recompute()
+		if seen.before then
+			local p, mark = look()
+			eq(p.head.pts.DEL, 70 * 60)
+			falsy(mark)
+		end
+		local text, all = export(), NS.Ledger:Points()
+		Mock.Relog(3600, function() Mock.world.disk.chars = {} end)
+		as(BOB, function() Mock.Advance(3600, 1) end)   -- the same hour for both
+		Mock.Advance(20)
+		eq(NS.Ledger:GP(), 0)
+		bosses(2, 300)
+		if seen.after then
+			local p, mark = look()
+			eq(p.head.pts.DEL, 120, "the store follows the points down")
+			falsy(mark)
+		end
+		return text, all
+	end
+
+	for name, seen in pairs({ ["seen before and after the loss"] = { before = true, after = true }, ["seen before it"] = { before = true },
+		["seen after it"] = { after = true }, ["never seen"] = {} }) do
+		it(name, function()
+			local text, all = history(seen)
+			import(text)
+			local p, mark = look()
+			truthy(mark, "the mark goes out with the head")
+			eq(p.head.pts.DEL, all.DEL + 120)
+			eq(p.head.pts.ADV, all.ADV)
+			eq(p.gp, NS.Ledger:GP())
+			eq(p.head.cr, NOW - 30 * DAY)
+			eq(beacons("GUILD")[#beacons("GUILD")].fl, 2 + 8, "and with the beacon")
+			-- and after the way back
+			undo()
+			p, mark = look()
+			falsy(mark)
+			eq(p.head.pts.DEL, 120)
+			-- and the text again
+			import(text)
+			p, mark = look()
+			truthy(mark)
+			eq(p.head.pts.DEL, all.DEL + 120)
+		end)
+	end
+
+	it("who has the detail switched off says the mark all the same", function()
+		AzerothPrestigeDB.settings.net = { detail = false }
+		char().imported = { at = now(), t = now(), points = each(0) }
+		Mock.Advance(50)
+		eq(beacons("GUILD")[1].fl, 8)
+		eq(told(1).fl, 8)
+	end)
+end)
+
 ---------------------------------------------------------------------------------------------------------------------
 -- What leaves (§12.7)
 ---------------------------------------------------------------------------------------------------------------------

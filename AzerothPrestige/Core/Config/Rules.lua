@@ -16,11 +16,12 @@
 --   Character   who is playing: the key, the id, myChars, a character made again with an old name
 --   Report      sizes, what the player is told at login, the lines of /azp debug
 -- A part takes from ns.Config what an earlier one put there, while the files load; what a later one has it asks when called.
--- The table of the character can be replaced during a session (Config:SetAsideFormer): nobody keeps Config.db.char.
+-- The table of the character can be replaced during a session (SetAsideFormer, PutHistory): nobody keeps Config.db.char.
 --
 --   AzerothPrestigeDB      (account)   = { schema, myChars[charKey], settings, profiles[charKey] (M4.4) }
 --   AzerothPrestigeCharDB  (character) = { schema, charKey, id, guid, played, createdAt, rv, points, peak, ledger,
---                                         compact, oneTime, boost, bad, settings, former (the deleted characters of this name) }
+--                                         compact, oneTime, boost, bad, settings, former (the deleted characters of this name),
+--                                         joined, imported, before (the import of a text) }
 local ADDON, ns = ...
 local Config = {}
 ns.Config, ns.modules = Config, ns.modules or {}
@@ -43,6 +44,7 @@ Config.SCOPES = { "account", "char" }   -- the load order: the account first, th
 -- The 8 categories in the fixed order of SPEC-02 (Data/Ladder.lua, M1.6, keeps the same order), and the ladder steps.
 Config.CATEGORIES = { "VAN", "DEL", "PAT", "ADV", "DIP", "ART", "MER", "STE" }
 Config.MAX_STEP = 104       -- 26 material ranks x 4 divisions (SPEC-02 §6.3)
+Config.MAX_JOINED = 20     -- entries of char.joined (SPEC-04 §10.9.2)
 Config.MAX_BAD = 100        -- entries kept in char.bad (SPEC-04 §10.3)
 Config.CLOCK_DRIFT = 86400  -- seconds a saved event may be in the future before the report says so
 Config.MAX_ISSUES = 50      -- Config.issues keeps the first ones; the rest are only counted
@@ -127,6 +129,11 @@ Config.rules = {
 	["char.witnessLog"] = { type = "table", optional = true },
 	-- The characters that had this name before (Config:SetAsideFormer, D-65); absent until there is one
 	["char.former"] = { type = "table", optional = true, keepBad = true },
+	-- The import of a text (Domain/Backup/, SPEC-04 §10.9.6-10.9.8): the ids of the other histories that are in this one, the
+	-- mark that the others see, and the history of before the last import. Absent until the first one; Repair.lua looks inside.
+	["char.joined"] = { type = "table", optional = true, keepBad = true },
+	["char.imported"] = { type = "table", optional = true, keepBad = true },
+	["char.before"] = { type = "table", optional = true, keepBad = true },
 }
 -- The settings of the interface (ui-style §2), all optional: an absent value is the default of the module that reads
 -- it, so no migration is needed and nothing is written until the player chooses. M3.2: the look and the sort memory.

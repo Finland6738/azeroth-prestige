@@ -340,7 +340,8 @@ describe("the pure parts of the ledger (S.6)", function()
 		deepEq(P.Digest.Of(ledger, compact, { days = {} }, 7, go), NS.Ledger:Digest())
 		local data = { ledger = ledger, compact = compact, points = NS.Ledger:Points(), peak = NS.Ledger:Peak() }
 		local before = NS.Values.Copy(data)
-		local trust = { Level = function() return 1 end, IsCorroborated = NS.Attestation.IsCorroborated }
+		local trust = { Level = function() return 1 end, IsCorroborated = NS.Attestation.IsCorroborated,
+			CountsCompacted = function() return true end }
 		local summary = P.Digest.Summary(data, trust, { PIECE = 7, RECENT = 40, CONFIRMED = 100 }, go)
 		deepEq(summary.points, data.points)
 		deepEq(summary.rules, NS.Ledger:Summary().rules)
@@ -352,12 +353,17 @@ describe("the pure parts of the ledger (S.6)", function()
 		local data = { points = { DEL = 90 }, peak = {}, ledger = { event(1, NOW, "DEL_BOSS", "a", { pp = 10, tl = 2, w = { "x" } }),
 			event(2, NOW, "DEL_BOSS", "b", { pp = 10, tl = 3, w = { "x" } }), event(3, NOW, "DEL_BOSS", "c", { pp = 10, tl = 3 }) },
 			compact = { ["DEL_BOSS:d"] = { n = 2, pp = 30, pv = 50 }, ["DEL_RUN:e"] = { n = 1, pp = 30, pv = 5 } } }
-		local trust = { Level = function(ev) return ev.tl end, IsCorroborated = function() return false end }
+		local trust = { Level = function(ev) return ev.tl end, IsCorroborated = function() return false end,
+			CountsCompacted = function() return true end }
 		local out = Digest.Summary(data, trust, { PIECE = 100, RECENT = 40, CONFIRMED = 100 }, nothing)
 		eq(#out.confirmed, 1)
 		eq(out.confirmed[1], data.ledger[2])
 		deepEq(out.rules, { DEL_BOSS = { n = 5, pp = 60, pv = 60 }, DEL_RUN = { n = 1, pp = 30, pv = 5 } })
 		eq(out.verified.DEL, 65)
+		trust.CountsCompacted = function() return false end
+		out = Digest.Summary(data, trust, { PIECE = 100, RECENT = 40, CONFIRMED = 100 }, nothing)
+		eq(out.verified.DEL, 30, "without what is in compact (plan E)")
+		deepEq(out.rules, { DEL_BOSS = { n = 5, pp = 60, pv = 30 }, DEL_RUN = { n = 1, pp = 30, pv = 0 } })
 	end)
 
 	it("a summary read by a listener of the new event, before its points, is not the one that stays", function()

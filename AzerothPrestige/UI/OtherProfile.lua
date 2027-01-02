@@ -87,7 +87,7 @@ local function profile()
 	return OtherProfile.key and ns.ProfileStore:Get(OtherProfile.key) or nil
 end
 
-local function shares(p) return floor(p.fl / ns.Codec.FLAG_DETAIL) % 2 == 1 end
+local function shares(p) return ns.Codec.HasFlag(p.fl, ns.Codec.FLAG_DETAIL) end
 
 -- The sections of the detailed profile, only while its owner shares it: one they switched off is not shown again, even
 -- if it came earlier in this session.
@@ -111,7 +111,7 @@ local function category(p, cat)
 	return entry
 end
 
--- nil for our own profile. Else { key, name, state, flagged, ... }: state = "gone" (nothing is kept about them any
+-- nil for our own profile. Else { key, name, state, flagged, imported, ... }: state = "gone" (nothing is kept about them any
 -- more, and there is nothing else), "waiting", "private", "shown", "unheard", "trial" or "noanswer". With what is known:
 -- global = the standing of the Global, vr, categories (pp nil without a head), detail
 -- (the detailed profile is here), witnesses = { asked, yes } or nil, and from the head level, race, className,
@@ -126,6 +126,7 @@ function OtherProfile.Read()
 		return out
 	end
 	out.state, out.flagged = stateOf(p), p.flagged
+	out.imported = ns.Codec.HasFlag(p.fl, ns.Codec.FLAG_IMPORTED)
 	out.global = ns.ProfileView.StandingAt(p.peak.GP or 1, p.gp, true)
 	out.vr = p.vr
 	out.categories = {}

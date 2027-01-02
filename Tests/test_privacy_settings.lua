@@ -449,6 +449,24 @@ describe("the page of another player", function()
 		s:check()
 	end)
 
+	it("says with a sentence that somebody imported their data, and nothing of who did not", function()
+		local s, a, b = pages({ seed = 24 })
+		s:advance(90)
+		truthy(a.ns.OtherProfile.Open(b.key))
+		local header = holder(a).profile.header
+		local words = "They imported their data from a text."
+		falsy(header.text:GetText():find(words, 1, true))
+		falsy(a.ns.OtherProfile.Read().imported)
+		local char = b.E.AzerothPrestigeCharDB
+		char.imported = { at = NOW, t = NOW, points = b.ns.Ledger:Points() }
+		b.ns.Ledger:Record("DEL_PROGRESS", "raid:9", { g = 40 })
+		s:advance(200)
+		truthy(a.ns.OtherProfile.Read().imported, "the beacon alone says it")
+		contains(header.text:GetText(), words)
+		falsy(a.ns.OtherProfile.Read().flagged, "which is not an accusation")
+		s:check()
+	end)
+
 	it("goes back to our own profile with the button and when the window is closed", function()
 		local s, a, b = pages({ seed = 22 })
 		s:advance(90)

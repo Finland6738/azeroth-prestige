@@ -332,6 +332,7 @@ describe("commands: export (plan E, SPEC-04 §10.9.10)", function()
 	local function set(on, dev) NS.Features.backup, NS.Config.DEV = on, dev end
 
 	it("with the switch off, in a development build: the content export alone", function()
+		set(false, true)
 		contains(run("/azp export"), USAGE)
 		contains(run("/azp export cancel"), "No export is running.")
 		contains(run("/azp export content encounters"), "Reading the content from the game")

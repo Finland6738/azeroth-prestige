@@ -196,7 +196,12 @@ local KINDS = { promo = true, demotion = true, summary = true }
 -- Reads the saved queue: broken entries and items go to char.bad, entries of the same kind become one (the
 -- celebration a /reload interrupted joins what arrived after it).
 local function load(db)
+	local played = current
 	loaded, current, addedAt, nextId = db, nil, {}, 1
+	if played then   -- it was of the table before this one (Config:SetAsideFormer, Config:PutHistory)
+		state = "QUEUED"
+		if player and player.Stop then pcall(player.Stop, player) end
+	end
 	local raw = db.celebrationQueue
 	if type(raw) ~= "table" then
 		db.celebrationQueue = nil
@@ -536,12 +541,18 @@ local function onSetting(key)
 	if type(key) == "string" and key:find("^cel%.") then Queue.Evaluate() end
 end
 
+-- The saved data is another one: what plays stops at once, before it can end and come again from the new queue.
+local function onOtherData(_, late)
+	if late then Queue.Evaluate() end
+end
+
 -- At ADDON_LOADED, with the switch on: reads the saved queue and listens to the promotions, so that those of the
 -- recompute at login are not lost.
 function Queue.Attach()
 	if not on() then return false end
 	database()
 	ns.Bus:On("PROMOTION", onPromotion)
+	ns.Bus:On("CHARACTER_REGISTERED", onOtherData)
 	return true
 end
 

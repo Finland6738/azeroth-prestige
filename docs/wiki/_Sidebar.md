@@ -13,6 +13,7 @@
 - [[Celebrations|Celebrations]]
 - [[Badges|Badges]]
 - [[Privacy and Data|Privacy-and-Data]]
+- [[Backup and Restore|Backup-and-Restore]]
 
 **Reference**
 - [[About and credits|About]]
@@ -32,4 +33,5 @@
 - [[Celebrazioni|Celebrations-it]]
 - [[Badge|Badges-it]]
 - [[Privacy e dati|Privacy-and-Data-it]]
+- [[Copia e ripristino|Backup-and-Restore-it]]
 - [[Informazioni e crediti|About-it]]

@@ -7,6 +7,7 @@
 --
 --   Attestation.Level(ev) -> 0..3             the trust level an event counts with: that of its rule too, never written
 --   Attestation.IsCorroborated(ruleId)        the server can confirm what this rule counts
+--   Attestation.CountsCompacted()             the verified points of the lines of compact count: not with the mark "imported"
 --   Attestation.RatioOf(summary) -> { total, [cat] }   whole percents, of Ledger:Summary()
 --   Attestation:Ratio(done) -> the last one known | nil   the player's own. done(ratio), optional: as soon as the ledger is read
 --   Attestation.Rows(events) -> section W of the own profile | nil
@@ -76,12 +77,28 @@ function Attestation.IsCorroborated(ruleId)
 	return rule ~= nil and rule.backfill == true
 end
 
+-- While the character has the mark "imported" (SPEC-04 §10.9.8) the witnesses of what came with the text do not count: whoever
+-- writes a text can write them too. The events are not touched, so they count again when the mark goes. The same holds for the
+-- verified part of compact, where nobody can tell one event from another.
+local function mark()
+	local char = Config:Char()
+	return char and char.imported
+end
+
 function Attestation.Level(ev)
 	if ev.src == "SIM" then return 0 end
-	if ev.tl == 3 then return 3 end
+	local tl = isExactCount(ev.tl) and min(ev.tl, 3) or 1
+	if tl == 3 then
+		local imported = mark()
+		if not imported or ev.t > imported.t then return 3 end
+		tl = 1
+	end
 	if Attestation.IsCorroborated(ev.r) then return 2 end
-	return isExactCount(ev.tl) and min(ev.tl, 3) or 1
+	return tl
 end
+
+-- The verified part of a line of compact that no rule corroborates.
+function Attestation.CountsCompacted() return not mark() end
 
 local function share(verified, points)
 	if not (points > 0) then return 0 end

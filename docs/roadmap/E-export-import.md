@@ -1,12 +1,12 @@
 # E — Export and import of the player's data
 
-> **In the plan since 2027-01-02**, decided by the owner ([D-67](../specs/SPEC-00-vision-scope.md)). The owner opened E.1 the same day: the specification is done. Since E.2 the text and `/azp export` are built, behind the switch `backup`, which is off: the player sees nothing yet.
+> **In the plan since 2027-01-02**, decided by the owner ([D-67](../specs/SPEC-00-vision-scope.md)). The owner opened E.1 the same day: the specification is done. Since E.3 a player can export a character, import the text and go back: the switch `backup` is on. The window (E.4) and the confirmation of the others (E.5) are left.
 
 **Goal:** a player can copy the points and the history of a character as JSON, keep the text where they want, and bring it back if the game loses the saved file.
 
 **Exit criterion:** a character that lost its data gets back the same points, peaks, history and id from its own text; a text changed by hand, or of another character, changes nothing; who looks at the profile sees that it holds imported points until other players confirm them.
 
-**Release:** none of its own. The switch `backup` stays off until E.3 is done.
+**Release:** none of its own. The switch `backup` is on since E.3.
 
 **When:** E.1 to E.3 draw no page, so they do not wait for [the kit](K-azeroth-kit.md). E.4 comes after K.8. E.5 needs the messages of M6.
 
@@ -67,10 +67,11 @@ The behaviour is in [SPEC-04 §10.9](../specs/SPEC-04-data-model.md); what is st
 - Depends on: E.2
 - Scope: the box where the text is pasted; the preview (whose data, of when, points now and after) and the explicit yes; the restore of the whole copy for who lost the data; the merge of the missing recent events for who still has it; the data before the import kept for 7 days, with `/azp import undo`; the mark saved and sent, bit 8 of `fl`. The rules are in SPEC-04 §10.9.5 to §10.9.8. The count of the points that the ledger does not explain moves from `Network/Sync/Profile.lua` to `Plausibility`. The switch `backup` goes on, and the manual says how to use it.
 - Done when:
-  - [ ] A character with no data gets back points, peaks, history and id, and keeps what it earned since.
-  - [ ] The same text twice adds nothing.
-  - [ ] The text of another character, or of a deleted one with the same name, is refused.
-  - [ ] No import lowers points, and the way back gives the data of before, field by field, with what was earned since.
+  - [x] A character with no data gets back points, peaks, history and id, and keeps what it earned since.
+  - [x] The same text twice adds nothing.
+  - [x] The text of another character, or of a deleted one with the same name, is refused.
+  - [x] No import lowers points, and the way back gives the data of before, field by field, with what was earned since.
+- *Done (2027-01-02)*: `Domain/Backup/Join.lua` (pure) makes one history of two; `Backup.lua` refuses, shows, puts in place and goes back; `Core/AskBox.lua` is the box; `Config:PutHistory` changes the saved table with one assignment, and an error in the recount puts the old one back. The mark goes out as bit 8 and is a sentence on the profile of another player. Corrected in SPEC-04 §10.9, each place says so: with two computers the text is the base only when no points are left without an event; a quest under the two names of its rule counts once; the start is the older of the two; what the two histories reach together in a restore is not celebrated; the text is counted again before it is checked. Declared limit: who lost the data and then changed name or realm cannot put it back.
 - Tests: I1 to I24 of SPEC-04 §10.9.11; recreated characters, ledger, config parts, codec, sync, profile store; `tools/compare_play.py` with no difference for who does not import.
 - Docs: SPEC-04 §10.1 and §10.9, SPEC-06 §12.2, wiki in both languages, the in-game checklist, READMEs, CHANGELOG.
 - Real client: export, log out, move the saved file away with the game closed, log in, import: the same `/azp stats`.

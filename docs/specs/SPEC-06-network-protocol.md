@@ -101,7 +101,7 @@ Le dimensioni comprendono l'envelope. Chi riceve rifiuta un messaggio più lungo
 | `fc` | `N1` | Categoria in evidenza, 1…8; 0 = la più alta | 0…8 |
 | `vr` | `N2` | Verified ratio in percento ([§11.4](SPEC-05-ledger-trust.md)) | 0…100 |
 | `h` | `N6` | Hash del profilo: `Hash.Fast` della testata da `rv` in poi | ≤ 2³² − 1 |
-| `fl` | `F` | 1 = riservato, si scrive 0 e non si legge · 2 = il dettaglio è condiviso · 4 = punti non coperti dal ledger · 8 = ha importato i suoi dati (**previsto**, E.3, [SPEC-04 §10.9.8](SPEC-04-data-model.md); oggi si scrive 0) · gli altri bit sono riservati | i bit riservati si ignorano, ma restano nel numero letto: `h` li copre |
+| `fl` | `F` | 1 = riservato, si scrive 0 e non si legge · 2 = il dettaglio è condiviso · 4 = punti non coperti dal ledger · 8 = ha importato i suoi dati (E.3, `Codec.FLAG_IMPORTED`, [SPEC-04 §10.9.8](SPEC-04-data-model.md); nessun controllo lo usa) · gli altri bit sono riservati | i bit riservati si ignorano, ma restano nel numero letto: `h` li copre |
 | `av` | 3 × `N1` | Versione dell'addon (maggiore, minore, correzione); `000` = build di sviluppo | — |
 
 Totale 42 + 6 = **48 byte**. Con `HEL` un client sa già tutto per il badge di §14.3: rank Global e categoria in evidenza. `av` serve alla diagnostica e all'avviso di versione nuova ([#176](https://github.com/Finland6738/azeroth-prestige/issues/176)), che M4 non mostra.
@@ -323,7 +323,7 @@ Ciò che non si può impedire, e si dichiara: un client modificato può mandare 
 | GUID, account, BattleTag, gli altri personaggi, i nomi vecchi (`renamedTo`) | **mai** | — |
 | Oro, prezzi, controparti di scambi, aste e duelli, posizione | **mai** | — |
 | ContextKey degli eventi non confermati, motivi degli eventi a 0 PP, stato anti-boost, eventi `SIM`, `bad` | **mai** | — |
-| "Ha importato i suoi dati" | sì, **previsto** (E.3) | un bit di `fl` in `HEL` e testata: né quando, né quanti punti |
+| "Ha importato i suoi dati" | sì (E.3) | un bit di `fl` in `HEL` e testata: né quando, né quanti punti |
 | Il testo di `/azp export` (piano E) | **mai** dall'addon | lo copia il giocatore, e lo dà a chi vuole. Contiene storia, punti e nomi di chi ha confermato; non GUID, impostazioni, altri personaggi ([SPEC-04 §10.9.2](SPEC-04-data-model.md)) |
 | Impostazioni, rapporto di `/azp debug`, profili di altri (fino a `RLY`, M6) | **mai** | — |
 

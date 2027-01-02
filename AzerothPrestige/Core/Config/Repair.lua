@@ -11,7 +11,8 @@ local Config, Values = ns.Config, ns.Values
 local type, pairs, ipairs, select = type, pairs, ipairs, select
 local mathFloor, mathMax, mathMin = math.floor, math.max, math.min
 local tsort, remove = table.sort, table.remove
-local isFinite, isEpoch, split, locate = Values.Finite, Values.IsEpoch, Values.PathParts, Values.ParentOf
+local isFinite, isEpoch, split, locate, entriesOrZero = Values.Finite, Values.IsEpoch, Values.PathParts, Values.ParentOf,
+	Values.EntriesOrZero
 
 -- Not Values.Copy: this one copies the keys too, keeps one copy of a table met twice and copes with a table that holds
 -- itself, as damaged saved data may.
@@ -170,19 +171,76 @@ local function sanitizeOneTime(db, now, tell)
 	if moved > 0 then tell(("char.oneTime: %d entry(ies) with a bad key set aside in char.bad"):format(moved)) end
 end
 
+local function isAggregate(key, agg)
+	return type(key) == "string" and type(agg) == "table" and isEpoch(agg.n) and isFinite(agg.pp)
+		and agg.pp >= 0 and optionalNumber(agg.pv) and optionalNumber(agg.t1) and optionalNumber(agg.t2)
+end
+
 -- compact: ["ruleId:subject"] = { n, pp, pv, t1, t2 }; a broken aggregate goes to bad.
 local function sanitizeCompact(db, now, tell)
 	local moved = 0
 	for key, agg in pairs(db.compact) do
-		local ok = type(key) == "string" and type(agg) == "table" and isEpoch(agg.n) and isFinite(agg.pp)
-			and agg.pp >= 0 and optionalNumber(agg.pv) and optionalNumber(agg.t1) and optionalNumber(agg.t2)
-		if not ok then
+		if not isAggregate(key, agg) then
 			db.compact[key] = nil
 			setAside(db, "compact", "BAD_AGGREGATE", { k = key, v = agg }, now, tell)
 			moved = moved + 1
 		end
 	end
 	if moved > 0 then tell(("char.compact: %d broken aggregate(s) set aside in char.bad"):format(moved)) end
+end
+
+-- What an import leaves (SPEC-04 §10.9.6-10.9.8). None of it can be put right: a mark, or a history of before, that is not whole
+-- goes to bad.
+local function isEvery(t, check)
+	if type(t) ~= "table" then return false end
+	for key, value in pairs(t) do if not check(key, value) then return false end end
+	return true
+end
+
+-- A list without holes of what `check` takes.
+local function isListOf(list, check)
+	local n = entriesOrZero(list)
+	return isEvery(list, function(key, value) return isEpoch(key) and key >= 1 and key <= n and check(value) end)
+end
+
+local function isJoined(list)
+	return isListOf(list, function(id) return violation(Config.rules["char.id"], id) == nil end) and #list <= Config.MAX_JOINED
+end
+
+-- Numbers by name, each within the rule of the same field of the character.
+local function areNumbers(t, field, more)
+	if type(t) ~= "table" then return false end
+	local function isRight(name) return t[name] ~= nil and violation(Config.rules[field .. "." .. name], t[name]) == nil end
+	for _, cat in ipairs(Config.CATEGORIES) do if not isRight(cat) then return false end end
+	return more == nil or isRight(more)
+end
+
+local function isMark(mark)
+	return type(mark) == "table" and isEpoch(mark.at) and isEpoch(mark.t) and areNumbers(mark.points, "char.points")
+end
+
+local function isBefore(old)
+	return type(old) == "table" and isEpoch(old.at) and violation(Config.rules["char.id"], old.id) == nil
+		and (old.createdAt == nil or isEpoch(old.createdAt)) and isEpoch(old.rv) and old.rv >= 1
+		and areNumbers(old.points, "char.points") and areNumbers(old.peak, "char.peak", "GP")
+		and isListOf(old.ledger, Config.ValidateEvent) and isEvery(old.compact, isAggregate)
+		and isEvery(old.oneTime, function(key, t) return type(key) == "string" and isEpoch(t) end)
+		and (old.joined == nil or isJoined(old.joined)) and (old.imported == nil or isMark(old.imported))
+end
+
+local function sanitizeImport(db, now, tell)
+	for _, part in ipairs({ { "joined", isJoined }, { "imported", isMark }, { "before", isBefore } }) do
+		local name, isRight = part[1], part[2]
+		local value = db[name]
+		if value ~= nil and not isRight(value) then
+			setAside(db, "char." .. name, "BAD_IMPORT", value, now, tell)
+			db[name] = nil
+			tell("char." .. name .. ": broken, set aside in char.bad")
+		elseif value ~= nil and name ~= "joined" and now > 0 and value.at > now then
+			value.at = now
+			tell("char." .. name .. ": future time clamped")
+		end
+	end
 end
 
 -- myChars: [charKey] = { guid, firstSeen, lastSeen, publicAlt, renamedTo }. An entry under a key that is a string is
@@ -266,6 +324,7 @@ local function repair(scope, db, now, tell)
 		sanitizeLedger(db, now, tell)
 		sanitizeOneTime(db, now, tell)
 		sanitizeCompact(db, now, tell)
+		sanitizeImport(db, now, tell)
 		if #db.bad > Config.MAX_BAD then
 			tell(("char.bad: %d entries, the oldest beyond %d dropped"):format(#db.bad, Config.MAX_BAD))
 			while #db.bad > Config.MAX_BAD do remove(db.bad, 1) end

@@ -58,7 +58,7 @@ AzerothPrestigeCharDB = {
 | `bad` | lista | Voce `{ why, at, from, e }`: il motivo (`"BAD_ID"`, `"BAD_RULE"`, `"BAD_TIME"`, … di `Config.ValidateEvent`, `"BAD_INDEX"` per una voce fuori dalla lista, `"NOT_TABLE"` per una tabella di dati di tipo sbagliato), il momento, da dove viene (`"ledger"`, `"oneTime"`, `"compact"`, `"char.ledger"`, …) e il valore com'era. Resta per il debug; oltre 100 voci si scarta la più vecchia |
 | `settings` | tabella | Vuota in M1 |
 | `former` | lista, assente finché non serve | I personaggi cancellati che avevano lo stesso nome, interi (§10.2.1, D-65). Opzionale e senza default: nessun nuovo schema. Se non è una tabella va in `bad` (`"char.former"`) |
-| `joined`, `imported`, `before` | assenti finché non serve; **previsti** dal passo E.3 | Le storie già unite, il segno "importato" e i dati di prima di un import (§10.9.6–10.9.8). Opzionali e senza default: nessun nuovo schema. Con una forma sbagliata vanno in `bad` (`"char.joined"`, `"char.imported"`, `"char.before"`) |
+| `joined`, `imported`, `before` | assenti finché non serve (E.3) | Le storie già unite, il segno "importato" e i dati di prima di un import (§10.9.6–10.9.8). Opzionali e senza default: nessun nuovo schema. Con una forma sbagliata vanno in `bad` (`"char.joined"`, `"char.imported"`, `"char.before"`) |
 
 Da M3.2 `settings` accetta le chiavi dell'aspetto (`account.settings.theme`, `font`, `animations`, `effects`) e `char.settings.tableSort`, tutte opzionali e senza migrazione ([ui-style §2](ui-style.md)). M3.7 aggiunge allo stesso modo `highContrast`, `reduceEffects`, `logLevel` e le tabelle `cel` (con `wait`) e `sound`, che nascono solo alla prima scelta: una che non è una tabella torna assente. M4.3 aggiunge la tabella `net`, con `channel` (booleano, predefinito `true`): il canale del reame ([Q42](SPEC-11-risks-open-questions.md)). M4.5 vi aggiunge `detail` (booleano, predefinito `true`): il profilo dettagliato va a chi apre il mio profilo ([Q39](SPEC-11-risks-open-questions.md)). M4.11 vi aggiunge `traffic` (`low` o `normal`, predefinito `normal`, [SPEC-06 §12.2.8](SPEC-06-network-protocol.md)).
 
@@ -481,7 +481,7 @@ Per ogni categoria: se il totale è **più basso** del valore salvato, il valore
 
 ### 10.9 Export e import dei dati (piano E)
 
-Deciso dal proprietario il 2027-01-02 ([D-67](SPEC-00-vision-scope.md)); **E.2 è fatto** (il testo, la sua lettura e `/azp export`, dietro lo switch spento), l'import no. Questa sezione è esatta dal passo E.1 ([piano](../roadmap/E-export-import.md)); dove E.2 l'ha corretta, lo dice. E.2 scrive il testo (§10.9.1–10.9.4), E.3 l'import (§10.9.5–10.9.9). I punti 🟡 sono in [Q51](SPEC-11-risks-open-questions.md); ognuno si cambia in un posto solo, detto accanto.
+Deciso dal proprietario il 2027-01-02 ([D-67](SPEC-00-vision-scope.md)); **E.2 ed E.3 sono fatti**: il testo, `/azp export`, `/azp import`, `/azp import undo` e il segno; lo switch `backup` è acceso. Questa sezione è esatta dal passo E.1 ([piano](../roadmap/E-export-import.md)); dove E.2 o E.3 l'hanno corretta, lo dice. E.2 scrive il testo (§10.9.1–10.9.4), E.3 l'import (§10.9.5–10.9.9). I punti 🟡 sono in [Q51](SPEC-11-risks-open-questions.md); ognuno si cambia in un posto solo, detto accanto.
 
 **In breve.** `/azp export` apre un riquadro con un testo JSON da copiare; `/azp import` ne apre uno in cui incollarlo, dice che cosa cambierebbe e aspetta un sì. Un addon non può scrivere né leggere file, e una riga di chat è troppo corta: per questo servono due riquadri.
 
@@ -490,8 +490,9 @@ Deciso dal proprietario il 2027-01-02 ([D-67](SPEC-00-vision-scope.md)); **E.2 �
 | Scrivere, controllare e leggere il testo; la forma dei campi | `Domain/Backup/Text.lua` (puro) | E.2 |
 | Deflate e Base64 del gioco | `Core/Compat/Encoding.lua` | E.2 |
 | Unire due storie | `Domain/Backup/Join.lua` (puro) | E.3 |
-| Lo stato dell'addon, i rifiuti, il sì, il ritorno | `Domain/Backup/Backup.lua` | E.3 (in E.2 solo l'export) |
-| Mettere al loro posto i dati nuovi | `Core/Config/Character.lua`, accanto a `SetAsideFormer` | E.3 |
+| Lo stato dell'addon, i rifiuti, il sì, il ritorno | `Domain/Backup/Backup.lua` | E.2 l'export, E.3 l'import |
+| Mettere al loro posto i dati nuovi | `Core/Config/Character.lua` (`PutHistory`, `PutBack`), accanto a `SetAsideFormer` | E.3 |
+| Il riquadro in cui si incolla e si risponde | `Core/AskBox.lua` | E.3 |
 
 Tutto sta dietro lo switch `backup` ([SPEC-01 §9.9](SPEC-01-platform-architecture.md)).
 
@@ -607,7 +608,7 @@ Numeri: 0,5 → `0.5`; 0,1 → `0.10000000000000001`; 10⁻⁷ → `9.9999999999
 
 #### 10.9.5 I rifiuti, nell'ordine dei controlli
 
-Vale il primo che fallisce. Un rifiuto **non cambia nulla**, lascia il testo nel riquadro e non solleva mai un errore. Le chiavi dei messaggi sono `IMPORT_<CODICE>`; qui c'è il senso, le parole esatte si rifiniscono con la localizzazione. Da E.2 ci sono le chiavi di ciò che il testo e l'export possono rispondere (righe 2, 3, 5–13 e 20, e `NO_BOX`); le altre arrivano con E.3.
+Vale il primo che fallisce. Un rifiuto **non cambia nulla**, lascia il testo nel riquadro e non solleva mai un errore. Le chiavi dei messaggi sono `IMPORT_<CODICE>`; qui c'è il senso, le parole esatte si rifiniscono con la localizzazione. Ci sono tutte da E.3.
 
 | # | Codice | Quando | enUS | itIT |
 | --- | --- | --- | --- | --- |
@@ -635,6 +636,8 @@ Vale il primo che fallisce. Un rifiuto **non cambia nulla**, lascia il testo nel
 - Fuori dall'elenco: `NOTHING_TO_UNDO` (§10.9.7: "There is no import to undo." / "Non c'è un import da annullare.") e `NO_BOX`, se il gioco non dà il riquadro ("The window cannot be opened." / "Non si può aprire la finestra.").
 - L'**export** può rispondere solo `NOT_READY`, `COMBAT`, `NO_BOX` e, **corretto in E.2**, `FAILED`: un errore nostro, o dati in sola lettura rimasti a uno `schema` < 2 dopo una migrazione non riuscita, che nessun testo può avere. Se il testo è lungo e il client non ha le funzioni per comprimerlo, mostra il JSON intero. In sola lettura l'export è permesso; senza un `id` resta `NOT_READY`.
 - **`IMPLAUSIBLE`**: i controlli sono quelli di un profilo da solo, sugli stessi numeri che il personaggio manderebbe (`Digest.Summary` dei dati del testo, `Plausibility.OfHead` e `OfSections`). Il calcolo del bit "punti non coperti", oggi dentro `Network/Sync/Profile.lua`, passa in `Plausibility` perché lo usino entrambi. C4–C6 confrontano due versioni e qui non servono.
+- **Aggiunto in E.3.** Prima dei controlli il ledger del testo si **ricalcola** (`Join.Recount`): i `pp` scritti a mano in un evento non spiegano punti. Per questo C1 non può fallire su un testo (il Global lo calcoliamo noi), e C8 lo ferma sempre prima C7. `IMPLAUSIBLE` dipende dal solo testo, quindi non si rifà al momento del sì.
+- **Aggiunto in E.3.** Se il testo non aggiunge nulla ma ha eventi troppo vecchi per entrare, il messaggio di `NOTHING` dice anche quanti sono.
 
 #### 10.9.6 Di chi è il testo, e come si uniscono due storie
 
@@ -642,9 +645,11 @@ Vale il primo che fallisce. Un rifiuto **non cambia nulla**, lascia il testo nel
 
 | Il testo è | Quando | Chi fa da base |
 | --- | --- | --- |
-| **la stessa storia** | `text.id` è il mio `id`, oppure il mio `id` è in `text.joined` | Quella con l'evento compattato più recente (*watermark*, §10.3; nessuno = −1). A parità il testo, se contiene una storia che io non ho; altrimenti i dati di adesso |
-| **una storia già unita** | `text.id` è nel mio `joined` | Sempre i dati di adesso |
+| **la stessa storia** | `text.id` è il mio `id`, oppure il mio `id` è in `text.joined`, oppure chiave e `createdAt` sono uguali (**E.3**: un file di prima degli id ne ha ricevuto un altro quando è tornato) | Quella con l'evento compattato più recente (*watermark*, §10.3; nessuno = −1). A parità il testo, se contiene una storia che io non ho; altrimenti i dati di adesso. Il testo fa da base **solo se** non si perde nulla, qui sotto |
+| **una storia già unita** | `text.id` è nel mio `joined`, oppure i due `joined` hanno un id in comune (**E.3**) | Sempre i dati di adesso |
 | **un'altra storia** | negli altri casi | Il testo, dopo i controlli qui sotto |
+
+**Quando il testo della stessa storia può fare da base (corretto in E.3).** Con due computer ognuno può avere compattato eventi che l'altro non ha mai visto, e quelli di chi non fa da base si perdono. La regola del solo *watermark* poteva quindi lasciare punti che nessun evento spiega, e C7 avrebbe segnato un giocatore onesto. Ora si provano le due unioni, e il testo fa da base solo se spiega tutti i punti di adesso e non meno di quanto spieghi l'altra; altrimenti la base sono i dati di adesso.
 
 La stessa storia si accetta anche con un'altra chiave: il personaggio si è spostato o ha cambiato nome (D-66). Un'altra storia passa solo se, in ordine:
 
@@ -654,11 +659,11 @@ La stessa storia si accetta anche con un'altra chiave: il personaggio si è spos
 
 Non si chiede che i dati di adesso siano vuoti: chi se ne accorge dopo due mesi riprende lo stesso la storia vecchia, e tiene quella nuova. Limite dichiarato: un personaggio ricreato, senza più i dati del vecchio, che supera livello e tempo giocato del testo non si distingue da uno che li ha persi.
 
-**L'unione** è una funzione pura, `Join(adesso, testo)`, che lavora su copie. Ha due esiti: **ripristino** se la base è il testo, **aggiunta** se la base sono i dati di adesso. L'*altra* è la storia che non fa da base. *Chiave una tantum* = `ruleId:soggetto` di una regola `once`.
+**L'unione** è una funzione pura, `Join(adesso, testo)`, che lavora su copie. Ha due esiti: **ripristino** se la base è il testo, **aggiunta** se la base sono i dati di adesso. L'*altra* è la storia che non fa da base. *Chiave una tantum* = `ruleId:soggetto` di una regola `once`. **Aggiunto in E.3**: `ADV_QUEST` e `ADV_QUEST_ELITE`, `ART_RECIPE` e `ART_RECIPE_RARE` sono la stessa cosa sotto due nomi (chi registra l'una non registra mai l'altra, §7), e due storie possono avere scelto diversamente: qui hanno **una chiave sola** (`Join.TWINS`).
 
 1. Si parte da una copia di `ledger`, `compact` e `oneTime` della base.
 2. Ogni evento dell'altra, in ordine `(t, id)`:
-   - **c'è già** se la base ha lo stesso `id`, o se la sua chiave una tantum è nel `ledger` o in `oneTime` della base: non si aggiunge. Solo in un ripristino, se vale **più PP** di quello della base, la base prende il valore più alto: l'evento si sostituisce tenendo l'`id` della base, oppure sale il `pp` della riga di `compact`;
+   - **c'è già** se la base ha lo stesso `id`, o se la sua chiave una tantum è nel `ledger` o in `oneTime` della base: non si aggiunge. Solo in un ripristino, se vale **più PP** di quello della base, la base prende il valore più alto: l'evento si sostituisce tenendo l'`id` della base, oppure sale il `pp` della riga di `compact`. **Aggiunto in E.3**: una chiave consumata di cui la base non ha né l'evento né la riga vale 0, quindi in un ripristino l'evento dell'altra entra;
    - **è troppo vecchio** se non è un'altra storia e `t ≤` watermark della base: di solito è già dentro `compact`, e aggiungerlo lo conterebbe due volte. Si conta come "vecchio" e non si aggiunge. Fa eccezione un evento una tantum del backfill (`src = "BF"`, regola con `backfill`), che la sua chiave protegge già;
    - altrimenti **si aggiunge**.
 3. Solo con un'altra storia, anche le righe di `compact` dell'altra: quelle ripetibili si sommano (`n`, `pp`, `pv`; `t1` il minore, `t2` il maggiore); di quelle una tantum resta la più alta in `pp`, e se vince su un evento del `ledger` lo sostituisce.
@@ -671,22 +676,26 @@ Non si chiede che i dati di adesso siano vuoti: chi se ne accorge dopo due mesi 
 
 | Campo | Ripristino | Aggiunta |
 | --- | --- | --- |
-| `id`, `createdAt` | del testo | di adesso |
+| `id` | del testo | di adesso |
+| `createdAt` | il più vecchio dei due (**corretto in E.3**: la storia unita comincia dove comincia la prima) | uguale |
 | `joined` | i due elenchi più l'id che si perde, senza l'id che resta e senza doppioni; gli ultimi 20 | uguale |
 | `rv` | la più alta | la più alta |
 | `ledger`, `compact`, `oneTime` | dall'unione | dall'unione |
 | `points` | per categoria il più alto tra adesso e testo; poi il ricalcolo, che può solo alzarli | di adesso; poi il ricalcolo |
-| `peak` (con `GP`) | per voce il più alto tra adesso e testo: ciò che torna **non si festeggia** | di adesso: una promozione vera si festeggia |
+| `peak` (con `GP`) | per voce il più alto tra adesso, testo e lo step dei punti nuovi: ciò che torna **non si festeggia**, e nemmeno ciò che le due storie raggiungono insieme (**corretto in E.3**) | di adesso, alzato in silenzio fino a dove era già il testo: là si era già festeggiato. Una promozione sopra i due si festeggia |
+| `celebrationQueue` | le promozioni in attesa si tagliano: resta solo ciò che è sopra i picchi del testo (**aggiunto in E.3**) | uguale |
 | `imported` | §10.9.8 | §10.9.8 |
 | `before` | §10.9.7 | §10.9.7 |
 | ogni altro (`charKey`, `guid`, `played`, `settings`, `boost`, `trackers`, `bad`, `former`, `witness`, `witnessLog`, `profileVersion`, …) | di adesso | di adesso |
 
 L'ordine, al sì:
 
-1. si rifanno i controlli 1–4 e 14–19 e l'unione **sui dati di quel momento**: tra l'anteprima e il sì può essere arrivato un evento;
-2. si prepara la tabella nuova e la si mette al suo posto;
-3. `Ledger:Recompute`, che manda sempre `LEDGER_RECOMPUTED` (oggi lo manda solo se i punti cambiano: serve un'opzione);
-4. `CHARACTER_REGISTERED(chiave, true)`: tracker e rete riguardano i dati, come dopo `SetAsideFormer`.
+1. si rifanno i controlli 1–4, 14–17 e 19 e l'unione **sui dati di quel momento**: tra l'anteprima e il sì può essere arrivato un evento;
+2. si prepara la tabella nuova e la si mette al suo posto (`Config:PutHistory`);
+3. `Ledger:Recompute{ always = true }`, che manda sempre `LEDGER_RECOMPUTED`;
+4. `CHARACTER_REGISTERED(chiave, true)`: tracker, rete e coda delle celebrazioni riguardano i dati, come dopo `SetAsideFormer`. Una celebrazione che si sta mostrando finisce lì.
+
+**Se qualcosa va storto (aggiunto in E.3).** Un errore prima del passo 2 non cambia nulla. Uno nel ricalcolo del passo 3 rimette al suo posto la **tabella vecchia**, la stessa, e la ricalcola: si risponde `FAILED`, ed è vero che non è cambiato nulla. Uno dopo (chi ascolta, la compattazione) va nel log e lascia i dati nuovi, che sono già completi. Un `/reload`, un logout o il riquadro chiuso tra l'anteprima e il sì non lasciano niente: il testo letto sta solo in memoria.
 
 I passi 1–4 stanno in un solo frame. L'**anteprima** dice: di chi è il testo e di quando; i punti di adesso e quelli dopo, per categoria e Global; quanti eventi si aggiungono; quanti sono troppo vecchi e non entrano, se ce ne sono; che gli altri vedranno i punti come importati; che si può annullare per 7 giorni.
 
@@ -695,7 +704,8 @@ I passi 1–4 stanno in un solo frame. L'**anteprima** dice: di chi è il testo 
 **Limiti dichiarati.**
 
 - Chi ha ancora i dati e importa un testo della stessa storia più vecchio dell'ultima compattazione non riceve gli eventi vecchi. È ciò che serve nel caso normale; ma se un mese fa si è rimesso a posto un file vecchio, gli eventi persi si recuperano solo finché non si compatta (circa 30 giorni). L'anteprima dice quanti sono.
-- Due computer usati a turno con lo stesso personaggio si uniscono con un export e un import, nei due versi, entro lo stesso tempo.
+- Due computer usati a turno con lo stesso personaggio si uniscono con un export e un import, nei due versi, entro lo stesso tempo. Se tutti e due hanno già compattato eventi diversi, quelli compattati dal lato che non fa da base non entrano.
+- **Chi ha perso i dati e nel frattempo ha cambiato nome o reame** riceve `OTHER_CHAR` (E.3): l'id della storia persa non c'è più, la chiave è un'altra, e nulla dice che è lo stesso giocatore. Accettarlo vorrebbe dire accettare il testo di chiunque.
 
 #### 10.9.7 Tornare indietro
 
@@ -705,8 +715,9 @@ I passi 1–4 stanno in un solo frame. L'**anteprima** dice: di chi è il testo 
 - **Una copia sola**: un altro import la sostituisce. `NOTHING` e i rifiuti non la toccano.
 - **Per 7 giorni** 🟡 (`Backup.KEEP_BEFORE`), poi si toglie al primo login. Sette perché gli eventi degli ultimi 8 giorni non si compattano mai (§10.3): quelli fatti dopo l'import sono ancora tutti nel `ledger`.
 - **Peso**: quanto i dati di prima, quindi per una settimana il file del personaggio può raddoppiare. Dopo una perdita di dati è quasi niente.
-- **Come**: la base è `before`, l'altra sono gli eventi di adesso con `t ≥ before.at`; si uniscono con i passi 1, 2, 4 e 5 come un'aggiunta. `id`, `createdAt`, `joined`, `imported` tornano quelli di prima e `before` si toglie. Se dopo l'import non è successo nulla, i campi di `before` tornano **identici**. È l'unico caso in cui i punti scendono, e l'anteprima lo dice.
+- **Come**: la base è `before`, l'altra sono gli eventi di adesso con `t ≥ before.at`, **oppure** più recenti del testo, `t > imported.t` (**corretto in E.3**: un evento si può scrivere poco dopo il suo `t`); si uniscono con i passi 1, 2, 4 e 5 come un'aggiunta. `id`, `createdAt`, `joined`, `imported` tornano quelli di prima e `before` si toglie. Se dopo l'import non è successo nulla, i campi di `before` tornano **identici**. È l'unico caso in cui i punti scendono, e l'anteprima lo dice.
 - Si rifiuta con `READONLY`, `NOT_READY`, `COMBAT`, `SIMULATED`, `NOTHING_TO_UNDO`, `FAILED`.
+- **Aggiunto in E.3.** Dopo un altro import si torna solo a prima dell'ultimo, e l'anteprima di quell'import lo dice. Una compattazione o il segno già spento non cambiano nulla. Non si festeggia niente, e la coda delle celebrazioni si taglia ai picchi di prima. `trackers.bf.done` si toglie, così l'import del passato riguarda ciò che nel frattempo non aveva contato perché c'era già nel testo; ciò che c'è non si conta due volte. Limite dichiarato: una cosa una tantum **dal vivo**, rifiutata dopo l'import perché c'era nel testo, dopo il ritorno non c'è più.
 - Un personaggio messo in `former` ci va senza `before`. Una migrazione futura di `ledger` o `compact` migra anche `before`.
 
 #### 10.9.8 Il segno "importato"
@@ -716,11 +727,11 @@ I punti importati **contano** nel rank. Il personaggio ricorda che ha importato,
 - **Che cosa si salva**: `imported = { at, t, points }`. `at` = quando si è importato, `t` = `at` del testo, `points` = gli 8 punti del testo. Opzionale. Un altro import tiene, per categoria, i punti più alti, e il `t` e l'`at` più recenti.
 - **Quando si accende**: a ogni import che cambia qualcosa, cioè mai con `NOTHING`.
 - **Quando si spegne**: con le conferme del passo E.5, o tornando a dati di prima che non l'avevano. Non scade da solo.
-- **Come viaggia**: il bit **8** di `fl` in `HEL` e `PRF` ([SPEC-06 §12.2.1](SPEC-06-network-protocol.md)), `Codec.FLAG_IMPORTED`. I client più vecchi lo ignorano, lo tengono nel numero e `h` lo copre: il protocollo non cambia versione. Nessun controllo di §11.5 lo usa.
-- **I testimoni** 🟡: finché c'è il segno, un evento `tl = 3` con `t ≤ imported.t` vale come senza testimoni e i `pv` di `compact` non contano, perché chiunque potrebbe scriverli. È un posto solo, `Attestation.Level` e la somma del verificato che lo usa; gli eventi non si toccano, e spento il segno tutto torna come prima.
+- **Come viaggia**: il bit **8** di `fl` in `HEL` e `PRF` ([SPEC-06 §12.2.1](SPEC-06-network-protocol.md)), `Codec.FLAG_IMPORTED`. I client più vecchi lo ignorano, lo tengono nel numero e `h` lo copre: il protocollo non cambia versione. Nessun controllo di §11.5 lo usa. Un import o un ritorno non mandano un annuncio in più: gli altri li vedono con quello periodico, entro circa 15 minuti. Nel profilo di un altro giocatore si legge una frase, "They imported their data from a text." / "Ha importato i suoi dati da un testo." (E.4 la disegna).
+- **I testimoni** 🟡: finché c'è il segno, un evento `tl = 3` con `t ≤ imported.t` vale come senza testimoni e i `pv` di `compact` non contano, perché chiunque potrebbe scriverli. Sono `Attestation.Level` e, per `compact`, `Attestation.CountsCompacted` (E.3); gli eventi non si toccano, e spento il segno tutto torna come prima.
 - **Che cosa basta a E.5**: chi riceve la domanda confronta `cr` (`createdAt`) e i punti per categoria con ciò che aveva salvato **prima** dell'import (`imported.at`). Ci sono tutti. Il messaggio e il numero di conferme 🟡 li scrive E.5.
 
-Chi non è mai stato visto da nessuno tiene il segno, e i suoi punti contano lo stesso. Limiti dichiarati: un client modificato può non mettere il segno, come può dichiarare punti falsi; un'aggiunta molto grande, o un ritorno indietro, a parità di `cr` può far scattare C4 o C5 per 7 giorni da chi aveva visto il profilo di prima.
+Chi non è mai stato visto da nessuno tiene il segno, e i suoi punti contano lo stesso. Limiti dichiarati: un client modificato può non mettere il segno, come può dichiarare punti falsi; un'aggiunta molto grande, o un ritorno indietro, a parità di `cr` può far scattare C4 o C5 per 7 giorni da chi aveva visto il profilo di prima. **Provato in E.3** con l'archivio vero di un altro giocatore: chi perde i dati, gioca ancora un po', li riprende, torna indietro e li riprende di nuovo non è mai segnato, sia che l'altro lo avesse visto prima della perdita, dopo, tutte e due le volte o mai. Dopo la perdita `cr` è un altro, e con un altro `cr` non si confronta nulla; l'eccezione è un testo molto più vecchio della perdita, con lo stesso `cr` e oltre la tolleranza di C4 in meno.
 
 #### 10.9.9 Misure
 
@@ -735,7 +746,7 @@ Fuori dal gioco (Lua 5.1, ledger inventati, 2027-01-02). Byte del testo e millis
 | estremo, 8 000 / 8 100 / 12 000 | 2 071 884 | 464 968 | 960 | 78 | 48 | 505 |
 
 - Scrivere, calcolare il codice e leggere girano a fette (*Jobs* di azeroth-lib, al più 4 ms per frame): un ledger pieno prende un paio di secondi, con una riga "Preparing the text…" nel riquadro. Comprimere e aprire sono una chiamata sola del gioco.
-- Il sì, con un ledger pieno, prende circa 120 ms in un frame (copia 45, ricalcolo 32, riepilogo 42).
+- Il sì, con un ledger pieno, prende circa 120 ms in un frame (copia 45, ricalcolo 32, riepilogo 42): era la stima di E.1. **Misurato in E.3** sul codice vero, nel client finto dei test, dove ricalcolo e riepilogo da soli costano 320 ms, cioè circa 4 volte quella stima: l'unione aggiunge 450 ms in un ripristino, 570 in un'aggiunta, 1 150 nel caso raro in cui si provano le due basi. In proporzione il sì costa quindi da 2,5 a 4,5 volte un ricalcolo. L'anteprima fa la stessa unione, in un altro frame. Quanto si ferma il gioco vero lo dice la [checklist](../checklists/E.md), passo 11.
 - Il file salvato di un ledger pieno è circa 1,6 MB; con `before` fino al doppio.
 
 **Solo il client può dire** 🔍: se un testo di 280 000 caratteri si copia e si incolla intero, e quanto ci mette; se `CompressString` e `EncodeBase64` danno Deflate e Base64 normali (azeroth-lib li ha visti funzionare con un client, 2026-12-27); quanto durano davvero scrittura e sì. Se l'incolla taglia, il rifiuto è `CUT` e non si perde nulla.
@@ -746,8 +757,8 @@ Fuori dal gioco (Lua 5.1, ledger inventati, 2027-01-02). Byte del testo e millis
 | --- | --- |
 | `/azp export` | Il riquadro da copiare che c'è già (`Diag.Open`, che a differenza di `ShowText` non passa alla chat), con sopra la riga sui nomi dei testimoni. Dietro `backup` |
 | `/azp export content` · `cancel` | Restano come oggi: solo nelle build di sviluppo, anche con `backup` spento |
-| `/azp import` | Un riquadro uguale, in cui si può scrivere, con **Controlla**; poi l'anteprima con **Importa** e **Annulla**. Dietro `backup` |
-| `/azp import undo` | §10.9.7 |
+| `/azp import` | Un riquadro uguale, in cui si può scrivere, con **Controlla** e **Annulla**; poi l'anteprima con **Importa** e **Annulla**. Ripetuto, ricomincia da un riquadro vuoto. Dietro `backup` |
+| `/azp import undo` | §10.9.7: l'anteprima con **Togli l'import** e **Annulla**. Ogni altra parola dopo `import` risponde con l'uso |
 
 **Che cosa succede se qualcosa cambia mentre il testo si prepara** (aggiunto in E.2). Un ledger pieno chiede un paio di secondi, e intanto si gioca. Il testo è sempre la fotografia di **un solo momento**:
 
@@ -758,6 +769,8 @@ Fuori dal gioco (Lua 5.1, ledger inventati, 2027-01-02). Byte del testo e millis
 | comincia un combattimento | Il lavoro si ferma e riprende da solo alla fine; il riquadro resta aperto. Un altro `/azp export` intanto risponde `COMBAT` e non tocca quello cominciato |
 | il giocatore chiude il riquadro, o lo prende un altro testo (`/azp debug`) | Il lavoro si annulla, niente si riapre e la chat non dice nulla. Nascondere tutta l'interfaccia (Alt+Z) non è chiudere |
 | si ripete `/azp export` | Non cambia niente: il riquadro è già lì, e il testo è uno solo. Quando è pronto, un altro comando ne prepara uno nuovo |
+
+**Il riquadro dell'import** (`Core/AskBox.lua`, aggiunto in E.3). Il testo si legge solo quando si preme **Controlla**: nessun lavoro a ogni carattere, nemmeno con un incolla lunghissimo, e se il riquadro perde il fuoco non succede nulla. Più righe e spazi aggiunti da una mail si accettano (§10.9.3). Il controllo gira a fette; un combattimento lo ferma fino alla fine, chiudere il riquadro lo annulla e toglie il testo dalla memoria. L'anteprima è testo che non si può cambiare.
 
 I riquadri sono semplici come quello di `/azp debug`: le pagine con il kit sono del passo E.4. Il testo incollato non si salva e non va nel log.
 
@@ -788,33 +801,33 @@ I riquadri sono semplici come quello di `/azp debug`: le pagine con il kit sono 
 | T19 | `export: NOT_READY`, `COMBAT`, `NO_BOX`; `export: read-only data can be exported`; `export: in slices` (`Tests/test_backup_export.lua`) |
 | T20 | `commands: export with the switch off, on, and in a development build`; `features: backup`; `compat: encoding functions missing or raising` (nei file che ci sono già) |
 
-**E.3**, `Tests/test_backup_import.lua`, salvo dove detto:
+**E.3**. L'unione da sola è in `Tests/test_backup_join.lua` (*join*), i comandi veri in `Tests/test_backup_import.lua` (*import*):
 
-| # | Caso |
-| --- | --- |
-| I1 | `lost data: points, peaks, history and id come back`, e C7 non scatta |
-| I2 | `lost data: what was earned since is kept`, con il backfill rifatto sopra quest divise e annullate |
-| I3 | `lost data, seen after two months`: anche le righe di `compact` nuove restano |
-| I4 | `the same text twice: NOTHING`, dopo I1, I2, I3 e dopo un'aggiunta; né segno né `before` cambiano |
-| I5 | `two joined histories are never added twice`, in ogni ordine dei testi |
-| I6 | `merge: only the missing recent events`; `merge: a promotion is celebrated` |
-| I7 | `merge: old events are counted and left out`; `merge: an old backfill event is taken` |
-| I8 | `an old file put back: the text is the base` |
-| I9 | `restore: nothing is celebrated` |
-| I10 | `same id, another key: accepted` |
-| I11 | `refused: READONLY`, `NOT_READY` (chiave, `undecided`, livello, `played`), `COMBAT`, `SIMULATED` |
-| I12 | `refused: OTHER_CHAR`; `refused: FORMER by id`, `… by time`; `refused: NEW_CHAR by level`, `… by time played`; `no time played in the text: the level decides`; `120 seconds are forgiven` |
-| I13 | `refused: IMPLAUSIBLE`, uno per C1, C2, C3, C7, C8, C9, C10, con il codice ricalcolato |
-| I14 | `refused: FAILED changes nothing`: un errore messo in ogni passo prima dell'assegnazione |
-| I15 | `every refusal leaves the saved data as it was`: confronto campo per campo, per ogni codice |
-| I16 | `points never go down`, su 200 coppie di storie a caso con seme fisso |
-| I17 | `an event between the preview and the yes is kept` |
-| I18 | `trackers, settings, boost, former and bad are those of now`; `no tracker counts again after an import` |
-| I19 | `undo: the data of before, field by field`; `undo: what was earned since is kept`; `undo: one copy`; `undo: gone after 7 days`; `undo: NOTHING_TO_UNDO` |
-| I20 | `mark: on after an import that changed something`; `mark: two imports keep the higher points`; `mark: undo takes it off` |
-| I21 | `mark: witnessed events do not count while it is on`, e tornano quando si spegne (`Tests/test_attestation.lua`) |
-| I22 | `mark: bit 8 in HEL and PRF`; `mark: an older client reads the profile` (`Tests/test_codec.lua`, `Tests/test_sync.lua`) |
-| I23 | `damaged before, imported or joined: set aside in bad`; `a character put in former goes without before` (i file di `Config`) |
-| I24 | `import: NO_BOX`; `import: the text is neither saved nor logged` |
+| # | Caso | File |
+| --- | --- | --- |
+| I1 | `lost data: points, peaks, history and id come back`, e C7 non scatta | join |
+| I2 | `lost data: what was earned since is kept`, con il backfill rifatto sopra quest divise e annullate | join |
+| I3 | `lost data, seen after two months`: anche le righe di `compact` nuove restano | join |
+| I4 | `the same text twice: NOTHING`, e né segno né `before` cambiano; ogni import di *join* riprova lo stesso testo | import, join |
+| I5 | `two joined histories are never added twice`, in ogni ordine dei testi; `two histories that share a third one do not add it twice` | join |
+| I6 | `merge: only the missing recent events`; `merge: a promotion is celebrated` | join, import |
+| I7 | `merge: old events are counted and left out`; `merge: an old backfill event is taken` | join |
+| I8 | `an old file put back: the text is the base`; `two computers that compacted different events` | join |
+| I9 | `restore: nothing is celebrated, and what waited does not come again`; `… the highest ranks that come back …`; `a celebration that plays when the data changes ends there` | import |
+| I10 | `same id, another key: accepted` | import |
+| I11 | `refused: READONLY, NOT_READY, COMBAT, SIMULATED`, al comando, al controllo e al sì | import |
+| I12 | `refused: OTHER_CHAR`; `FORMER by id, and by time`; `NEW_CHAR by level and by time played`, con i 120 secondi e senza il tempo giocato | import |
+| I13 | `refused: IMPLAUSIBLE, one for each check`: C2, C3, C7, C9, C10 e i `pp` scritti a mano, con il codice ricalcolato (C1 e C8: §10.9.5) | import |
+| I14 | `refused: FAILED changes nothing`: un errore in ogni passo prima dell'assegnazione; `an error in the recount … puts the old data back`; `a listener that breaks … leaves the new data whole` | import |
+| I15 | Ogni rifiuto lascia i dati come erano: la funzione `refusal` li confronta campo per campo | import |
+| I16 | `points never go down`, su 200 coppie di storie a caso con seme fisso | join |
+| I17 | `an event between the preview and the yes is kept` | import |
+| I18 | `trackers, settings, boost, former and bad are those of now`; `no tracker counts again after an import, nor after the way back`, con la finestra aperta e la rete accesa | import |
+| I19 | `undo`: `the data of before, field by field`, `what was earned since is kept`, `one copy`, `the import of the past looks again at what it left because the text had it`, `after a compaction, and after the mark was taken off`, `gone after 7 days`, `is refused as an import is` | import, join |
+| I20 | `mark`: `on after an import that changed something, and undo takes it off`; `two imports keep the higher points` | import |
+| I21 | `mark: witnessed events do not count while it is on`, e tornano quando si spegne | import |
+| I22 | `the mark "imported"`: il bit 8 in `HEL` e `PRF`, un client più vecchio; `one who lost the data and puts it back is not flagged`, con due client; la frase nel profilo | `test_codec.lua`, `test_sync.lua`, `test_privacy_settings.lua` |
+| I23 | `damaged before, imported or joined: set aside in bad`; `a character put in former goes without before` | import |
+| I24 | `NO_BOX`; `the text is neither saved nor logged`; il riquadro: più righe, senza fuoco, testo lunghissimo, chiuso a metà, `/reload` e logout prima del sì | import |
 
-**Nella prova unica in gioco, alla fine** ([checklist](../checklists/README.md), la scrive E.3): esportare un personaggio vero e copiare tutto in un file; uscire, spostare il file salvato a gioco chiuso, rientrare, importare: `/azp stats` uguale a prima. Importare di nuovo: "hai già tutto". Togliere un carattere: rifiutato. Annullare. Lo stesso con il ledger più lungo che c'è, guardando se il gioco si ferma.
+**Nella prova unica in gioco, alla fine** ([checklist](../checklists/E.md)): esportare un personaggio vero e copiare tutto in un file; uscire, spostare il file salvato a gioco chiuso, rientrare, importare: `/azp stats` uguale a prima. Importare di nuovo: "hai già tutto". Togliere un carattere: rifiutato. Annullare. Lo stesso con il ledger più lungo che c'è, guardando se il gioco si ferma.

@@ -49,7 +49,8 @@ Codec.MAX_BYTES = 6144
 
 -- The bits of `fl` in use; the others, 1 included, are reserved and who builds the data leaves them off. Decode keeps
 -- them in the number, because HeadHash covers them.
-Codec.FLAG_DETAIL, Codec.FLAG_UNCOVERED = 2, 4
+Codec.FLAG_DETAIL, Codec.FLAG_UNCOVERED, Codec.FLAG_IMPORTED = 2, 4, 8
+function Codec.HasFlag(fl, flag) return mathFloor(fl / flag) % 2 == 1 end
 
 -- In a row of the section E: the highest level of the group was not read, or is "??".
 Codec.LEVEL_UNREAD, Codec.LEVEL_SKULL = 0, 4095

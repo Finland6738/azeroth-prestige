@@ -41,6 +41,10 @@ A ninth progression, **Global Prestige**, sums the eight with a bonus for variet
 - **Fair play.** No points between characters of the same account, and no points while a player 10 or more levels above you carries you.
 - **Honest about its limits.** No server: data travels **peer to peer** between players with the addon, leaderboards show what the network knows, and every profile shows how much of it is verified by witnesses.
 
+## Keep a copy of your history
+
+`/azp export` gives a character's points and history as a text to keep; `/azp import` puts it back if the game loses the saved file, after showing what would change, and `/azp import undo` goes back for 7 days. Imported points count and are marked as imported for the others. New on `main`, not in a release and not tried in the game yet ([manual](docs/wiki/Backup-and-Restore.md)).
+
 ## Languages
 
 The interface is multilingual: **English** by default and **Italian**, one file per language, more can be added without code ([ADR 0010](docs/adr/0010-interface-and-documentation-languages.md)). The user manual is in English and Italian.

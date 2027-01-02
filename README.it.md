@@ -41,6 +41,10 @@ Una nona progressione, il **Global Prestige**, somma le otto con un bonus per la
 - **Gioco corretto.** Niente punti tra personaggi dello stesso account, e niente punti mentre un giocatore di 10 o più livelli sopra di te ti porta.
 - **Onesto sui suoi limiti.** Nessun server: i dati viaggiano **peer to peer** tra i giocatori con l'addon, le classifiche mostrano ciò che la rete conosce, e ogni profilo mostra quanto è verificato dai testimoni.
 
+## Tieni una copia della tua storia
+
+`/azp export` dà i punti e la storia di un personaggio come testo da conservare; `/azp import` li rimette a posto se il gioco perde il file salvato, dopo aver mostrato che cosa cambierebbe, e `/azp import undo` torna indietro per 7 giorni. I punti importati contano e per gli altri sono segnati come importati. Nuovo su `main`, non ancora in una versione pubblicata né provato nel gioco ([manuale](docs/wiki/Backup-and-Restore-it.md)).
+
 ## Lingue
 
 L'interfaccia è multilingua: **inglese** di default e **italiano**, un file per lingua, altre si aggiungono senza toccare il codice ([ADR 0010](docs/adr/0010-interface-and-documentation-languages.md)). Il manuale è in inglese e in italiano.

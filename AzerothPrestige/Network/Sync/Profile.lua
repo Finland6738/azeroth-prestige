@@ -58,14 +58,12 @@ local function featured(char)
 	return 0
 end
 
--- Whether the saved points are above those the ledger explains, by more than who receives forgives (SPEC-05 §11.5, C7, C8).
-local function isUncovered(summary)
-	local limits = ns.ProfileStore.LIMITS
-	for _, cat in ipairs(CATEGORIES) do
-		local pts = summary.points[cat]
-		if pts - summary.covered[cat] > max(limits.SUM_PP, pts * limits.SUM_SHARE) then return true end
-	end
-	return false
+-- The bits of a head and a beacon. The last one says that points came from an exported text (SPEC-04 §10.9.8): not when, and not
+-- how many.
+local function flagsOf(char, summary)
+	return (sharesDetail() and Codec.FLAG_DETAIL or 0)
+		+ (ns.Plausibility.IsUncovered(summary) and Codec.FLAG_UNCOVERED or 0)
+		+ (char.imported and Codec.FLAG_IMPORTED or 0)
 end
 
 local function level(v)
@@ -147,7 +145,7 @@ local function assemble()
 		fc = featured(char), vr = ratio.total, vrc = ratio,
 		cls = Player.ClassID(), race = Player.RaceID(), lvl = Player.Level(), fac = Player.Faction() or "N",
 		gld = (Client.Guild()) or "",
-		fl = (sharesDetail() and Codec.FLAG_DETAIL or 0) + (isUncovered(summary) and Codec.FLAG_UNCOVERED or 0),
+		fl = flagsOf(char, summary),
 		av = addonVersion(), dn = digest.n, dh = digest.h,
 	}
 	local text, _, field = Codec.WriteFields("PRF", head)

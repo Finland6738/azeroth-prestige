@@ -11,7 +11,7 @@ Senza un server, **chiunque può modificare i propri SavedVariables** e il codic
 1. **Il nome del mittente di `CHAT_MSG_ADDON` lo garantisce il server.** Un messaggio arrivato direttamente da "Jaina" è davvero partito dal client di Jaina.
 2. **Alcuni dati di gioco sono interrogabili e autorevoli**: livello e classe di un'unità visibile, gilda, a volte statistiche ispezionabili 🔍.
 
-**L'import di un export (piano E) non aggiunge un modo nuovo di barare**: chi sa ricalcolare il codice di controllo sa anche modificare i SavedVariables. Contro di lui ci sono i controlli C1–C3 e C7–C10 (§11.5), fatti sul testo prima di accettarlo; il segno "importato" che gli altri vedono; i testimoni che non contano finché c'è il segno 🟡 ([Q51](SPEC-11-risks-open-questions.md)); e le conferme di chi aveva già visto quei punti (E.5). Limite dichiarato: un client modificato può non mettere il segno.
+**L'import di un export (piano E) non aggiunge un modo nuovo di barare**: chi sa ricalcolare il codice di controllo sa anche modificare i SavedVariables. Contro di lui ci sono i controlli C1–C3 e C7–C10 (§11.5), fatti sul testo prima di accettarlo; il segno "importato" che gli altri vedono; i testimoni che non contano finché c'è il segno (fatto in E.3, 🟡 [Q51](SPEC-11-risks-open-questions.md)); e le conferme di chi aveva già visto quei punti (E.5). Limite dichiarato: un client modificato può non mettere il segno.
 
 ### 11.2 Livelli di fiducia di un evento
 
@@ -70,6 +70,7 @@ vr = PP(livello ≥ 2) / PP_totali          -- in percento, arrotondato per dife
 
 - `PP_totali` sono i punti che il giocatore vede, meno quelli simulati. Se i punti salvati superano ciò che il ledger spiega, la parte in più conta come non verificata.
 - Si calcola in totale e per categoria. Negli aggregati di `compact` vale tutto il `pp` se la regola è `Corroborated`, altrimenti `pv`, che la compattazione ha sommato dagli eventi a livello 3.
+- **Con il segno "importato"** (E.3, [SPEC-04 §10.9.8](SPEC-04-data-model.md)): un evento a livello 3 con `t ≤ imported.t` conta come se non avesse testimoni, e i `pv` di `compact` non contano. Gli eventi non si toccano: spento il segno, il `vr` torna quello di prima.
 - È mostrato nel profilo come percentuale (M4.6, solo con lo switch `network` acceso; spento, resta "—") e icona (🛡️ ≥ 70%, ◐ 40–70%, ○ < 40%: arriva con il profilo degli altri, M4.11). La pagina mostra l'ultimo valore noto e si aggiorna appena un lavoro ha riletto il ledger: non legge mai migliaia di eventi mentre si disegna.
 - **Requisito apex** (tutti e 9): `vr ≥ 0.6` nella categoria.
 - I rank a soglia **non** richiedono un `vr` minimo, per non penalizzare chi gioca da solo.
@@ -93,7 +94,7 @@ Ogni peer li esegue alla ricezione di un profilo di prima mano, dopo i controlli
 
 - **Import**: quanto può arrivare in una volta dal backfill o dall'import ritardato ([SPEC-03 §7.12.6](SPEC-03-activity-catalog.md)): ADV 200 000, ART 100 000, PAT 80 000, le altre 0. 20 000 PP al giorno sono circa 36 ore al ritmo di riferimento di 550 PP l'ora: nessuno che gioca li raggiunge in una categoria.
 - **Totali di C9**: dalle tabelle di `Data/` quando sono piene; fino ad allora un tetto largo: 300 `PAT_FLIGHT`, 3 000 `PAT_AREA`, 150 `PAT_ZONE_FULL`, 10 `PAT_CONTINENT`, 12 000 quest più 200 per ogni giorno da `cr` (le quest ripetibili non hanno fine), 6 000 ricette, 1 000 `DEL_FIRST_KILL`.
-- **Il bit di C7** lo accende il client stesso del proprietario, quando i punti salvati superano quelli che il ledger spiega (`covered` di `Ledger:Summary`, [SPEC-04 §10.8](SPEC-04-data-model.md)) oltre la tolleranza di C8. Sotto la tolleranza il profilo passa: un ricalcolo che trova un po' meno non accusa nessuno. Così A6 si vede anche senza il dettaglio: chi modifica i SavedVariables con un client normale si segnala da solo.
+- **Il bit di C7** lo accende il client stesso del proprietario, quando i punti salvati superano quelli che il ledger spiega (`covered` di `Ledger:Summary`, [SPEC-04 §10.8](SPEC-04-data-model.md)) oltre la tolleranza di C8 (`Plausibility.IsUncovered`, usato da E.3 anche sul testo di un import). Sotto la tolleranza il profilo passa: un ricalcolo che trova un po' meno non accusa nessuno. Così A6 si vede anche senza il dettaglio: chi modifica i SavedVariables con un client normale si segnala da solo.
 - **C10 usa una soglia fissa** (livello 50, divario 10), la stessa per tutti: se il tetto di livello si leggesse dal client ([#120](https://github.com/Finland6738/azeroth-prestige/issues/120)), due client darebbero verdetti diversi sullo stesso profilo.
 - Con una `rv` che non si conosce si fanno solo C4, C6 e C7.
 - **Perché 13 step (C2)**: con la scala di `v0.1.0` Silver IV stava a 6 850 PP, oggi a 7 270. Chi ha tutte le categorie tra i due valori ha perso il bonus di varietà ([SPEC-02 §6.4](SPEC-02-progression-scoring.md)), e il suo `peak` Global resta 13 step sopra i punti di oggi. È il caso peggiore, calcolato; la prima stesura diceva 8 e avrebbe segnato un giocatore onesto.

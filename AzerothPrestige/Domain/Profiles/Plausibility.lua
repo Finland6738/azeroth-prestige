@@ -58,7 +58,7 @@ end
 local function versionTime(v) return Codec.VERSION_EPOCH + v * 60 end
 
 -- C7: the player's own client says that the ledger does not explain all the points.
-local function isUncovered(data) return floor(data.fl / Codec.FLAG_UNCOVERED) % 2 == 1 end
+local function isUncovered(data) return Codec.HasFlag(data.fl, Codec.FLAG_UNCOVERED) end
 
 Plausibility.CHECKS = {
 	{ n = 1, on = "head", ruleset = true, fails = function(head)
@@ -192,6 +192,16 @@ end
 -- Whether a number is of a check of the sections. What one of them said stays until the head changes: the other checks can be
 -- made again at any time, and the sections may be gone.
 function Plausibility.IsOfSections(n) return ofSections[n] == true end
+
+-- Whether the points of a ledger's summary are above those its events explain, by more than who receives forgives: what the
+-- player's own client says with the bit that C7 reads, and what an exported text is asked before it is let in.
+function Plausibility.IsUncovered(summary)
+	for _, cat in ipairs(CATEGORIES) do
+		local pts = summary.points[cat]
+		if pts - summary.covered[cat] > max(LIMITS.SUM_PP, pts * LIMITS.SUM_SHARE) then return true end
+	end
+	return false
+end
 
 -- The smaller of two numbers of checks, where 0 and nil are no check.
 function Plausibility.Lowest(a, b)

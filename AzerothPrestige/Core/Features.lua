@@ -18,7 +18,7 @@ local Features = {
 	-- M7: extensions
 	api = false, contracts = false, adapters = false, lists = false,
 	-- plan E: the export and the import of the character's data
-	backup = false,
+	backup = true,
 }
 ns.Features, ns.modules = Features, ns.modules or {}
 ns.modules.Features = Features

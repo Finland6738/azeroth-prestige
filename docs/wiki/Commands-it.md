@@ -14,6 +14,9 @@ I comandi si scrivono in chat. `/azp` e `/prestige` sono lo stesso comando, con 
 | `/azp stats` | I tuoi punti e i tuoi rank |
 | `/azp stats <categoria>` | Una categoria con i suoi ultimi eventi, per esempio `/azp stats delver` |
 | `/azp debug` | Un rapporto da copiare in una segnalazione |
+| `/azp export` | I punti e la storia di questo personaggio come testo, da copiare e conservare (nuovo, non ancora in una versione pubblicata: vedi [[Copia e ripristino|Backup-and-Restore-it]]) |
+| `/azp import` | Rimette a posto un testo esportato: lo incolli, vedi che cosa cambierebbe, dici di sì |
+| `/azp import undo` | Torna a prima dell'ultimo import, per 7 giorni |
 | `/azp celebrate test <livello>` | L'anteprima di una celebrazione |
 | `/azp privacy` | Che cosa esce dal tuo computer (**non ancora attivo**: compare con la rete, vedi [[Privacy e dati|Privacy-and-Data-it]]) |
 
@@ -50,7 +53,7 @@ Se un errore ferma l'addon mentre carica i tuoi dati salvati, una riga in chat l
 
 Mostra una celebrazione senza aspettare una promozione: il livello è `division`, `material`, `family`, `apex`, `legend` o `demotion`. Vedi [[Celebrazioni|Celebrations-it]].
 
-## Solo build di sviluppo: `/azp sim`, `/azp export`, `/azp where`
+## Solo build di sviluppo: `/azp sim`, `/azp export content`, `/azp where`
 
 Questi comandi esistono solo per chi sviluppa l'addon, in una copia installata dal codice sorgente. In una versione pubblicata ognuno risponde che il comando è solo per le build di sviluppo, e il suo codice non è nemmeno nei file pubblicati.
 

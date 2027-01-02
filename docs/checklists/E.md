@@ -1,8 +1,8 @@
 # E in-game check: the export and the import of a character's data
 
-`/azp export` gives the points and the history of a character as a text to keep ([plan](../roadmap/E-export-import.md), [SPEC-04 §10.9](../specs/SPEC-04-data-model.md)). The import comes with step E.3, which adds its lines here. **Not run yet** (2027-01-02).
+`/azp export` gives the points and the history of a character as a text to keep ([plan](../roadmap/E-export-import.md), [SPEC-04 §10.9](../specs/SPEC-04-data-model.md)). `/azp import` puts it back. **Not run yet** (2027-01-02).
 
-**You need** the character you play most, and a text editor. The command is behind the switch `backup`, which is off: until E.3 turns it on, set `backup = true` in `AzerothPrestige/Core/Features.lua` of the copy you install. **Time:** ten minutes.
+**You need** the character you play most, and a text editor. Before step 9 make a copy of the whole `WTF` folder: it is your real data. **Time:** half an hour.
 
 Install as in [M1, Install](M1.md#install). New files were added, so **close the game and start it again**: a `/reload` is not enough.
 
@@ -16,3 +16,12 @@ Install as in [M1, Install](M1.md#install). New files were added, so **close the
 | ☐ | 4 | `/azp export`, and at once Escape | The box closes and does not open again | E.2 |
 | ☐ | 5 | `/azp export` during a fight | One line in the chat: *Not during a fight.* | E.2 |
 | ☐ | 6 | `/azp debug` after all this | No line in the errors about `Backup` | E.2 |
+| ☐ | 7 | `/azp import`, paste the text of step 2, **Check** | Write down how long the paste takes, and whether the game stops. The line says *Checking the text…*, then *You already have everything in this text.* | E.3: a long text is pasted whole |
+| ☐ | 8 | Take one character away from the middle of the pasted text, **Check**; then one from the end, **Check** | Two refusals: changed or incomplete, never a Lua error, and `/azp stats` is the same | E.3 |
+| ☐ | 9 | Write down `/azp stats`. Log out and **close the game**. Move `AzerothPrestige.lua` and `AzerothPrestige.lua.bak` of this character (`WTF/Account/<account>/<realm>/<character>/SavedVariables`) to another folder. Start the game and log in | `/azp stats` starts again; your past quests may be imported again after a minute | the loss |
+| ☐ | 10 | Kill a boss or finish a quest. `/azp import`, paste, **Check** | The preview: the character's name and the day of the text, points now and after, events added, that the others will see the mark, 7 days to go back. Nothing has changed yet | E.3 |
+| ☐ | 11 | **Import** | One line in the chat, **no celebration**, and the window, if open, shows the new points at once. `/azp stats`: the points of step 9 plus what you did in step 10. Write down whether the game stopped for a moment | E.3 |
+| ☐ | 12 | `/reload`, `/azp stats`; then play a little: a quest, a new area | The same points, then the new ones on top; nothing is counted twice | E.3 |
+| ☐ | 13 | `/azp import undo`, read, **Undo** | The points of before the import, plus what you did in step 12 | E.3 |
+| ☐ | 14 | `/azp import` again with the same text, **Import** | The points of step 12 again | E.3 |
+| ☐ | 15 | `/azp import` during a fight; `/azp import` with the text of **another** of your characters | *Not during a fight.*; *This text belongs to another character.* | E.3 |

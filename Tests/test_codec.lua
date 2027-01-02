@@ -110,6 +110,41 @@ local function refused(reason, field, value, why, where)
 	if field then eq(where, field) end
 end
 
+describe("the mark \"imported\" (SPEC-04 §10.9.8)", function()
+	it("is bit 8 of fl, in the beacon and in the head, and the hash covers it", function()
+		eq(C().FLAG_IMPORTED, 8)
+		for kind, make in pairs({ HEL = hel, PRF = head }) do
+			for _, fl in ipairs({ 0, 2, 4, 6 }) do
+				local data = make()
+				data.fl = fl + 8
+				local back = assert(C().Decode(assert(C().Encode(kind, kind == "PRF" and 1 or 0, data)), NOW)).data
+				eq(back.fl, fl + 8, kind)
+				truthy(C().HasFlag(back.fl, C().FLAG_IMPORTED))
+				falsy(C().HasFlag(fl, C().FLAG_IMPORTED))
+				eq(C().HasFlag(back.fl, C().FLAG_DETAIL), fl % 4 >= 2)
+				eq(C().HasFlag(back.fl, C().FLAG_UNCOVERED), fl >= 4)
+			end
+		end
+		local marked = head()
+		marked.fl = 14
+		truthy(C().HeadHash(marked) ~= C().HeadHash(head()))
+	end)
+
+	it("an older client reads the profile: a bit it does not know stays in the number and is no check", function()
+		local data = full()
+		data.fl = 2 + 32                 -- to us, what bit 8 is to a client of before
+		local back = assert(C().Decode(assert(C().Encode("PRF", 1, data)), NOW)).data
+		eq(back.fl, 34)
+		eq(C().HeadHash(back), C().HeadHash(data))
+		falsy(C().HasFlag(back.fl, C().FLAG_IMPORTED))
+		for _, check in ipairs(NS.Plausibility.CHECKS) do
+			if check.n == 7 then
+				for _, fl in ipairs({ 0, 2, 8, 10, 34 }) do falsy(check.fails({ fl = fl, sections = {} }), fl) end
+			end
+		end
+	end)
+end)
+
 describe("the exact text", function()
 	local HEAD = "1PRF1D0OJaina-Proudmoore-Forever20Qm011hDuA0000Im00A_8000000000700010000__01000_____0102031e051011080X04jQ72"
 		.. "0z001a0o0_1001020380P0yH0ELes Éveillés604C005P0123456789abcdef"

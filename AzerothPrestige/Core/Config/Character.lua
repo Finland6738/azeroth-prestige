@@ -159,6 +159,13 @@ local function newId(...)
 	return ns.Hash and ns.Hash.Short(concat(parts, "\31"), 16) or nil
 end
 
+-- What an import puts in the place of the same fields (SPEC-04 §10.9.6). Everything else stays: it is of the player, of the
+-- client or of this session, not of the history.
+local HISTORY = { "id", "joined", "createdAt", "rv", "points", "peak", "ledger", "compact", "oneTime", "imported", "before",
+	"celebrationQueue" }
+
+local function putInPlace(new) _G[Config.VARIABLES.char], Config.db.char = new, new end
+
 -- What stays with the name when a new character takes it: the player's settings, the version of the profile (the others
 -- know it by the name, and refuse a lower one) and the list itself. Every other field goes, also one this version does
 -- not know. A new field of the character's data belongs here only if it is the player's.
@@ -177,7 +184,8 @@ function Config:SetAsideFormer(now)
 	if whose ~= "OTHER" then return false end
 	local data, new = {}, {}
 	for key, value in pairs(old) do
-		if STAYS[key] then new[key] = value else data[key] = value end
+		-- what an import can go back to is of the character that plays: nobody can ask for it any more
+		if STAYS[key] then new[key] = value elseif key ~= "before" then data[key] = value end
 	end
 	data.schema, data.profileVersion = old.schema, old.profileVersion
 	local account = Config.db.account
@@ -190,7 +198,7 @@ function Config:SetAsideFormer(now)
 		id = old.id or newId(old.guid, old.charKey), charKey = old.charKey, level = highest, last = last,
 		seen = entry and entry.guid == old.guid and entry.lastSeen or nil, data = data }
 	mergeDefaults(new, Config.defaults.char)
-	_G[Config.VARIABLES.char], Config.db.char = new, new
+	putInPlace(new)
 
 	issue(("char: another character had this name (another GUID, and %s): its %d event(s) put aside in char.former")
 		:format(why == "LEVEL" and "a lower level" or "less time played", #data.ledger))
@@ -201,6 +209,21 @@ function Config:SetAsideFormer(now)
 	end
 	return true
 end
+
+-- Puts another history in the place of the saved one: an import, or the way back (Domain/Backup/Backup.lua). `history` has the
+-- fields of HISTORY, one that is missing goes; `trackers` only when it has it. The new table is made first and takes the place of
+-- the old one in one assignment, as above, and the old one is not touched: it is returned, for Config:PutBack. Who keeps a
+-- table of the character is told by who calls (CHARACTER_REGISTERED).
+function Config:PutHistory(history)
+	local old, new = Config.db.char, {}
+	for key, value in pairs(old) do new[key] = value end
+	for _, key in ipairs(HISTORY) do new[key] = history[key] end
+	if history.trackers then new.trackers = history.trackers end
+	putInPlace(new)
+	return old
+end
+
+function Config:PutBack(old) putInPlace(old) end
 
 -- Writes the character's entry in myChars (guid, firstSeen once, lastSeen) and the CharDB's charKey, guid and createdAt
 -- (once), then emits CHARACTER_REGISTERED(charKey[, true]), true when SetAsideFormer ran with the modules running. An older

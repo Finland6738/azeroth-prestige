@@ -149,16 +149,16 @@ local function release()
 	if fn then fn() end
 end
 
--- The place of the text in the box: down to its bottom, from `top`.
+-- The place of the text in a box: down to `frame.bottom` above its lower side, from `top`.
 local function placeText(frame, top)
 	frame.scroll:ClearAllPoints()
 	frame.scroll:SetPoint("TOPLEFT", 12, top)
-	frame.scroll:SetPoint("BOTTOMRIGHT", -32, 12)
+	frame.scroll:SetPoint("BOTTOMRIGHT", -32, frame.bottom)
 end
 
--- A plain window with a scrolling edit box: the player selects nothing, only presses Ctrl+C. Raises when the client
--- lacks a piece (Show then uses the chat). No named frame: the addon creates no global.
-local function buildBox()
+-- A plain window with a title and a scrolling edit box, for the copy box here and the one that asks (Core/AskBox.lua), which
+-- leaves `bottom` free for its buttons. Raises when the client lacks a piece. No named frame: the addon creates no global.
+function Diag.PlainBox(bottom)
 	local UI = ns.Compat.UI
 	local frame = assert(UI.CreateFrame("Frame", UI.Parent()))
 	frame:SetSize(620, 420)
@@ -171,7 +171,6 @@ local function buildBox()
 
 	local title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 	title:SetPoint("TOPLEFT", 12, -10)
-	title:SetText(ns.L["CMD_DEBUG_TITLE"])
 	frame.title = title
 
 	local close = UI.CreateFrame("Button", frame, "UIPanelCloseButton")
@@ -182,7 +181,7 @@ local function buildBox()
 
 	local scroll = assert(UI.CreateFrame("ScrollFrame", frame, "UIPanelScrollFrameTemplate")
 		or UI.CreateFrame("ScrollFrame", frame))
-	frame.scroll = scroll
+	frame.scroll, frame.bottom = scroll, bottom
 	placeText(frame, -32)
 
 	local edit = assert(UI.CreateFrame("EditBox", scroll))
@@ -192,23 +191,29 @@ local function buildBox()
 	edit:SetWidth(570)
 	pcall(edit.SetMaxLetters, edit, 0)   -- no limit: the content export is longer than a report
 	edit:SetScript("OnEscapePressed", function() frame:Hide() end)
+	scroll:SetScrollChild(edit)
+	frame.edit = edit
+	return frame
+end
+
+-- The player selects nothing, only presses Ctrl+C. Raises as PlainBox does (Show then uses the chat).
+local function buildBox()
+	local frame = Diag.PlainBox(12)
 	-- the box is for copying: what the player types is undone
-	edit:SetScript("OnTextChanged", function(self, userInput)
+	frame.edit:SetScript("OnTextChanged", function(self, userInput)
 		if userInput then
 			self:SetText(frame.report or "")
 			self:HighlightText()
 		end
 	end)
-	scroll:SetScrollChild(edit)
-	frame.edit = edit
 	-- hidden with the whole interface (Alt+Z) the box is still there, and so is its text
 	frame:SetScript("OnHide", function(self) if not self:IsShown() then release() end end)
 	return frame
 end
 
--- The line between the title and the text, nil for none. It is made for the first text that has one.
+-- The line between the title and the text of a plain box, nil for none. It is made for the first text that has one.
 local NOTE_HEIGHT = 30
-local function setNote(frame, text)
+function Diag.SetNote(frame, text)
 	if not frame.note then
 		if not text then return end
 		frame.note = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -224,7 +229,7 @@ local function openBox(text, title, note, lost)
 	box = box or buildBox()
 	if holder ~= lost then release() end
 	holder = lost
-	setNote(box, note)
+	Diag.SetNote(box, note)
 	box.title:SetText(title or ns.L["CMD_DEBUG_TITLE"])
 	box.report = text
 	box.edit:SetText(text)

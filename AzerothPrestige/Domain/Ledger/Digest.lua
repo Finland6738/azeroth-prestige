@@ -122,7 +122,7 @@ local function floorOrZero(v) return finite(v) and v > 0 and mathFloor(v) or 0 e
 
 -- What Ledger:Summary gives (its fields are written there), nil when the ledger changed meanwhile.
 --   data    the character's: ledger, compact, points, peak, dev
---   trust   Level(ev) -> 0..3 and IsCorroborated(ruleId), as ns.Attestation
+--   trust   Level(ev) -> 0..3, IsCorroborated(ruleId) and CountsCompacted(), as ns.Attestation
 --   limits  PIECE, RECENT and CONFIRMED, as ns.Ledger
 function Digest.Summary(data, trust, limits, pause)
 	local out = { rules = {}, covered = {}, verified = {}, weeks = {}, recent = {}, confirmed = {}, points = {} }
@@ -166,7 +166,8 @@ function Digest.Summary(data, trust, limits, pause)
 		local agg, ruleId = compact[keys[i]], ruleOf(keys[i])
 		local cat, pp = categoryOf(ruleId), type(agg) == "table" and floorOrZero(agg.pp) or 0
 		if cat and pp > 0 then
-			add(ruleId, cat, floorOrZero(agg.n), pp, trust.IsCorroborated(ruleId) and pp or mathMin(floorOrZero(agg.pv), pp))
+			add(ruleId, cat, floorOrZero(agg.n), pp, trust.IsCorroborated(ruleId) and pp
+				or trust.CountsCompacted() and mathMin(floorOrZero(agg.pv), pp) or 0)
 		end
 		if i % limits.PIECE == 0 and pause() then return nil end
 	end

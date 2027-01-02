@@ -67,6 +67,7 @@ PURE = {
     "Domain/Scoring.lua": ("Ladder", "Log", "Values"),
     "Domain/Codec.lua": ("Config", "Hash", "Ladder"),
     "Domain/Backup/Text.lua": ("Config", "Hash", "LedgerEvents", "Values"),   # a text may come from anywhere
+    "Domain/Backup/Join.lua": ("Ladder", "LedgerCompaction", "LedgerEvents", "LedgerIndex", "Scoring", "Values"),
     "Domain/Profiles/Plausibility.lua": ("BoostRule", "Codec", "Ladder", "Scoring"),   # everybody gives the same verdict
     "Domain/Profiles/Line.lua": ("Codec", "Plausibility"),
     "Domain/Profiles/Eviction.lua": ("Codec", "Ladder", "ProfileLine"),

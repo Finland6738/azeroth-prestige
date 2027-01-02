@@ -13,6 +13,7 @@ Azeroth Prestige has no server. The files of an addon are on your computer, so a
 | Quests, reputations, areas and zones, flight paths, skills and recipes | **Yes, always**: the game's own server knows them. It makes no difference whether you did them with the addon or before |
 | Bosses and dungeon or raid runs | **Yes, when somebody confirms them**: another player with the addon who was there |
 | Bosses without anybody else with the addon, secrets | No |
+| Bosses confirmed before the export, in a profile that was [[imported from a text|Backup-and-Restore]] | **Not while it has the mark "imported"**: who writes a text can write the witnesses too |
 
 The verified share is the part of your points that is verified, as a percentage, for each category and for the whole. Playing alone is no fault: a low share takes away **no points and no ranks**. Only the apex ranks, which are not there yet, will ask for a share of 60% in their category.
 

@@ -3,13 +3,13 @@
 -- of Core/Config/ must give the same. A new setting or a new saved field adds its lines here too, on purpose.
 
 local FUNCTIONS = "Account Char CharKey Copy DebugLines EstimateSize Get IsCharKey IsMyChar IsPlaying IsReadOnly Issue KeyOfName "
-	.. "Load LoadFailed Lowered MergeDefaults Migrate MyCharKey OwnCharacters Raw RegisterCharacter Sanitize SayMoved "
+	.. "Load LoadFailed Lowered MergeDefaults Migrate MyCharKey OwnCharacters PutBack PutHistory Raw RegisterCharacter Sanitize SayMoved "
 	.. "SayRecreated Set SetAside SetAsideFormer SetPlayed SetPublicAlt Setting ShownName UpdateCharacter "
 	.. "ValidateEvent Violation WarnReadOnly"
 
 -- The fixed values, and those the cut added: Repair, the two functions that Load.lua takes from Repair.lua.
 local VALUES = {
-	SCHEMA = 2, DEV = true, MAX_STEP = 104, MAX_BAD = 100, CLOCK_DRIFT = 86400, MAX_ISSUES = 50, PLAYED_MARGIN = 120,
+	SCHEMA = 2, DEV = true, MAX_STEP = 104, MAX_BAD = 100, CLOCK_DRIFT = 86400, MAX_ISSUES = 50, MAX_JOINED = 20, PLAYED_MARGIN = 120,
 	DURATION_MIN = 3, DURATION_MAX = 15, DURATION_STEP = 0.5,
 	BADGE_SIZE_MIN = 0.75, BADGE_SIZE_MAX = 1.75, BADGE_OPACITY_MIN = 0.3,
 }
@@ -91,6 +91,7 @@ local RULES = {
 	"account.settings.sound.set | optional=true type=string values=discreet,epic",
 	"account.settings.theme | optional=true type=string values=prestige,nebula,aurora",
 	"char.bad | type=table",
+	"char.before | keepBad=true optional=true type=table",
 	"char.boost | keepBad=true type=table",
 	"char.boost.quests | keepBad=true type=table",
 	"char.boost.reps | keepBad=true type=table",
@@ -102,6 +103,8 @@ local RULES = {
 	"char.former | keepBad=true optional=true type=table",
 	"char.guid | maxLen=64 optional=true type=string",
 	"char.id | maxLen=32 optional=true pattern=^%x+$ type=string",
+	"char.imported | keepBad=true optional=true type=table",
+	"char.joined | keepBad=true optional=true type=table",
 	"char.ledger | keepBad=true type=table",
 	"char.oneTime | keepBad=true type=table",
 	"char.peak | type=table",

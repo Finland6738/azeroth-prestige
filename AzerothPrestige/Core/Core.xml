@@ -35,4 +35,5 @@
 	<Script file="Config\Report.lua"/>
 	<Script file="Played.lua"/>
 	<Script file="Diagnostics.lua"/>
+	<Script file="AskBox.lua"/>
 </Ui>
