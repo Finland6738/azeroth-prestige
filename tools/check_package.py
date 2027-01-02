@@ -18,7 +18,7 @@ Two modes:
 Rules: LICENSE (the GPL text), LICENSING.md and LICENSE-CONTENT.md ship, and Media/NOTICE.md
 when the package has media (ADR 0012); Tests/, docs/, tools/, assets/, .github, other
 Markdown files and other development files do not; every library the XML files load is one of the externals; no packaged
-Lua file can run as a development build (the `--@debug@` block of Core/Config.lua, from M1.5, is commented out by the
+Lua file can run as a development build (the `--@debug@` block of Core/Config/Rules.lua, from M1.5, is commented out by the
 packager, so Config.DEV is false in a release); the development commands (sim, export, where) are registered only with
 { dev = true }, and the development-only files (Commands/Export.lua, M2.10) have no active code once the packager has run,
 so /azp export content and /azp where cannot run from a release zip; every Lua file in the addon is loaded by the TOC,
@@ -55,6 +55,9 @@ LICENSE_FIRST_LINE = "GNU GENERAL PUBLIC LICENSE"
 KIT_HELD = "Libs/AzerothKit"
 # An embedded library whose licence asks that its text travels with the code (azeroth-lib is MIT, ADR 0020).
 LIBRARY_LICENCES = {"Libs/AzerothLib": "LICENSE"}
+
+# The one file with the development flag (Config.DEV), in its debug block.
+DEV_FILE = "Core/Config/Rules.lua"
 
 # Never in a package, whatever .pkgmeta says (matched on the path inside the package, folder by folder).
 FORBIDDEN_DIRS = {"Tests", "docs", "tools", "assets", ".github", ".git", ".idea", ".vscode", ".claude", ".gpt-ideas",
@@ -173,12 +176,12 @@ def check_dev_commands(files, problems, filtered):
 
 
 def check_config_block(config_text, problems):
-    """Core/Config.lua is the one place that turns development mode on, and only between the debug markers."""
+    """DEV_FILE is the one place that turns development mode on, and only between the debug markers."""
     if "Config.DEV = false" not in config_text:
-        problems.append("Core/Config.lua: no 'Config.DEV = false' default")
+        problems.append(f"{DEV_FILE}: no 'Config.DEV = false' default")
     m = re.search(re.escape(DEBUG_OPEN) + r"(.*?)" + re.escape(DEBUG_CLOSE), config_text, re.S)
     if not m or not DEV_TRUE.search(m.group(1)):
-        problems.append(f"Core/Config.lua: 'Config.DEV = true' must sit between {DEBUG_OPEN} and {DEBUG_CLOSE}")
+        problems.append(f"{DEV_FILE}: 'Config.DEV = true' must sit between {DEBUG_OPEN} and {DEBUG_CLOSE}")
 
 
 # --- the common rules ---------------------------------------------------------------------------------------------
@@ -289,8 +292,8 @@ def check_contents(files, texts, problems, zip_mode, tag=None, externals=()):
     lua = {p: t for p, t in texts.items() if p.endswith(".lua") and not p.startswith("Libs/")}
     check_dev_code(lua, problems, filtered=zip_mode)
     check_dev_commands(lua, problems, filtered=zip_mode)
-    if not zip_mode and "Core/Config.lua" in texts:
-        check_config_block(texts["Core/Config.lua"], problems)
+    if not zip_mode:
+        check_config_block(texts.get(DEV_FILE, ""), problems)
 
 
 # --- source mode --------------------------------------------------------------------------------------------------
@@ -415,9 +418,9 @@ GOOD = {
     "AzerothPrestige/AzerothPrestige.toc": "## Version: v1.0.0\nembeds.xml\nCore\\Core.xml\nCommands\\Commands.xml\n",
     "AzerothPrestige/embeds.xml": '<Ui><Script file="Libs\\Ace3\\x.lua"/></Ui>',
     "AzerothPrestige/Libs/Ace3/x.lua": "-- lib\n",
-    "AzerothPrestige/Core/Core.xml": '<Ui><Script file="Config.lua"/></Ui>',
+    "AzerothPrestige/Core/Core.xml": '<Ui><Script file="Config\\Rules.lua"/></Ui>',
     "AzerothPrestige/Commands/Commands.xml": '<Ui><Script file="Export.lua"/></Ui>',
-    "AzerothPrestige/Core/Config.lua": "Config.DEV = false\n--[==[@debug@\nConfig.DEV = true\n--@end-debug@]==]\n",
+    "AzerothPrestige/Core/Config/Rules.lua": "Config.DEV = false\n--[==[@debug@\nConfig.DEV = true\n--@end-debug@]==]\n",
     "AzerothPrestige/Commands/Export.lua": "-- dev only\n--[==[@debug@\nns.Export = {}\n--@end-debug@]==]\n",
     "AzerothPrestige/LICENSE": "GNU GENERAL PUBLIC LICENSE\n",
     "AzerothPrestige/LICENSING.md": "",
@@ -456,15 +459,15 @@ def self_test(problems):
         "an unfilled version": ({**GOOD, "AzerothPrestige/AzerothPrestige.toc":
                                  GOOD["AzerothPrestige/AzerothPrestige.toc"].replace("v1.0.0", "@project-version@")},
                                 "did not fill it in"),
-        "development mode left on": ({**GOOD, "AzerothPrestige/Core/Config.lua": "Config.DEV = true\n"}, "DEV = true"),
+        "development mode left on": ({**GOOD, "AzerothPrestige/Core/Config/Rules.lua": "Config.DEV = true\n"}, "DEV = true"),
         "a Lua file nothing loads": ({**GOOD, "AzerothPrestige/Extra.lua": ""}, "nothing loads it"),
-        "a file an XML file loads but is missing": (without("Core/Config.lua"), "Core/Config.lua but it is not"),
+        "a file an XML file loads but is missing": (without("Core/Config/Rules.lua"), "Core/Config/Rules.lua but it is not"),
         "no Libs": ({k: v for k, v in GOOD.items() if "/Libs/" not in k}, "externals"),
         "another top folder": ({k.replace("AzerothPrestige/", "Other/"): v for k, v in GOOD.items()}, "top folder"),
         "export code left active": ({**GOOD, "AzerothPrestige/Commands/Export.lua": "ns.Export = {}\n"},
                                     "development-only code stays active"),
-        "a development command without dev": ({**GOOD, "AzerothPrestige/Core/Config.lua":
-                                               GOOD["AzerothPrestige/Core/Config.lua"]
+        "a development command without dev": ({**GOOD, "AzerothPrestige/Core/Config/Rules.lua":
+                                               GOOD["AzerothPrestige/Core/Config/Rules.lua"]
                                                + 'addon:RegisterCommand("where", f, "HELP_WHERE")\n'},
                                               "registered without"),
     }
@@ -506,12 +509,12 @@ def self_test(problems):
     # The packager's marker handling, on the real file shape.
     cfg = "Config.DEV = false\n--@debug@\nConfig.DEV = true\n--@end-debug@\nx = 1\n"
     probe = []
-    check_dev_code({"Core/Config.lua": cfg}, probe, filtered=False)
+    check_dev_code({"Core/Config/Rules.lua": cfg}, probe, filtered=False)
     check_config_block(cfg, probe)
     if probe:
         problems.append(f"tools/check_package.py: a correct debug block was refused: {probe}")
     probe = []
-    check_dev_code({"Core/Config.lua": "Config.DEV = true\n"}, probe, filtered=False)
+    check_dev_code({"Core/Config/Rules.lua": "Config.DEV = true\n"}, probe, filtered=False)
     if not probe:
         problems.append("tools/check_package.py: DEV = true outside the debug block was not caught")
     # The development commands in source form: registered with dev = true, the export file all inside the block.

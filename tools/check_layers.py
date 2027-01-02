@@ -59,6 +59,9 @@ SHARED = ("Rulesets",)
 PURE = {
     "Core/Hash.lua": (),
     "Core/Values.lua": ("AzerothLib-Safe-1.0",),
+    "Core/Config/Rules.lua": (),
+    "Core/Config/Repair.lua": ("Config", "Values"),       # of Config the rules only: Tests/test_config_parts.lua
+    "Core/Config/Migrations.lua": ("Config", "Values"),
     "Data/": (),
     "Data/Ruleset_v1.lua": ("Rulesets",),
     "Domain/Scoring.lua": ("Ladder", "Log", "Values"),
@@ -75,7 +78,8 @@ DOORS = {
     "Core/Compat/": ANY,
     "Core/Init.lua": ANY,                         # loads before Compat: the Forever check, the version, the first line of chat
     "Core/Restrictions.lua": ("Safe.Call",),      # the other reader of the client (SPEC-01 §9.7.7); its path is in Compat.API
-    "Core/Config.lua": ("_G",),                   # the two SavedVariables, by name
+    "Core/Config/Load.lua": ("_G",),              # the two SavedVariables, by name
+    "Core/Config/Character.lua": ("_G",),         # the character's one, when a new character takes an old name
     "Core/Hash.lua": ("bit",),                    # the client's library of bit operations: pure
 }
 # Methods of a frame or of a tooltip of the game.

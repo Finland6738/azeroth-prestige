@@ -14,7 +14,7 @@ ns.modules = ns.modules or {}
 ns.modules.Values = Values
 
 local Safe = LibStub("AzerothLib-Safe-1.0")
-local type, pairs = type, pairs
+local type, pairs, tostring = type, pairs, tostring
 local mathFloor, huge, tsort, concat = math.floor, math.huge, table.sort, table.concat
 
 -- Whether v is a number that is neither NaN nor infinite. Negative numbers and fractions are; a number as text is not.
@@ -84,4 +84,22 @@ end
 function Values.Subtable(t, name)
 	if type(t[name]) ~= "table" then t[name] = {} end
 	return t[name]
+end
+
+-- The parts of a path as "char.settings.window", in a new list. An empty part is skipped.
+function Values.PathParts(path)
+	local parts = {}
+	for part in tostring(path):gmatch("[^.]+") do parts[#parts + 1] = part end
+	return parts
+end
+
+-- The table that holds the last of `parts` and that last part, going down from `root` by the parts from number `from` on.
+-- nil when a table on the way is missing or is not one. It makes nothing.
+function Values.ParentOf(root, parts, from)
+	local node = root
+	for i = from, #parts - 1 do
+		node = node[parts[i]]
+		if type(node) ~= "table" then return nil end
+	end
+	return node, parts[#parts]
 end

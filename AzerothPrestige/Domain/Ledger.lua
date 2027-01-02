@@ -3,7 +3,7 @@
 -- the promotions, and for the network the digest and the summary (SPEC-01 §9.7.13, SPEC-02 §8.1, §8.2, §8.4, SPEC-04
 -- §10.1, §10.3, §10.5, §10.7, §10.8, SPEC-05 §11.2, ADR 0003). Lua 5.1. New in Azeroth Prestige.
 --
--- The saved data is AzerothPrestigeCharDB (Core/Config.lua): ledger, compact, oneTime, points, peak, rv. The core is
+-- The saved data is AzerothPrestigeCharDB (Core/Config/): ledger, compact, oneTime, points, peak, rv. The core is
 -- pure: the functions take the time as an argument and never call the game. Only Record (for the trackers) and
 -- Start read the client, through ns.Compat (the server time, the realm's date, the player's level) and ns.Boost (the
 -- context fields pl and gmx and the anti-boost verdict, SPEC-02 §8.6).

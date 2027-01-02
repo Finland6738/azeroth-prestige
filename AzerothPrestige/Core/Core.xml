@@ -24,7 +24,14 @@
 	<Script file="Timers.lua"/>
 	<Script file="Restrictions.lua"/>
 	<Script file="Hash.lua"/>
-	<Script file="Config.lua"/>
+	<!-- Config: each part needs those above it to load. -->
+	<Script file="Config\Rules.lua"/>
+	<Script file="Config\Repair.lua"/>
+	<Script file="Config\Migrations.lua"/>
+	<Script file="Config\Load.lua"/>
+	<Script file="Config\Access.lua"/>
+	<Script file="Config\Character.lua"/>
+	<Script file="Config\Report.lua"/>
 	<Script file="Played.lua"/>
 	<Script file="Diagnostics.lua"/>
 </Ui>

@@ -4,7 +4,7 @@
 -- Azeroth Accord (UI/Settings.lua and UI/SettingsModel.lua), same owner, GPL-3.0 (ADR 0013, ADR 0016); the options
 -- are Prestige's own.
 --
--- * Every setting is account.settings.* with a rule in Core/Config.lua; Config:Setting gives the saved value or the
+-- * Every setting is account.settings.* with a rule in Core/Config/Rules.lua; Config:Setting gives the saved value or the
 --   default, so nothing is written until the player chooses. Settings.Set saves and says SETTINGS_CHANGED(key); whoever
 --   uses a setting reads it again, so it applies without /reload. A new font file is the one thing the client may read
 --   only when it starts.

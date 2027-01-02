@@ -1,4 +1,4 @@
--- Core/Config.lua (M1.5, M2.11): the two SavedVariables, schema 2, defaults, validation, migrations, read-only mode, the
+-- Core/Config/ (M1.5, M2.11): the two SavedVariables, schema 2, defaults, validation, migrations, read-only mode, the
 -- character key and myChars (SPEC-01 §9.7.8, SPEC-04 §10.1, §10.2, §10.6, SPEC-02 §8.5). New in Azeroth Prestige; the
 -- cases follow Azeroth Accord's Tests/test_config.lua (same owner, GPL-3.0, ADR 0013).
 -- Saved data goes on the fake disk in before_boot (Mock.SetSavedVariables): the harness restores it before
@@ -605,6 +605,49 @@ describe("validation", function()
 		eq(kept[100].from, "ledger", "the newest entry is the one set aside at this load")
 	end)
 
+	-- More than MAX_ISSUES problems: every field and every setting that is not a table, with a table in its place.
+	local function manyProblems()
+		local saved = { account = { schema = 2, settings = {} }, char = { schema = 2, points = {}, peak = {}, settings = {} } }
+		local n = 0
+		for path, rule in pairs(C().rules) do
+			if rule.type ~= "table" and not path:find("%.schema$") then
+				local parts, node = NS.Values.PathParts(path), saved
+				for i = 1, #parts - 1 do node = NS.Values.Subtable(node, parts[i]) end
+				node[parts[#parts]] = {}
+				n = n + 1
+			end
+		end
+		return saved, n
+	end
+
+	it("keeps the notes of the first 50 problems and counts them all (MAX_ISSUES)", function()
+		local saved, n = manyProblems()
+		truthy(n > 51, "the data has more problems than notes: " .. n)
+		AzerothPrestigeDB, AzerothPrestigeCharDB = C().Copy(saved.account), C().Copy(saved.char)
+		C().MAX_ISSUES = 1000
+		falsy(C():Load())
+		local all = C().issues
+		eq(#all, n, "a note for each")
+		C().MAX_ISSUES = 50
+		AzerothPrestigeDB, AzerothPrestigeCharDB = C().Copy(saved.account), C().Copy(saved.char)
+		falsy(C():Load())
+		eq(#C().issues, 50)
+		eq(C().issueCount, n, "the others are counted")
+		for i = 1, 50 do eq(C().issues[i], all[i], "note " .. i) end
+		local lines = C():DebugLines()
+		contains(lines, ("Saved data: %d problem(s) fixed or noted:"):format(n))
+		eq(lines[#lines], "  ...", "the report shows the first 15")
+		eq(lines[#lines - 1], "  " .. all[15])
+	end)
+
+	it("notes the problem number 50 and not the number 51", function()
+		C().issues, C().issueCount = {}, 0
+		for i = 1, 51 do C().Issue("problem " .. i) end
+		eq(C().issues[50], "problem 50")
+		isNil(C().issues[51])
+		eq(C().issueCount, 51)
+	end)
+
 	it("clamps a creation time in the future to now", function()
 		T.boot(function(M)
 			M.SetSavedVariables{ AzerothPrestigeCharDB = { schema = 1, createdAt = 4000000000 } }
@@ -697,6 +740,37 @@ describe("Get and Set", function()
 		eq(AzerothPrestigeDB.settings.sound, true)
 		deepEq(changed, { "account.settings.sound" })
 		C().rules["account.settings.sound"] = nil
+	end)
+end)
+
+describe("a value the client hides (secret)", function()
+	it("is never stored as a setting", function()
+		for _, case in ipairs({ { "animations", true }, { "cel.duration", 5 }, { "theme", "nebula" }, { "minimap", {} } }) do
+			local before = C().Copy(AzerothPrestigeDB.settings)
+			local ok, why = C():Set("account.settings." .. case[1], Mock.Secret(case[2]))
+			falsy(ok, case[1])
+			eq(why, "BAD_VALUE", case[1])
+			deepEq(AzerothPrestigeDB.settings, before, case[1])
+		end
+	end)
+
+	it("is never a part of a key, nor looked for among the account's characters", function()
+		isNil(C().CharKey(Mock.Secret("Testchar"), "TestRealm"))
+		isNil(C().CharKey("Testchar", Mock.Secret("TestRealm")))
+		isNil(C().CharKey("Testchar", "Forever", Mock.Secret("Ashgrove")))
+		-- the client refuses a secret as the key of a table, which the mock cannot do by itself
+		setmetatable(AzerothPrestigeDB.myChars, { __index = function(_, key)
+			if issecretvalue(key) then error("a secret value as the key of a table") end
+		end })
+		falsy(C():IsMyChar(Mock.Secret(KEY)))
+		setmetatable(AzerothPrestigeDB.myChars, nil)
+		truthy(C():IsMyChar(KEY))
+	end)
+
+	it("is not kept as the error of a load", function()
+		C():LoadFailed(Mock.Secret("text"))
+		eq(C().loadError, "an error of type string")
+		contains(C():DebugLines()[1], "an error of type string")
 	end)
 end)
 
@@ -1037,7 +1111,7 @@ end)
 describe("the development build", function()
 	it("is on in a checkout and off once the packager comments out the debug block", function()
 		eq(C().DEV, true)
-		local source = Mock.ReadSource("AzerothPrestige/Core/Config.lua")
+		local source = Mock.ReadSource("AzerothPrestige/Core/Config/Rules.lua")
 		local packaged = source:gsub("%-%-@debug@", "--[==[@debug@"):gsub("%-%-@end%-debug@", "--@end-debug@]==]")
 		local chunk = assert(loadstring(packaged))
 		local ns = { OnEnable = function() end, Values = NS.Values, Clock = NS.Clock }

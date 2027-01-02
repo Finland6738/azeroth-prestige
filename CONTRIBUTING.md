@@ -33,7 +33,7 @@ Issues, pull requests, commit messages, code, comments and public documentation 
 ## 3. Changing the code
 
 - Points are recomputed from events with the public ruleset, never declared ([ADR 0003](docs/adr/0003-points-recomputed-from-events.md)): domain modules (`Domain/`, `Data/`) are pure Lua with no game API, so they can be tested offline.
-- Every game API call goes through `Core/Compat/`; every value that may be secret goes through `Restrictions.SafeGet`.
+- Every game API call goes through `Core/Compat/`; every value that may be secret is read through azeroth-lib's *Safe* (`Safe.Call`, `Safe.Get`; `Safe.IsSecret` says whether the addon may read it, [SPEC-01 §9.7.5](docs/specs/SPEC-01-platform-architecture.md)).
 - Every visible string is an AceLocale key (`L["KEY"]`) and exists in every file of `Locales/` (English is the base).
 - Saved data changes need a schema migration, and no migration lowers points, peaks or titles ([ADR 0006](docs/adr/0006-embedded-ace3-savedvariables-and-schema-versions.md)).
 - Network data follows the trust rules ([ADR 0004](docs/adr/0004-trust-without-a-server.md)): first-hand wins, second-hand never lowers what is known.

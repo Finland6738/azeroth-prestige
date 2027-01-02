@@ -1,6 +1,6 @@
 # S — The structure of the code
 
-> **Opened by the owner on 2027-01-02, all ten steps** ([Q46](../specs/SPEC-11-risks-open-questions.md), [D-64](../specs/SPEC-00-vision-scope.md)). Until the kit's turn comes, the first unticked step here is the next one; S.9 waits for K.8. **S.1 to S.4 are done, and [#70](https://github.com/Finland6738/azeroth-prestige/issues/70) before S.5; the next one is S.5.**
+> **Opened by the owner on 2027-01-02, all ten steps** ([Q46](../specs/SPEC-11-risks-open-questions.md), [D-64](../specs/SPEC-00-vision-scope.md)). Until the kit's turn comes, the first unticked step here is the next one; S.9 waits for K.8. **S.1 to S.5 are done; the next one is S.6.**
 
 **Goal:** the code that stays ours is in parts of one job each, each part uses only what is under it, and a check says so when it is no longer true. A design pattern is used where it answers a problem named here, not for its own sake.
 
@@ -145,7 +145,7 @@ S.1 is first, always. S.2 to S.4 are small and independent. S.6 comes after S.2 
 | Step | What | Who looks at it |
 |---|---|---|
 | S.5 | The limits of the settings: seconds of a celebration, size of a badge | `test_settings`, `test_config` |
-| S.5 | `MAX_ISSUES` (50 notes on bad data) | **nobody** |
+| S.5 | `MAX_ISSUES` (50 notes on bad data) | `test_config`, since S.5 |
 | S.6 | `Ledger.PIECE`, and how the digest is shared among frames | `test_ledger`, `test_attestation` |
 | S.6 | `APEX_MIN_VR`; the steps and the gap that `Scoring` uses when a ruleset gives none | `test_ruleset`, `test_scoring` |
 | S.7 | In `refresh`, the last reading of the quests and of the reputation before the state changes is done in two places. Either of the two can go and no play says it: keep both, or show why one is enough | `test_boost` |
@@ -229,11 +229,27 @@ Where it says *nobody*, read the number in the diff: a step that only moves code
 - Depends on: S.2
 - Scope: the jobs of problem 5 in files of their own; `ns.Config` keeps every function. Each migration is one function with its number, in a list. The code that repairs data touches nothing but the data it is given.
 - Done when:
-  - [ ] Data of every older schema, and damaged data, load with the same result as before.
-  - [ ] The identity of the character behaves as [ADR 0021](../adr/0021-the-character-key-keeps-its-form-and-waits-for-the-client.md) says, and a character made again as [SPEC-04 §10.2.1](../specs/SPEC-04-data-model.md) says (`Config:SetAsideFormer`, `Config:SetPlayed`, `Config.undecided`; `Tests/test_recreated.lua` and the play `recreated`).
+  - [x] Data of every older schema, and damaged data, load with the same result as before.
+  - [x] The identity of the character behaves as [ADR 0021](../adr/0021-the-character-key-keeps-its-form-and-waits-for-the-client.md) says, and a character made again as [SPEC-04 §10.2.1](../specs/SPEC-04-data-model.md) says (`Config:SetAsideFormer`, `Config:SetPlayed`, `Config.undecided`; `Tests/test_recreated.lua` and the play `recreated`).
 - Tests: config, identity, settings, ledger, privacy; the comparison of S.1.
 - Docs: SPEC-01 §9.7, SPEC-04, CHANGELOG.
-- Real client: a login with the data of `v0.3.0` (checklist).
+- Real client: a login with the data of `v0.3.0` ([checklist S](../checklists/S.md)).
+- *Done (2027-01-02)*: `Core/Config.lua` (1,276 lines) is `Core/Config/`, with the same bodies in the same order inside each job:
+
+  | File | Lines | Its job |
+  |---|---|---|
+  | `Rules.lua` | 221 | what the data is: schema, names, limits, defaults, the rule of every field and setting, `Config.DEV` |
+  | `Repair.lua` | 277 | the check of a value, and what brings a saved table within the rules; **pure** |
+  | `Migrations.lua` | 95 | one function for each schema, and what runs those needed in order; **pure** |
+  | `Load.lua` | 160 | the load of the two variables, read-only mode, the list of the problems |
+  | `Access.lua` | 83 | `Account`, `Char`, `Get`, `Setting`, `Set` |
+  | `Character.lua` | 356 | the key, the id, `myChars`, a character made again with an old name |
+  | `Report.lua` | 138 | sizes, what the player is told at login, the lines of `/azp debug` |
+
+- **Seven files and not six**: the migrations are apart from the load because they are pure and the load is not, so the check of the layers can hold them to it, and a new schema does not touch the code that writes the saved data.
+- **The repair touches only what it is given**: the time is an argument, and what it finds goes to a function of who calls (`tell`), which the load ties to `Config.issues` and to the log. `Config.Sanitize` and `Config.SetAside` stay the door, and the only new name on `ns.Config` is `Config.Repair`, the two pure functions. The way through a path, which the repair and `Set` share, went to `Core/Values.lua` (`PathParts`, `ParentOf`).
+- **Checked**: the comparison of S.1 finds no difference in its 11 plays. `Tests/test_config_parts.lua` holds the 36 functions, the fixed values, the 89 rules with their limits and the defaults of the settings, written before the cut, and runs the pure files with the Lua library alone and a `Config` that raises when anything but a rule is read or anything is written. 30 changes made on purpose, one at a time, are all found, by a play or by a test. Nothing saw three of them at first, the guards for a secret value in `Set`, `IsMyChar` and `LoadFailed`: they have their tests now.
+- **`MAX_ISSUES`** has its tests. `tools/check_package.py` looked at the development flag only if its file was there: now a missing one is an error.
 
 ### S.6 — The ledger by job
 - Branch: `step/s-6-ledger`

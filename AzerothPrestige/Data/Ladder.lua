@@ -10,7 +10,7 @@
 -- FAMILY_<ID> in Locales/). Divisions are Roman numerals.
 --
 -- The saved peaks are step indexes (SPEC-04 §10.1): a change of the steps or of the growth needs a schema migration of
--- the peaks that would ask less (Core/Config.lua, migration 2 maps the 88 steps of v0.1.0 to these 104). M2.12 only
+-- the peaks that would ask less (Core/Config/Migrations.lua, number 2 maps the 88 steps of v0.1.0 to these 104). M2.12 only
 -- raised thresholds of the same 104 steps, so the peaks saved under Q31 keep their step.
 local _, ns = ...
 local Ladder = {}

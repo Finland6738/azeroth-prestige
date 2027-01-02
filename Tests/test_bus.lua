@@ -161,7 +161,7 @@ describe("the timers", function()
 	it("are the only timers of the addon", function()
 		for _, name in ipairs(Mock.loadedFiles) do
 			if name:find("^AzerothPrestige/") and not name:find("^AzerothPrestige/Libs/")
-				and name ~= "AzerothPrestige/Core/Compat/Common.lua" then   -- its list of APIs names C_Timer for /azp debug
+				and name ~= "AzerothPrestige/Core/Compat/Common.lua" then   -- its list of APIs names C_Timer
 				local code = Mock.ReadSource(name):gsub("%-%-[^\n]*", "")
 				falsy(code:find("C_Timer", 1, true), name)
 			end

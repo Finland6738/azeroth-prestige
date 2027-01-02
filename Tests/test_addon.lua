@@ -49,7 +49,13 @@ describe("loading", function()
 			"AzerothPrestige/Core/Timers.lua",
 			"AzerothPrestige/Core/Restrictions.lua",
 			"AzerothPrestige/Core/Hash.lua",
-			"AzerothPrestige/Core/Config.lua",
+			"AzerothPrestige/Core/Config/Rules.lua",
+			"AzerothPrestige/Core/Config/Repair.lua",
+			"AzerothPrestige/Core/Config/Migrations.lua",
+			"AzerothPrestige/Core/Config/Load.lua",
+			"AzerothPrestige/Core/Config/Access.lua",
+			"AzerothPrestige/Core/Config/Character.lua",
+			"AzerothPrestige/Core/Config/Report.lua",
 			"AzerothPrestige/Core/Diagnostics.lua",
 			"AzerothPrestige/Data/Ladder.lua",
 			"AzerothPrestige/Data/Ruleset_v1.lua",
@@ -247,7 +253,7 @@ describe("slash commands", function()
 
 	it("hides and refuses development commands outside development builds", function()
 		local ran = 0
-		NS.Config.DEV = false   -- what the packager makes of Core/Config.lua in a release
+		NS.Config.DEV = false   -- what the packager makes of Core/Config/Rules.lua in a release
 		NS.addon:RegisterCommand("secretly", function() ran = ran + 1 end, "HELP_HELP", { dev = true })
 		Mock.Slash("/azp help")
 		falsy(output():find("/azp secretly", 1, true))

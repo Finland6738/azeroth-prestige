@@ -126,7 +126,7 @@ end
 -- On WoW Forever the Encounter Journal is empty and the LFG dungeons give no instance id, so the encounters part finds
 -- no boss. A development build records instead every encounter the player finishes in a dungeon or a raid. The list
 -- is the same for every character, so it is saved account-wide, in AzerothPrestigeDB.dev.observed (development
--- builds only; Core/Config.lua has no rule for it and keeps it as it is):
+-- builds only; Core/Config/Rules.lua has no rule for it and keeps it as it is):
 --   instances[instanceID] = { name, raid, size, min, max, best = { encounterID, ... }, run = { d, b, kills } }
 --     size = maxPlayers of GetInstanceInfo, min, max = the levels of its LFG dungeon when the client gives them,
 --     best = the kills of its longest run in their order, run = its open run (difficulty, time of the last kill, kills)

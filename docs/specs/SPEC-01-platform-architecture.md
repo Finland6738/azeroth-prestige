@@ -123,7 +123,9 @@ azeroth-prestige/
 │  ├─ Locales/  Locales.xml enUS.lua itIT.lua ...   # una lingua = un file (ADR 0010)
 │  ├─ Core/     Core.xml Init.lua Features.lua Values.lua Pages.lua HiddenChannel.lua Log.lua EventBus.lua
 │  │            Compat/ (Common Player Units Instances Quests Maps Professions Time Sound Chat Frames Close)
-│  │            Clock.lua Timers.lua Restrictions.lua Hash.lua Config.lua Played.lua Diagnostics.lua         # §9.7
+│  │            Clock.lua Timers.lua Restrictions.lua Hash.lua
+│  │            Config/ (Rules Repair Migrations Load Access Character Report)
+│  │            Played.lua Diagnostics.lua                       # §9.7
 │  ├─ Data/     Ladder.lua Ruleset_v1.lua Encounters.lua Quests.lua Zones.lua Secrets.lua Professions.lua
 │  ├─ Domain/   Ruleset.lua Scoring.lua Boost.lua Ledger.lua Codec.lua ProfileStore.lua Attestation.lua Leaderboard.lua
 │  ├─ Trackers/ Base.lua Vanguard.lua Delver.lua Pathfinder.lua Adventurer.lua
@@ -181,7 +183,7 @@ Commands\Commands.xml
 
 | Libreria | Uso | Nota |
 | --- | --- | --- |
-| Ace3 (AceAddon, AceEvent, AceConsole, AceLocale) | Struttura, eventi, comandi, localizzazione | Standard de facto. **AceDB non viene caricato**: `Core/Config.lua` gestisce direttamente le due tabelle salvate, come in Accord ([ADR 0006](../adr/0006-embedded-ace3-savedvariables-and-schema-versions.md), aggiornamento M1.1) |
+| Ace3 (AceAddon, AceEvent, AceConsole, AceLocale) | Struttura, eventi, comandi, localizzazione | Standard de facto. **AceDB non viene caricato**: `Core/Config/` gestisce direttamente le due tabelle salvate, come in Accord ([ADR 0006](../adr/0006-embedded-ace3-savedvariables-and-schema-versions.md), aggiornamento M1.1) |
 | ChatThrottleLib | Rispetto del throttle server | Da M4.3, il file che sta dentro Ace3 (`AceComm-3.0/ChatThrottleLib.lua`), senza AceComm: lo usa *Comm* di azeroth-lib |
 | LibDataBroker + LibDBIcon | Pulsante minimappa e broker | — |
 | [azeroth-lib](https://github.com/Finland6738/azeroth-lib) `v1.0.0` (MIT) | Il bus interno (`AzerothLib-Bus-1.0`, L.1), i timer (`AzerothLib-Timers-1.0`, L.2) e le chiamate protette (`AzerothLib-Safe-1.0`, L.4) e il rapporto diagnostico (`AzerothLib-Report-1.0`, L.7), chi è il giocatore (`AzerothLib-Client-1.0`, L.5), da M4.3 i messaggi (`AzerothLib-Comm-1.0`, [SPEC-06 §12.1](SPEC-06-network-protocol.md)), da M4.4 il lavoro a fette dell'eviction (`AzerothLib-Jobs-1.0`, [SPEC-04 §10.3](SPEC-04-data-model.md)); altri moduli con i passi di [L](../roadmap/L-azeroth-lib.md) | [ADR 0020](../adr/0020-shared-code-comes-from-azeroth-lib-and-the-kit.md): `embeds.xml` carica solo i moduli in uso; il pacchetto porta l'intera libreria e la sua `LICENSE` |
@@ -246,7 +248,7 @@ Commands\Commands.xml     Export, Commands: dopo tutte le altre (S.3)
 | M1.4 | `Compat` | `Core/Compat/` (un file per argomento da S.4) | Unica porta verso le API del gioco |
 | M1.4 | `Timers` | `Core/Timers.lua` | Timer di azeroth-lib (L.2), mai `OnUpdate` permanenti |
 | M1.4 | `Restrictions` | `Core/Restrictions.lua` | Stato delle restrizioni |
-| M1.5 | `Config` | `Core/Config.lua` | SavedVariables, schema 1, migrazioni, sola lettura, `myChars` ([SPEC-04 §10](SPEC-04-data-model.md)) |
+| M1.5 | `Config` | `Core/Config/` (un file per compito da S.5) | SavedVariables, schema 1, migrazioni, sola lettura, `myChars` ([SPEC-04 §10](SPEC-04-data-model.md)) |
 | D-66 | `Played` | `Core/Played.lua` | Il tempo giocato secondo il gioco, senza righe in chat ([SPEC-04 §10.2.1](SPEC-04-data-model.md)) |
 | M1.6 | `Ladder` | `Data/Ladder.lua` | Categorie, 26 rank di materiale × 4 divisioni, famiglie, apex (M2.11) |
 | M1.6 | `Scoring` | `Domain/Scoring.lua` | Funzioni pure di §6.4 e §8.1 |
@@ -418,9 +420,10 @@ Compat.UI.MayTouch(frame) -> bool           -- (M4.9) si può creare, ancorare o
                                             -- combattimento sempre, dentro solo se il client dice che non è protetto
 Compat.UI.Anchor(frame, point, to, toPoint, x, y) -> bool     -- (M4.9) ancora un frame nostro a uno del gioco
 Compat.UI.AfterGame(name, fn) -> bool       -- (M4.9) fn dopo ogni chiamata di una funzione globale del gioco (hooksecurefunc)
-Compat.API                                  -- { { id, path, note, absent } }: le API usate, per il controllo sul dump;
+Compat.API                                  -- { { id, path, note, absent } }: le API usate, per il controllo sul dump
+                                            -- nei test: /azp debug non legge questa lista;
                                             -- absent = true per quelle che il dump non ha (DEFAULT_CHAT_FRAME). Le righe
-                                            -- di C_Timer restano (§9.7.6): /azp debug dice che cosa manca al client
+                                            -- di C_Timer restano (§9.7.6): dicono che cosa usa l'addon
 ```
 
 Le tabelle del client (aure, calendario, nameplate) si leggono campo per campo: un campo secret diventa `nil` e il resto resta leggibile. `Tests/test_compat.lua` chiama ogni accessore con ogni API di `Compat.API` che restituisce secret, che va in errore o che manca, e controlla che nessuno sollevi un errore né restituisca un valore secret; la sua tabella dei casi (L.4) fissa la risposta di ogni accessore per ogni API che chiama, e una chiamata rifiutata risponde come una che va in errore (tranne `Compat.Chat.Line`, §9.7.5); controlla anche che i file dell'addon fuori da `Core/Compat/` e `Init.lua` (caricato prima) non nominino funzioni del client presenti nel dump. `addon:Print` scrive con `Compat.Chat.Line`.
@@ -466,10 +469,28 @@ Restrictions:DebugLines()
 - Il lavoro rimandato alla fine del combattimento è di `ns.Timers:AfterCombat` (§9.7.6).
 - La domanda sull'encounter passa da `Safe.Call` (§9.7.5), istanza e trial da `Compat`. Il codice fuori da `Compat` non chiama mai il client direttamente (§9.6). Unica eccezione, da M3.2: i file di `UI/` (e da M3.9 le viste di `Celebrations/`) disegnano con l'API dei widget (`CreateFrame`, `CreateFont`, `UIParent`, `UISpecialFrames`, `GameTooltip`, `GetPhysicalScreenSize`, `Enum`, `RAID_CLASS_COLORS`); i dati di gioco passano sempre da `Compat` e i timer da `ns.Timers` (`Tests/test_compat.lua`, `test_bus.lua`).
 
-#### 9.7.8 `Core/Config.lua` (M1.5)
+#### 9.7.8 `Core/Config/` (M1.5, in parti da S.5)
+
+Da S.5 è una cartella con un file per compito. Il nome resta uno solo, `ns.Config`, con le stesse funzioni. I file si caricano in quest'ordine, e ognuno usa ciò che i precedenti hanno già messo in `ns.Config`; ciò che sta in uno successivo lo chiede quando viene chiamato:
+
+| File | Che cosa fa |
+|---|---|
+| `Rules.lua` | Che cosa sono i dati: schema, nomi delle variabili, limiti, default, la regola di ogni campo e di ogni impostazione, `Config.DEV`. Solo dati |
+| `Repair.lua` | Controlla un valore con la sua regola e riporta una tabella salvata dentro le regole. **Puro** |
+| `Migrations.lua` | Una funzione per ogni schema, con il suo numero, e chi fa girare in ordine quelle che servono. **Puro** |
+| `Load.lua` | Il caricamento delle due variabili, la sola lettura, l'elenco dei problemi trovati |
+| `Access.lua` | Leggere e scrivere un valore: `Account`, `Char`, `Get`, `Setting`, `Set` |
+| `Character.lua` | Chi sta giocando: chiave, id, `myChars`, il personaggio ricreato con un nome già usato (SPEC-04 §10.2.1) |
+| `Report.lua` | Dimensioni, righe che il giocatore legge al login, sezione "Saved data" di `/azp debug` |
+
+- **Puro** vuol dire che il file tocca solo la tabella che riceve: niente globali, gioco, orologio, log o stato di `ns.Config`. L'ora è un argomento, e ciò che la riparazione trova lo dice a una funzione che le si passa (`tell`). `Load.lua` mette l'una e l'altra: `Config.Sanitize` e `Config.SetAside` sono la porta, `Config.Repair` le funzioni pure. Lo controllano `tools/check_layers.py` (`PURE`) e `Tests/test_config_parts.lua`, che fa girare questi file in un mondo con la sola libreria di Lua.
+- Le migrazioni stanno in un file loro e non con il caricamento perché sono pure e il caricamento no, e perché uno schema nuovo cambia così un file che non scrive i dati di nessuno.
+- **La tabella del personaggio può cambiare durante la sessione** (`Config:SetAsideFormer`): nessuna parte, e nessun altro file, tiene `Config.db.char` da un evento all'altro.
+- Le due variabili salvate si leggono per nome solo in `Load.lua` e, per il personaggio ricreato, in `Character.lua`.
+- `Tests/test_config_parts.lua` tiene scritti le funzioni, i valori fissi, la regola con i limiti di ogni campo e il default di ogni impostazione: chi aggiunge un'impostazione o un campo salvato aggiorna anche quegli elenchi.
 
 ```lua
-Config.SCHEMA = 1
+Config.SCHEMA = 2
 Config.VARIABLES = { account = "AzerothPrestigeDB", char = "AzerothPrestigeCharDB" }
 Config.DEV                                  -- true in un checkout, false nei pacchetti (blocco --@debug@ del packager)
 Config.defaults, Config.migrations          -- SPEC-04 §10.1, §10.2, §10.6
@@ -500,6 +521,9 @@ Config:IsMyChar(charKeyOrGuid) -> bool      -- regola anti-alt (§8.5)
 Config:WarnReadOnly() -> bool               -- WARN_NEWER_SCHEMA e/o WARN_MIGRATION_FAILED, una volta per sessione (al login, con ns.OnEnable)
 Config:SayMoved() -> bool                   -- WARN_DATA_MOVED al login che ha portato i dati allo schema nuovo (SPEC-04 §10.6, punto 11)
 Config.ValidateEvent(ev) -> ok, reason      -- un evento di SPEC-04 §10.4: "NOT_TABLE", "BAD_ID", "BAD_RULE", "BAD_TIME", …
+Config.Sanitize(scope, db, now) -> n        -- riporta `db` dentro le regole; n = i problemi trovati
+Config.SetAside(db, from, why, value, now)  -- mette un valore in char.bad (anche `Ledger` e la coda delle celebrazioni)
+Config.Repair.Table, Config.Repair.SetAside -- le stesse due, pure: l'ora e `tell(text, soloLog)` come argomenti
 Config.issues, Config.issueCount            -- i problemi trovati al caricamento (inglese, senza nomi; i primi 50, e il totale)
 Config.EstimateSize(value) -> byte          -- stima delle dimensioni salvate (/azp stats, /azp debug)
 Config:DebugLines()
@@ -771,6 +795,8 @@ Values.EntriesOrZero(t) -> n               -- lo stesso, 0 per ciò che non è u
 Values.Tally(list, name)                   -- un contatore in più
 Values.Tallies(list) -> testo              -- "A 3, B 1" (anche Net.Counts)
 Values.Subtable(t, name) -> table          -- t[name], creata se non è una tabella
+Values.PathParts(path) -> list             -- "char.settings.window" nelle sue parti (S.5)
+Values.ParentOf(root, parts, from) -> table, key   -- la tabella che contiene l'ultima parte; nil se una in mezzo manca (S.5)
 
 Clock.Server() -> secondi                  -- l'ora del server come la dà Compat
 Clock.Epoch() -> secondi                   -- la stessa per una data salvata: intero >= 0, altrimenti 0
@@ -878,7 +904,7 @@ Copie indipendenti ([ADR 0013](../adr/0013-reuse-azeroth-accord-and-unspoken-fou
 | `Core/Compat.lua` | `Core/Compat/` (un file per argomento da S.4) | M1.4 | Restano `Resolve`, `Call`, i secret values (sostituiti in L.4 da *Safe*, §9.7.5), `Player`, il tempo e i timer (tolti in L.2, §9.7.6); si tolgono gilda, club, LFG, professioni, banca di gilda, calendario, BattleTag e canali; le restrizioni della chat passano a `Restrictions.lua`; si aggiungono `Client`, `Group.MemberLevels`, `Unit`, `NamePlates`, `Auras`, `Instance`, poi `Quests` e `Reputation` in M1.9 (§9.7.5) |
 | `Core/Bus.lua` | `Core/EventBus.lua` | M1.4 | Gli eventi di §9.8; la consegna copiata da Accord è sostituita in L.1 da `AzerothLib-Bus-1.0` |
 | — (in Accord stanno dentro `Compat`) | `Core/Log.lua`, `Core/Scheduler.lua`, `Core/Restrictions.lua` | M1.4 | Nuovi, costruiti sulle funzioni di Accord per timer, restrizioni della chat e lockdown; `Core/Scheduler.lua` è sostituito in L.2 da `AzerothLib-Timers-1.0` |
-| `Core/Config.lua` | `Core/Config.lua` | M1.5 | Campo `schema` (non `schemaVersion`); le variabili e i default di SPEC-04 §10; niente token, tabelle per gilda né viste; `myChars` e `charKey`; regole di validazione degli eventi del ledger e tabella `bad`; caricamento, migrazioni, sola lettura e `--@debug@` identici |
+| `Core/Config.lua` | `Core/Config/` | M1.5 | Campo `schema` (non `schemaVersion`); le variabili e i default di SPEC-04 §10; niente token, tabelle per gilda né viste; `myChars` e `charKey`; regole di validazione degli eventi del ledger e tabella `bad`; caricamento, migrazioni, sola lettura e `--@debug@` identici |
 | `Core/Hash.lua` | `Core/Hash.lua` | M1.8 | Restano `SHA256`, `ToHex`, `SHA256Hex`, `Short`, `Fast`; si tolgono HMAC e i byte casuali (nessun segreto in M1) |
 | `Core/Diagnostics.lua` | `Core/Diagnostics.lua` | M1.10 | Da L.7 il rapporto è di azeroth-lib (§9.7.15): restano l'elenco dei nomi da nascondere, la sezione "Client", l'error handler e un riquadro di copia semplice al posto del box del tema; il client si legge tramite `Compat` |
 

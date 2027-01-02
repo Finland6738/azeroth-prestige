@@ -64,7 +64,7 @@ function addon:RegisterCommand(name, fn, helpKey, opts)
 	return true
 end
 
--- Config.DEV arrives with Core/Config.lua (M1.5); without it no build counts as a development one.
+-- Config.DEV arrives with Core/Config/ (M1.5); without it no build counts as a development one.
 local function isDev()
 	return ns.Config ~= nil and ns.Config.DEV == true
 end

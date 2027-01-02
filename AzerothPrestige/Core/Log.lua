@@ -18,7 +18,7 @@ Log.VERBOSE_LINES = 40
 local RANK = { debug = 1, info = 2, warn = 3, error = 4 }
 local TAG = { "DEBUG", "INFO", "WARN", "ERROR" }
 
--- true: the lines also go to the chat; false: never; nil: as Config.DEV (Core/Config.lua, M1.5).
+-- true: the lines also go to the chat; false: never; nil: as Config.DEV (Core/Config/Rules.lua, M1.5).
 Log.echo = nil
 
 local ring, head, size = {}, 0, 0   -- ring[1..SIZE], head = index of the newest line

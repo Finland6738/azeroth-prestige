@@ -29,7 +29,7 @@ local floor, tinsert = math.floor, table.insert
 
 -- The APIs Compat (and Core/Restrictions.lua through Safe.Call) uses: { id = the accessor, path, note, absent }.
 -- absent = true: not in the dump (a FrameXML global, or a name to verify in game). Name, surname, realm and guild are read
--- by azeroth-lib's Client: their rows tell in /azp debug what the client lacks.
+-- by azeroth-lib's Client: their rows say what the addon needs of it. Only the tests read the list; /azp debug does not.
 Compat.API = {}
 
 -- The list keeps the order it had as one table: each part adds its lines in blocks, and the number of a block says where
