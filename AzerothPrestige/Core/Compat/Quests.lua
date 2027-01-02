@@ -35,6 +35,7 @@ api(170, {
 api(260, {
 	-- M3.6: the names History shows for the subject of an event
 	{ id = "Quests.Title", path = "C_QuestLog.GetTitleForQuestID", note = "nil until the client has the quest 🔍" },
+	{ id = "Quests.HasTitle", path = "C_QuestLog.GetTitleForQuestID", note = "false also until the client has the quest 🔍" },
 	{ id = "Reputation.Name", path = "C_Reputation.GetFactionDataByID", note = "🔍" },
 })
 
@@ -131,13 +132,22 @@ function Quests.Traits(questID)
 	return out
 end
 
--- true when the quest is flagged completed (🔍 I6); nil when unknown.
 -- The title of a quest, nil while the client does not know it.
 function Quests.Title(questID)
 	if not id(questID) then return nil end
 	return str(first("C_QuestLog.GetTitleForQuestID", questID))
 end
 
+-- Whether the quest has a title. false: the client was asked and gave none, as it does for a quest it has not loaded and for
+-- a hidden one 🔍. nil when it cannot say: no such function, an error, a secret title.
+function Quests.HasTitle(questID)
+	if not id(questID) then return nil end
+	local state, title = Safe.Call("C_QuestLog.GetTitleForQuestID", questID)
+	if state ~= "ok" then return nil end
+	return str(title) ~= nil
+end
+
+-- true when the quest is flagged completed (🔍 I6); nil when unknown.
 function Quests.IsCompleted(questID)
 	if not id(questID) then return nil end
 	return bool(first("C_QuestLog.IsQuestFlaggedCompleted", questID))

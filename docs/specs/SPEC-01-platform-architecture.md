@@ -692,7 +692,7 @@ Da S.7 è una cartella con due file. Chi sta fuori usa un nome solo, `ns.Boost`,
 
 - **Puro** vuol dire che la regola riceve lo stato, l'evento, i livelli e il tempo: niente gioco, orologio, impostazioni, dati salvati cercati da sé. Nomina solo il modulo *Safe* di azeroth-lib, per rifiutare un valore secret. Gli altri giocatori la ripetono sugli eventi che ricevono (A19), quindi non deve poter leggere questo client. Lo controllano `tools/check_layers.py` (`PURE`) e `Tests/test_boost_parts.lua`, che la fa girare in un mondo con la sola libreria di Lua.
 - **Il limite di questo client è un argomento** (`limit`): viene dal level cap del gioco, e lo passa `Boost.lua`. `ViolatesG` e `Violations` non ne prendono uno: usano `MAX_LEVEL`, fisso, uguale per tutti.
-- **La tabella del personaggio può cambiare durante la sessione** (`Config:SetAsideFormer`): `Boost.lua` chiede lo stato a ogni chiamata, anche quando scatta un timer, e non lo tiene.
+- **La tabella del personaggio può cambiare durante la sessione** (`Config:SetAsideFormer`): `Boost.lua` chiede lo stato a ogni chiamata, anche quando scatta un timer, e non lo tiene. Quando succede (`CHARACTER_REGISTERED` con `late`) guarda di nuovo il gruppo: nella tabella nuova nessun boost del gruppo è aperto, e il client può non dire più nulla del roster.
 - **Gli occhi sono un file solo**: gruppo, targhette, aure, quest e standing usano lo stesso livello, lo stesso stato e la stessa rilettura (`refresh`), e l'ordine tra un'ultima lettura e il cambio di stato è ciò che decide un verdetto.
 - `Tests/test_boost_parts.lua` tiene scritte le funzioni e i valori fissi di `ns.Boost`.
 
@@ -873,7 +873,7 @@ Regole: nome in `UPPER_SNAKE`, nella forma `<AREA>_<FATTO>` al passato; argoment
 | --- | --- | --- | --- |
 | `CONFIG_LOADED` | `readOnly` (bool) | `Config:Load` | `Ledger` |
 | `CONFIG_CHANGED` | `path` | `Config:Set` | UI (M3), `Discovery` (M4.3) e `Sync` (M4.5), solo con `network` acceso; `Overlay` (M4.9, solo con `badges` acceso) |
-| `CHARACTER_REGISTERED` | `charKey`, `late` | `Config:RegisterCharacter`: al login o quando il client dice chi è il giocatore, e di nuovo se la chiave cambia (L.3b). `late` è `true` solo se i dati di un personaggio cancellato sono stati messi da parte con i moduli già partiti (D-65, D-66) | `Trackers/Base` e `Backfill`, per ciò che aspettava una chiave; `ProfileStore` (M4.4) e `Sync` (M4.5), solo con `network` acceso; `Overlay` (M4.9, solo con `badges` acceso) |
+| `CHARACTER_REGISTERED` | `charKey`, `late` | `Config:RegisterCharacter`: al login o quando il client dice chi è il giocatore, e di nuovo se la chiave cambia (L.3b). `late` è `true` solo se i dati di un personaggio cancellato sono stati messi da parte con i moduli già partiti (D-65, D-66) | `Trackers/Base` e `Backfill`, per ciò che aspettava una chiave; `Boost`, solo con `late`, per guardare di nuovo il gruppo; `ProfileStore` (M4.4) e `Sync` (M4.5), solo con `network` acceso; `Overlay` (M4.9, solo con `badges` acceso) |
 | `CORE_READY` | — | `Init`, dopo le funzioni di avvio | tracker (M2), rete (M4) |
 | `RESTRICTIONS_CHANGED` | `key`, `value` (`key`: `combat`, `encounter`, `chatLockdown`, `restrictedMap`, `trial`) | `Restrictions` | `Boost`; `Net`, la coda di invio (M4.3, solo con `network` acceso), celebrazioni (M3) |
 | `BOOST_CHANGED` | `boosted`, `trigger` | `Boost` | avviso di [§14.8](SPEC-08-ui-badges.md) (M3) |
@@ -1061,8 +1061,10 @@ Backfill.RETRY = 5   Backfill.LATE_DELAY = 7   Backfill.TL = 2   -- M2.7
 Backfill.QUEST_REQUESTS = 5   .QUEST_WAIT = 5   .QUEST_WAIT_MAX = 30   .QUEST_POLL = 0.5   .QUEST_LATE = 2   -- quest senza
                                              -- livello: richieste per frame, attesa senza risposte e in tutto, controllo, ritardo
 Backfill:Status() -> { started, finished, done = { [source] = t }, events, points, welcomed, hk, late = { [source] = n },
-                       running, slices, longest, noLevel }   -- copia di CharDB.trackers.bf più lo stato della sessione;
-                                             -- noLevel = quest completate lasciate da fare perché senza livello (Q26)
+                       running, slices, longest, noLevel, noTitle }   -- copia di CharDB.trackers.bf più lo stato della
+                                             -- sessione; noLevel = quante quest completate restano da fare perché senza
+                                             -- livello o senza titolo (Q26); noTitle = gli id di quelle escluse perché il
+                                             -- client le ha caricate e non hanno titolo (#124)
 Backfill:Run(now)                            -- avvia o riprende (al CORE_READY + DELAY); idempotente; senza una chiave del
                                              -- personaggio aspetta CHARACTER_REGISTERED (L.3b)
 ```
@@ -1090,6 +1092,9 @@ Compat.Quests.MIN_ROWS = 200                                 -- il minimo del li
                                                              -- GetMaxNumQuestsCanAccept, se è di più); anche per Progress
 Compat.Reputation.Reactions() -> { [factionID] = 1..8 }      -- lo standing (`reaction`), non il valore (M2.4)
 Compat.Quests.IsCompleted(questID) -> bool | nil  .AllCompleted() -> list | nil  .RequestLoad(questID) -> bool
+Compat.Quests.HasTitle(questID) -> bool | nil                -- false: il client risponde e non dà un titolo, perché non ha
+                                                             -- caricato la quest o perché è nascosta 🔍 (#124); nil se non
+                                                             -- può dirlo (funzione assente, errore, titolo secret)
 Compat.Map.Best() -> uiMapID | nil   .Position(mapID) -> x, y | nil   .WorldSize(mapID) -> w, h | nil
 Compat.Map.ExploredAreas(mapID, x, y) -> { [areaID] = true } | nil   -- GetExploredAreaIDsAtPosition
 Compat.Map.ExploredOverlays(mapID) -> { [fileID] = true } | nil      -- GetExploredMapTextures (riserva)
@@ -1119,7 +1124,7 @@ Fatto in M2.2: tutti questi accessori sono in `Core/Compat/` (da S.4, ciascuno n
 
 - **Stato salvato**: `CharDB.trackers` ([SPEC-04 §10.1](SPEC-04-data-model.md)), una tabella per tracker più `bf` per il backfill. Arriva con il suo default (tabella vuota) senza migrazione (§10.6 punto 7): lo aggiunge M2.2 a `Config.defaults`.
 - **Bus** (§9.8): M2.7 aggiunge `BACKFILL_DONE(n, points)` (eventi importati e punti per categoria, alla fine dell'import del primo avvio) e il quinto argomento `src` di `PROMOTION` (`"BF"` per le promozioni nate dal backfill, nil altrimenti): le celebrazioni di M3 le saltano e mostrano un solo benvenuto. Nessun altro evento nuovo: la cronologia di M3 legge `LEDGER_APPENDED`.
-- **Testi** (§9.10): nuova area `BF_` (`BF_WELCOME`, `BF_LATE`) in M2.7, e le righe di `/azp stats <categoria>` nell'area `STATS_` in M2.8 (`STATS_EVENTS_HEADER`, `STATS_EVENT`, `STATS_EVENT_VOID`, `STATS_NO_EVENTS`, `STATS_IMPORTED`, `STATS_AGE_NOW`, `STATS_AGE_MINUTES`, `STATS_AGE_HOURS`, `STATS_AGE_DAYS`, `STATS_UNKNOWN_CATEGORY`, `STATS_CATEGORIES`; le regole si leggono con il loro nome, `RULE_<ID>`, [#119](https://github.com/Finland6738/azeroth-prestige/issues/119)). Gli scarti dei tracker (`AFK`, `PRESENCE`, …) compaiono solo in `/azp debug`, in inglese, senza chiavi di traduzione.
+- **Testi** (§9.10): nuova area `BF_` (`BF_WELCOME`, `BF_LATE`) in M2.7, con `BF_WELCOME_NEW`, `BF_OPEN` e `BF_OPEN_MINIMAP` da [#131](https://github.com/Finland6738/azeroth-prestige/issues/131), e le righe di `/azp stats <categoria>` nell'area `STATS_` in M2.8 (`STATS_EVENTS_HEADER`, `STATS_EVENT`, `STATS_EVENT_VOID`, `STATS_NO_EVENTS`, `STATS_IMPORTED`, `STATS_AGE_NOW`, `STATS_AGE_MINUTES`, `STATS_AGE_HOURS`, `STATS_AGE_DAYS`, `STATS_UNKNOWN_CATEGORY`, `STATS_CATEGORIES`; le regole si leggono con il loro nome, `RULE_<ID>`, [#119](https://github.com/Finland6738/azeroth-prestige/issues/119)). Gli scarti dei tracker (`AFK`, `PRESENCE`, …) compaiono solo in `/azp debug`, in inglese, senza chiavi di traduzione.
 - **Debug**: una sezione per tracker (§9.12.1) e una per il backfill (fonti fatte, eventi, import ritardati), senza nomi di giocatori.
 
 ### 9.13 `Badges/Provider.lua` (M3.3)

@@ -45,6 +45,8 @@ local session = {
 	read = {},       -- questID -> true: its traits were read from the log since the login
 	turnedIn = {},   -- questID -> the time of its turn-in
 	removed = {},    -- questID -> true: it left the log and the turn-in may still come
+	before = {},     -- questID -> was it flagged completed while it was in the log (nil: not known): a repeatable one done
+	                 -- before, so the flag will not say how it left the log
 	cleaned = false, -- the saved traits of quests no longer in the log were dropped
 	gain = nil,      -- { t, pl, gmx } of the first UPDATE_FACTION whose reading still waits
 }
@@ -134,6 +136,7 @@ local function scan(tracker)
 	local listed = {}
 	for _, questID in ipairs(ids) do
 		listed[questID] = true
+		if session.before[questID] == nil then session.before[questID] = ns.Compat.Quests.IsCompleted(questID) end
 		local saved = quests[questID]
 		if not (session.read[questID] and type(saved) == "table" and saved.l) then
 			read(quests, questID)
@@ -199,7 +202,7 @@ local function onTurnedIn(tracker, id)
 	end
 	local quests = savedTraits(tracker:State())
 	local traits = traitsAtTurnIn(quests, questID)
-	quests[questID], session.read[questID] = nil, nil
+	quests[questID], session.read[questID], session.before[questID] = nil, nil, nil
 	recordQuest(tracker, questID, traits, t)
 	recordStories(tracker, questID, t)
 	if ns.Boost then ns.Boost:ClearQuest(questID) end   -- after the verdicts: the flag has served
@@ -208,13 +211,19 @@ end
 ---------------------------------------------------------------------------------------------------------------------
 -- Abandon and accept
 ---------------------------------------------------------------------------------------------------------------------
--- A quest that left the log without a turn-in, and is not completed: abandoned. Its boost flag goes with its progress.
-local function abandon(tracker, questID)
+-- A quest that left the log without a turn-in: abandoned. Its boost flag goes with its progress. One that the client says is
+-- completed was turned in, and nobody told us: its flag stays for the turn-in. But of one done before it says so all the
+-- time: there only the turn-in counts, and the wait for it is over. Unless it is in the log again (`again`: it was just
+-- accepted, and what left was the one before).
+local function abandon(tracker, questID, again)
 	if not session.removed[questID] then return end
 	session.removed[questID] = nil
 	ns.Timers:Cancel(REMOVED_TAG .. questID)
-	if not tracker:On() or ns.Compat.Quests.IsCompleted(questID) == true then return end
-	savedTraits(tracker:State())[questID], session.read[questID] = nil, nil
+	if not tracker:On() then return end
+	local Quests = ns.Compat.Quests
+	if Quests.IsCompleted(questID) == true
+		and (session.before[questID] ~= true or (not again and Quests.IsOnQuest(questID) == true)) then return end
+	savedTraits(tracker:State())[questID], session.read[questID], session.before[questID] = nil, nil, nil
 	if ns.Boost then ns.Boost:ClearQuest(questID) end
 end
 
@@ -241,9 +250,10 @@ end
 local function onAccepted(tracker, id)
 	local questID = positive(id)
 	if not questID then return tracker:Skip("SECRET") end
-	abandon(tracker, questID)   -- taken again before the wait was over: the removal was an abandon
+	abandon(tracker, questID, true)   -- taken again before the wait was over: the removal was an abandon
 	if ns.Boost then ns.Boost:QuestAccepted(questID) end
 	session.turnedIn[questID], session.read[questID] = nil, nil
+	session.before[questID] = ns.Compat.Quests.IsCompleted(questID)
 	local quests = savedTraits(tracker:State())
 	quests[questID] = nil
 	read(quests, questID)

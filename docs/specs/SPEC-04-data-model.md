@@ -189,7 +189,7 @@ L'account non cambia: la voce di `myChars` è del nome e riceve il GUID nuovo, c
   },
 ```
 
-- **Quando**: se basta il livello, al `PLAYER_LOGIN`, prima che parta qualsiasi modulo. Altrimenti quando arriva la risposta del gioco, o il GUID (su WoW Forever può arrivare al `PLAYER_ENTERING_WORLD`; ciò che si registra prima che il GUID arrivi resta con il vecchio): `CHARACTER_REGISTERED` porta `true`, i tracker rifanno le linee di base e l'import ricomincia.
+- **Quando**: se basta il livello, al `PLAYER_LOGIN`, prima che parta qualsiasi modulo. Altrimenti quando arriva la risposta del gioco, o il GUID (su WoW Forever può arrivare al `PLAYER_ENTERING_WORLD`; ciò che si registra prima che il GUID arrivi resta con il vecchio): `CHARACTER_REGISTERED` porta `true`, i tracker rifanno le linee di base, l'import ricomincia e l'anti-boost guarda di nuovo il gruppo.
 - **In una volta sola**: si costruisce una tabella nuova, che prende il posto della vecchia con una sola assegnazione. Un errore a metà lascia tutto com'era, e il login dopo ci riprova. Il GUID nuovo è già dentro, quindi un secondo login non rifà nulla.
 - **Dopo**: il personaggio è come uno nuovo. Le una tantum si guadagnano di nuovo, l'import del passato gira e prende solo ciò che il client dice di lui.
 - **Il giocatore** legge una riga sola in chat (`WARN_RECREATED`); `/azp debug` dice quanti personaggi sono da parte, con quanti eventi e quanto spazio. Non c'è un comando per riprenderli.

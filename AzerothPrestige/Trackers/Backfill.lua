@@ -32,6 +32,11 @@
 -- that it is there. The import waits for the answers only while they come (QUEST_WAIT, QUEST_WAIT_MAX); those that come
 -- later are a late import, the others wait for the next start.
 --
+-- Quests without a title (#124): the list may hold hidden quests, that the game uses as flags and the player never sees. The
+-- client gives no title for them, nor for a quest it has not loaded yet: so one without a title is asked for in the same way,
+-- and it is left out only when the client says that it has loaded it and there is still no title. Without that answer it stays
+-- to do, as one without a level.
+--
 -- Late imports (Q27): the recipes can be read only with the profession window open, and the flight paths of a map
 -- that C_TaxiMap.GetTaxiNodesForMap does not answer only at its flight master. Artisan and Pathfinder save what they
 -- read as their baselines; after the first window or flight map the backfill imports what is new there, with a short
@@ -72,6 +77,7 @@ Backfill.QUEST_POLL = 0.5    -- seconds between two looks at the answers
 Backfill.QUEST_LATE = 2      -- seconds after a late answer before its import, which takes those that came meanwhile
 Backfill.LATE_DELAY = 7      -- seconds after the reading of a tracker or a flight map before its late import: a recipe
                              -- just learned stays a live event (Artisan.LEARN_WINDOW)
+Backfill.SHOWN = 20          -- the most ids of quests without a title that /azp debug lists
 Backfill.TL = 2              -- Corroborated (SPEC-03 §7.9)
 Backfill.SOURCES = { "quests", "reputation", "skills", "areas", "taxi", "recipes", "hk" }   -- "legacy" after M0.9
 local TAG, LATE_TAG = "backfill", "backfill.late."
@@ -89,7 +95,9 @@ local session = {
 	longest = 0,         -- ms of the longest slice
 	errors = 0,
 	waiting = false,     -- Run found no character key: it runs again once the character is registered
-	noLevel = {},        -- questID -> "asked" | "answered": the completed quests whose level is not known, tried once
+	noLevel = {},        -- questID -> "asked" | "answered" | "loaded" (the client says it has its data): the completed quests
+	                     -- whose level or title is not known, tried once
+	noTitle = {},        -- the completed quests left out because they have no title
 	pending = 0,         -- how many of them are "asked"
 	arrived = {},        -- the quests whose data the client has loaded, still to be imported
 	questsRead = false,  -- the quests source went through the whole list: only noLevel is left of it
@@ -207,8 +215,9 @@ end
 ---------------------------------------------------------------------------------------------------------------------
 local Source = {}
 
--- One completed quest: ADV_QUEST, or ADV_QUEST_ELITE in its place, never a repeatable one. false when its level is not
--- known: nothing is recorded and its key stays free (Q26); else true, there is nothing left to do for it.
+-- One completed quest: ADV_QUEST, or ADV_QUEST_ELITE in its place, never a repeatable one nor a hidden one. false when its
+-- level or its title is not known: nothing is recorded and its key stays free (Q26); else true, there is nothing left to do
+-- for it.
 local function importQuest(run, tracker, questID)
 	local k = ns.Trackers.Key("q", questID)
 	if not k or tracker:Consumed("ADV_QUEST", k) or tracker:Consumed("ADV_QUEST_ELITE", k) then return true end
@@ -220,6 +229,11 @@ local function importQuest(run, tracker, questID)
 		if entry.rp ~= nil then traits.rp = entry.rp == true end
 	end
 	if Adventurer.Repeatable(traits) then return true end
+	if type(entry) ~= "table" and ns.Compat.Quests.HasTitle(questID) == false then
+		if session.noLevel[questID] ~= "loaded" then return false end
+		session.noTitle[#session.noTitle + 1] = questID
+		return true
+	end
 	local l = Adventurer.Level(questID, traits)
 	if not l then return false end
 	local rule = Adventurer.Elite(traits) and "ADV_QUEST_ELITE" or "ADV_QUEST"
@@ -249,7 +263,7 @@ local function askLevels(list)
 	end
 end
 
--- Another try for a quest without a level.
+-- Another try for a quest without a level or a title.
 local function tryAgain(run, tracker, questID)
 	if session.noLevel[questID] and importQuest(run, tracker, questID) then
 		answered(questID)
@@ -289,7 +303,7 @@ function Source.quests(run, tracker)
 	askLevels(waiting)
 	waitLevels(run, tracker)
 	takeArrived(run, tracker)
-	-- Once more all of them: the level may be there without an answer.
+	-- Once more all of them: the level and the title may be there without an answer.
 	for _, questID in ipairs(waiting) do tryAgain(run, tracker, questID) end
 	-- The storylines of Data/Quests.lua whose quests are all completed (Q28).
 	for _, chainId in ipairs(sortedKeys(ns.Quests.chains)) do
@@ -458,12 +472,27 @@ local function say(text)
 	if ns.addon and ns.addon.Print then ns.addon:Print(text) end
 end
 
+-- The welcome (#131): what was imported, or that there is nothing yet, then how to open the window, when there is one. The
+-- button of the minimap is named only where the player sees it (account.settings.minimap, LibDBIcon's table).
+local function welcome(total)
+	if total > 0 then
+		local tier, division = globalRank()
+		say(ns.L["BF_WELCOME"]:format(total, tier, division))
+	else
+		say(ns.L["BF_WELCOME_NEW"])
+	end
+	if not ns.Pages.Can("window") then return end
+	local button = ns.Config:Get("account.settings.minimap")
+	local hidden = type(button) == "table" and button.hide == true
+	say(ns.L[hidden and "BF_OPEN" or "BF_OPEN_MINIMAP"])
+end
+
 ---------------------------------------------------------------------------------------------------------------------
 -- Jobs
 ---------------------------------------------------------------------------------------------------------------------
 -- The import of the first start (and of the sources left to do): every source not done whose category is on, in
--- order, also a source done with older content. At the end of the first one, the welcome: BACKFILL_DONE and one chat
--- line, with the totals of the whole import, which a /reload may have split in more runs (#94); a later run that imports
+-- order, also a source done with older content. At the end of the first one, the welcome: BACKFILL_DONE and the lines in
+-- the chat, with the totals of the whole import, which a /reload may have split in more runs (#94); a later run that imports
 -- something (a category switched on later, new content) gives the short line.
 local function runJob()
 	local bf = bfState()
@@ -483,8 +512,7 @@ local function runJob()
 		bf.welcomed = serverNow()
 		local total = bf.events or 0
 		if ns.Bus then ns.Bus:Emit("BACKFILL_DONE", total, copy(bf.points)) end
-		local tier, division = globalRank()
-		say(ns.L["BF_WELCOME"]:format(total, tier, division))
+		welcome(total)
 	elseif run.n > 0 then
 		say(ns.L["BF_LATE"]:format(run.n))
 	end
@@ -604,9 +632,9 @@ function Backfill:Run()
 end
 
 -- A copy of the saved state: { started, finished, done = { [source] = t }, keys = { [source] = key }, events, points,
--- welcomed, hk, late }, plus the session's running, slices, longest (ms) and noLevel (the completed quests left to do
--- because their level is not known), and stale = { [source] = true } for the sources done with older content; an empty
--- table with the switch off.
+-- welcomed, hk, late }, plus the session's running, slices, longest (ms), noLevel (the completed quests left to do because
+-- their level or their title is not known) and noTitle (the ids of those left out: they have no title), and
+-- stale = { [source] = true } for the sources done with older content; an empty table with the switch off.
 function Backfill:Status()
 	local db = ns.Config and ns.Config:Char()
 	local saved = db and type(db.trackers) == "table" and type(db.trackers.bf) == "table" and db.trackers.bf or {}
@@ -622,6 +650,7 @@ function Backfill:Status()
 	out.slices, out.longest = session.slices, session.longest
 	out.noLevel = 0
 	for _ in pairs(session.noLevel) do out.noLevel = out.noLevel + 1 end
+	out.noTitle = copy(session.noTitle)
 	return out
 end
 
@@ -635,14 +664,20 @@ function Backfill:DebugLines()
 	end
 	local late = {}
 	for _, source in ipairs(sortedKeys(status.late)) do late[#late + 1] = source .. " " .. status.late[source] end
-	return {
+	local lines = {
 		("Switch backfill: %s%s"):format(ns.Features.On("backfill") and "on" or "off", status.running and ", running" or ""),
 		"Sources: " .. concat(done, ", "),
 		("Events %d, late %s, lifetime HK %s"):format(status.events or 0, #late > 0 and concat(late, ", ")
 			or "none", tostring(status.hk or "-")),
-		("Quests left without a level: %d (answers awaited: %d)"):format(status.noLevel, session.pending),
+		("Quests left without a level or a title: %d (answers awaited: %d)"):format(status.noLevel, session.pending),
 		("Slices %d, longest %.1f ms, errors %d"):format(status.slices, status.longest, session.errors),
 	}
+	local hidden = status.noTitle
+	if #hidden > 0 then
+		lines[#lines + 1] = ("Completed quests without a title, not imported: %d (%s%s)"):format(#hidden,
+			concat(hidden, ", ", 1, mathMin(#hidden, Backfill.SHOWN)), #hidden > Backfill.SHOWN and ", ..." or "")
+	end
+	return lines
 end
 
 ---------------------------------------------------------------------------------------------------------------------
@@ -671,10 +706,13 @@ function Backfill:Late(source)
 end
 
 -- QUEST_DATA_LOAD_RESULT(questID, success): only the first answer for a quest this file asked for counts. An import that
--- is waiting for it takes it from `arrived`; else a late import does.
+-- is waiting for it takes it from `arrived`; else a late import does. Only a clear yes says that the client has its data.
 local function onQuestData(questID, success)
 	if Safe.IsSecret(questID) or type(questID) ~= "number" or not on() or not answered(questID) then return end
-	if not Safe.IsSecret(success) and success == false then return end
+	if not Safe.IsSecret(success) then
+		if success == false then return end
+		if success == true then session.noLevel[questID] = "loaded" end
+	end
 	session.arrived[#session.arrived + 1] = questID
 	ns.Timers:Within(Backfill.QUEST_LATE, function()
 		if on() and #session.arrived > 0 then queue({ kind = "late", source = "quests" }) end
@@ -690,6 +728,7 @@ local function again()
 	ns.Timers:Cancel(TAG)
 	session.thread, session.jobs, session.waiting = nil, {}, false
 	session.noLevel, session.pending, session.arrived, session.questsRead, session.more = {}, 0, {}, false, {}
+	session.noTitle = {}
 	later()
 end
 

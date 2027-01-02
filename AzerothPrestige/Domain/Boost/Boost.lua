@@ -405,6 +405,11 @@ if ns.Bus then
 		if key == "combat" then onCombat(value == true)
 		elseif key == "restrictedMap" then updateScan() end
 	end)
+	-- The data of an older character was put aside during the session (D-65): in the new table no boost of the group is open,
+	-- and no event of the roster has to come.
+	ns.Bus:On("CHARACTER_REGISTERED", function(_, late)
+		if late and live.started then evaluateGroup() end
+	end)
 end
 
 -- A unit the client hands over as secret raises when compared or searched: its event is left out.

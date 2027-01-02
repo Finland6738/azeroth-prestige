@@ -15,7 +15,12 @@ The first time you log in with a character after installing Azeroth Prestige, th
 - the **areas** you explored, whole zones and whole continents;
 - your lifetime **honorable kills**, kept for the Vanguard category of a later version.
 
-Everything imported is worth **100% of its points**: a quest done at a low level gives its full points, even though you are now far above it. Nothing imported causes a celebration: you get **one welcome message** in the chat, with how many past activities were imported and the Global Prestige rank you start from.
+Everything imported is worth **100% of its points**: a quest done at a low level gives its full points, even though you are now far above it. Nothing imported causes a celebration: you get **one welcome message** in the chat, with how many past activities were imported and the Global Prestige rank you start from. A second line says how to open the window:
+
+> Welcome to Azeroth Prestige! 412 past activities the server confirms were imported; your Global Prestige starts at Copper III.
+> Type /prestige or click the minimap button to see your ranks.
+
+If you hid the minimap button, the line names only `/prestige`. A character with nothing to import yet reads *Nothing to import yet: your activities count from now.*
 
 **Never imported**: boss kills, secret places, crafts, repeatable quests, and anything done with or for other players. The server cannot confirm them, so they count only from the moment the addon is installed.
 
@@ -26,6 +31,7 @@ Everything imported is worth **100% of its points**: a quest done at a low level
 - If you `/reload` or log out in the middle, the next login finishes the job, and nothing is counted twice.
 - A second login imports nothing again: everything already imported is used.
 - A quest whose **level** the game does not tell yet is left for later, so that it gives its full points and not the minimum: the addon asks the game for it once at each login, and imports it when the level comes, with a short line in the chat. The same happens to a **profession** the game shows late.
+- The game's list of completed quests may also hold **hidden quests**, which it uses as flags and you never see. They have no title, and the addon leaves them out. It does so only when the game has loaded the quest and there is still no title: a real quest the game is slow to load is tried again at a later login.
 
 ## Recipes and flight paths
 
@@ -33,4 +39,4 @@ The game shows your recipes only with the **profession window** open, and some f
 
 ## What you can check
 
-`/azp stats` shows your points by category after the import, and `/azp stats <category>` the latest events of one, marked as imported when they come from here (see [[Commands]]). `/azp debug` has a *Backfill* section with the parts already done, the number of imported activities and how many quests still wait for their level; it holds no character or realm name.
+`/azp stats` shows your points by category after the import, and `/azp stats <category>` the latest events of one, marked as imported when they come from here (see [[Commands]]). `/azp debug` has a *Backfill* section with the parts already done, the number of imported activities how many quests still wait for their level or title, and the numbers of those left out because they have no title; it holds no character or realm name.

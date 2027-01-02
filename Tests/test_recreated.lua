@@ -280,6 +280,41 @@ describe("what goes wrong on the way", function()
 		end
 	end)
 
+	-- The client says who it is a minute after the login, with the group already there: nobody tells of the roster again.
+	local function lateWithAGroup(level)
+		live()
+		recreate{ change = function()
+			Mock.player.guid = nil
+			Mock.group.Set{ members = { { level = level } } }
+		end }
+		local heard = {}
+		NS.Bus:On("BOOST_CHANGED", function(on, trigger) heard[#heard + 1] = tostring(on) .. ":" .. tostring(trigger) end)
+		local before = { NS.Boost:Now() }
+		Mock.player.guid = NEW
+		Mock.Advance(61)
+		eq(#char().former, 1)
+		return before, heard
+	end
+
+	it("the group is looked at again when the data goes aside: a member far above still marks the boost", function()
+		local before, heard = lateWithAGroup(45)
+		deepEq(before, { true, "G" })
+		deepEq({ NS.Boost:Now() }, { true, "G" })
+		eq(#char().boost.spans, 1, "in the new character's own data")
+		isNil(char().boost.spans[1].b)
+		deepEq(heard, {}, "nothing changed for who shows it")
+		eq(record("PAT_FLIGHT", "node:23").why, "BOOST:G")
+		Mock.group.Leave()
+		falsy(NS.Boost:Now())
+		deepEq(heard, { "false:nil" })
+	end)
+
+	it("and with nobody far above it marks nothing", function()
+		lateWithAGroup(3)
+		falsy(NS.Boost:Now())
+		deepEq(char().boost.spans, {})
+	end)
+
 	it("a list of old characters that is not a list goes to char.bad, and the rest loads", function()
 		T.boot(function(M) M.SetSavedVariables{ AzerothPrestigeCharDB = { schema = 2, charKey = KEY, guid = OLD, former = "x" } } end)
 		isNil(char().former)

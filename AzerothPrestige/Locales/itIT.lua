@@ -167,6 +167,9 @@ L["WHY_OTHER"] = "questo evento non dà punti"
 
 -- Backfill (the import at the first start)
 L["BF_WELCOME"] = "Benvenuto in Azeroth Prestige! Sono state importate %d attività passate che il server conferma; il tuo Global Prestige parte da %s %s."
+L["BF_WELCOME_NEW"] = "Benvenuto in Azeroth Prestige! Non c'è ancora nulla da importare: le tue attività contano da adesso."
+L["BF_OPEN"] = "Scrivi /prestige per vedere i tuoi rank."
+L["BF_OPEN_MINIMAP"] = "Scrivi /prestige o fai clic sul pulsante della minimappa per vedere i tuoi rank."
 L["BF_LATE"] = "Azeroth Prestige ha importato altre %d attività passate."
 
 -- Themes of the interface (ui-style §3): names, the same in every language

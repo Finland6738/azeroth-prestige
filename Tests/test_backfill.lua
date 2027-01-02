@@ -45,6 +45,7 @@ local function lines(pattern)
 end
 local function welcomes() return lines("Welcome to Azeroth Prestige") end
 local function lateLines() return lines("imported %d+ more past activities") end
+local HIDDEN = 90704   -- the game uses it as a flag: a level and no title
 
 local ALL = { adventurer = true, pathfinder = true, artisan = true, backfill = true }
 local function switches(list)
@@ -252,6 +253,7 @@ describe("the import of the first start", function()
 
 	it("tries once in a session, whatever the client keeps saying (#72)", function()
 		content()
+		Mock.questTitles[QUEST_NOLEVEL] = "A quest"
 		Mock.completed[QUEST_NOLEVEL] = true
 		settle(40)
 		local slices = B():Status().slices
@@ -296,6 +298,85 @@ describe("the import of the first start", function()
 		settle(40)
 		eq(count(), 0)
 		eq(NS.Ledger:Points().ADV, points)
+	end)
+
+	-- The hidden quests (#124): in the list of the completed ones, and the player never saw them.
+	it("never imports a quest that has no title once the client has loaded it (#124)", function()
+		Mock.completed[HIDDEN], Mock.completed[QUEST_LOW] = true, true
+		Mock.questData[HIDDEN] = { l = 20, title = false }
+		Mock.questData[QUEST_LOW] = { l = 20 }
+		Mock.Advance(15.5)
+		truthy(has("q:" .. QUEST_LOW), "one with a title is imported at once")
+		falsy(has("q:" .. HIDDEN))
+		deepEq(Mock.questLoads, { HIDDEN })
+		Mock.LoadQuest(HIDDEN)
+		settle(10)
+		eq(count(), 1)
+		falsy(NS.Ledger:IsConsumed("ADV_QUEST", "q:" .. HIDDEN), "its key is free")
+		truthy(bf().done.quests, "nothing is left to do")
+		eq(B():Status().noLevel, 0)
+		deepEq(B():Status().noTitle, { HIDDEN })
+		contains(table.concat(B():DebugLines(), "\n"), "Completed quests without a title, not imported: 1 (" .. HIDDEN .. ")")
+		eq(lines("1 past activities"), 1)
+		Mock.Relog(3600)
+		settle(40)
+		eq(#Mock.questLoads, 0, "not asked again")
+		eq(count(), 1)
+	end)
+
+	it("imports a quest whose title comes with the answer, also a late one (#124)", function()
+		for _, seconds in ipairs({ 15.5, 30 }) do
+			T.boot()
+			Mock.completed[QUEST_LOW] = true
+			Mock.questData[QUEST_LOW] = { l = 20, title = false }   -- the level alone is known
+			Mock.Advance(seconds)
+			falsy(has("q:" .. QUEST_LOW), "waiting for its title")
+			Mock.LoadQuest(QUEST_LOW, { l = 20, title = "A real quest" })
+			settle(10)
+			eq(at("q:" .. QUEST_LOW).pp, 30)
+			truthy(bf().done.quests)
+			deepEq(B():Status().noTitle, {})
+		end
+	end)
+
+	it("loses no quest to a client that is slow: without an answer it tries again at a later login (#124)", function()
+		Mock.completed[QUEST_LOW] = true
+		Mock.questData[QUEST_LOW] = { l = 20, title = false }
+		for _, answer in ipairs({ "none", "no such quest", "secret", "cannot be asked" }) do
+			local ask = C_QuestLog.RequestLoadQuestByID
+			if answer == "cannot be asked" then C_QuestLog.RequestLoadQuestByID = nil end
+			Mock.Advance(16)
+			if answer == "no such quest" then Mock.LoadQuest(QUEST_LOW, nil, false) end
+			if answer == "secret" then Mock.Fire("QUEST_DATA_LOAD_RESULT", QUEST_LOW, Mock.SECRET) end
+			settle(40)
+			C_QuestLog.RequestLoadQuestByID = ask
+			eq(count(), 0, answer)
+			isNil(bf().done.quests, answer)
+			eq(B():Status().noLevel, 1, answer)
+			deepEq(B():Status().noTitle, {}, answer)
+			Mock.Relog(3600)
+		end
+		Mock.questData[QUEST_LOW] = { l = 20 }
+		settle(40)
+		eq(at("q:" .. QUEST_LOW).pp, 30)
+		truthy(bf().done.quests)
+	end)
+
+	it("imports as before when the client cannot say a title at all, or Data/Quests.lua has the quest (#124)", function()
+		content()
+		Mock.completed[QUEST_LOW], Mock.completed[QUEST_DATA] = true, true
+		Mock.questData[QUEST_LOW] = { l = 20 }
+		Mock.questData[QUEST_DATA] = { title = false }
+		C_QuestLog.GetTitleForQuestID = nil
+		Mock.Advance(15.5)
+		truthy(has("q:" .. QUEST_LOW))
+		truthy(has("q:" .. QUEST_DATA))
+		T.boot()
+		content()
+		Mock.completed[QUEST_DATA] = true
+		Mock.questData[QUEST_DATA] = { title = false }
+		Mock.Advance(15.5)
+		truthy(has("q:" .. QUEST_DATA))
 	end)
 
 	it("does not wait when the client cannot be asked (#72)", function()
@@ -399,7 +480,53 @@ describe("the import of the first start", function()
 		settle()
 		eq(count(), 0)
 		eq(welcomes(), 1)
-		eq(lines("0 past activities"), 1)
+		eq(lines("0 past activities"), 0)
+		eq(lines("Nothing to import yet: your activities count from now%."), 1, "the line for who has nothing (#131)")
+	end)
+
+	-- What the import says at its end, from the first line of the welcome on.
+	local function said()
+		settle()
+		local out = {}
+		for _, line in ipairs(Mock.PlainOutput()) do
+			local ours = line:find("^Azeroth Prestige: ") ~= nil   -- not the log lines of a development build
+			if ours and (#out > 0 or line:find("Welcome to", 1, true) or line:find("Benvenuto", 1, true)) then
+				out[#out + 1] = line
+			end
+		end
+		return table.concat(out, "\n"), #out
+	end
+
+	it("says how to open the window, with the button of the minimap only when it is shown (#131)", function()
+		for _, case in ipairs({ { true, nil }, { true, true }, { true, false }, { false, nil } }) do
+			local ui, hidden = case[1], case[2]
+			local label = tostring(ui) .. " " .. tostring(hidden)
+			for _, past in ipairs({ true, false }) do
+				T.boot(function(M)
+					switches(ALL)(M)
+					M.features.ui = ui
+				end)
+				if past then veteran() end
+				if hidden ~= nil then NS.Config:Set("account.settings.minimap", { hide = hidden }) end
+				local text, n = said()
+				eq(n, ui and 2 or 1, "two lines at most: " .. label .. "\n" .. text)
+				eq(text:find("/prestige", 1, true) ~= nil, ui, label)
+				eq(text:find("minimap", 1, true) ~= nil, ui and not hidden, label)
+				if not ui then falsy(text:lower():find("window", 1, true), label) end
+			end
+		end
+	end)
+
+	it("says it in Italian too (#131)", function()
+		T.boot(function(M)
+			switches(ALL)(M)
+			M.features.ui, M.player.locale = true, "itIT"
+		end)
+		local text, n = said()
+		eq(n, 2, text)
+		contains(text, "Non c'è ancora nulla da importare")
+		contains(text, "/prestige")
+		contains(text, "minimappa")
 	end)
 
 	it("marks its promotions with src BF, so the celebrations of M3 skip them", function()
