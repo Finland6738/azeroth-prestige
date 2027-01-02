@@ -47,7 +47,7 @@ NAME = "Finland6738"
 EMAIL = "200480737+Finland6738@users.noreply.github.com"
 IDENTITY = ["-c", f"user.name={NAME}", "-c", f"user.email={EMAIL}"]
 # A change under these paths also needs the long scenarios (ADR 0009, amendment).
-LONG_PATHS = ("AzerothPrestige/Network/", "AzerothPrestige/Domain/", "AzerothPrestige/Core/Compat.lua",
+LONG_PATHS = ("AzerothPrestige/Network/", "AzerothPrestige/Domain/", "AzerothPrestige/Core/Compat/",
               "Tests/sim/", "Tests/lib/", "Tests/run_tests.py")
 
 

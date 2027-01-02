@@ -7,7 +7,7 @@
 -- answers by the position on a map that has rectangles. Dump: every function is in api.json (the shapes of
 -- UiMapDetails come from it); the positions of the values in EJ_GetInstanceByIndex (11th = instance id),
 -- EJ_GetEncounterInfoByIndex (7th = encounter id) and GetLFGDungeonInfo are those of the retail client, and how Forever
--- answers is the probe's to say (🔍 Q29): this mock answers as Core/Compat.lua assumes, nothing more.
+-- answers is the probe's to say (🔍 Q29): this mock answers as Core/Compat/ assumes, nothing more.
 --
 -- Configure (kept across Mock.Reload):
 --   Mock.journal = { tiers = { { dungeons = { { journalID, instanceID, name, encounters = { { id, name } } } },

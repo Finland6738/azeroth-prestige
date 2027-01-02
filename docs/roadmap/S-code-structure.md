@@ -1,6 +1,6 @@
 # S — The structure of the code
 
-> **Opened by the owner on 2027-01-02, all ten steps** ([Q46](../specs/SPEC-11-risks-open-questions.md), [D-64](../specs/SPEC-00-vision-scope.md)). Until the kit's turn comes, the first unticked step here is the next one; S.9 waits for K.8. **S.1, S.2 and S.3 are done; the next one is S.4.**
+> **Opened by the owner on 2027-01-02, all ten steps** ([Q46](../specs/SPEC-11-risks-open-questions.md), [D-64](../specs/SPEC-00-vision-scope.md)). Until the kit's turn comes, the first unticked step here is the next one; S.9 waits for K.8. **S.1 to S.4 are done; the next one is S.5.**
 
 **Goal:** the code that stays ours is in parts of one job each, each part uses only what is under it, and a check says so when it is no longer true. A design pattern is used where it answers a problem named here, not for its own sake.
 
@@ -135,7 +135,7 @@ S.1 is first, always. S.2 to S.4 are small and independent. S.6 comes after S.2 
 
 - **S.2**: a helper file in `Core/` is found by every pure file, which may name only what `PURE` lists: add it there. Two helpers with one name and two meanings are not seen by the check.
 - **S.3**: change `PLACES` when the three files move, and take the five lines away. The pages of the window are one part and name each other 13 times: the check allows it, K.5 and S.9 look at it.
-- **S.4**: `Core/Compat/` needs its entry in `DOORS`; a folder is enough.
+- **S.5 and all after**: a new call to the game goes in the file of its subject in `Core/Compat/` and in the two lists of `Tests/test_compat_parts.lua`. A part takes no name of another part while the files load.
 - **S.6 and S.7**: each pure part gets its line in `PURE`. That is how the check enforces that the rule of the boost names nothing but *Safe*: its line is `("AzerothLib-Safe-1.0",)`.
 - **All, and S.5 to S.8 above all**: *What no play sees* is the code to read twice, with the tests that look at it.
 - **All**: what the comparison says is *the same*, not *right*. When only the order of the listeners of a game event changes it says *the same lines, in another order*: the game promises no order there either.
@@ -194,11 +194,34 @@ Where it says *nobody*, read the number in the diff: a step that only moves code
 - Depends on: S.1
 - Scope: one file for each subject in `Core/Compat/` (player, groups and units, instances, quests and reputation, maps and flight, professions, time, sound, chat and channels, frames and menus). `ns.Compat` stays the only name, with the same functions; `Compat.API` stays one list, filled by the parts.
 - Done when:
-  - [ ] The functions of `ns.Compat` and the list of the API are the same before and after.
-  - [ ] No part names another but the common one, and secret values are met in one place.
+  - [x] The functions of `ns.Compat` and the list of the API are the same before and after.
+  - [x] No part names another but the common one, and secret values are met in one place.
 - Tests: compat, mock, every tracker; the comparison of S.1.
 - Docs: SPEC-01 §9.3, CHANGELOG.
-- Real client: `/azp debug` gives the same lines.
+- Real client: `/azp debug` gives the same lines ([checklist S](../checklists/S.md)).
+- *Done (2027-01-02)*: `Core/Compat.lua` (1,501 lines) is `Core/Compat/`, with the same bodies in the same order inside each subject:
+
+  | File | Lines | `ns.Compat` |
+  |---|---|---|
+  | `Common.lua` | 107 | the list of the API, the tools that guard a call, `shownName` |
+  | `Player.lua` | 179 | `Player`, `Client`, `Creature`, `PvP` |
+  | `Units.lua` | 234 | `Group`, `Unit`, `Auras`, `Guild`, `Friends` |
+  | `Instances.lua` | 166 | `Instance`, `Journal` |
+  | `Quests.lua` | 199 | `Quests`, `Reputation` |
+  | `Maps.lua` | 178 | `Map`, `Taxi` |
+  | `Professions.lua` | 119 | `Professions` |
+  | `Time.lua` | 66 | `Time` |
+  | `Sound.lua` | 29 | `Sound` |
+  | `Chat.lua` | 140 | `Chat`, `Channel`, `Text` |
+  | `Frames.lua` | 270 | `UI`, `NamePlates`, `Tooltip`, `Menu`, `Cinematic`, `Errors` |
+  | `Close.lua` | 4 | takes the tools away |
+
+- **Borders**: `NamePlates` is whole with the frames (the plate of a unit needs the guard of a forbidden frame); `Instance.Name`, which stood with the quest log, and the Encounter Journal are with the instances; the guild and the friends are with the units; the client's strings (`Text`) are with the chat; cinematics are with the frames that `Conditions` reads beside them.
+- **Between parts**: two calls, both in `Units.lua` and both asked of `ns.Compat` when called: `Unit.Name` and `Unit.NameParts` ask `Player.Realm`, `Auras.Watch` asks `UI.CreateFrame`. `shownName`, which two parts use, went to the common one.
+- **How the parts get the tools**: `Common.lua` leaves them in `Compat.tools` and `Close.lua` takes them away, so there is no new name on `ns` and nothing to reach after the load. The library's *Safe* is not handed over (the check of the layers follows it only as its own local): each part that needs it takes it from LibStub, as `Compat.lua` did.
+- **The list of the API**: its lines were in the order of the milestones, so each part adds them in blocks with a number that keeps that order.
+- **Checked**: `Tests/test_compat_parts.lua` holds the 132 functions, the 13 other values and the 163 lines, written before the cut; the comparison of S.1 found no difference, and the report of `/azp debug` is the same in the offline client.
+- **Seen, not fixed**: the comment on `Compat.API`, and SPEC-01 §9.7.5, say that `/azp debug` shows from these rows what the client lacks. The report does not read the list.
 
 ### S.5 — The saved data by job
 - Branch: `step/s-5-saved-data`

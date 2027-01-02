@@ -2,7 +2,7 @@
 -- ADR 0020) keeps the errors, hides paths and names and makes the text; here are what is ours: the names to hide, the
 -- "Client" section, the wrapped error handler and the copy box (plain, the theme arrives in M3; since M2.10 it also
 -- shows the content export of development builds). The handler and the box are adapted from Azeroth Accord
--- (Core/Diagnostics.lua), same owner, GPL-3.0 (ADR 0013). Every client call goes through Core/Compat.lua.
+-- (Core/Diagnostics.lua), same owner, GPL-3.0 (ADR 0013). Every client call goes through Core/Compat/.
 --
 -- The report is English and is not translated (ADR 0010 point 7). ns.Report is the library's object, called directly:
 -- Error(text), Clean(text), Add(title, fn) and Text().

@@ -1,4 +1,4 @@
--- Core/Compat.lua (M1.4, SPEC-01 §9.7.5): the only door to the game API. Every accessor answers from the client, and a
+-- Core/Compat/ (M1.4, SPEC-01 §9.7.5): the only door to the game API. Every accessor answers from the client, and a
 -- missing, failing or secret-returning API gives nil (or false, or an empty list), never a Lua error and never a secret.
 
 -- Every accessor with arguments that make it read the client: { name, function }.
@@ -1442,7 +1442,12 @@ describe("the API list", function()
 			listed[entry.path] = true
 		end
 		local used = {}
-		for _, file in ipairs({ "AzerothPrestige/Core/Compat.lua", "AzerothPrestige/Core/Restrictions.lua" }) do
+		local files = { "AzerothPrestige/Core/Restrictions.lua" }
+		for _, name in ipairs(Mock.loadedFiles) do
+			if name:find("^AzerothPrestige/Core/Compat/") then files[#files + 1] = name end
+		end
+		truthy(#files > 2, "the parts of Core/Compat/ were loaded")
+		for _, file in ipairs(files) do
 			local source = Mock.ReadSource(file)
 			notNil(source, file)
 			for _, helper in ipairs({ "first", "call", "Call", "Find", "ask" }) do
@@ -1490,7 +1495,7 @@ describe("the API list", function()
 		local offenders = {}
 		for _, name in ipairs(Mock.loadedFiles) do
 			local own = name:find("^AzerothPrestige/") and not name:find("^AzerothPrestige/Libs/")
-			local exempt = name == "AzerothPrestige/Core/Compat.lua" or name == "AzerothPrestige/Core/Init.lua"
+			local exempt = name:find("^AzerothPrestige/Core/Compat/") or name == "AzerothPrestige/Core/Init.lua"
 				or name:find("^AzerothPrestige/Locales/")
 			if own and not exempt then
 				local code = Mock.ReadSource(name):gsub("%-%-%[%[.-%]%]", ""):gsub("%-%-[^\n]*", "")
@@ -1506,6 +1511,6 @@ describe("the API list", function()
 				end
 			end
 		end
-		deepEq(offenders, {}, "game API used outside Core/Compat.lua")
+		deepEq(offenders, {}, "game API used outside Core/Compat/")
 	end)
 end)

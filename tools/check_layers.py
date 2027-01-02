@@ -72,7 +72,7 @@ DRAWS = ("Look", "Seen")
 ANY = object()
 # The files that talk to the game, with the names each may take from it; a key that ends with "/" is a folder.
 DOORS = {
-    "Core/Compat.lua": ANY,
+    "Core/Compat/": ANY,
     "Core/Init.lua": ANY,                         # loads before Compat: the Forever check, the version, the first line of chat
     "Core/Restrictions.lua": ("Safe.Call",),      # the other reader of the client (SPEC-01 §9.7.7); its path is in Compat.API
     "Core/Config.lua": ("_G",),                   # the two SavedVariables, by name
@@ -208,7 +208,7 @@ def check_layers(names, problems, places=PLACES, shared=SHARED, pure=PURE, doors
 HEAD = "local ADDON, ns = ...\n"
 GOOD = {
     "Core/Bus.lua": HEAD + "ns.Bus = {}\nns.modules = ns.modules or {}\nns.modules.Bus = ns.Bus\n",
-    "Core/Compat.lua": HEAD + "ns.Compat = { Name = function() return UnitName('player') end }\n",
+    "Core/Compat/Common.lua": HEAD + "ns.Compat = { Name = function() return UnitName('player') end }\n",
     "Data/Rules.lua": HEAD + "ns.Rules = ns.Rules or {}\n",
     "Domain/Ledger.lua": HEAD + "ns.Rules = ns.Rules or {}\nlocal Bus = ns.Bus\nns.Ledger = { rules = ns.Rules, bus = Bus }\n",
     "Trackers/A.lua": HEAD + "ns.Trackers = { ns.Ledger, ns.Compat }\n",
@@ -221,7 +221,7 @@ GOOD = {
 
 def self_test(problems):
     """A good addon passes; a name that goes up, and every other break of a rule, is found."""
-    rules = {"places": PLACES, "shared": ("Rules",), "pure": {"Data/": ("Rules",)}, "doors": {"Core/Compat.lua": ANY},
+    rules = {"places": PLACES, "shared": ("Rules",), "pure": {"Data/": ("Rules",)}, "doors": {"Core/Compat/": ANY},
              "exceptions": (("UI/Page.lua", "GameTooltip", "K.4", "its own tooltip"),)}
 
     def run(changes=None, **other):
@@ -233,8 +233,7 @@ def self_test(problems):
     good = run()
     if good:
         problems.append(f"tools/check_layers.py: the good test addon was refused: {good}")
-    parts = run({"Core/Compat/Units.lua": HEAD + "ns.Compat.Level = function() return UnitLevel('player') end\n"},
-                doors={"Core/Compat.lua": ANY, "Core/Compat/": ANY})
+    parts = run({"Core/Compat/Units.lua": HEAD + "ns.Compat.Level = function() return UnitLevel('player') end\n"})
     if parts:
         problems.append(f"tools/check_layers.py: a folder that is a door was refused: {parts}")
     add = {rel: (lambda code, rel=rel: {rel: GOOD[rel] + code}) for rel in GOOD}

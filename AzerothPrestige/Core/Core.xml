@@ -7,7 +7,19 @@
 	<Script file="HiddenChannel.lua"/>
 	<Script file="Log.lua"/>
 	<Script file="EventBus.lua"/>
-	<Script file="Compat.lua"/>
+	<!-- Compat: Common first, Close last; between them the parts, which need no other part to load. -->
+	<Script file="Compat\Common.lua"/>
+	<Script file="Compat\Player.lua"/>
+	<Script file="Compat\Units.lua"/>
+	<Script file="Compat\Instances.lua"/>
+	<Script file="Compat\Quests.lua"/>
+	<Script file="Compat\Maps.lua"/>
+	<Script file="Compat\Professions.lua"/>
+	<Script file="Compat\Time.lua"/>
+	<Script file="Compat\Sound.lua"/>
+	<Script file="Compat\Chat.lua"/>
+	<Script file="Compat\Frames.lua"/>
+	<Script file="Compat\Close.lua"/>
 	<Script file="Clock.lua"/>
 	<Script file="Timers.lua"/>
 	<Script file="Restrictions.lua"/>

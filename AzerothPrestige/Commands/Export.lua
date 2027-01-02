@@ -7,7 +7,7 @@
 -- where any of it stays active. The commands themselves are registered by Commands/Commands.lua with { dev = true }, so a
 -- release answers CMD_DEV_ONLY.
 --
--- The export reads from the client only what it gives through Core/Compat.lua (every source 🔍 until the M0 probe):
+-- The export reads from the client only what it gives through Core/Compat/ (every source 🔍 until the M0 probe):
 -- the instances and encounters of the Encounter Journal, the LFG dungeons and their levels, the map tree with the map
 -- sizes, a point inside every explored area of every zone (a grid scan), the flight nodes known on each continent, the
 -- professions and the recipes of the player's own profession window, and the bosses this development build saw the
@@ -133,7 +133,7 @@ end
 --   encounters[encounterID] = { i, name, kills, wipes, bl }   bl = the highest boss-unit level read in its kills
 --   skipped = the encounters left out: secret or unreadable values, the same boss in a second instance, beyond the cap
 -- A run follows Delver's rule (Q30): the same instance and difficulty, no boss killed twice, at most RUN_TIMEOUT
--- between two kills. Every source is 🔍 (I1, I3, I5), read only through Core/Compat.lua. The part "observed" writes it
+-- between two kills. Every source is 🔍 (I1, I3, I5), read only through Core/Compat/. The part "observed" writes it
 -- out and tools/gen_content.py turns it into Data/Encounters.lua (src = "obs").
 
 -- The saved observations; nil when the development flag is off or the account data is not loaded or read-only.

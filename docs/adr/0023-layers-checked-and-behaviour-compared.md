@@ -31,7 +31,7 @@ a plain global. So a parser can read the whole truth of it, without running it.
    more files were in the wrong folder until S.3 moved them: `Codec.lua` is now in `Domain/`, `Commands.lua` and `Export.lua` are in `Commands/`, the top layer, loaded last. A folder nobody gave a place to is an error.
 3. **`tools/check_layers.py` checks it**, and `tools/check_docs.py` runs it, so every pull request passes it. It parses the code (`tools/lua_names.py`, a Lua 5.1 parser in the standard library):
    comments and strings are not code, a local copy is a use, and what it cannot follow is an error, not silence.
-4. **The game is called in `Core/Compat.lua`.** The rule is a closed list of what may be taken from outside, not a list of what may not: the Lua library, LibStub, and in the layers that draw
+4. **The game is called in `Core/Compat/`** (one file, `Core/Compat.lua`, until S.4 cut it by subject). The rule is a closed list of what may be taken from outside, not a list of what may not: the Lua library, LibStub, and in the layers that draw
    `CreateFrame`, `CreateFont` and `UIParent`. Any other global is a name of the game, and it may be missing or secret. On top of that, no file calls the game by name through *Safe*, and a few methods are not used: those
    a fight forbids (`SetPropagateKeyboardInput`, `SetAttribute`…) and those that answer with values of the game (`GetUnit`…). Four files of the core are doors too, each for what is written beside it: `Init` (it loads before `Compat`),
    `Restrictions`, `Config` (its two saved variables) and `Hash` (the client's `bit`).

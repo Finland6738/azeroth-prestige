@@ -36,7 +36,7 @@ end
 function addon:Print(text)
 	local line = L["ADDON_TITLE"] .. ": " .. tostring(text)
 	if ns.Compat then
-		ns.Compat.Chat.Line(line)   -- Core/Compat.lua loads after this file; Print runs only once the addon is loaded
+		ns.Compat.Chat.Line(line)   -- Core/Compat/ loads after this file; Print runs only once the addon is loaded
 	elseif DEFAULT_CHAT_FRAME then
 		DEFAULT_CHAT_FRAME:AddMessage(line)
 	else

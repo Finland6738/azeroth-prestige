@@ -33,7 +33,7 @@ Issues, pull requests, commit messages, code, comments and public documentation 
 ## 3. Changing the code
 
 - Points are recomputed from events with the public ruleset, never declared ([ADR 0003](docs/adr/0003-points-recomputed-from-events.md)): domain modules (`Domain/`, `Data/`) are pure Lua with no game API, so they can be tested offline.
-- Every game API call goes through `Core/Compat.lua`; every value that may be secret goes through `Restrictions.SafeGet`.
+- Every game API call goes through `Core/Compat/`; every value that may be secret goes through `Restrictions.SafeGet`.
 - Every visible string is an AceLocale key (`L["KEY"]`) and exists in every file of `Locales/` (English is the base).
 - Saved data changes need a schema migration, and no migration lowers points, peaks or titles ([ADR 0006](docs/adr/0006-embedded-ace3-savedvariables-and-schema-versions.md)).
 - Network data follows the trust rules ([ADR 0004](docs/adr/0004-trust-without-a-server.md)): first-hand wins, second-hand never lowers what is known.
@@ -71,7 +71,7 @@ python -X utf8 Tests/run_tests.py          # all offline tests
 
 ### The layers
 
-Each file of the addon has a place in seven layers ([ADR 0023](docs/adr/0023-layers-checked-and-behaviour-compared.md), [SPEC-01 §9.2](docs/specs/SPEC-01-platform-architecture.md)) and uses only what is under it, or in its own part; the game is called in `Core/Compat.lua` only. `check_docs.py` runs the check; alone it takes three seconds:
+Each file of the addon has a place in seven layers ([ADR 0023](docs/adr/0023-layers-checked-and-behaviour-compared.md), [SPEC-01 §9.2](docs/specs/SPEC-01-platform-architecture.md)) and uses only what is under it, or in its own part; the game is called in `Core/Compat/` only. `check_docs.py` runs the check; alone it takes three seconds:
 
 ```
 python -I -X utf8 tools/check_layers.py            # --list shows the place of every file, what it uses, and the exceptions
@@ -105,7 +105,7 @@ python -X utf8 tools/compare_play.py --self-test         # after a change to the
 | --- | --- |
 | `<text>` | only the tests whose `file > group > test` name contains the text |
 | `-v` | a traceback under every failure |
-| `--long` | also the long scenarios (or `AZPRES_LONG=1`); none exists before M4. Part of the full suite for a change to `AzerothPrestige/Network/`, `AzerothPrestige/Domain/`, `AzerothPrestige/Core/Compat.lua`, `Tests/sim/`, `Tests/lib/` or `Tests/run_tests.py` (`tools/ship_step.py --suite` adds it by itself) |
+| `--long` | also the long scenarios (or `AZPRES_LONG=1`); none exists before M4. Part of the full suite for a change to `AzerothPrestige/Network/`, `AzerothPrestige/Domain/`, `AzerothPrestige/Core/Compat/`, `Tests/sim/`, `Tests/lib/` or `Tests/run_tests.py` (`tools/ship_step.py --suite` adds it by itself) |
 
 Exit code 0 means every test passed, 1 that a test failed or none ran, 2 that the harness could not start. If the WoW Forever API dump is next to the repository (`../WoW-Addons/docs/api.json`, or the path in `AZPRES_API_DUMP`), the mock also rejects event names the client does not have; the tests run without it too, and the dump is never copied into the repository.
 
@@ -117,7 +117,7 @@ Writing a test:
 - `Mock.Advance(seconds)` moves time; `Mock.Fire(event, ...)` fires a game event; `Mock.Slash("/azp help")` types a command; `Mock.Reload()` is a `/reload` and `Mock.Relog(away, change)` a new login, also with another character. Saved data goes through the fake disk as text, and a value the client could not save fails the test.
 - Restrictions and secrets: `Mock.SetCombat`, `Mock.StartEncounter`, `Mock.SetInstance`, `Mock.chat.lockdown`, `Mock.group.Set`, `Mock.nameplates.Set`, `Mock.auras.Set`, `Mock.SECRET` and `Mock.HideReturns("UnitLevel")`. Each file of `Tests/mock/` lists at its top what it imitates and its controls.
 - A Lua error that the client's error handler would show fails the test, unless the test expected it and called `Mock.ClearErrors()`. So does an event name outside `Bus.EVENTS` (a warning in the game): a test that uses one on purpose empties `NS.Bus.unknown`.
-- The game API goes through `Core/Compat.lua` only: a new API gets an entry in `Compat.API`. With the dump next to the repository, `T.apiDump` holds its function names and `Tests/test_compat.lua` checks every entry against it and that no other module calls the client; without it those two tests log that they were skipped.
+- The game API goes through `Core/Compat/` only, one file for each subject: a new API gets its accessor in the file of its subject, its line in a block of `Compat.API` there (a new block takes a number after the others), its row in the table of cases of `Tests/test_compat.lua` and its entry in the lists of `Tests/test_compat_parts.lua`. A part uses the tools of `Common.lua` and no other part; what it needs of another it asks of `ns.Compat` when called. With the dump next to the repository, `T.apiDump` holds its function names and `Tests/test_compat.lua` checks every entry against it and that no other module calls the client; without it those two tests log that they were skipped.
 - A function the mock lacks is missing on purpose: add it to the file of its area, after checking it in the API dump, and cover it in `Tests/test_mock.lua`.
 - A new locale key, placeholder or language is checked by `Tests/test_locales.lua`; a composed key family is listed there. The step that completes a milestone lists it in `Tests/test_features.lua` when it turns its switches on.
 
