@@ -427,11 +427,12 @@ T.log = function(...)
 	cfg.log("    " .. table.concat(parts, " ") .. "\n")
 end
 
--- Boots a fresh client again inside a test (new world), keeping the setups of the enclosing groups.
-T.boot = function(extraSetup)
+-- Boots a fresh client again inside a test (new world), keeping the setups of the enclosing groups. skip(fileName) -> true
+-- leaves out a file of the addon.
+T.boot = function(extraSetup, skip)
 	local setups = { unpack(currentSetups) }
 	if extraSetup then setups[#setups + 1] = extraSetup end
-	H.boot({ setups = setups })
+	H.boot({ setups = setups, skip = skip })
 end
 
 T.client = function() return running end

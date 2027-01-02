@@ -1,6 +1,6 @@
 # S — The structure of the code
 
-> **Opened by the owner on 2027-01-02, all ten steps** ([Q46](../specs/SPEC-11-risks-open-questions.md), [D-64](../specs/SPEC-00-vision-scope.md)). Until the kit's turn comes, the first unticked step here is the next one; S.9 waits for K.8. **S.1 and S.2 are done; the next one is S.3.**
+> **Opened by the owner on 2027-01-02, all ten steps** ([Q46](../specs/SPEC-11-risks-open-questions.md), [D-64](../specs/SPEC-00-vision-scope.md)). Until the kit's turn comes, the first unticked step here is the next one; S.9 waits for K.8. **S.1, S.2 and S.3 are done; the next one is S.4.**
 
 **Goal:** the code that stays ours is in parts of one job each, each part uses only what is under it, and a check says so when it is no longer true. A design pattern is used where it answers a problem named here, not for its own sake.
 
@@ -20,7 +20,7 @@ The code was not built without a design. These patterns are in place and work: n
 |---|---|---|
 | Gateway (one door) | the game's functions change, are missing or answer secret values | `Core/Compat.lua`, over azeroth-lib's *Safe* |
 | Observer | something happened and several parts want to know | `Core/EventBus.lua`, over azeroth-lib's *Bus* |
-| Registry | a part adds itself and the list does not know it beforehand | `Trackers.Register`, `Router:On`, `MainFrame.AddView` and `AddPage`, the words of `/azp` in `Core/Init.lua` |
+| Registry | a part adds itself and the list does not know it beforehand | `Trackers.Register`, `Router:On`, `MainFrame.AddView` and `AddPage`, the pages others may ask for in `Core/Pages.lua`, the words of `/azp` in `Core/Init.lua` |
 | Rules as data | the points change by version, and every client must count the same | `Data/Ruleset_v1.lua`, `Domain/Ruleset.lua` ([ADR 0003](../adr/0003-points-recomputed-from-events.md)) |
 | Event log | points that can always be counted again from what happened | `Domain/Ledger.lua` |
 | Pure core | rules that can be tested without the game | `Domain/Scoring.lua`, the first half of `Domain/Boost.lua` |
@@ -177,12 +177,16 @@ Where it says *nobody*, read the number in the diff: a step that only moves code
 - Depends on: S.1
 - Scope: `Commands.lua` and `Export.lua` leave `Core` for the top layer; the registry of the words of `/azp` stays where it is. `Codec.lua` goes under the domain: it is pure, and names only `Core` and `Data`. Who wants a page opened asks for it by its id, without knowing the window; with the page missing, the answer is a clear "no". The same for the channel's name that `Badges/Chat.lua` reads from `Network`.
 - Done when:
-  - [ ] The list of exceptions of S.1 is empty, or each line left has a reason the owner has seen.
-  - [ ] The messages are the same, byte by byte.
-  - [ ] A page missing on purpose breaks no badge, no celebration and no command.
+  - [x] The list of exceptions of S.1 is empty, or each line left has a reason the owner has seen.
+  - [x] The messages are the same, byte by byte.
+  - [x] A page missing on purpose breaks no badge, no celebration and no command.
 - Tests: commands, export, codec, profile store, badges, celebrations, main window; the comparison of S.1.
 - Docs: SPEC-01 §9.3 and §9.7, CHANGELOG.
 - Real client: a page opened from the menu of a player and from the summary of the celebrations.
+- *Done (2027-01-02)*: `Commands/Commands.lua` and `Commands/Export.lua` (a new folder, loaded last) and `Domain/Codec.lua`. `Core/Pages.lua`: the window registers `"window"`, `"profile"` and `"player"`, and `/prestige`, the summary and the menu of a player ask for them by id (`Can`, `Ask`; [SPEC-01 §9.7.17](../specs/SPEC-01-platform-architecture.md)). `Viewer.IsMine` is now `Config:IsPlaying`, with the same answer. `Core/HiddenChannel.lua` carries the channel's name to the badges. The five lines of S.3 left the list: 14 stay, for S.9, K.3 and K.4. `Tests/test_pages.lua` takes the files of the window away.
+- **The order of the help**: loaded last, `Commands.lua` would have put `/azp privacy` after `/azp celebrate`. A word of `/azp` can now name its switch (`opts.switch`), so it is registered in its place and exists only with the switch on.
+- **Seen, not fixed**: with the page of another player open, a click on the summary of the celebrations opens the Profile tab as it is, that is on the other player and not on our own ranks. `"profile"` keeps it so.
+- **For K.5**: the new window registers the same three ids; nothing else has to know it.
 
 ### S.4 — *Compat* in parts, one door
 - Branch: `step/s-4-compat`

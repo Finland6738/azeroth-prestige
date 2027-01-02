@@ -8,7 +8,6 @@
 --       of an apex rank. Not for a secret key.
 --   Viewer.KeyOfUnit(unit) -> key | nil          a player's unit token
 --   Viewer.KeyOfName(name, server) -> key | nil  a player the client names without a token (chat, friends)
---   Viewer.IsMine(key) -> boolean                the character playing
 --
 -- It asks nobody for anything (D-61): another player is what their last beacon said (Domain/ProfileStore.lua), the
 -- character playing what the ledger says. The material rank is the peak: it never goes down (SPEC-02 §6.6). It makes no
@@ -31,10 +30,6 @@ function Viewer.Mode()
 	return "both"
 end
 
-function Viewer.IsMine(key)
-	return key ~= nil and key == Config:MyCharKey()
-end
-
 -- The category a player shows: the one they chose, else the highest (the first of the ladder among equals).
 local function featured(peak, chosen)
 	if chosen then return chosen end
@@ -49,7 +44,7 @@ end
 -- The peaks of a player ({ VAN = step, ..., GP = step }, not to be changed) and the category they chose; nil when
 -- nothing is known. One's own other characters are never in the profile store, and nothing else says what they are.
 local function standing(key)
-	if Viewer.IsMine(key) then
+	if Config:IsPlaying(key) then
 		local char = Config:Char()
 		if not char or type(char.peak) ~= "table" then return nil end
 		local chosen = type(char.settings) == "table" and char.settings.featuredCategory

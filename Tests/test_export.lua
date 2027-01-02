@@ -1,4 +1,4 @@
--- Core/Export.lua and the commands /azp export content and /azp where (M2.10, SPEC-03 §7.12.8, SPEC-11 Q22, Q28, Q29):
+-- Commands/Export.lua and the commands /azp export content and /azp where (M2.10, SPEC-03 §7.12.8, SPEC-11 Q22, Q28, Q29):
 -- the export of the mock client, passed through tools/gen_content.py (Tests/run_tests.py runs it), gives tables that
 -- the trackers read and that award a clear, a full clear, a whole zone and a rare recipe; both commands exist only in
 -- development builds and answer in English and Italian; the code is gone once the packager comments out the debug
@@ -670,10 +670,10 @@ describe("outside development builds", function()
 	end)
 
 	it("has none of the export code once the packager comments out the debug block", function()
-		local source = Mock.ReadSource("AzerothPrestige/Core/Export.lua")
+		local source = Mock.ReadSource("AzerothPrestige/Commands/Export.lua")
 		notNil(source)
 		local packaged = source:gsub("%-%-@debug@", "--[==[@debug@"):gsub("%-%-@end%-debug@", "--@end-debug@]==]")
-		local chunk = loadstring(packaged, "@packaged/Core/Export.lua")
+		local chunk = loadstring(packaged, "@packaged/Commands/Export.lua")
 		notNil(chunk)
 		local private = { modules = {} }
 		chunk("AzerothPrestige", private)

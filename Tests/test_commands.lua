@@ -1,4 +1,4 @@
--- Core/Commands.lua (M1.10 and M2.8, SPEC-01 §9.7.15, SPEC-10 §20.2, SPEC-11 Q22): /azp stats [category], /azp debug and /azp sim in
+-- Commands/Commands.lua (M1.10 and M2.8, SPEC-01 §9.7.15, SPEC-10 §20.2, SPEC-11 Q22): /azp stats [category], /azp debug and /azp sim in
 -- English and in Italian, the refusal of sim outside development builds, the simulated events (tl = 0, src = "SIM",
 -- kept through /reload without duplicates, left out of the digest, removed by sim clear) and the exit criterion of
 -- milestone M1. New in Azeroth Prestige.

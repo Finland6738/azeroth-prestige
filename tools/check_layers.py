@@ -50,10 +50,7 @@ PLACES = {
     "UI/": ("Seen", "window"),
     "Celebrations/": ("Seen", "celebrations"),
     "Badges/": ("Seen", "badges"),
-    # S.3 moves these three to the folder of their layer
-    "Network/Codec.lua": ("Domain", "domain"),
-    "Core/Commands.lua": ("Top", "top"),
-    "Core/Export.lua": ("Top", "top"),
+    "Commands/": ("Top", "top"),
 }
 # Names that more than one place defines, each with `ns.X = ns.X or {}`: they belong to the lowest.
 SHARED = ("Rulesets",)
@@ -65,7 +62,7 @@ PURE = {
     "Data/": (),
     "Data/Ruleset_v1.lua": ("Rulesets",),
     "Domain/Scoring.lua": ("Ladder", "Log", "Values"),
-    "Network/Codec.lua": ("Config", "Hash", "Ladder"),
+    "Domain/Codec.lua": ("Config", "Hash", "Ladder"),
 }
 
 LUA = frozenset("assert error ipairs pairs next pcall xpcall select tonumber tostring type unpack rawget rawset rawequal "
@@ -93,11 +90,6 @@ SAFE_CALLS = ("Call", "Find", "Get")   # of azeroth-lib's Safe: they reach the c
 
 # (file, name, the step that removes it, the reason). "ns.X" a part, "X" a name of the game, ":X" a method.
 EXCEPTIONS = (
-    ("Core/Init.lua", "ns.MainFrame", "S.3", "/prestige alone opens the window"),
-    ("Badges/UnitMenu.lua", "ns.MainFrame", "S.3", "the menu of a player opens our own profile"),
-    ("Badges/UnitMenu.lua", "ns.OtherProfile", "S.3", "the menu of a player opens their page"),
-    ("Celebrations/ToastView.lua", "ns.MainFrame", "S.3", "a click on the summary opens the profile"),
-    ("UI/OtherProfile.lua", "ns.Viewer", "S.3", "the page asks who is one of our own characters"),
     ("Celebrations/Player.lua", ":SetPropagateKeyboardInput", "S.9", "ESC skips a celebration; asked only out of a fight"),
     ("UI/Theme.lua", "Enum", "K.3", "the mode of a 9-slice texture, 0 without it"),
     ("UI/Theme.lua", "GetPhysicalScreenSize", "K.3", "lines of one pixel; guarded"),
@@ -229,8 +221,7 @@ GOOD = {
 
 def self_test(problems):
     """A good addon passes; a name that goes up, and every other break of a rule, is found."""
-    places = {k: v for k, v in PLACES.items() if k not in ("Network/Codec.lua", "Core/Commands.lua", "Core/Export.lua")}
-    rules = {"places": places, "shared": ("Rules",), "pure": {"Data/": ("Rules",)}, "doors": {"Core/Compat.lua": ANY},
+    rules = {"places": PLACES, "shared": ("Rules",), "pure": {"Data/": ("Rules",)}, "doors": {"Core/Compat.lua": ANY},
              "exceptions": (("UI/Page.lua", "GameTooltip", "K.4", "its own tooltip"),)}
 
     def run(changes=None, **other):

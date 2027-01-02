@@ -3,7 +3,7 @@
 -- Azeroth Prestige.
 --
 -- Every answer is localized (Locales/); category and tier names are English proper names (ADR 0010 point 3). The
--- file loads before Data/ and Domain/, so it reads Ladder, Scoring, Ledger and Ruleset only when a command runs.
+-- file loads last, and reads the other parts only when a command runs.
 local ADDON, ns = ...
 local Commands = {}
 ns.Commands, ns.modules = Commands, ns.modules or {}
@@ -289,7 +289,7 @@ end
 ---------------------------------------------------------------------------------------------------------------------
 -- /azp export content, /azp export cancel and /azp where (development builds only, Q22, Q28, Q29)
 ---------------------------------------------------------------------------------------------------------------------
--- The code that reads the client lives in Core/Export.lua, inside the debug block that a release package comments out:
+-- The code that reads the client lives in Commands/Export.lua, inside the debug block that a release package comments out:
 -- without it (a release) both commands answer CMD_DEV_ONLY, like the dispatcher does when Config.DEV is false.
 local function devOnly(name)
 	if ns.Config and ns.Config.DEV and ns.Export then return false end
@@ -366,7 +366,4 @@ addon:RegisterCommand("debug", Commands.Debug, "HELP_DEBUG")
 addon:RegisterCommand("sim", Commands.Sim, "HELP_SIM", { dev = true })
 addon:RegisterCommand("export", Commands.Export, "HELP_EXPORT", { dev = true })
 addon:RegisterCommand("where", Commands.Where, "HELP_WHERE", { dev = true })
--- a command appears with its switch (ADR 0017): the switches are read at login
-ns.OnEnable(function()
-	if ns.Features.On("network") then addon:RegisterCommand("privacy", Commands.Privacy, "HELP_PRIVACY") end
-end)
+addon:RegisterCommand("privacy", Commands.Privacy, "HELP_PRIVACY", { switch = "network" })

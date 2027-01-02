@@ -4,7 +4,7 @@
 --
 -- DEVELOPMENT BUILDS ONLY. Everything below sits between the debug markers: the BigWigs packager comments the block
 -- out in every packaged build, so a release zip holds none of this code, and tools/check_package.py fails a package
--- where any of it stays active. The commands themselves are registered by Core/Commands.lua with { dev = true }, so a
+-- where any of it stays active. The commands themselves are registered by Commands/Commands.lua with { dev = true }, so a
 -- release answers CMD_DEV_ONLY.
 --
 -- The export reads from the client only what it gives through Core/Compat.lua (every source 🔍 until the M0 probe):

@@ -874,6 +874,12 @@ function Config:MyCharKey()
 	return Config.CharKey(name, Player.RealmKey(), surname) or saved
 end
 
+-- Whether `key` is the character playing, also while myChars does not have it yet (IsMyChar, below, knows only who was
+-- registered: renamed ones and the other characters of the account too).
+function Config:IsPlaying(key)
+	return key ~= nil and key == Config:MyCharKey()
+end
+
 -- Writes the character's entry in myChars (guid, firstSeen once, lastSeen) and the CharDB's charKey, guid and createdAt
 -- (once), then emits CHARACTER_REGISTERED(charKey). A rename keeps the old entry, marked renamedTo: found by the GUID, or
 -- by the charKey the CharDB had. When this session had registered another key, that one was wrong: its entry is marked

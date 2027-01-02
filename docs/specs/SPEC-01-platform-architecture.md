@@ -103,11 +103,11 @@ Ogni voce va testata sul client live con l'addon di prova `AzPr_Probe` (`tools/p
 
 | | Strato | Parti |
 | --- | --- | --- |
-| 6 | In cima | `/azp` e gli strumenti di sviluppo (`Commands.lua`, `Export.lua`) |
+| 6 | In cima | `Commands/`: `/azp` e gli strumenti di sviluppo |
 | 5 | Ciò che si vede | la finestra (`UI/`), le celebrazioni, i badge sui frame del gioco: tre parti che non si nominano tra loro |
 | 4 | Aspetto | tema, media, movimento, widget e le immagini dei badge (`Badges/Provider.lua`) |
 | 3 | Orecchie | `Trackers` e `Network`: due parti che non si nominano tra loro |
-| 2 | Dominio | `Domain/` e la forma scritta di un profilo (`Codec.lua`) |
+| 2 | Dominio | `Domain/`, con la forma scritta di un profilo (`Codec.lua`) |
 | 1 | Dati | `Data/` |
 | 0 | Nucleo | `Core/` e `Locales/` |
 
@@ -121,13 +121,13 @@ azeroth-prestige/
 │  ├─ Libs/                          # LibStub, CallbackHandler, Ace3 (AceAddon, AceEvent, AceConsole,
 │  │                                 # AceLocale), ChatThrottleLib (M4, da Ace3), LibDataBroker, LibDBIcon, AzerothLib
 │  ├─ Locales/  Locales.xml enUS.lua itIT.lua ...   # una lingua = un file (ADR 0010)
-│  ├─ Core/     Core.xml Init.lua Features.lua Values.lua Log.lua EventBus.lua Compat.lua Clock.lua Timers.lua
-│  │            Restrictions.lua Hash.lua Config.lua Diagnostics.lua Export.lua Commands.lua  # §9.7
+│  ├─ Core/     Core.xml Init.lua Features.lua Values.lua Pages.lua HiddenChannel.lua Log.lua EventBus.lua Compat.lua
+│  │            Clock.lua Timers.lua Restrictions.lua Hash.lua Config.lua Diagnostics.lua                    # §9.7
 │  ├─ Data/     Ladder.lua Ruleset_v1.lua Encounters.lua Quests.lua Zones.lua Secrets.lua Professions.lua
-│  ├─ Domain/   Ruleset.lua Scoring.lua Boost.lua Ledger.lua ProfileStore.lua Attestation.lua Leaderboard.lua
+│  ├─ Domain/   Ruleset.lua Scoring.lua Boost.lua Ledger.lua Codec.lua ProfileStore.lua Attestation.lua Leaderboard.lua
 │  ├─ Trackers/ Base.lua Vanguard.lua Delver.lua Pathfinder.lua Adventurer.lua
 │  │            Diplomat.lua Artisan.lua Merchant.lua Steward.lua Backfill.lua
-│  ├─ Network/  Codec.lua Comm.lua Router.lua Discovery.lua Sync.lua
+│  ├─ Network/  Comm.lua Router.lua Discovery.lua Sync.lua
 │  ├─ Celebrations/ Queue.lua Conditions.lua Timeline.lua ToastView.lua PanelView.lua SceneView.lua
 │  │            CinematicView.lua Sounds.lua                       # ui-style.md §7
 │  ├─ Badges/   Provider.lua Viewer.lua Tooltip.lua UnitMenu.lua Overlay.lua Nameplates.lua TargetFrames.lua
@@ -135,6 +135,7 @@ azeroth-prestige/
 │  ├─ UI/       Theme.lua Assets.lua Motion.lua Widgets/ MainFrame.lua ProfileView.lua HistoryView.lua
 │  │            Settings.lua About.lua Minimap.lua LeaderboardView.lua HallOfPrestige.lua  # ui-style.md
 │  ├─ API/      Public.lua
+│  ├─ Commands/ Commands.lua Export.lua                             # in cima, per ultimi: /azp e l'export dei contenuti
 │  └─ Media/    Badges/*.tga  Categories/*.tga  Frames/*.tga  Sounds/*.ogg  Fonts/
 ├─ Tests/                            # lupa + client finto (ADR 0011); play/ = i copioni del confronto (ADR 0023)
 ├─ tools/                            # controlli (anche degli strati), confronto tra due versioni (compare_play.py), spedizione degli step, media, mockup, probe
@@ -172,6 +173,7 @@ Celebrations\Celebrations.xml
 Badges\Badges.xml
 UI\UI.xml
 API\Public.lua
+Commands\Commands.xml
 ```
 
 ### 9.5 Librerie
@@ -217,11 +219,12 @@ embeds.xml                LibStub, CallbackHandler, AceAddon, AceEvent, AceConso
                           AzerothLib-Safe-1.0, da L.5 AzerothLib-Client-1.0, da L.7 AzerothLib-Report-1.0;
                           da M4.3 ChatThrottleLib e AzerothLib-Comm-1.0, da M4.4 AzerothLib-Jobs-1.0
 Locales\Locales.xml       enUS.lua, itIT.lua
-Core\Core.xml             Init, Features, Values (S.2), Log, EventBus, Compat, Clock (S.2), Timers, Restrictions, Hash, Config,
-                          Diagnostics, Commands
+Core\Core.xml             Init, Features, Values (S.2), Pages, HiddenChannel (S.3), Log, EventBus, Compat, Clock (S.2), Timers,
+                          Restrictions, Hash, Config, Diagnostics
 Data\Data.xml             Ladder, Ruleset_v1
-Domain\Domain.xml         Ruleset, Scoring, Boost, Ledger, ProfileStore (M4.4)
-Network\Network.xml       Codec, Comm, Router, Discovery (M4)
+Domain\Domain.xml         Ruleset, Scoring, Boost, Ledger, Codec (M4.2), ProfileStore (M4.4)
+Network\Network.xml       Comm, Router, Discovery (M4)
+Commands\Commands.xml     Export, Commands: dopo tutte le altre (S.3)
 ```
 
 **Ciclo di vita**
@@ -249,8 +252,9 @@ Network\Network.xml       Codec, Comm, Router, Discovery (M4)
 | M1.8 | `Ledger` | `Domain/Ledger.lua` | Append idempotente, compattazione, ricalcolo, promozioni |
 | M1.9 | `Boost` | `Domain/Boost.lua` | Stato BOOSTED e verdetti di §8.6 |
 | M1.10 | `Diagnostics` | `Core/Diagnostics.lua` | Report di `/azp debug`, errori dell'addon |
-| M1.10 | `Commands` | `Core/Commands.lua` | `/azp stats`, `/azp debug`, `/azp sim` |
+| M1.10 | `Commands` | `Commands/Commands.lua` | `/azp stats`, `/azp debug`, `/azp sim` |
 | S.2 | `Values`, `Clock` | `Core/Values.lua`, `Core/Clock.lua` | Le piccole funzioni su valori e tabelle, e le letture del tempo (§9.7.16) |
+| S.3 | `Pages`, `HiddenChannel` | `Core/Pages.lua`, `Core/HiddenChannel.lua` | Chi vuole una pagina la chiede per id; il nome del nostro canale nascosto (§9.7.17) |
 
 #### 9.7.1 `Core/Init.lua` (M1.2)
 
@@ -262,10 +266,11 @@ addon:IsForever() -> bool                  -- WOW_PROJECT_ID == WOW_PROJECT_CAME
 addon:Version() -> string                  -- la versione del TOC; "dev" in un checkout
 addon:Print(text)                          -- una riga in chat con il prefisso dell'addon
 addon:RegisterCommand(name, fn, helpKey, opts)   -- sottocomando di /azp e /prestige; fn(args) con args = elenco di parole;
-                                           -- opts.dev = true: solo nelle build di sviluppo (Config.DEV, Q22)
+                                           -- opts.dev = true: solo nelle build di sviluppo (Config.DEV, Q22);
+                                           -- opts.switch = nome: c'è solo con quello switch acceso, letto quando serve (S.3)
 addon:OnSlashCommand(input)                -- primo token in minuscolo = sottocomando; vuoto o "help" → PrintHelp
-addon:OnWindowCommand(input)               -- /prestige (M3.4): senza parole e con `ui` acceso apre o chiude la finestra,
-                                           -- altrimenti è OnSlashCommand
+addon:OnWindowCommand(input)               -- /prestige (M3.4): senza parole chiede la pagina "window" (§9.7.17), che apre o
+                                           -- chiude la finestra; se la risposta è no, è OnSlashCommand
 addon:PrintHelp()                          -- i comandi disponibili, ciascuno con L[helpKey]; quelli dev solo in sviluppo
 addon:AddDebugSection(title, linesFn)      -- una sezione del report di /azp debug
 ```
@@ -458,6 +463,7 @@ Config:UpdateCharacter(now) -> ok, reason   -- (L.3b) registra il personaggio qu
                                             -- cambia; "WAIT" = non l'ha ancora detto, e non si scrive nulla
 Config:RegisterCharacter(now) -> ok, reason -- myChars, guid, firstSeen/lastSeen, charKey e createdAt del CharDB; emette
                                             -- CHARACTER_REGISTERED(charKey); "NOT_LOADED", "NO_CHARKEY"
+Config:IsPlaying(key) -> bool               -- il personaggio che gioca, anche prima che sia in myChars (S.3, era Viewer.IsMine)
 Config:IsMyChar(charKeyOrGuid) -> bool      -- regola anti-alt (§8.5)
 Config:WarnReadOnly() -> bool               -- WARN_NEWER_SCHEMA e/o WARN_MIGRATION_FAILED, una volta per sessione (al login, con ns.OnEnable)
 Config:SayMoved() -> bool                   -- WARN_DATA_MOVED al login che ha portato i dati allo schema nuovo (SPEC-04 §10.6, punto 11)
@@ -676,7 +682,7 @@ Uno span copre i secondi `a ≤ t < b`: un segnale a `t` copre da `t` a `t + 59`
 
 Gli span e i flag di quest e reputazione sono salvati nel CharDB (`boost`, [SPEC-04 §10.1](SPEC-04-data-model.md)), così sopravvivono a `/reload` e logout; in sola lettura (o prima di Config) lo stato vive solo nella sessione. Al login `Start` pulisce (`Prune`), chiude lo span G lasciato aperto dalla sessione prima e lo riapre se il gruppo lo richiede ancora. I flag si prendono così: quando lo stato diventa BOOSTED `Boost` legge il progresso delle quest e gli standing (`Compat.Quests.Progress`, `Compat.Reputation.Standings`); mentre lo è, una volta per i `QUEST_LOG_UPDATE` e `UNIT_QUEST_LOG_CHANGED` dello stesso secondo (`QUEST_DELAY`) e una per gli `UPDATE_FACTION` (`REP_DELAY`, [#96](https://github.com/Finland6738/azeroth-prestige/issues/96)), ogni quest il cui progresso è salito e ogni fazione il cui standing è salito riceve il flag del trigger attivo; un ultimo confronto quando lo stato finisce, e anche prima che il trigger cambi e al logout. Il registro delle quest si legge subito, senza aspettare, dove una lettura dopo darebbe un altro verdetto: quando il numero di righe o di quest è cambiato (`Compat.Quests.Count`: una chiamata, nessuna tabella), quando lo stato può finire prima della lettura, quando un evento di regola `quest` si giudica (`Judge`), quando si chiede o si toglie un flag (`QuestTainted`, `ClearQuest`; dopo questo anche l'evento successivo legge subito, perché una quest nuova può avere preso il posto di quella tolta). Limite dichiarato: un progresso che sale e torna indietro nello stesso secondo non si vede. Una quest presa mentre eri BOOSTED non riceve il flag per quello che aveva già. Ogni cambio di `(boosted, trigger)` emette `BOOST_CHANGED(boosted, trigger)`. Le aure del giocatore si leggono solo dove la regola è accesa ([#77](https://github.com/Finland6738/azeroth-prestige/issues/77)): sopra il limite l'evento non si chiede al client. A livello 51 (`PLAYER_LEVEL_UP`) tutti gli span ancora aperti si chiudono.
 
-#### 9.7.15 `Core/Diagnostics.lua` e `Core/Commands.lua` (M1.10, L.7)
+#### 9.7.15 `Core/Diagnostics.lua` e `Commands/Commands.lua` (M1.10, L.7)
 
 ```lua
 Diagnostics.Install() -> bool                -- avvolge l'error handler (una volta, al caricamento) e passa al
@@ -741,6 +747,27 @@ Clock.Precise() -> millisecondi            -- per le fette di un lavoro lungo
 ```
 
 Le funzioni di significato vicino ma **diverso** restano nel loro file, con un nome loro e la differenza scritta accanto: `Config.Copy` (copia anche le chiavi e regge i cicli); in `Boost`, `readableFinite` (rifiuta prima i secret) e `finiteNow` (l'ora del server, anche frazionaria o negativa); in `Ledger`, `floorOrZero` e `sortedKeysInPieces`; in `Attestation`, `isExactCount` (intero sotto 2^53) e `plainTallies` (i numeri come sono, non con `%d`); in `Sync`, `wholeWithin`, e in `Celebrations/Queue`, `finiteWholeWithin` (che a differenza della prima rifiuta l'infinito).
+
+#### 9.7.17 `Core/Pages.lua` e `Core/HiddenChannel.lua` (S.3)
+
+Chi vuole aprire una pagina non conosce la finestra: la chiede per id, e la risposta è sì o no. La finestra registra che cosa ha; se cambia (il kit la ridisegna in K.5), cambiano solo le registrazioni.
+
+```lua
+Pages.Add(id, can, open) -> bool           -- la finestra dice che ha una pagina; lo stesso id sostituisce. can(key) -> true se ora si
+                                           -- può aprire, open(key) la apre; false, "BAD_PAGE" per un argomento sbagliato
+Pages.Can(id, key) -> bool                 -- si chiede prima, dove una pagina che non si apre non va offerta
+Pages.Ask(id, key) -> bool                 -- la apre: true; false se nessuno ha quella pagina o se ora non si può
+HiddenChannel.Tell(fn)                     -- Discovery dice come si legge il nome del canale
+HiddenChannel.Name() -> testo | false      -- il nome senza il numero finale; false se questa build non ha un canale
+```
+
+| Id | Che cosa apre | Chi la registra | Chi la chiede |
+| --- | --- | --- | --- |
+| `"window"` | La finestra sull'ultima pagina; se è aperta, la chiude | `UI/MainFrame.lua` | `/prestige` da solo (`Init`) |
+| `"profile"` | La scheda Profilo com'è, anche se mostra un altro giocatore | `UI/MainFrame.lua` | il clic sul riassunto delle celebrazioni (`ToastView`) |
+| `"player"` | La pagina del giocatore `key`; per chi sta giocando il proprio profilo, dopo aver chiuso quella di un altro | `UI/OtherProfile.lua` | la voce nel menu di un giocatore (`UnitMenu`) |
+
+Con la finestra assente o con lo switch `ui` spento ogni risposta è no: `/prestige` è l'aiuto, il menu non ha la voce e il riassunto lascia passare il mouse. Un errore di una pagina non viene fermato qui. Non è un sistema di servizi: un'altra domanda tra due parti si registra dove serve, o è un evento del bus.
 
 ### 9.8 Eventi del bus interno (M1)
 
@@ -839,8 +866,8 @@ Scritto nello step M2.1, prima del codice di M2. Le sorgenti, l'eleggibilità, l
 | M2.5 | `Pathfinder` | `Trackers/Pathfinder.lua` | Aree, zone, continenti, nodi di volo, segreti (§7.12.4) |
 | M2.6 | `Artisan` | `Trackers/Artisan.lua` | Skill, ricette, craft (§7.12.5) |
 | M2.7 | `Backfill` | `Trackers/Backfill.lua` | Import alla prima installazione, a fette (§7.12.6) |
-| M2.8 | `Commands` | `Core/Commands.lua` | `/azp stats <categoria>` con gli ultimi eventi della categoria |
-| M2.10 | `Export` | `Core/Export.lua`, `Core/Commands.lua`, `tools/gen_content.py` | Solo build di sviluppo (tutto nel blocco di debug): `/azp export content` e `/azp where`, il generatore delle tabelle (SPEC-03 §7.12.8, SPEC-11 Q28, Q29); nuovi `Compat.Journal`, `Map.Info`, `Map.Children`, `Map.AreaName`, `Instance.DungeonInfo`, `Professions.RecipeName`, `Diagnostics.ShowText` |
+| M2.8 | `Commands` | `Commands/Commands.lua` | `/azp stats <categoria>` con gli ultimi eventi della categoria |
+| M2.10 | `Export` | `Commands/Export.lua`, `Commands/Commands.lua`, `tools/gen_content.py` | Solo build di sviluppo (tutto nel blocco di debug): `/azp export content` e `/azp where`, il generatore delle tabelle (SPEC-03 §7.12.8, SPEC-11 Q28, Q29); nuovi `Compat.Journal`, `Map.Info`, `Map.Children`, `Map.AreaName`, `Instance.DungeonInfo`, `Professions.RecipeName`, `Diagnostics.ShowText` |
 
 **Ordine di caricamento** (si aggiunge a quello di §9.7; il TOC elenca `Trackers\Trackers.xml` dopo `Domain\Domain.xml` dal momento in cui il file esiste):
 
@@ -1027,10 +1054,9 @@ Viewer.Mode()                    -- "both" | "global" | "none" | id di categoria
 Viewer.Shown(key)                -- rankGlobal, categoria, rankCategoria; nil per chi non si conosce. Senza tabelle
 Viewer.KeyOfUnit(unit)           -- charKey di un giocatore, o nil (creatura, segreto, solo il nome)
 Viewer.KeyOfName(name, server)   -- charKey di chi il client nomina senza un'unità
-Viewer.IsMine(key)
 Tooltip.Line(global, categoria, rank, altoContrasto)   -- la riga "Prestige: …" e quella che la spiega
 Tooltip.Show(tooltip)            -- la post call di TooltipDataProcessor
-UnitMenu.Page(key)               -- fn che apre la pagina di quel giocatore, o nil (M4.11: propria o OtherProfile)
+UnitMenu.Page(key)               -- fn che apre la pagina di quel giocatore, o nil (la pagina "player", §9.7.17)
 UnitMenu.Open(key)               -- la apre; per un altro chiede il profilo intero, una volta
 ProfileStore:Shown(key)          -- peak, fc dell'ultimo annuncio, senza copia: da leggere soltanto
 ```
@@ -1184,7 +1210,7 @@ Scritto prima del codice di M4; formati, limiti e controlli sono in [SPEC-06](SP
 
 | Step | Modulo | File | Responsabilità |
 | --- | --- | --- | --- |
-| M4.2 | `Codec` | `Network/Codec.lua` | Puro: scrive e legge ogni messaggio, con i controlli dei campi |
+| M4.2 | `Codec` | `Domain/Codec.lua` (da S.3) | Puro: scrive e legge ogni messaggio, con i controlli dei campi |
 | M4.3 | `Net` | `Network/Comm.lua` | Registra il prefisso con *Comm* di azeroth-lib, coda e lockdown, contatori |
 | M4.3 | `Router` | `Network/Router.lua` | Chiave del mittente, bilanci, canali ammessi, smistamento |
 | M4.3 | `Discovery` | `Network/Discovery.lua` | Canale nascosto, misura del traffico, intervallo |
@@ -1238,13 +1264,13 @@ Ledger:Near(t, seconds) -> iteratore di eventi   Ledger:Confirm(ev, witness, tl)
 - **Ragioni**: `RANGE` un numero, `TEXT` un testo, `SIZE` troppo lungo o troppe righe, `TYPE` tipo o sezione che non si scrive, `SHORT` il testo finisce prima, `SUM` la somma, `TIME` un'ora o una versione impossibile adesso (o `now` mancante). `field` è il campo, o la sigla della sezione. `Encode` fa gli stessi controlli di `Decode`, tranne `TIME`.
 - **Invio** (M4.3): per `CHANNEL` non si passa un `target`; per `WHISPER` è il testo che dà `Router.SenderOf`. Ragioni: `OFF`, `TRIAL`, `TYPE`, `CHANNEL` (quel tipo non va lì), `NO_TARGET`, `QUESTION` (una domanda passa solo da `Ask`, e solo una domanda), `FULL`, `REFUSED`, `BUSY` (già una domanda aperta), `TIMEOUT` (numero sbagliato), `HANDLER`, e quelle di `Encode`.
 - **`done` di `Ask`**: `done(data, { sender, dist, seq, from })` con la risposta, oppure `done(nil, reason)`; una volta, sempre, anche quando la domanda non parte. Può arrivare prima che `Ask` ritorni. `timeout` parte quando la domanda è uscita, al più 600 s.
-- **Caricamento**: `Network\Network.xml` dopo `Domain\Domain.xml`, nell'ordine Codec, Comm, Router, Discovery, Sync. In `embeds.xml`, con M4.3, `ChatThrottleLib.lua` di Ace3 prima di `AzerothLib-Comm-1.0`.
+- **Caricamento**: `Network\Network.xml` dopo `Domain\Domain.xml` (che da S.3 ha anche `Codec`), nell'ordine Comm, Router, Discovery, Sync. In `embeds.xml`, con M4.3, `ChatThrottleLib.lua` di Ace3 prima di `AzerothLib-Comm-1.0`.
 - **`ProfileStore`** (M4.4). `Detail` riceve tutto il `data` del `PRF`, subito dopo `Head`: le sezioni valgono solo per la testata salvata, e C8 ha bisogno dei `pts`. Ragioni: `OFF` switch spento, `KEY` chiave sbagliata o diversa da quella nei dati, `MINE` un nostro personaggio, `TIME` un'ora o una versione impossibile, `DATA` un campo che non sta nel formato, `OLD` c'è già di più nuovo, `FULL` niente posto, `HEAD` sezioni di un'altra testata, e per `Relay` anche `RELAY` (chi non può fare da relay), `FIRST`, `LOWER`, `DISAGREE`.
 - **Il profilo che dà `Get`**: `key`, `src`, `seen`, i campi dell'ultimo beacon (`v`, `rv`, `gp`, `peak`, `fc`, `vr`, `h`, `fl`, `av`), `head` (i campi della testata, o `nil`), `stale` (la testata manca o non è quella del beacon: è ciò che chiede un `PRQ`), `flagged`, `why` (il numero del controllo), `markedUntil` (fine di un segno di C4–C6), `sections` e `sectionsV` se il dettaglio è arrivato in questa sessione.
 - **`Sync`** (M4.5). Il proprio profilo non è pubblico: si costruisce a pezzi, quindi chi lo usa lo aspetta, e solo `Sync` lo manda. `Want` risponde `true` se il giocatore è in fila; ciò che arriva lo dice `PROFILE_CHANGED`. Ragioni: `OFF`, `LEVEL`, `KEY`, `MINE`, `UNHEARD` (non sentito da poco), `FRESH` (c'è già), `SILENT` (non ha risposto poco fa); da M4.11 `TRIAL` (il nostro account non può inviare) e `LOW` (traffico "Basso": si chiede solo un profilo aperto).
 - **`Attestation`** (M4.6). Non conosce i messaggi: `Sync:Start` le dà una tabella `link` con tre funzioni, `tell(data, dist, done)` per un `ATT`, `reach(key)` (il giocatore è stato sentito da poco) e `ask(key, data, done)` per un `ATQ`; `Sync` registra `ATT` e `ATQ` presso `Router`, passa i dati e decide se e quante volte rispondere. Parte solo con lo switch `network` acceso. I punti di contatto per M4.11: `Verified(key)` per il profilo di un altro, che si aggiorna con `PROFILE_CHANGED`, e `Ratio` per il proprio.
 - **Una lettura del riassunto durante un evento** (M4.6): `LEDGER_APPENDED`, `POINTS_CHANGED` e `PROMOTION` partono mentre punti e `peak` si stanno ancora aggiornando, e chi leggeva `Ledger:Summary` in quel momento lo lasciava salvato a metà. Ora `Append` e `Recompute` lo buttano via anche alla fine.
-- **La riga salvata ha i campi del `Codec`** (scelta di M4.4): `Codec.lua` è il solo file di `Network/` che `Domain/` può leggere. È un formato, puro, senza stato né messaggi, e averne un secondo uguale in `Domain` li farebbe divergere. L'ordine di caricamento non cambia: `ProfileStore` lo legge quando serve, mai mentre si carica. Un test controlla che non nomini `Net`, `Router`, `Discovery` e `Sync`.
+- **La riga salvata ha i campi del `Codec`** (scelta di M4.4): `Codec.lua` è un formato, puro, senza stato né messaggi, e averne un secondo uguale li farebbe divergere. Per questo da S.3 sta in `Domain/`, caricato prima di `ProfileStore`. Un test controlla che non nomini `Net`, `Router`, `Discovery` e `Sync`.
 - **La chiave di un nome** si legge in un posto solo, `Config.KeyOfName(nome)`: la usano `Router.KeyOf` per i mittenti e `ProfileStore` per gilda e amici (M4.4). `Config.IsCharKey(testo)` dice se un testo ha la forma di una chiave.
 - `Network/` e `Domain/` non si chiamano in cerchio: `Domain` non sa dei messaggi, e `Sync` e `Router` chiamano `Domain`. `Attestation` riceve e manda attraverso funzioni che `Sync` le dà.
 - **Nuovi eventi del bus**, che ogni step aggiunge a §9.8: `PROFILE_CHANGED(charKey)`, subito e poi al più uno per profilo al secondo, per badge e pagine (M4.4; non quando cambia solo `seen`, né quando un profilo esce); `LEDGER_WITNESSED(id, tl)` quando un evento sale a livello 3 (M4.6).

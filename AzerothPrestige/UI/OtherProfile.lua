@@ -51,7 +51,7 @@ end
 
 function OtherProfile.Can(key)
 	if not (ns.Features.On("ui") and ns.Features.On("network")) then return false end
-	if not Config.IsCharKey(key) or Config:IsMyChar(key) or ns.Viewer.IsMine(key) then return false end
+	if not Config.IsCharKey(key) or Config:IsMyChar(key) or Config:IsPlaying(key) then return false end
 	return ns.ProfileStore:State(key) ~= nil
 end
 
@@ -70,6 +70,15 @@ function OtherProfile.Close()
 	OtherProfile.key, asked, reason = nil, nil, nil
 	changed("open")
 end
+
+-- The page of a player for who asks for it by its id (Core/Pages.lua): for the character playing it is our own profile.
+ns.Pages.Add("player", function(key)
+	return ns.Pages.Can("profile") and (Config:IsPlaying(key) or OtherProfile.Can(key))
+end, function(key)
+	if not Config:IsPlaying(key) then return OtherProfile.Open(key) end
+	OtherProfile.Close()
+	return ns.Pages.Ask("profile")
+end)
 
 ---------------------------------------------------------------------------------------------------------------------
 -- What there is to show

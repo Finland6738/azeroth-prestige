@@ -51,7 +51,7 @@ FIXED_TOC_VALUES = {"Version": "@project-version@", "SavedVariables": "AzerothPr
 # The entries a TOC may list, in load order (SPEC-01 §9.4); only those that exist are listed.
 TOC_ORDER = ("embeds.xml", "Locales/Locales.xml", "Core/Core.xml", "Data/Data.xml", "Domain/Domain.xml",
              "Network/Network.xml", "Trackers/Trackers.xml", "Celebrations/Celebrations.xml", "Badges/Badges.xml",
-             "UI/UI.xml", "API/Public.lua")
+             "UI/UI.xml", "API/Public.lua", "Commands/Commands.xml")
 LOCALES, BASE = "Locales", "enUS.lua"
 KEY = re.compile(r"^[A-Z][A-Z0-9]*(_[A-Z0-9]+)+$")
 ENTRY = re.compile(r'^L\["([^"]*)"\]\s*=\s*(.*)$')

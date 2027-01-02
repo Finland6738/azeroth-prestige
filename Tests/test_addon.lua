@@ -40,19 +40,21 @@ describe("loading", function()
 			"AzerothPrestige/Core/Hash.lua",
 			"AzerothPrestige/Core/Config.lua",
 			"AzerothPrestige/Core/Diagnostics.lua",
-			"AzerothPrestige/Core/Commands.lua",
 			"AzerothPrestige/Data/Ladder.lua",
 			"AzerothPrestige/Data/Ruleset_v1.lua",
 			"AzerothPrestige/Domain/Ruleset.lua",
 			"AzerothPrestige/Domain/Scoring.lua",
 			"AzerothPrestige/Domain/Boost.lua",
 			"AzerothPrestige/Domain/Ledger.lua",
+			"AzerothPrestige/Domain/Codec.lua",
 			"AzerothPrestige/Domain/ProfileStore.lua",
-			"AzerothPrestige/Network/Codec.lua",
 			"AzerothPrestige/Network/Comm.lua",
 			"AzerothPrestige/Network/Router.lua",
 			"AzerothPrestige/Network/Discovery.lua",
 			"AzerothPrestige/Network/Sync.lua",
+			"AzerothPrestige/UI/Minimap.lua",
+			"AzerothPrestige/Commands/Export.lua",
+			"AzerothPrestige/Commands/Commands.lua",
 		}
 		for name in pairs(order) do falsy(name:find("AceComm%-3%.0%.lua$"), "AceComm is not loaded (ADR 0020)") end
 		local last = 0

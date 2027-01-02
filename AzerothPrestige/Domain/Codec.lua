@@ -6,9 +6,8 @@
 -- text that arrives can never grow when it is read.
 --
 -- A pure module: no game API, no state, no event, no timer. It sends nothing (Network/Comm.lua does, M4.3) and the
--- time is an argument. It is the one file of Network/ that Domain/ may read, when it is used and not at load time: the
--- saved lines of Domain/ProfileStore.lua have its fields (SPEC-01 §9.19). Loaded whatever the switch "network" says; with
--- the switch off nobody calls it.
+-- time is an argument. It is in Domain/ because the saved lines of Domain/ProfileStore.lua have its fields too (SPEC-01
+-- §9.19). Loaded whatever the switch "network" says; with the switch off nobody calls it.
 --
 -- Everything that arrives is hostile. Decode never raises an error, whatever the text: every read is inside the text,
 -- every loop ends with the text or with a fixed number of rows. A secret value never gets here: the caller asks

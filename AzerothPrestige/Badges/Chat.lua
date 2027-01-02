@@ -53,10 +53,10 @@ local function mark(rank)
 	return text
 end
 
--- true for our own hidden channel (Network/Discovery.lua), and for a channel whose name cannot be read.
+-- true for our own hidden channel (Core/HiddenChannel.lua), and for a channel whose name cannot be read.
 local function notForUs(name)
 	if Safe.IsSecret(name) or type(name) ~= "string" then return true end
-	local ours = ns.Discovery.CHANNEL
+	local ours = ns.HiddenChannel.Name()
 	return ours and find(lower(name), lower(ours), 1, true) == 1 and match(sub(name, #ours + 1), "^%d+$") ~= nil
 end
 

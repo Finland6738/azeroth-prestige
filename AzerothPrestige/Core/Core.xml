@@ -3,6 +3,8 @@
 	<Script file="Init.lua"/>
 	<Script file="Features.lua"/>
 	<Script file="Values.lua"/>
+	<Script file="Pages.lua"/>
+	<Script file="HiddenChannel.lua"/>
 	<Script file="Log.lua"/>
 	<Script file="EventBus.lua"/>
 	<Script file="Compat.lua"/>
@@ -12,6 +14,4 @@
 	<Script file="Hash.lua"/>
 	<Script file="Config.lua"/>
 	<Script file="Diagnostics.lua"/>
-	<Script file="Export.lua"/>
-	<Script file="Commands.lua"/>
 </Ui>

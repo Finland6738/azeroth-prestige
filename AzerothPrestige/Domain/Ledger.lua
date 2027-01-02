@@ -365,7 +365,7 @@ end
 
 -- Before the first SIM event: the peaks that are true.
 local function rememberPeaks(db)
-	local dev = type(db.dev) == "table" and db.dev or {}   -- Core/Export.lua keeps something there too
+	local dev = type(db.dev) == "table" and db.dev or {}   -- Commands/Export.lua keeps something there too
 	if dev.peak ~= nil then return end
 	for _, ev in ipairs(db.ledger) do if ev.src == "SIM" then return end end
 	dev.peak = copy(db.peak)

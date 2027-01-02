@@ -48,10 +48,12 @@ end
 addon.commands = {}
 
 -- Adds the subcommand `name`; fn(args) gets the following words as a list. A second registration of a name replaces
--- the first. opts.dev: only in development builds (Config.DEV, SPEC-11 Q22).
+-- the first. opts.dev: only in development builds (Config.DEV, SPEC-11 Q22). opts.switch: a switch of Core/Features.lua,
+-- without which there is no such command.
 function addon:RegisterCommand(name, fn, helpKey, opts)
 	if type(name) ~= "string" or name == "" or type(fn) ~= "function" then return false, "BAD_COMMAND" end
-	local command = { name = name:lower(), fn = fn, helpKey = helpKey, dev = (opts and opts.dev) == true }
+	local command = { name = name:lower(), fn = fn, helpKey = helpKey, dev = (opts and opts.dev) == true,
+		switch = opts and opts.switch }
 	for i, other in ipairs(self.commands) do
 		if other.name == command.name then
 			self.commands[i] = command
@@ -67,10 +69,13 @@ local function isDev()
 	return ns.Config ~= nil and ns.Config.DEV == true
 end
 
+-- A command appears with its switch (ADR 0017), which is read when the command is used and not while the files load.
+local function isOn(command) return command.switch == nil or ns.Features.On(command.switch) end
+
 function addon:PrintHelp()
 	self:Print(L["HELP_HEADER"])
 	for _, command in ipairs(self.commands) do
-		if not command.dev or isDev() then
+		if isOn(command) and (not command.dev or isDev()) then
 			local help = command.helpKey and L[command.helpKey]
 			self:Print("/azp " .. command.name .. (help and (" - " .. help) or ""))
 		end
@@ -86,7 +91,7 @@ function addon:OnSlashCommand(input)
 	local name = (table.remove(words, 1) or "help"):lower()
 	if name ~= "debug" and notLoaded() then return self:Print(L["WARN_NOT_LOADED"]) end
 	for _, command in ipairs(self.commands) do
-		if command.name == name then
+		if command.name == name and isOn(command) then
 			if command.dev and not isDev() then
 				return self:Print(L["CMD_DEV_ONLY"]:format(name))
 			end
@@ -100,10 +105,7 @@ end
 -- /prestige alone opens and closes the window while the switch "ui" is on (ui-style §1); with words, or while the
 -- switch is off, it is the same command as /azp.
 function addon:OnWindowCommand(input)
-	if not tostring(input or ""):find("%S") and ns.Features and ns.Features.On("ui") and ns.MainFrame
-		and not notLoaded() then
-		return ns.MainFrame:Toggle()
-	end
+	if not tostring(input or ""):find("%S") and ns.Pages and not notLoaded() and ns.Pages.Ask("window") then return end
 	return self:OnSlashCommand(input)
 end
 

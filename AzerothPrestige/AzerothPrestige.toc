@@ -25,3 +25,4 @@ Trackers\Trackers.xml
 Celebrations\Celebrations.xml
 Badges\Badges.xml
 UI\UI.xml
+Commands\Commands.xml

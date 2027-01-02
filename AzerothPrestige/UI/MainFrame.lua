@@ -427,4 +427,9 @@ MainFrame.AddView("history", { label = L["UI_TAB_HISTORY"], icon = "history", or
 MainFrame.AddView("settings", { label = L["UI_TAB_SETTINGS"], icon = "gear", order = 60 })
 MainFrame.AddPage("settings", "general", { label = L["UI_PAGE_GENERAL"], order = 10 })
 
+-- What the other parts may ask for without knowing the window (Core/Pages.lua); UI/OtherProfile.lua adds the page of a player
+local function isOn() return ns.Features.On("ui") end
+ns.Pages.Add("window", isOn, function() MainFrame:Toggle() end)
+ns.Pages.Add("profile", isOn, function() MainFrame:Open("profile") end)
+
 ns.OnEnable(MainFrame.Start)

@@ -27,8 +27,8 @@ a plain global. So a parser can read the whole truth of it, without running it.
    | 1 | Data | rulesets, ladder, contents |
    | 0 | Core | the door to the game, events, timers, saved data, log, texts |
 
-2. **The place belongs to the file, not to the folder**, so a file in the wrong folder is checked as what it is: `Badges/Provider.lua` and the theme are Look, and until S.3 moves them `Codec.lua` is Domain and
-   `Commands.lua` and `Export.lua` are Top. A folder nobody gave a place to is an error.
+2. **The place belongs to the file, not to the folder**, so a file in the wrong folder is checked as what it is: `Badges/Provider.lua` and the theme are Look. Three
+   more files were in the wrong folder until S.3 moved them: `Codec.lua` is now in `Domain/`, `Commands.lua` and `Export.lua` are in `Commands/`, the top layer, loaded last. A folder nobody gave a place to is an error.
 3. **`tools/check_layers.py` checks it**, and `tools/check_docs.py` runs it, so every pull request passes it. It parses the code (`tools/lua_names.py`, a Lua 5.1 parser in the standard library):
    comments and strings are not code, a local copy is a use, and what it cannot follow is an error, not silence.
 4. **The game is called in `Core/Compat.lua`.** The rule is a closed list of what may be taken from outside, not a list of what may not: the Lua library, LibStub, and in the layers that draw
@@ -37,7 +37,7 @@ a plain global. So a parser can read the whole truth of it, without running it.
    `Restrictions`, `Config` (its two saved variables) and `Hash` (the client's `bit`).
 5. **A pure file says what it may name** (`PURE`): the hash, the data, the scoring and the codec today. Nothing else of `ns`, no library, no game. A step that makes a part pure adds its line.
 6. **What breaks a rule today is a list** (`EXCEPTIONS`), one line for each pair of file and name, with the reason and the step that removes it. A line no longer needed fails the check, so the list only becomes
-   shorter. A new line needs its reason in the pull request. It starts with 19.
+   shorter. A new line needs its reason in the pull request. It starts with 19; since S.3 there are 14, and no name of `ns` goes up or across any more.
 7. **`tools/compare_play.py` plays the same scripts on two versions** and says the first place where they differ: the working tree and `origin/main` by default. Each version is its own files in the order of its own TOC; the
    mock client, the harness, the libraries and the scripts (`Tests/play/`) are those of the working tree for both. It compares what leaves the addon, in the order it leaves: chat lines and the answers of `/azp`, addon messages byte
    by byte, the events of the bus; and points, peaks, Global, digest, summary and both saved variables, field by field.
@@ -56,6 +56,8 @@ a plain global. So a parser can read the whole truth of it, without running it.
 
 ## Consequences
 
+- What the window can open is registered in `Core/Pages.lua` and asked for by its id, with a yes or a no (S.3, [SPEC-01 §9.7.17](../specs/SPEC-01-platform-architecture.md)). `Core/HiddenChannel.lua` carries the one name that the badges need from the network.
+  They are two small files with one job each, not a general system of services.
 - The plan gave layer 4 the theme and the pictures of the badges; the widgets are there too, because every page is made of them.
 - The pages of the window are one part and may name each other, and they do, 13 times. The check says nothing about it; `--list` shows it, for K.5 and S.9.
 - The check sees names, not values: a file can still reach another part through a table it was given.

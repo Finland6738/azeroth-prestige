@@ -78,7 +78,7 @@ python -I -X utf8 tools/check_layers.py            # --list shows the place of e
 ```
 
 - **A new folder, or a file that does not belong to its folder's layer**: add its place to `PLACES`.
-- **The check refuses a name**: let the higher part register itself or emit an event; for a function of the game, add an entry to `Compat`. A line in `EXCEPTIONS` is the last resort: it needs the step that removes it and a reason, and the pull request says why.
+- **The check refuses a name**: let the higher part register itself or emit an event (a page of the window is asked for by its id, `Core/Pages.lua`); for a function of the game, add an entry to `Compat`. A line in `EXCEPTIONS` is the last resort: it needs the step that removes it and a reason, and the pull request says why.
 - **It says that an exception is no longer needed**: take the line away.
 - **A part that must stay pure** gets a line in `PURE`, with the only names it may use.
 
@@ -112,7 +112,7 @@ Exit code 0 means every test passed, 1 that a test failed or none ran, 2 that th
 Writing a test:
 
 - `describe`, `it`, `before_boot` and the assertions are listed at the top of `Tests/lib/assert.lua`. `NS` is the addon's private namespace, `Mock` the fake client, and the game's globals are plain globals.
-- `before_boot(function(M) ... end)` sets up the client before the addon loads: `M.player.locale = "itIT"`, `M.features = { network = true }` (feature switches), `M.SetSavedVariables{ ... }` (saved data on the fake disk). `T.boot(fn)` does the same inside a test. `T.fixture("char_schema_0")` returns a fresh copy of the table in `Tests/fixtures/char_schema_0.lua`: the saved data of an older schema, one file per schema and scope ([SPEC-04 §10.6](docs/specs/SPEC-04-data-model.md)). `T.doc("specs/SPEC-03-activity-catalog.md")` returns the text of a Markdown file under `docs/`, for a test that checks the code against the specification (`test_ruleset.lua` reads the rule ids of SPEC-03).
+- `before_boot(function(M) ... end)` sets up the client before the addon loads: `M.player.locale = "itIT"`, `M.features = { network = true }` (feature switches), `M.SetSavedVariables{ ... }` (saved data on the fake disk). `T.boot(fn, skip)` does the same inside a test; `skip(fileName)` leaves out files of the addon. `T.fixture("char_schema_0")` returns a fresh copy of the table in `Tests/fixtures/char_schema_0.lua`: the saved data of an older schema, one file per schema and scope ([SPEC-04 §10.6](docs/specs/SPEC-04-data-model.md)). `T.doc("specs/SPEC-03-activity-catalog.md")` returns the text of a Markdown file under `docs/`, for a test that checks the code against the specification (`test_ruleset.lua` reads the rule ids of SPEC-03).
 - A checkout is a development build (`Config.DEV` is true, SPEC-11 Q22), so the tests run as one: the log also goes to the chat, and a test of release behaviour sets `NS.Config.DEV = false` first.
 - `Mock.Advance(seconds)` moves time; `Mock.Fire(event, ...)` fires a game event; `Mock.Slash("/azp help")` types a command; `Mock.Reload()` is a `/reload` and `Mock.Relog(away, change)` a new login, also with another character. Saved data goes through the fake disk as text, and a value the client could not save fails the test.
 - Restrictions and secrets: `Mock.SetCombat`, `Mock.StartEncounter`, `Mock.SetInstance`, `Mock.chat.lockdown`, `Mock.group.Set`, `Mock.nameplates.Set`, `Mock.auras.Set`, `Mock.SECRET` and `Mock.HideReturns("UnitLevel")`. Each file of `Tests/mock/` lists at its top what it imitates and its controls.

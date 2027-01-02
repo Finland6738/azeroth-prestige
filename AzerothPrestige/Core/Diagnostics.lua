@@ -209,7 +209,7 @@ function Diag.Show()
 end
 
 -- Any text in the copy box with its title (the CMD_DEBUG_TITLE one by default), else line by line in the chat, CHAT_LINES
--- at most and then how many were left out: the report, and the content export of development builds (Core/Export.lua).
+-- at most and then how many were left out: the report, and the content export of development builds (Commands/Export.lua).
 -- Returns true when the box took it, else false and the number of lines left out.
 function Diag.ShowText(text, title)
 	text = tostring(text or "")

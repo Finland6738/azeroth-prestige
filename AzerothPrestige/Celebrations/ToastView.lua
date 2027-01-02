@@ -3,8 +3,8 @@
 -- in Azeroth Prestige.
 --
 -- in (fade, down 24 points) -> the new pip pops (0 -> 1.3 -> 1) -> a sheen crosses the badge -> hold -> out. No skip:
--- it lasts 2 s and stops nothing. The mouse goes through it, except the summary, whose click opens the Profile when the
--- window exists (switch "ui"). "Reduce effects" removes the pop and the sheen.
+-- it lasts 2 s and stops nothing. The mouse goes through it, except the summary, whose click opens the Profile when it
+-- can open (Core/Pages.lua). "Reduce effects" removes the pop and the sheen.
 local _, ns = ...
 
 local ToastView = { form = "L1" }
@@ -64,7 +64,7 @@ local function build()
 	t.points = ns.Theme.NewText(f, "Mono", "cel-text-2")
 	t.points:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -16, 14)
 	f:SetScript("OnMouseUp", function()
-		if t.summary and ns.MainFrame and ns.Features.On("ui") then ns.MainFrame:Open("profile") end
+		if t.summary then ns.Pages.Ask("profile") end
 	end)
 	return t
 end
@@ -100,7 +100,7 @@ function ToastView.Play(d, celebration, ctx)
 	t.ring:SetShown(not ctx.hc)
 	t.thick:SetShown(ctx.hc == true)
 	t.summary = summary
-	t.frame:EnableMouse(summary and ns.Features.On("ui") and ns.MainFrame ~= nil)
+	t.frame:EnableMouse(summary and ns.Pages.Can("profile"))
 	if summary then
 		t.eyebrow:SetText(L["CEL_AWAY"]:format(celebration.count or 0):upper())
 		t.title:SetText(info and L["CEL_AWAY_BEST"]:format(info.label) or "")

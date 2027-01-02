@@ -24,6 +24,7 @@ local Channel = ns.Compat.Channel
 -- Constants of the build. CHANNEL = false: no channel at all. SHARDS: how many channels, "AzPrestige1" to "AzPrestige4"; who
 -- writes uses the one of their key, everybody listens to all of them.
 Discovery.CHANNEL = "AzPrestige"
+ns.HiddenChannel.Tell(function() return Discovery.CHANNEL end)   -- the badges leave its messages alone
 Discovery.SHARDS = 1
 Discovery.LOGIN_WAIT = 10        -- seconds from the login to the join: the client's own channels take their numbers first
 Discovery.CHECK = 3              -- seconds from a join to the look at how it went

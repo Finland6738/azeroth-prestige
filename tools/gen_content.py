@@ -1,7 +1,7 @@
 """Turns a content export of the game into the content tables of AzerothPrestige/Data/ (SPEC-03 §7.12.8, SPEC-11 Q29,
 Q33, Q34, risk R13). New in Azeroth Prestige (step M2.10; observed bosses and complete zones: step M2.13).
 
-The export is the text that `/azp export content` writes into the copy window of a development build (Core/Export.lua):
+The export is the text that `/azp export content` writes into the copy window of a development build (Commands/Export.lua):
 the owner runs it once in the game and pastes it into an issue. Nothing here comes from a third-party database: every
 value is one the client gave. Usage:
 

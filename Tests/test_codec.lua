@@ -1,4 +1,4 @@
--- Network/Codec.lua (M4.2, SPEC-06 §12.1.1, §12.1.2, §12.2): the exact text of every message, the roundtrip, the sizes,
+-- Domain/Codec.lua (M4.2, SPEC-06 §12.1.1, §12.1.2, §12.2): the exact text of every message, the roundtrip, the sizes,
 -- the limits of every field, and what a hostile message can do (nothing: it is refused, without an error).
 --
 -- The texts of "golden" and the hash were written by a separate script from the tables of SPEC-06, not by the codec.

@@ -142,7 +142,7 @@ Compat.API = {
 	{ id = "Text.MessageName", path = "GetGameMessageInfo", note = "the name of a message type 🔍 I12, I13" },
 	{ id = "Time.Precise", path = "debugprofilestop" },
 	{ id = "PvP.LifetimeHK", path = "GetPVPLifetimeStats" },
-	-- M2.10: the development export of the content tables (Core/Export.lua, SPEC-03 §7.12.8, SPEC-11 Q29, all 🔍)
+	-- M2.10: the development export of the content tables (Commands/Export.lua, SPEC-03 §7.12.8, SPEC-11 Q29, all 🔍)
 	{ id = "Instance.DungeonInfo", path = "GetLFGDungeonInfo", note = "the 13th value is the size, the 23rd the instance id 🔍 Q29" },
 	{ id = "Journal.Tiers", path = "EJ_GetNumTiers", note = "🔍 Q29" },
 	{ id = "Journal.SelectTier", path = "EJ_SelectTier", note = "🔍 Q29" },
@@ -608,7 +608,7 @@ function Instance.DungeonLevels(lfgID)
 	return nil
 end
 
--- An LFG dungeon for the development export (Core/Export.lua, Q29): { name, min, max, size, instanceID }, nil when the
+-- An LFG dungeon for the development export (Commands/Export.lua, Q29): { name, min, max, size, instanceID }, nil when the
 -- id is unknown or its levels are not readable. size (the 13th value, maxPlayers) and instanceID (the 23rd, the id of
 -- GetInstanceInfo) are nil when unreadable 🔍.
 function Instance.DungeonInfo(lfgID)
@@ -900,7 +900,7 @@ function Map.AreaName(areaID)
 	return str(first("C_Map.GetAreaInfo", areaID))
 end
 
--- The Encounter Journal (the development export, Core/Export.lua, Q29; every value 🔍 until the probe runs)
+-- The Encounter Journal (the development export, Commands/Export.lua, Q29; every value 🔍 until the probe runs)
 local Journal = {}
 Compat.Journal = Journal
 Journal.MAX = 200

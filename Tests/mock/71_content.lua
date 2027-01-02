@@ -1,4 +1,4 @@
--- Mock client, part 7e: what the content export of development builds reads (Core/Export.lua, SPEC-03 §7.12.8,
+-- Mock client, part 7e: what the content export of development builds reads (Commands/Export.lua, SPEC-03 §7.12.8,
 -- SPEC-11 Q29). New in Azeroth Prestige (step M2.10).
 --
 -- Imitates: EJ_GetNumTiers, EJ_SelectTier, EJ_GetInstanceByIndex, EJ_GetEncounterInfoByIndex, C_Map.GetMapInfo,

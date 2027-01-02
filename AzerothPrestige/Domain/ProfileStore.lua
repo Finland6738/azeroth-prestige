@@ -20,7 +20,7 @@
 --   ProfileStore:Count()   :Evict(now) -> true when it runs or waits   .Stats()   :DebugLines()
 --
 -- Saved in AzerothPrestigeDB.profiles[key], which is there only after the first profile (ADR 0017). The line has the
--- texts of Network/Codec.lua, the one file of Network/ that is read here, and only when it is used:
+-- texts of Domain/Codec.lua:
 --   byte 1       "1", the format
 --   2-7    N6    seen: when its owner was heard last, 0 for second hand
 --   8      N1    src: 1 first hand, 2 second hand from two relays, 3 from one

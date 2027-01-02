@@ -2,10 +2,10 @@
 -- Prestige.
 --
 --   UnitMenu.Page(key) -> fn | nil     opens the page of that player; nil while there is no page that can open, and then
---                                      there is no entry: the character playing (the Profile tab) and, from M4.11, another
---                                      player we know something about (UI/OtherProfile.lua)
+--                                      there is no entry. The window says which pages there are (Core/Pages.lua): the
+--                                      character playing and, from M4.11, another player we know something about
 --   UnitMenu.Open(key)                 what the entry does. Opening the profile of another player is when their data is
---                                      needed (D-61): OtherProfile asks for it, once
+--                                      needed (D-61): their page asks for it, once
 --
 -- The menus are changed with Menu.ModifyMenu (Compat.Menu), so nothing of the game's is replaced (no taint). With the
 -- switch "badges" off no menu is changed.
@@ -15,7 +15,7 @@ ns.UnitMenu, ns.modules = UnitMenu, ns.modules or {}
 ns.modules.UnitMenu = UnitMenu
 
 local ipairs = ipairs
-local Compat, Features, L = ns.Compat, ns.Features, ns.L
+local Compat, Features, Pages, L = ns.Compat, ns.Features, ns.Pages, ns.L
 
 -- The menus of players. "target" and "focus" also open on creatures, so they need a player's unit.
 UnitMenu.TAGS = { "MENU_UNIT_SELF", "MENU_UNIT_PLAYER", "MENU_UNIT_ENEMY_PLAYER", "MENU_UNIT_PARTY",
@@ -24,15 +24,8 @@ UnitMenu.TAGS = { "MENU_UNIT_SELF", "MENU_UNIT_PLAYER", "MENU_UNIT_ENEMY_PLAYER"
 local NEEDS_UNIT = { MENU_UNIT_TARGET = true, MENU_UNIT_FOCUS = true }
 
 function UnitMenu.Page(key)
-	if not (Features.On("ui") and ns.MainFrame) then return nil end
-	if ns.Viewer.IsMine(key) then
-		return function()
-			ns.OtherProfile.Close()
-			ns.MainFrame:Open("profile")
-		end
-	end
-	if ns.OtherProfile.Can(key) then return function() ns.OtherProfile.Open(key) end end
-	return nil
+	if not Pages.Can("player", key) then return nil end
+	return function() Pages.Ask("player", key) end
 end
 
 function UnitMenu.Open(key)
