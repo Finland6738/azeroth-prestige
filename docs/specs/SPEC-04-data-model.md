@@ -477,3 +477,32 @@ Per ogni categoria: se il totale è **più basso** del valore salvato, il valore
 - `verified`: la parte di `covered` con fiducia 2 o più (M4.6, [SPEC-05 §11.4](SPEC-05-ledger-trust.md)). `confirmed`: gli ultimi 100 eventi con PP a livello 3, da cui nasce la sezione `W`.
 - **Quando arriva un testimone** si rifà solo il riassunto (`Ledger:Confirm`): il digest non ne sa nulla e resta.
 - `rules`: quante volte, quanti PP e quanti verificati (`pv`) per regola, con `compact`. `weeks`: PP per settimana degli eventi ancora nel ledger, senza gli importati, come nel Profilo. `recent`: gli ultimi 40 eventi con PP.
+
+### 10.9 Export e import dei dati (piano E)
+
+Deciso dal proprietario il 2027-01-02 ([D-67](SPEC-00-vision-scope.md)); **non c'è ancora codice**. Qui c'è il quadro; i campi esatti, i motivi di rifiuto e i casi di prova li scrive il passo E.1 ([piano](../roadmap/E-export-import.md)). I punti 🟡 sono in [Q51](SPEC-11-risks-open-questions.md).
+
+**Perché una finestra.** Un addon non può scrivere né leggere file: il giocatore copia il testo da un riquadro e lo incolla in un altro. Una riga di chat è troppo corta per incollarlo, quindi anche `/azp import` apre un riquadro.
+
+**Il testo** è JSON: nome del formato e sua versione, versione dell'addon, momento dell'export, codice di controllo e dati. Lo scrivono e lo leggono le funzioni del gioco (`C_EncodingUtil.SerializeJSON` e `DeserializeJSON` 🔍, sempre attraverso `Compat`). Un ledger pieno fa un testo lungo: oltre una misura decisa da E.1 lo stesso JSON si comprime e si scrive in Base64.
+
+**Che cosa contiene**: ciò che serve a ridare punti e cronologia, cioè `id`, chiave, livello, tempo giocato, `createdAt`, `rv`, `points`, `peak`, `ledger`, `compact`, `oneTime` e le linee di base dei tracker. **Che cosa no** 🟡: impostazioni, profili degli altri, altri personaggi del giocatore, GUID, eventi `SIM`, `bad`, `former`, `witnessLog`. I nomi dei testimoni (`w`) ci sono: prima di copiare, la finestra dice che il testo nomina chi ha giocato con te.
+
+**Il codice di controllo** si calcola sui dati messi in un ordine fisso, non sul testo: il gioco non promette un ordine delle chiavi. Trova un testo tagliato o modificato a mano. **Non è una prova**: il codice dell'addon è pubblico e chi lo legge può ricalcolarlo ([SPEC-05 §11.1](SPEC-05-ledger-trust.md)).
+
+**Di chi è il testo.** Si importa solo nello stesso personaggio:
+
+1. l'`id` del testo è quello del personaggio; oppure
+2. il personaggio ha perso i dati, quindi ha un id nuovo: stesso nome e cognome, livello e tempo giocato **non più bassi** di quelli del testo. Riprende anche il suo `id` di prima (D-66).
+
+Si rifiuta il testo di un personaggio che sta in `former`: è stato cancellato, e quello nuovo parte da zero (D-65). Limite dichiarato: un personaggio ricreato, senza più i dati del vecchio, che supera il livello e il tempo giocato del testo non si distingue da uno che li ha persi.
+
+**Che cosa succede ai dati.** Prima c'è sempre un'anteprima (di chi, di quando, punti adesso e dopo) e serve un sì.
+
+- **Chi ha perso i dati** riprende la **copia intera**, poi si aggiungono gli eventi fatti nel frattempo. Un evento alla volta non si può: `Append` rifiuta quelli oltre i 30 giorni (`"STALE"`, §10.5) e `compact` non ha eventi.
+- **Chi ha ancora i dati** riceve solo gli eventi recenti che gli mancano. `id` e chiavi una tantum scartano i doppioni: lo stesso testo due volte non aggiunge nulla.
+- Un import non abbassa mai i punti. I dati di prima si tengono, e si può tornare indietro.
+- I punti si rifanno dagli eventi come a ogni login (§10.8). Un testo che non passa i controlli di [SPEC-05 §11.5](SPEC-05-ledger-trust.md) che valgono per un profilo da solo si rifiuta.
+- In sola lettura non si importa.
+
+**Il segno "importato".** I punti importati contano nel rank. Il personaggio ricorda che ha importato e quanti punti; il profilo e il badge lo dicono agli altri con un bit riservato di `fl` ([SPEC-06 §12.2.1](SPEC-06-network-protocol.md)), che i client più vecchi ignorano. Il segno cade quando abbastanza giocatori 🟡 confermano che, **prima** dell'import, conoscevano già il personaggio con lo stesso `createdAt` e almeno quei punti in ogni categoria: la risposta viene da ciò che avevano salvato, non dal profilo appena arrivato. Chi non è mai stato visto da nessuno tiene il segno, e i suoi punti contano lo stesso. Limite dichiarato: un client modificato può non mettere il segno, come può dichiarare punti falsi.

@@ -60,7 +60,7 @@
 ### M6.4 — Weekly reset and the apex cascade
 - Branch: `step/m6-4-apex-cascade`
 - Model: Opus · high
-- Depends on: M6.2
+- Depends on: M6.2, and [E.5](E-export-import.md) (what a profile marked as imported may have, Q51)
 - Spec: SPEC-02 §6.3 (cascade), SPEC-07 §13.3
 - Scope: reset detection (`C_DateAndTime.GetSecondsUntilWeeklyReset`, or first login after it), eligibility (`vr`, `src`, flagged, fallen), the cascade of the 9 apex ranks from Legend to Challenger (SPEC-02 §6.3, thresholds of SPEC-11 Q31), the Global with thresholds × 4, weekly snapshots.
 - Done when:

@@ -46,6 +46,7 @@ The order depends on when the refactor of Prestige starts:
 | M4.12 and M4.13 | **yes, after K.9** | the checklist is written on the final interface, and the release closes the milestone |
 | Bugs and issues that are not about the interface | no | they fill the wait |
 | [The structure of the code](S-code-structure.md), S.1 to S.8 | no | no interface in them; the owner opened them on 2027-01-02, and they are done. S.9 comes after K.8 |
+| [Export and import of the data](E-export-import.md), E.1 to E.3 | no | commands and the plain copy box; the buttons in the window, E.4, come after K.8 |
 | Interface issues | yes, after K.8 | the kit may have closed some of them already |
 | M5 | **yes** | D-59 |
 

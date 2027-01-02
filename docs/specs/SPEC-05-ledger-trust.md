@@ -6,7 +6,7 @@
 
 ### 11.1 Modello di minaccia
 
-Senza un server, **chiunque può modificare i propri SavedVariables** e il codice dell'addon è pubblico: checksum o "firme" con chiavi incluse nel codice sono inutili. Le uniche garanzie forti sono due:
+Senza un server, **chiunque può modificare i propri SavedVariables** e il codice dell'addon è pubblico: checksum o "firme" con chiavi incluse nel codice sono inutili contro chi vuole barare (il codice di controllo dell'export, [SPEC-04 §10.9](SPEC-04-data-model.md), trova solo un testo rovinato o ritoccato a mano). Le uniche garanzie forti sono due:
 
 1. **Il nome del mittente di `CHAT_MSG_ADDON` lo garantisce il server.** Un messaggio arrivato direttamente da "Jaina" è davvero partito dal client di Jaina.
 2. **Alcuni dati di gioco sono interrogabili e autorevoli**: livello e classe di un'unità visibile, gilda, a volte statistiche ispezionabili 🔍.

@@ -1,0 +1,98 @@
+# E — Export and import of the player's data
+
+> **In the plan since 2027-01-02**, decided by the owner ([D-67](../specs/SPEC-00-vision-scope.md)). Nothing is built yet: the steps are written, and the owner says when E.1 starts.
+
+**Goal:** a player can copy the points and the history of a character as JSON, keep the text where they want, and bring it back if the game loses the saved file.
+
+**Exit criterion:** a character that lost its data gets back the same points, peaks, history and id from its own text; a text changed by hand, or of another character, changes nothing; who looks at the profile sees that it holds imported points until other players confirm them.
+
+**Release:** none of its own. The switch `backup` stays off until E.3 is done.
+
+**When:** E.1 to E.3 draw no page, so they do not wait for [the kit](K-azeroth-kit.md). E.4 comes after K.8. E.5 needs the messages of M6.
+
+## What the owner decided
+
+| | Decision |
+|---|---|
+| Form | JSON, to export and, when needed, to import |
+| Changes by hand | the text carries a check code, and the import refuses one that does not match |
+| Rank | the imported points **count** in the rank; the others see them **marked as imported** |
+| The mark | it goes away when other players confirm that they had already seen the same data |
+| Encryption | no. A key inside the addon is public like the rest of its code, so it would hide nothing |
+
+**What the check code is worth:** it finds a text that was cut or changed by hand. It does not stop who reads the code and computes it again: against them there are the mark, the checks of [SPEC-05 §11.5](../specs/SPEC-05-ledger-trust.md) and the confirmation of the others. The manual must not promise more.
+
+The behaviour is in [SPEC-04 §10.9](../specs/SPEC-04-data-model.md); what is still a proposal is in [Q51](../specs/SPEC-11-risks-open-questions.md).
+
+## Steps
+
+| # | Step | Kind | Model | Effort |
+|---|---|---|---|---|
+| E.1 | Specification of the text, the import and the mark | specification, security | Opus | high |
+| E.2 | The text, its check code and `/azp export` | data logic | Opus | high |
+| E.3 | `/azp import`: preview, restore, merge, and the mark | saved data, security | Opus | high |
+| E.4 | Export and import in the window | UI | Sonnet | high |
+| E.5 | The confirmation of the other players | network protocol, security | Opus | high |
+
+### E.1 — Specification
+- Branch: `step/e-1-spec`
+- Model: Opus · high
+- Depends on: the owner's word to start
+- Scope: make SPEC-04 §10.9 exact: every field of the text, how the check code is counted whatever order the game gives to the keys, every reason of refusal, what a restore and a merge write, the way back, the bit of the mark in `HEL` and `PRF`. Measure on the computer how long the text of a full ledger is, and decide from which size it is compressed. Write the cases of test.
+- Done when:
+  - [ ] E.2 and E.3 can be written without deciding anything else.
+  - [ ] Each refusal and each case of §10.9 has a test with a name.
+- Tests: none (documents); the measure is written in the specification.
+- Docs: SPEC-01 §9.9 (switch `backup`), SPEC-04 §10.9, SPEC-05 §11.1, SPEC-06 §12.2 and §12.7, SPEC-11 Q51; an ADR if the form of the text needs one.
+- Real client: nothing.
+
+### E.2 — The text, its check code and `/azp export`
+- Branch: `step/e-2-export`
+- Model: Opus · high
+- Depends on: E.1
+- Scope: a pure part that writes the text from the saved data and reads it back, with the check code; the game's JSON functions behind `Compat`; `/azp export` in the copy box that exists, behind the switch `backup`. `/azp export content`, of the development builds, stays.
+- Done when:
+  - [ ] What is written and read back is equal to what was saved, simulated events left out.
+  - [ ] A text cut, or with one value changed, is refused, and never raises an error.
+  - [ ] Nothing that §10.9 leaves out is in the text.
+- Tests: a new file for the text, commands, compat, features, privacy; `tools/compare_play.py` with no difference.
+- Docs: SPEC-01 §9.7, SPEC-04 §10.9, CHANGELOG.
+- Real client: the text of a real character can be copied whole, and the game does not stop while it is written.
+
+### E.3 — `/azp import`: preview, restore, merge, and the mark
+- Branch: `step/e-3-import`
+- Model: Opus · high
+- Depends on: E.2
+- Scope: the box where the text is pasted; the preview (whose data, of when, points now and after) and the explicit yes; the restore of the whole copy for who lost the data; the merge of the missing recent events for who still has it; the data before the import kept, with a way back; the mark saved and sent. The switch `backup` goes on, and the manual says how to use it.
+- Done when:
+  - [ ] A character with no data gets back points, peaks, history and id, and keeps what it earned since.
+  - [ ] The same text twice adds nothing.
+  - [ ] The text of another character, or of a deleted one with the same name, is refused.
+  - [ ] No import lowers points, and the way back gives the data of before, byte for byte.
+- Tests: the cases of §10.9, recreated characters, ledger, config parts, codec, sync, profile store; `tools/compare_play.py` with no difference for who does not import.
+- Docs: SPEC-04 §10.1 and §10.9, SPEC-06 §12.2, wiki in both languages, the in-game checklist, READMEs, CHANGELOG.
+- Real client: export, log out, move the saved file away with the game closed, log in, import: the same `/azp stats`.
+
+### E.4 — Export and import in the window
+- Branch: `step/e-4-window`
+- Model: Sonnet · high
+- Depends on: E.3, K.8
+- Scope: the two buttons in Settings, and the preview and the mark drawn with the kit; the mark on the profile of another player.
+- Done when:
+  - [ ] Everything the two commands do can be done from the window, in both languages.
+- Tests: settings, profile view, locales.
+- Docs: SPEC-08 §14.2 and §14.6, wiki in both languages, CHANGELOG.
+- Real client: the two buttons, in each theme.
+
+### E.5 — The confirmation of the other players
+- Branch: `step/e-5-confirm`
+- Model: Opus · high
+- Depends on: E.3, M6.3
+- Scope: the question "had you already seen this character with at least these points?", asked of players who were heard in this session, and the answer, taken from what they knew **before** the import arrived; the mark goes away with the number of answers of Q51. Before M6.4, so that the apex seats know what to do with a marked profile.
+- Done when:
+  - [ ] An honest player who was seen before loses the mark; who raised the points in the text does not.
+  - [ ] Our own characters, and the same player twice, do not count.
+  - [ ] An older client is not disturbed by the new message.
+- Tests: codec, router, sync, profile store, the simulator with `--long`.
+- Docs: SPEC-05 §11, SPEC-06 §12.2 and §12.7, wiki in both languages, CHANGELOG.
+- Real client: with two other players, in the one test at the end.
