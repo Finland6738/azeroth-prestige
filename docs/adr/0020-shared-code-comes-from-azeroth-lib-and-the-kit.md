@@ -68,4 +68,4 @@ The owner asked for the kit before M5 (D-59, [SPEC-00](../specs/SPEC-00-vision-s
 
 The kit is at `v1.0.0` in `.pkgmeta` with its tools; the game does not load it and it is not in the package ([ADR 0022](0022-the-kit-enters-fetched-not-loaded-and-not-shipped.md)). It entered every addon at once, so "in the turn of Prestige" above is now about the refactor: until then points 3 and 4 hold, and our copies are valid.
 
-From 2027-01-02 the tag is `v1.1.0`.
+From 2027-01-02 the tag is `v1.1.0`, and the same day `v1.2.0`.
