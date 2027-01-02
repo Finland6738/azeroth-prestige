@@ -368,7 +368,7 @@ CHANGES = (
      r"- .* bus .*BACKFILL_DONE"),
     ("a daily cap", "limits", "cap = 300", "cap = 299", r"\+ .* POINTS_CHANGED \"MER\" \d+ 499"),
     ("a wait", "others", "WAIT = { 30, 120 }", "WAIT = { 31, 120 }", r"- .* PROFILE_QUESTION_ENDED .*TIMEOUT"),
-    ("a check left out", "boost", "if type(rule) == \"table\" and rule.boost == \"quest\" then settleQuests() end", "",
+    ("a check left out", "boost", "if type(rule) == \"table\" and rule.boost == \"quest\" then settleTurnIn(ev, span) end", "",
      r"- .* LEDGER_APPENDED .*ADV_QUEST.*BOOST:"),
     ("an error", "boost", "entry.lastSeen = now", "entry.lastSeen = now + nil", "fails on the new version only"),
 )

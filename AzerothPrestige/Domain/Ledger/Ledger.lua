@@ -459,26 +459,27 @@ end
 -- For the network (M4.5, SPEC-04 §10.8)
 ---------------------------------------------------------------------------------------------------------------------
 -- Digest and Summary read the whole ledger, thousands of events. With `yield`, the one of a job of azeroth-lib's Jobs, they
--- call it between two pieces of work, and start again when the ledger changed meanwhile; what was finished stays.
+-- call it between two pieces of work, and start again when the ledger changed meanwhile, or its saved table is another one; what
+-- was finished stays.
 Ledger.PIECE = 100       -- lines hashed, or events looked at, in one piece of work
 Ledger.RECENT = 40       -- events of Summary().recent
 Ledger.CONFIRMED = 100   -- and of Summary().confirmed
 
--- A function that gives way, and true when the ledger has changed since it was made.
+-- A function that gives way, and true when the ledger has changed since it was made, or is not that of the index any more.
 local function pauseOf(yield)
 	local revision = state.revision
 	return function()
 		if yield then yield() end
-		return state.revision ~= revision
+		return state.revision ~= revision or state.db ~= charDB()
 	end
 end
 
 -- The digest of the ledger, { n, h }: whether two profiles come from the same one (Digest.lua says what is in it). A new event
 -- hashes its day again and nothing else. nil without the bit library.
 function Ledger:Digest(yield)
-	local db = charDB()
-	if not db then return nil end
 	while true do
+		local db = charDB()
+		if not db then return nil end
 		ensureIndex(db)
 		local digest = state.digest or Digest.Of(db.ledger, db.compact, state.blocks, Ledger.PIECE, pauseOf(yield))
 		if digest then
@@ -498,9 +499,9 @@ end
 --   confirmed          the newest CONFIRMED events that gave points and have trust level 3: the saved ones, with their names
 -- The tables are kept: read them, never change them.
 function Ledger:Summary(yield)
-	local db = charDB()
-	if not db then return nil end
 	while true do
+		local db = charDB()
+		if not db then return nil end
 		ensureIndex(db)
 		local levels = state.levels
 		local summary = state.summary or Digest.Summary(db, ns.Attestation, Ledger, pauseOf(yield))

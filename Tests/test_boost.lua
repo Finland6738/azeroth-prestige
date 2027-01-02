@@ -1104,6 +1104,91 @@ describe("the quest log is read once for the events that come together, while BO
 		end
 	end)
 
+	-- The client stands still over the end of a window; what it tells then comes in any order, and the quest leaves the log
+	-- before its turn-in. `steps`: what happens after the progress (812, its last objective).
+	local function stuck(steps, before)
+		T.boot(level(25))
+		quests()
+		if before then before() end
+		local b = window()
+		Mock.Advance(b - Mock.clock.epoch - 5)
+		truthy(NS.Boost:Now())
+		steps({
+			progress = function() Mock.quests.Progress(812, 1, 8) end,
+			unheard = function() Mock.quests.list[1].objectives[1].numFulfilled = 8 end,
+			freeze = function() Mock.StepClock(8) end,
+			frame = function() Mock.Advance(0.2) end,
+			gone = function() table.remove(Mock.quests.list, 1) end,
+			told = function() Mock.Fire("QUEST_LOG_UPDATE") end,
+		})
+		falsy(NS.Boost:Now())
+		return voided(812)
+	end
+
+	it("the last objective at the end of a window, a client that stands still, and a quest gone before it is read", function()
+		for name, steps in pairs({
+			["the log says it"] = function(d) d.progress() d.freeze() d.gone() d.told() end,
+			["the timers say it"] = function(d) d.progress() d.freeze() d.gone() d.frame() end,
+			["the log, then the timers"] = function(d) d.progress() d.freeze() d.gone() d.told() d.frame() end,
+			["nobody says it before the turn-in"] = function(d) d.progress() d.freeze() d.gone() end,
+			["the progress was not told at all"] = function(d) d.unheard() d.freeze() d.gone() end,
+			["gone before the client stood still"] = function(d) d.progress() d.gone() d.told() d.freeze() d.frame() end,
+		}) do
+			eq(stuck(steps), "BOOST:A1", name)
+			isNil(voided(813), name .. ": the other quest did nothing")
+		end
+	end)
+
+	it("but not a quest that had nothing left to do, nor one that advances when it is over", function()
+		isNil(stuck(function(d) Mock.quests.Progress(813, 1, 3) d.freeze() d.gone() d.told() d.frame() end,
+			function() Mock.quests.Progress(812, 1, 8) end), "finished before the boost")
+		isNil(stuck(function(d) d.freeze() d.frame() d.progress() d.gone() d.told() end), "advanced after the end was seen")
+	end)
+
+	it("nor one that is only out of sight: under a closed header, or not readable", function()
+		local rows, hidden = Mock.quests.list, nil
+		isNil(stuck(function(d)
+			rows = Mock.quests.list
+			hidden = rows[1]
+			local original = C_QuestLog.IsOnQuest
+			C_QuestLog.IsOnQuest = function(id) return id == 812 or original(id) end
+			table.remove(rows, 1)
+			d.told()
+			table.insert(rows, 1, hidden)
+			d.told()
+			d.freeze() d.frame()
+			d.progress() d.gone() d.told()
+		end), "a closed header")
+		isNil(stuck(function(d)
+			Mock.HideReturns("C_QuestLog.IsOnQuest")
+			d.gone() d.told() d.freeze() d.frame()
+		end), "the client does not say whether it is there")
+	end)
+
+	it("a quest abandoned and taken again starts clean", function()
+		isNil(stuck(function(d)
+			local quest = Mock.quests.list[1]
+			d.gone() d.told()
+			NS.Boost:ClearQuest(812)
+			d.freeze() d.frame()
+			table.insert(Mock.quests.list, 1, quest)
+			d.progress() d.gone() d.told()
+		end), "abandoned")
+		isNil(stuck(function(d)
+			d.gone()
+			NS.Boost:ClearQuest(812)   -- before the log is read
+			d.told() d.freeze() d.frame()
+		end), "the abandon is known before the log")
+		isNil(stuck(function(d)
+			local quest = Mock.quests.list[1]
+			d.gone() d.told()
+			d.freeze() d.frame()
+			NS.Boost:QuestAccepted(812)
+			table.insert(Mock.quests.list, 1, quest)
+			d.progress() d.gone() d.told()
+		end), "a repeatable one: nobody knew it was abandoned")
+	end)
+
 	it("a quest taken while BOOSTED and advanced at once is flagged; not for what it had", function()
 		quests()
 		helped()

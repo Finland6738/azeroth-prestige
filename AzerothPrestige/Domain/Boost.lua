@@ -332,6 +332,8 @@ local live = {
 	started = false, boosted = false, trigger = nil,
 	levelUp = nil,           -- the level PLAYER_LEVEL_UP gave, until UnitLevel says the same
 	quests = nil, reps = nil,   -- the quest progress and standings seen while BOOSTED (nil while not)
+	unfinished = nil,           -- the quests of that reading with an objective still to do
+	gone = {},                  -- questID -> trigger: it left the log while BOOSTED, and had advanced unseen (session only)
 	rows = nil, count = nil,    -- the size of the quest log at that reading (Compat.Quests.Count)
 	limit = Boost.MAX_LEVEL, -- the last level where the rule is on: the game's level cap minus the gap
 	looks = 0,               -- how many times the group was looked at again for an unknown level
@@ -418,14 +420,14 @@ local function refresh(now)
 		end
 	end
 	if boosted and not live.boosted then
-		live.quests = readQuests()
+		live.quests, live.unfinished = readQuests()
 		live.reps = ns.Compat.Reputation.Standings()
 	elseif not boosted and live.boosted then
 		compareQuests(live.trigger, now)
 		compareReps(live.trigger, now)
 		ns.Timers:Cancel(REP_TAG)
 		ns.Timers:Cancel(QUEST_TAG)
-		live.quests, live.reps = nil, nil
+		live.quests, live.unfinished, live.reps = nil, nil, nil
 	end
 	if boosted ~= live.boosted or trigger ~= live.trigger then
 		live.boosted, live.trigger = boosted, trigger
@@ -447,15 +449,21 @@ readQuests = function()
 	return ns.Compat.Quests.Progress()
 end
 
--- Flags the quests whose progress grew since the last look, while BOOSTED by `trigger`.
+-- Flags the quests whose progress grew since the last look, while BOOSTED by `trigger`. What is between two looks belongs to
+-- the state of the first one: a client that stood still over the end of the boost cannot say on which side it was.
+-- A quest that had something left to do and is in the log no more was finished since that look, or abandoned: its turn-in
+-- will tell (Judge), and the abandon forgets it (ClearQuest). One the log only does not show is still there.
 compareQuests = function(trigger, now)
 	if not live.quests or not trigger then return end
-	local current = readQuests()
+	local current, unfinished = readQuests()
 	for id, n in pairs(current) do
 		local before = live.quests[id]
 		if before ~= nil and n > before then Boost.FlagQuest(stateOf(), id, now, trigger) end
 	end
-	live.quests = current
+	for id in pairs(live.unfinished) do
+		if current[id] == nil and ns.Compat.Quests.IsOnQuest(id) == false then live.gone[id] = trigger end
+	end
+	live.quests, live.unfinished = current, unfinished
 end
 
 compareReps = function(trigger, now)
@@ -468,9 +476,21 @@ compareReps = function(trigger, now)
 	live.reps = current
 end
 
--- Reads at once the quest log that waits to be read, if any.
+-- Reads at once the quest log that waits to be read, if any. Also when the time of the boost is over and nobody has looked
+-- since: after a client that stood still, a turn-in may come before everything else.
 local function settleQuests()
-	if ns.Timers:Cancel(QUEST_TAG) and live.boosted then compareQuests(live.trigger, finiteNow()) end
+	local waited = ns.Timers:Cancel(QUEST_TAG)
+	if not live.boosted then return end
+	local now = finiteNow()
+	if waited or not Boost.IsBoosted(stateOf(), now) then compareQuests(live.trigger, now) end
+end
+
+-- Before the verdict of a quest: what waits is read, and one that left the log finished but unread is flagged now.
+local function settleTurnIn(ev, span)
+	settleQuests()
+	local questID = type(ev) == "table" and questOf(ev, type(span) == "table" and span or {})
+	local trigger = questID and live.gone[questID]
+	if trigger then Boost.FlagQuest(stateOf(), questID, finiteNow(), trigger) end
 end
 
 local function questsDue()
@@ -799,7 +819,7 @@ end
 
 -- The verdict of an event on the current state: "BOOST:*" or nil (Domain/Ledger/Ledger.lua, Ledger:Record).
 function Boost:Judge(rule, ev, span)
-	if type(rule) == "table" and rule.boost == "quest" then settleQuests() end
+	if type(rule) == "table" and rule.boost == "quest" then settleTurnIn(ev, span) end
 	return Boost.Verdict(stateOf(), rule, ev, span, live.limit)
 end
 
@@ -823,7 +843,14 @@ end
 function Boost:ClearQuest(questID)
 	settleQuests()
 	live.rows, live.count = nil, nil
-	if readableFinite(questID) then stateOf().quests[questID] = nil end
+	if not readableFinite(questID) then return end
+	stateOf().quests[questID], live.gone[questID] = nil, nil
+	if live.unfinished then live.unfinished[questID] = nil end   -- it leaves the log for a reason already known
+end
+
+-- A quest was accepted: if it had left the log before, that was no turn-in.
+function Boost:QuestAccepted(questID)
+	if readableFinite(questID) then live.gone[questID] = nil end
 end
 
 -- After the next standing with a faction is recorded (the tracker of M2).

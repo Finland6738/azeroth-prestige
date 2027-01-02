@@ -270,7 +270,7 @@ Non serve un gruppo: un boss ucciso da soli conta. Il livello del boss rispetto 
 | `ADV_REP_STANDING` | Ogni standing da 5 (Friendly) a 8 (Exalted) superato rispetto alla linea di base, un evento per standing | `rep:<factionID>:<s>` | `s` | `{ faction = factionID }`, poi `Boost:ClearRep(factionID)` |
 | `ADV_LEGACY` | 🔍 V7 | `lg:<id>` | `lp` | istante dell'evento |
 
-- Accettare o abbandonare non dà nulla: conta solo il turn-in. L'abbandono toglie il flag di boost della quest (`Boost:ClearQuest`).
+- Accettare o abbandonare non dà nulla: conta solo il turn-in. L'abbandono toglie il flag di boost della quest (`Boost:ClearQuest`): è un'uscita dal registro senza turn-in entro 2 s, oppure, se il client è rimasto fermo più di 3, entro altri 2 ([SPEC-01 §9.7.14](SPEC-01-platform-architecture.md)).
 - **Ripetibile** = `IsRepeatableQuest`, oppure `frequency` daily o weekly, oppure `rp` in `Data/Quests.lua`. Le ripetibili non entrano mai nel backfill. Una quest rigiocata (`wasReplayQuest`, `IsQuestReplayable`) trova la sua chiave `q:` già consumata e non dà nulla.
 - **Elite o di gruppo** = `isElite`, oppure un `tagID` di gruppo, dungeon o raid (gli id che V6 registra), oppure `e` in `Data/Quests.lua`.
 - Una quest il cui `questID` è secret non dà evento (`SECRET`). Una quest senza livello noto: [Q26](SPEC-11-risks-open-questions.md).

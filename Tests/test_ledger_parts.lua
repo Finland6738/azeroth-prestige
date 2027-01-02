@@ -465,6 +465,48 @@ describe("the saved table of the character replaced during the session", functio
 		deepEq(old, saved)
 	end)
 
+	it("while the digest or the summary is made in pieces, the answer is of the one that is there at the end", function()
+		local empty = NS.Config.Copy(NS.Config:Char())
+		fill(450)
+		local old = NS.Config:Char()
+		old.compact["DEL_BOSS:old"] = { n = 1, pp = 60, pv = 0, t1 = NOW - 40 * DAY, t2 = NOW - 40 * DAY }
+		L():Start()
+		local mine = { Digest = L():Digest(), Summary = NS.Values.Copy(L():Summary()) }
+		NS.Config.db.char = empty
+		fill(3)
+		local other = { Digest = L():Digest(), Summary = NS.Values.Copy(L():Summary()) }
+		ne(mine.Digest.h, other.Digest.h)
+		for _, name in ipairs({ "Digest", "Summary" }) do
+			for _, meanwhile in ipairs({ "nothing", "a reading", "an event" }) do
+				NS.Config.db.char = old
+				L():Start()
+				local pauses, kept = 0, NS.Config.Copy(old)
+				local got = L()[name](L(), function()
+					pauses = pauses + 1
+					if pauses ~= 2 then return end
+					NS.Config.db.char = NS.Config.Copy(empty)
+					if meanwhile == "a reading" then L():Points() L():IsConsumed("PAT_FLIGHT", "node:1") L():Summary()
+					elseif meanwhile == "an event" then assert(L():Record("DEL_BOSS", "enc:late", { l = 60 })) end
+				end)
+				truthy(pauses >= 2, name .. ", " .. meanwhile)
+				if meanwhile ~= "an event" then deepEq(got, other[name], name .. ", " .. meanwhile) end
+				deepEq(got, L()[name](L()), name .. ", " .. meanwhile .. ": what the next call says")
+				deepEq(old, kept)
+			end
+		end
+	end)
+
+	it("and nothing when it is gone", function()
+		fill(450)
+		L():Start()
+		local db = NS.Config.db.char
+		isNil(L():Digest(function() NS.Config.db.char = nil end))
+		NS.Config.db.char = db
+		isNil(L():Summary(function() NS.Config.db.char = nil end))
+		NS.Config.db.char = db
+		notNil(L():Digest())
+	end)
+
 	it("the compaction that was waiting works on the new one", function()
 		local empty = NS.Config.Copy(NS.Config:Char())
 		fill(1)

@@ -125,6 +125,23 @@ function play.record(ns, rule, key, context, opts)
 	play.note("see", ("record %s %s: %s"):format(rule, key, ev and ev.id or tostring(why)))
 end
 
+-- What the network reads of the ledger, a piece at a time, with fn() after the first one. And how much of it is verified, as
+-- the profile page shows it: at once, and when it has been read.
+function play.pieces(ns, what, fn)
+	local n = 0
+	local result = ns.Ledger[what](ns.Ledger, function()
+		n = n + 1
+		if n == 1 then fn() end
+	end)
+	play.note("see", ("%s in pieces: %s"):format(what, inline(result, 0)))
+end
+
+function play.ratio(ns)
+	local function told(when) return function(ratio) play.note("see", when .. inline(ratio, 0)) end end
+	local read = told("verified, when read: ")
+	told("verified, at once: ")(ns.Attestation:Ratio(read))
+end
+
 function play.rules(ns)
 	local ids = { unpack(ns.Ruleset.RuleIds(1)) }
 	sort(ids)

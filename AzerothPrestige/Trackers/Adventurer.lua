@@ -54,7 +54,7 @@ local finite = ns.Values.Finite
 -- A whole number above 0 that the client lets the addon read, else nil (a secret is never compared).
 local positive = ns.Values.PositiveWholeOrNil
 
-local serverNow = ns.Clock.Server
+local serverNow, steadyNow = ns.Clock.Server, ns.Clock.Steady
 
 ---------------------------------------------------------------------------------------------------------------------
 -- Pure
@@ -218,6 +218,16 @@ local function abandon(tracker, questID)
 	if ns.Boost then ns.Boost:ClearQuest(questID) end
 end
 
+-- Waits for the turn-in, then it was an abandon. When the wait took much longer the client was standing still, and the turn-in
+-- may be in what it has not told yet: once more.
+local function waitForTurnIn(tracker, questID)
+	local from = steadyNow()
+	ns.Timers:After(Adventurer.ABANDON_WINDOW, function()
+		if steadyNow() - from > Adventurer.ABANDON_WINDOW + 1 then return waitForTurnIn(tracker, questID) end
+		abandon(tracker, questID)
+	end, REMOVED_TAG .. questID)
+end
+
 -- The order of QUEST_REMOVED and QUEST_TURNED_IN is not known (🔍 I6): the removal waits for the turn-in.
 local function onRemoved(tracker, id)
 	local questID = positive(id)
@@ -225,13 +235,14 @@ local function onRemoved(tracker, id)
 	local done = session.turnedIn[questID]
 	if done and serverNow() - done <= Adventurer.ABANDON_WINDOW then return end
 	session.removed[questID] = true
-	ns.Timers:After(Adventurer.ABANDON_WINDOW, function() abandon(tracker, questID) end, REMOVED_TAG .. questID)
+	waitForTurnIn(tracker, questID)
 end
 
 local function onAccepted(tracker, id)
 	local questID = positive(id)
 	if not questID then return tracker:Skip("SECRET") end
 	abandon(tracker, questID)   -- taken again before the wait was over: the removal was an abandon
+	if ns.Boost then ns.Boost:QuestAccepted(questID) end
 	session.turnedIn[questID], session.read[questID] = nil, nil
 	local quests = savedTraits(tracker:State())
 	quests[questID] = nil

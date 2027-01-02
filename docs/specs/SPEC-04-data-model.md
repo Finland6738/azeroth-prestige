@@ -467,6 +467,7 @@ Per ogni categoria: se il totale è **più basso** del valore salvato, il valore
 - Il formato è quello di M4.1, ma da [#97](https://github.com/Finland6738/azeroth-prestige/issues/97) `compact` ha una sola riga per quest ripetibile, e da [#76](https://github.com/Finland6738/azeroth-prestige/issues/76) un evento di un ruleset sconosciuto entra con i suoi `pp` invece che con 0.
 - Un evento nuovo rifà solo il blocco del suo giorno e la riga finale. La compattazione rifà `compact` e i giorni toccati, un ricalcolo i giorni in cui ha cambiato un `pp` o tolto un evento. I blocchi stanno in memoria: il primo digest dopo un login o un `/reload` li rifà tutti.
 - **A pezzi** (M4.5): con la funzione `yield` di un lavoro di *Jobs* il digest si ferma ogni 100 righe, anche mentre ordina le chiavi di `compact`. Se intanto il ledger cambia ricomincia, e i blocchi già finiti restano. Il caso peggiore provato, 8 000 eventi e 10 000 chiavi, è di circa 0,2 s in 1 150 pezzi, fuori dal gioco.
+- **Se i dati del personaggio vengono messi da parte mentre si legge** (§10.2.1), digest e riassunto ricominciano sulla tabella nuova: non rispondono mai con il ledger di prima.
 
 **Riassunto** (`Ledger:Summary()`, M4.5, letto a pezzi allo stesso modo): ciò che il profilo di rete dice del ledger, **sempre senza gli eventi `SIM`**.
 

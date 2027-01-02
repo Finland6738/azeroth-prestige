@@ -116,6 +116,36 @@ play.scene("the same character in another realm, on a Hardcore one", setup, func
 	play.finish()
 end)
 
+-- The client says the GUID of the new one a minute after the login: its table takes the place of the old one while the network
+-- reads the ledger a piece at a time, and after the page has read how much of it is verified.
+play.scene("a GUID that comes while the ledger is read", function(M)
+	setup(M)
+	M.features = { network = true, ui = false, celebrations = false }
+	M.player.guild = "Dawn"
+end, function()
+	for round, what in ipairs({ "Digest", "Summary" }) do
+		play.step("the old one, with a long ledger: " .. what)
+		local now = GetServerTime()
+		for i = 1, 250 do play.record(NS, "PAT_AREA", ("area:%d"):format(1000 * round + i), {}, { t = now - 300 + i }) end
+		again(nil, 1)
+		Mock.Advance(30)
+		play.ratio(NS)
+		Mock.Advance(2)
+		play.record(NS, "PAT_AREA", "area:" .. 900 + round, {})   -- there is something to read again
+		play.pieces(NS, what, function()
+			Mock.player.guid = "Player-1-0000B00" .. round
+			Mock.Advance(61)
+		end)
+		play.state()
+		play.commands({ "/azp debug" })   -- before the page asks again
+		play.ratio(NS)
+		Mock.Advance(2)
+		Mock.player.level = 30
+		Mock.Fire("PLAYER_LEVEL_UP", 30)
+	end
+	play.finish()
+end)
+
 play.scene("no answer from the game", setup, function()
 	life()
 	play.relog(600, function() Mock.player.guid, Mock.played.answers = "Player-2-0000C001", false end)

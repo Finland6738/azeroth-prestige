@@ -376,6 +376,82 @@ end, function()
 	play.finish()
 end)
 
+-- The client stands still over the end of a window, and a quest whose last objective advanced before it leaves the log before its
+-- turn-in: what happened is told in every order. Beside it, quests that must keep their points.
+play.scene("a client that stands still at the end of a boost", function(M)
+	M.player.level = 25
+	M.features = { ui = false, celebrations = false, backfill = false }
+end, function()
+	local function helped(id, objectives)   -- A1, and 4 s before it ends
+		play.accept(id, { l = 25 }, objectives)
+		Mock.nameplates.Set({ { level = 27, target = "player" }, { level = 50, player = true, target = "target" } })
+		Mock.nameplates.SetTarget(1)
+		Mock.SetCombat(true)
+		Mock.Advance(1)
+		Mock.nameplates.Set({})
+		Mock.SetCombat(false)
+		Mock.Advance(55)
+	end
+	local function gone(id)   -- out of the log, and nobody has said it yet
+		for i, q in ipairs(Mock.quests.list) do
+			if q.questID == id then table.remove(Mock.quests.list, i) break end
+		end
+	end
+	local function turnedIn(id)
+		Mock.completed[id] = true
+		Mock.Fire("QUEST_TURNED_IN", id, 100, 0)
+	end
+	local function log() Mock.Fire("QUEST_LOG_UPDATE") end
+	local function removed(id) Mock.Fire("QUEST_REMOVED", id, false) end
+	Mock.Advance(20)
+
+	local stuck = {
+		{ "the log first", function(id) gone(id) log() removed(id) turnedIn(id) end },
+		{ "the timers first", function(id) gone(id) Mock.Advance(0.2) removed(id) log() turnedIn(id) end },
+		{ "the turn-in first", function(id) gone(id) turnedIn(id) log() removed(id) end },
+		{ "the removal, and it stands still again", function(id)
+			gone(id) log() removed(id)
+			Mock.StepClock(7)
+			Mock.Advance(0.2)
+			turnedIn(id)
+		end },
+	}
+	for i, case in ipairs(stuck) do
+		play.step("the last objective, then: " .. case[1])
+		local id = 860 + i
+		helped(id)
+		Mock.quests.Progress(id, 1, 8)
+		Mock.StepClock(8)
+		case[2](id)
+		Mock.Advance(10)
+	end
+
+	play.step("finished before the boost: it keeps its points")
+	play.accept(870, { l = 25 })
+	Mock.quests.Progress(870, 1, 8)
+	helped(871)
+	Mock.quests.Progress(871, 1, 2)
+	Mock.StepClock(8)
+	gone(870) log() removed(870) turnedIn(870)
+	Mock.Advance(10)
+	play.step("advanced after the end was seen: it keeps its points")
+	helped(872)
+	Mock.StepClock(8)
+	Mock.Advance(1)
+	Mock.quests.Progress(872, 1, 8)
+	gone(872) log() removed(872) turnedIn(872)
+	Mock.Advance(10)
+	play.step("abandoned with nothing done, taken again and done alone: it keeps its points")
+	helped(873)
+	play.abandon(873)
+	Mock.Advance(20)
+	play.accept(873, { l = 25 })
+	Mock.quests.Progress(873, 1, 8)
+	play.turnIn(873)
+	Mock.Advance(3)
+	play.finish()
+end)
+
 play.scene("a client with a higher cap", function(M)
 	M.player.level, M.player.maxLevel = 55, 70
 	M.features = { ui = false, celebrations = false, backfill = false }

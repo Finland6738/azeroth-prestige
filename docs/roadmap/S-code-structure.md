@@ -89,8 +89,9 @@ Decided in [ADR 0023](../adr/0023-layers-checked-and-behaviour-compared.md), che
 | The kit, K.1 to K.8 | if its turn comes, the open step is finished and S stops; it goes on after K.8. K.2 moves the tests to the kit's mock client, so a step of S is never open during it |
 | K.9, modules | after S.9 |
 | M4.12, M4.13, M5 | after S.10 |
-| Seen by S.1, not fixed: `Sync:Want` for a player whose question is still open queues a second one, which leaves right after the wait in spite of `SILENT` | **before** S.8 |
-| Seen by S.1, not fixed: a quest may give its points when its last objective advances at the very end of a boost, the client is stuck for over a second and the quest leaves the log before the turn-in | **before** S.7 |
+| Seen by S.1: `Sync:Want` for a player whose question is still open queued a second one, which left right after the wait in spite of `SILENT` | **before** S.8: done on 2027-01-02, with the line below ([SPEC-06 §12.3](../specs/SPEC-06-network-protocol.md)) |
+| Seen by S.1: a quest could give its points when its last objective advanced at the very end of a boost, the client was stuck for over a second and the quest left the log before the turn-in | **before** S.7: done on 2027-01-02 ([SPEC-02 §8.6.2](../specs/SPEC-02-progression-scoring.md)) |
+| Seen by S.6: a digest, a summary or a verified share read in pieces while the data of the character was put aside ([#70](https://github.com/Finland6738/azeroth-prestige/issues/70)) answered with the old ledger | **before** S.8, which uses them: done on 2027-01-02 ([SPEC-04 §10.8](../specs/SPEC-04-data-model.md)) |
 
 ## Steps
 

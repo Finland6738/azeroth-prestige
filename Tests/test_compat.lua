@@ -44,6 +44,7 @@ local function accessors()
 		{ "Instance.AskSaved", C.Instance.AskSaved }, { "Quests.Count", C.Quests.Count },
 		{ "Quests.Traits", function() return C.Quests.Traits(812) end },
 		{ "Quests.IsCompleted", function() return C.Quests.IsCompleted(812) end },
+		{ "Quests.IsOnQuest", function() return C.Quests.IsOnQuest(812) end },
 		{ "Quests.AllCompleted", C.Quests.AllCompleted },
 		{ "Quests.RequestLoad", function() return C.Quests.RequestLoad(812) end },
 		{ "Map.Best", C.Map.Best }, { "Map.Position", function() return C.Map.Position(9411) end },
@@ -315,6 +316,11 @@ describe("the accessors", function()
 			{ questID = 813, objectives = { { numFulfilled = 5, numRequired = 5 }, { numFulfilled = 0, numRequired = 1 } } },
 			{ questID = 814 } }
 		deepEq(NS.Compat.Quests.Progress(), { [812] = 3, [813] = 6, [814] = 0 }, "a finished objective counts one more")
+		deepEq(select(2, NS.Compat.Quests.Progress()), { [812] = true, [813] = true }, "those with something left to do")
+		Mock.quests.Progress(813, 2, 1)
+		deepEq(select(2, NS.Compat.Quests.Progress()), { [812] = true })
+		deepEq({ NS.Compat.Quests.IsOnQuest(813), NS.Compat.Quests.IsOnQuest(815) }, { true, false })
+		isNil(NS.Compat.Quests.IsOnQuest(Mock.SECRET))
 		Mock.reputation.Set{ { factionID = 69, standing = 3000 }, { factionID = 1, header = true }, { factionID = 72 } }
 		deepEq(NS.Compat.Reputation.Standings(), { [69] = 3000, [72] = 0 })
 		Mock.HideReturns("C_QuestLog.GetQuestObjectives")
@@ -1112,11 +1118,14 @@ local CASES = {
 			[23] = '{max=60,min=55,name="Dungeon 55",size=40}' } }, },
 	{ "Instance.Name", "base", '"A raid"',
 		{ "GetRealZoneText", missing = 'nil', raises = 'nil', secret = 'nil' }, },
-	{ "Quests.Progress", "base", '{812=2}',
-		{ "C_QuestLog.GetNumQuestLogEntries", missing = '{}', raises = '{}', secret = '{}', only = { [1] = '{}' } },
-		{ "C_QuestLog.GetInfo", missing = '{}', raises = '{}', secret = '{}' },
-		{ "C_QuestLog.GetQuestObjectives", missing = '{}', raises = '{}', secret = '{}' },
-		{ "*", missing = '{}', raises = '{}', secret = '{}' }, },
+	{ "Quests.Progress", "base", '{812=2}, {812=true}',
+		{ "C_QuestLog.GetNumQuestLogEntries", missing = '{}, {}', raises = '{}, {}', secret = '{}, {}', only = {
+			[1] = '{}, {}' } },
+		{ "C_QuestLog.GetInfo", missing = '{}, {}', raises = '{}, {}', secret = '{}, {}' },
+		{ "C_QuestLog.GetQuestObjectives", missing = '{}, {}', raises = '{}, {}', secret = '{}, {}' },
+		{ "*", missing = '{}, {}', raises = '{}, {}', secret = '{}, {}' }, },
+	{ "Quests.IsOnQuest", "base", 'true',
+		{ "C_QuestLog.IsOnQuest", missing = 'nil', raises = 'nil', secret = 'nil' }, },
 	{ "Quests.Count", "base", '2, 1',
 		{ "C_QuestLog.GetNumQuestLogEntries", missing = 'nil, nil', raises = 'nil, nil', secret = 'nil, nil', only = {
 			[1] = 'nil, 1', [2] = '2, nil' } }, },

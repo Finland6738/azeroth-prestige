@@ -99,20 +99,23 @@ function Attestation.RatioOf(summary)
 end
 
 -- The ledger is read by a job: a page that is drawn never waits for thousands of events.
-local known, reading, waiting = nil, false, {}
+local known, knownOf, reading, waiting = nil, nil, false, {}   -- knownOf: the saved table it was read from
+
+-- The last one read, if the character's data is still the same: it may be replaced during a session (Config:SetAsideFormer).
+local function lastKnown() return knownOf == Config:Char() and known or nil end
 
 local function readDone()
 	local list = waiting
 	reading, waiting = false, {}
 	for _, fn in ipairs(list) do
-		local ok, err = pcall(fn, known)
+		local ok, err = pcall(fn, lastKnown())
 		if not ok then ns.Log.Error("Attestation", "after the ratio: %s", tostring(err):sub(1, 160)) end
 	end
 end
 
 local function read(yield)
 	local summary = Ledger:Summary(yield)
-	known = summary and Attestation.RatioOf(summary) or nil
+	known, knownOf = summary and Attestation.RatioOf(summary) or nil, Config:Char()
 	readDone()
 end
 
@@ -127,7 +130,7 @@ function Attestation:Ratio(done)
 		reading = true
 		if not jobs:Run(read, READ, { combat = true }) then read() end
 	end
-	return known
+	return lastKnown()
 end
 
 ---------------------------------------------------------------------------------------------------------------------
@@ -542,7 +545,7 @@ end
 function Attestation:DebugLines()
 	if not link then return {} end
 	local char = writable() or {}
-	local book, log = char.witness, char.witnessLog
+	local book, log, ratio = char.witness, char.witnessLog, lastKnown()
 	local names = 0
 	for _ in pairs(book and book.by or {}) do names = names + 1 end
 	return {
@@ -551,6 +554,6 @@ function Attestation:DebugLines()
 		("witnesses: %d name(s) written, %d event(s) confirmed now; saved: %d event(s) with one, %d name(s), %d told"):format(
 			stats.names, stats.risen, book and book.n or 0, names, log and #log or 0),
 		("questions to witnesses: %d asked, %d yes, %d waiting; verified: %s"):format(stats.asked, stats.yes, #questions,
-			known and known.total .. "%" or "not read yet"),
+			ratio and ratio.total .. "%" or "not read yet"),
 	}
 end

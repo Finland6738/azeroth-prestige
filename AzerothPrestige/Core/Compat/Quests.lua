@@ -13,6 +13,7 @@ api(60, {
 	{ id = "Quests.Progress", path = "C_QuestLog.GetInfo", note = "🔍 V6" },
 	{ id = "Quests.Progress", path = "C_QuestLog.GetQuestObjectives", note = "🔍 V6" },
 	{ id = "Quests.Progress", path = "C_QuestLog.GetMaxNumQuestsCanAccept", note = "the limit of the rows 🔍 V6" },
+	{ id = "Quests.IsOnQuest", path = "C_QuestLog.IsOnQuest", note = "🔍 V6" },
 	{ id = "Reputation.Standings", path = "C_Reputation.GetNumFactions", note = "collapsed headers hide rows 🔍" },
 	{ id = "Reputation.Standings", path = "C_Reputation.GetFactionDataByIndex", note = "collapsed headers hide rows 🔍" },
 	{ id = "Reputation.Reactions", path = "C_Reputation.GetNumFactions", note = "🔍 I10" },
@@ -65,26 +66,36 @@ end
 
 -- The progress of every quest in the log: { [questID] = the objectives fulfilled, each finished objective counting one
 -- more }. A quest whose id, or an objective whose numbers, are secret or unreadable is left out (its progress is not
--- known) 🔍 V6. Headers are skipped.
+-- known) 🔍 V6. Headers are skipped. The second result is { [questID] = true } for those of them with an objective that the
+-- client says is not finished.
 function Quests.Progress()
-	local out = {}
+	local out, unfinished = {}, {}
 	for i = 1, (logRows()) do
 		local info = first("C_QuestLog.GetInfo", i)
 		local id = num(field(info, "questID"))
 		if id and id > 0 and field(info, "isHeader") ~= true then
 			local objectives = first("C_QuestLog.GetQuestObjectives", id)
 			local total, readable = 0, type(objectives) == "table" and not Safe.IsSecret(objectives)
+			local left = nil
 			for j = 1, readable and 20 or 0 do
 				local o = field(objectives, j)
 				if o == nil then break end
 				local done = num(field(o, "numFulfilled"))
 				if not done then readable = false break end
-				total = total + done + (field(o, "finished") == true and 1 or 0)
+				local finished = field(o, "finished")
+				total = total + done + (finished == true and 1 or 0)
+				if finished == false then left = true end
 			end
-			if readable then out[id] = total end
+			if readable then out[id], unfinished[id] = total, left end
 		end
 	end
-	return out
+	return out, unfinished
+end
+
+-- Whether the quest is in the log, also where the log does not show it (under a closed header); nil when unreadable 🔍 V6.
+function Quests.IsOnQuest(questID)
+	if not id(questID) then return nil end
+	return bool(first("C_QuestLog.IsOnQuest", questID))
 end
 
 -- The ids of the quests in the log, in its order: headers and unreadable ids are left out 🔍 V6. The second result is

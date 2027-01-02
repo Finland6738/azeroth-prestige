@@ -420,7 +420,8 @@ end
 
 local pump
 
--- The end of a question, always once: the answer, or nil and why there is none.
+-- The end of a question, always once: the answer, or nil and why there is none. Another one for the same player may wait behind
+-- it: who did not answer is not asked that one either, and it ends with this one.
 local function ended(key, want, data, why)
 	asking[key], open = nil, open - 1
 	local now, asked = steadyNow(), want.level
@@ -432,14 +433,19 @@ local function ended(key, want, data, why)
 			ns.Attestation:Verify(key)
 		end
 	else
+		local behind = wanted[key]
 		tally(stats.failed, why)
 		if want.rank == MEMBER and why == "EXPIRED" then   -- our own lockdown kept it: back in line
 			wanted[key] = wanted[key] or want
 		elseif want.rank == MEMBER and why == "TIMEOUT" and not want.second then
 			want.second, want.from = true, now + between(RATES.SECOND)
-			wanted[key] = wanted[key] or want
+			if not behind or behind.rank == MEMBER then wanted[key] = want end   -- one the player looks at goes now, in its place
 		else
-			if why == "TIMEOUT" or why == "REFUSED" then restOf(key, now).silent = now + RATES.SILENT end
+			if why == "TIMEOUT" or why == "REFUSED" then
+				restOf(key, now).silent = now + RATES.SILENT
+				wanted[key] = nil
+				if behind and behind.rank == MEMBER then member[key] = nil end   -- never asked: a beacon after the wait does it
+			end
 			if why ~= "TIMEOUT" then member[key] = nil end   -- it never left: their next beacon in the group asks again
 		end
 	end

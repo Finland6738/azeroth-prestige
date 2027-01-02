@@ -456,6 +456,41 @@ describe("the verified ratio", function()
 		eq(Att():Ratio().total, 100)
 	end)
 
+	it("is never the one of a character whose data was replaced: it is read again (D-65)", function()
+		local empty = NS.Config.Copy(NS.Config:Char())
+		party()
+		boss()
+		tells(BOB, now(), "enc:1")
+		Att():Ratio()
+		Mock.Advance(1)
+		eq(Att():Ratio().total, 100)
+		Mock.Advance(1)
+		NS.Config.db.char = empty
+		contains(table.concat(Att():DebugLines(), "\n"), "verified: not read yet")
+		local got
+		local known = Att():Ratio(function(ratio) got = ratio end)
+		truthy(known == nil or known.total == 0, "the last one known was of the other one")
+		Mock.Advance(1)
+		eq(got.total, 0)
+		eq(Att():Ratio().total, 0)
+	end)
+
+	it("nor is it while the ledger is being read: who waits is told the one of the new data", function()
+		for i = 1, 450 do old(now(), "enc:" .. i, { tl = 3 }) end
+		local empty, full, clock, got = NS.Config.Copy(NS.Config.defaults.char), char(), 0, {}
+		debugprofilestop = function() clock = clock + 5 return clock end   -- one piece of work for each frame
+		Att():Ratio(function(ratio) got[#got + 1] = ratio and ratio.total or "none" end)
+		deepEq(got, {})
+		NS.Config.db.char = empty
+		isNil(Att():Ratio())
+		Mock.Advance(3)
+		deepEq(got, { 0 })
+		NS.Config.db.char = full
+		isNil(Att():Ratio(), "and back")
+		Mock.Advance(3)
+		eq(Att():Ratio().total, 100)
+	end)
+
 	it("a summary read while an event is being added is not kept without its points", function()
 		NS.Bus:On("LEDGER_APPENDED", function() L():Summary() end)
 		NS.Bus:On("POINTS_CHANGED", function() L():Summary() end)
