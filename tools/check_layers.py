@@ -66,6 +66,9 @@ PURE = {
     "Data/Ruleset_v1.lua": ("Rulesets",),
     "Domain/Scoring.lua": ("Ladder", "Log", "Values"),
     "Domain/Codec.lua": ("Config", "Hash", "Ladder"),
+    "Domain/Profiles/Plausibility.lua": ("BoostRule", "Codec", "Ladder", "Scoring"),   # everybody gives the same verdict
+    "Domain/Profiles/Line.lua": ("Codec", "Plausibility"),
+    "Domain/Profiles/Eviction.lua": ("Codec", "Ladder", "ProfileLine"),
     "Domain/Boost/Rule.lua": ("AzerothLib-Safe-1.0",),        # others repeat it (A19): it cannot read this client
     "Domain/Ledger/Events.lua": ("Hash", "Ladder", "Values"),
     "Domain/Ledger/Windows.lua": ("LedgerEvents", "Scoring", "Values"),

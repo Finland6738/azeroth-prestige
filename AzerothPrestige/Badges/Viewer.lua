@@ -9,7 +9,7 @@
 --   Viewer.KeyOfUnit(unit) -> key | nil          a player's unit token
 --   Viewer.KeyOfName(name, server) -> key | nil  a player the client names without a token (chat, friends)
 --
--- It asks nobody for anything (D-61): another player is what their last beacon said (Domain/ProfileStore.lua), the
+-- It asks nobody for anything (D-61): another player is what their last beacon said (ns.ProfileStore), the
 -- character playing what the ledger says. The material rank is the peak: it never goes down (SPEC-02 §6.6). It makes no
 -- table, so a tooltip rebuilt many times a second costs nothing.
 local _, ns = ...

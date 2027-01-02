@@ -128,10 +128,11 @@ azeroth-prestige/
 │  │            Played.lua Diagnostics.lua                       # §9.7
 │  ├─ Data/     Ladder.lua Ruleset_v1.lua Encounters.lua Quests.lua Zones.lua Secrets.lua Professions.lua
 │  ├─ Domain/   Ruleset.lua Scoring.lua Boost/ (Rule Boost) Ledger/ (Events Windows Compaction Index Digest Ledger)
-│  │            Codec.lua ProfileStore.lua Attestation.lua Leaderboard.lua
+│  │            Codec.lua Profiles/ (Plausibility Line Eviction ProfileStore) Attestation.lua Leaderboard.lua
 │  ├─ Trackers/ Base.lua Vanguard.lua Delver.lua Pathfinder.lua Adventurer.lua
 │  │            Diplomat.lua Artisan.lua Merchant.lua Steward.lua Backfill.lua
-│  ├─ Network/  Comm.lua Router.lua Discovery.lua Sync.lua
+│  ├─ Network/  Comm.lua Router.lua Discovery.lua
+│  │            Sync/ (Common Profile Beacons Questions Answers Witnesses Sync)
 │  ├─ Celebrations/ Queue.lua Conditions.lua Timeline.lua ToastView.lua PanelView.lua SceneView.lua
 │  │            CinematicView.lua Sounds.lua                       # ui-style.md §7
 │  ├─ Badges/   Provider.lua Viewer.lua Tooltip.lua UnitMenu.lua Overlay.lua Nameplates.lua TargetFrames.lua
@@ -210,7 +211,7 @@ Scritto nello step M1.1, prima del codice: ogni step da M1.2 a M1.10 implementa 
 
 - Ogni file inizia con `local ADDON, ns = ...`. Il modulo è una tabella `ns.<Nome>`, registrata anche in `ns.modules.<Nome>` (per i test e per `/azp debug`). In M1 l'addon **non crea globali**: le sole globali sono le due SavedVariables. Da M3.2, con lo switch `ui` o `celebrations` acceso, si aggiungono gli oggetti con nome dell'interfaccia (`AzerothPrestige…`, [ui-style §1](ui-style.md)) e il pulsante della minimappa, che LibDBIcon chiama `LibDBIcon10_AzerothPrestige`. La globale `AzerothPrestige` arriva con l'API pubblica in M7, dietro lo switch `api` (§9.9).
 - Le funzioni senza stato si chiamano con il punto (`Scoring.Rank(pp)`), quelle che usano lo stato del modulo con i due punti (`Ledger:Append(ev)`), come in Azeroth Accord.
-- **Moduli puri**: `Core/Hash`, `Core/Values`, `Data/*`, `Domain/Ruleset`, `Domain/Scoring`, le parti di `Domain/Ledger/` tranne `Ledger.lua` e `Domain/Boost/Rule` non toccano le API di WoW né `_G`, e ricevono il tempo come argomento (`now`, `t`). Le parti che ascoltano il gioco sono gli adattatori `:Start()`, che leggono il client solo tramite `Compat` e `Restrictions`. Che cosa può nominare un file puro è scritto in `PURE` di `tools/check_layers.py` (oggi `Hash`, `Values`, `Data/*`, `Scoring`, `Codec`, da S.5 `Repair` e `Migrations` di `Core/Config/`, da S.6 le cinque parti del ledger, da S.7 la regola dell'anti-boost).
+- **Moduli puri**: `Core/Hash`, `Core/Values`, `Data/*`, `Domain/Ruleset`, `Domain/Scoring`, le parti di `Domain/Ledger/` tranne `Ledger.lua`, `Domain/Boost/Rule` e le parti di `Domain/Profiles/` tranne `ProfileStore.lua` non toccano le API di WoW né `_G`, e ricevono il tempo come argomento (`now`, `t`). Le parti che ascoltano il gioco sono gli adattatori `:Start()`, che leggono il client solo tramite `Compat` e `Restrictions`. Che cosa può nominare un file puro è scritto in `PURE` di `tools/check_layers.py` (oggi `Hash`, `Values`, `Data/*`, `Scoring`, `Codec`, da S.5 `Repair` e `Migrations` di `Core/Config/`, da S.6 le cinque parti del ledger, da S.7 la regola dell'anti-boost, da S.8 le tre parti dei profili).
 - Una funzione pubblica **non solleva mai errori** per un input sbagliato: restituisce `nil` (o `false`) e un motivo, un codice breve in `UPPER_SNAKE` (`"DUP"`, `"READONLY"`).
 - Ogni modulo con stato ha `:DebugLines()`, che restituisce righe in inglese senza nomi di giocatori per `/azp debug` ([ADR 0010](../adr/0010-interface-and-documentation-languages.md) punto 7).
 - Avvio: ogni adattatore registra la sua funzione con `ns.OnEnable(fn)`. `Core/Init.lua` le chiama al `PLAYER_LOGIN`, nell'ordine del TOC, ciascuna in `pcall`, poi emette `CORE_READY`.
@@ -227,8 +228,9 @@ Core\Core.xml             Init, Features, Values (S.2), Pages, HiddenChannel (S.
                           Close), Clock (S.2), Timers,
                           Restrictions, Hash, Config, Diagnostics
 Data\Data.xml             Ladder, Ruleset_v1
-Domain\Domain.xml         Ruleset, Scoring, Boost/ (S.7: Rule, poi Boost), Ledger/ (S.6: le parti, poi Ledger), Codec (M4.2), ProfileStore (M4.4)
-Network\Network.xml       Comm, Router, Discovery (M4)
+Domain\Domain.xml         Ruleset, Scoring, Boost/ (S.7: Rule, poi Boost), Ledger/ (S.6: le parti, poi Ledger), Codec (M4.2),
+                          Profiles/ (M4.4; S.8: le parti, poi ProfileStore), Attestation (M4.6)
+Network\Network.xml       Comm, Router, Discovery (M4.3), Sync/ (M4.5; S.8: le parti, poi Sync)
 Commands\Commands.xml     Export, Commands: dopo tutte le altre (S.3)
 ```
 
@@ -1308,8 +1310,8 @@ Scritto prima del codice di M4; formati, limiti e controlli sono in [SPEC-06](SP
 | M4.3 | `Net` | `Network/Comm.lua` | Registra il prefisso con *Comm* di azeroth-lib, coda e lockdown, contatori |
 | M4.3 | `Router` | `Network/Router.lua` | Chiave del mittente, bilanci, canali ammessi, smistamento |
 | M4.3 | `Discovery` | `Network/Discovery.lua` | Canale nascosto, misura del traffico, intervallo |
-| M4.4 | `ProfileStore` | `Domain/ProfileStore.lua` | Righe dei profili, merge, plausibilità, eviction |
-| M4.5 | `Sync` | `Network/Sync.lua` | Il proprio profilo e la sua versione, `HEL`, `PRQ`, `PRF` |
+| M4.4 | `ProfileStore` | `Domain/Profiles/` (un file per compito da S.8) | Righe dei profili, merge, plausibilità, eviction |
+| M4.5 | `Sync` | `Network/Sync/` (un file per compito da S.8) | Il proprio profilo e la sua versione, `HEL`, `PRQ`, `PRF` |
 | M4.6 | `Attestation` | `Domain/Attestation.lua` | `ATT`, testimoni, `vr`, `ATQ`, `ATA` |
 
 ```lua
@@ -1339,6 +1341,7 @@ ProfileStore:Count()   :Evict(now)   .Stats()   :DebugLines()   .LIMITS
 Codec.WriteFields(type, data) -> text | nil, reason, field   -- i campi senza envelope, sezioni e somma (M4.4)
 Codec.ReadFields(type, text, at, last) -> data, dopo | nil, reason, field
 Codec.WriteNumber(n, k) -> text | nil   Codec.ReadNumber(text, at, k) -> n | nil
+Codec.VersionIsPossible(v, now) -> bool                -- (S.8) una versione che può esistere adesso (SPEC-06 §12.2.7)
 Sync:Want(key, level) -> ok, reason                   -- 1 per una riga di una pagina, 2 per il profilo aperto; mai per un badge
 Sync:Asking(key) -> bool                              -- (M4.11) una domanda per quel giocatore è in fila o in volo
 Sync.RATES   Sync.Stats()   Sync:DebugLines()
@@ -1355,17 +1358,45 @@ Attestation:Start(link)   .Stats()   :DebugLines()   .LIMITS
 Ledger:Near(t, seconds) -> iteratore di eventi   Ledger:Confirm(ev, witness, tl) -> bool   -- M4.6, solo per Attestation
 ```
 
+**I profili degli altri, in parti (S.8).** `Domain/Profiles/` ha quattro file, caricati in quest'ordine. Chi sta fuori usa un nome solo, `ns.ProfileStore`, con le stesse funzioni e gli stessi valori di prima:
+
+| File | Nome | Che cosa fa |
+| --- | --- | --- |
+| `Plausibility.lua` | `ns.Plausibility` | Che cosa si crede: `LIMITS` e l'elenco `CHECKS` dei controlli C1–C10 ([SPEC-05 §11.5](SPEC-05-ledger-trust.md)). **Puro** |
+| `Line.lua` | `ns.ProfileLine` | Come si scrive e si legge la riga salvata ([SPEC-04 §10.2](SPEC-04-data-model.md)). **Puro** |
+| `Eviction.lua` | `ns.ProfileEviction` | Chi esce quando non c'è posto ([SPEC-04 §10.3](SPEC-04-data-model.md)): non scrive, dice chi togliere. **Puro** |
+| `ProfileStore.lua` | `ns.ProfileStore` | La porta: decide quale versione resta (G1–G18), scrive, emette `PROFILE_CHANGED`, risponde, avvia l'eviction |
+
+- **Un controllo è una voce di `CHECKS`**: `{ n, on, ruleset, fails }`. `n` è il numero, che resta nella riga salvata e non si riusa; `on` dice che cosa guarda (`"beacon"`, `"head"`, `"change"` = la testata e quella di prima, `"sections"`); `ruleset = true` se senza un ruleset noto non vuol dire nulla (G16); `fails` risponde `true` se il profilo non può essere vero. Si fanno nell'ordine dell'elenco e si salva il primo che fallisce. Per aggiungerne uno basta una voce: un test lo prova con un C11.
+- **Le regole G1–G18 restano nella porta**: usano insieme il conto dei profili, chi ha fatto da relay, le sezioni della sessione e le righe già lette. Divise, quei dati andrebbero passati tutti.
+- `Codec.VersionIsPossible(v, now)` è l'unico posto che dice se una versione può esistere adesso: la usano `Decode`, la riga salvata e la porta.
+
+**Le domande, in parti (S.8).** `Network/Sync/` ha sette file, caricati in quest'ordine. Chi sta fuori usa `ns.Sync`, come prima:
+
+| File | Nome | Che cosa fa | Messaggi che manda |
+| --- | --- | --- | --- |
+| `Common.lua` | `ns.SyncCommon` | Le frequenze (`Sync.RATES`), i numeri della sessione e ciò che serve a più parti | — |
+| `Profile.lua` | `ns.SyncProfile` | Il proprio profilo: lo costruisce, gli dà la versione, dice che cosa c'è in un beacon e in una risposta | — |
+| `Beacons.lua` | `ns.SyncBeacons` | Quando il profilo si annuncia, e dove | `HEL` |
+| `Questions.lua` | `ns.SyncQuestions` | A chi si chiede, quando, e che cosa fa la risposta | `PRQ` |
+| `Answers.lua` | `ns.SyncAnswers` | A chi si risponde, e quanto in un minuto | `PRF` |
+| `Witnesses.lua` | `ns.SyncWitnesses` | Le conferme che decide `Domain/Attestation.lua` | `ATT`, `ATQ`, `ATA` |
+| `Sync.lua` | `ns.Sync` | La porta: avvia le parti, dice loro che cosa è cambiato, fa il rapporto | — |
+
+- **Che cosa esce da questo computer si controlla in un file**, `Profile.lua`: è il solo che legge i dati del giocatore (ledger, personaggio, personaggi dell'account). `Beacons.lua` e `Answers.lua` mandano ciò che ricevono da lì così com'è; un `PRQ` ha solo il numero 1 o 2; le conferme hanno ciò che decide `Attestation`. Lo controlla `Tests/test_sync_parts.lua`, che cerca anche chi altro nell'addon manda un messaggio: nessuno.
+- **I 50 pezzi al minuto si contano due volte**, e servono entrambe. Quando arriva una domanda, perché chi chiede oltre il limite non si ricordi e non faccia costruire nulla; quando la risposta parte, perché solo allora si sa quanti pezzi ha.
+
 - **`data` del `Codec`** (M4.2): i campi con le sigle di [SPEC-06 §12.2](SPEC-06-network-protocol.md). `pts`, `peak` e `vrc` sono tabelle per categoria (`peak` anche `GP`), `av` è `{ maggiore, minore, correzione }`, `k` di `ATT` una lista. In `PRF` i campi della testata stanno direttamente in `data`, e `data.sections` tiene le sezioni arrivate (vuota se nessuna): `S` righe `{ r, n, pp, pv }`, `E` `{ s, dy, pp, pl, gmx, tl }` (`s` = riga di `S`), `K` `{ wk, pp }`, `W` `{ k, t, w }`, `A` una lista di chiavi. `seq` è `nil` o 0 per `HEL` e `ATT`.
 - **Ragioni**: `RANGE` un numero, `TEXT` un testo, `SIZE` troppo lungo o troppe righe, `TYPE` tipo o sezione che non si scrive, `SHORT` il testo finisce prima, `SUM` la somma, `TIME` un'ora o una versione impossibile adesso (o `now` mancante). `field` è il campo, o la sigla della sezione. `Encode` fa gli stessi controlli di `Decode`, tranne `TIME`.
 - **Invio** (M4.3): per `CHANNEL` non si passa un `target`; per `WHISPER` è il testo che dà `Router.SenderOf`. Ragioni: `OFF`, `TRIAL`, `TYPE`, `CHANNEL` (quel tipo non va lì), `NO_TARGET`, `QUESTION` (una domanda passa solo da `Ask`, e solo una domanda), `FULL`, `REFUSED`, `BUSY` (già una domanda aperta), `TIMEOUT` (numero sbagliato), `HANDLER`, e quelle di `Encode`.
 - **`done` di `Ask`**: `done(data, { sender, dist, seq, from })` con la risposta, oppure `done(nil, reason)`; una volta, sempre, anche quando la domanda non parte. Può arrivare prima che `Ask` ritorni. `timeout` parte quando la domanda è uscita, al più 600 s.
-- **Caricamento**: `Network\Network.xml` dopo `Domain\Domain.xml` (che da S.3 ha anche `Codec`), nell'ordine Comm, Router, Discovery, Sync. In `embeds.xml`, con M4.3, `ChatThrottleLib.lua` di Ace3 prima di `AzerothLib-Comm-1.0`.
+- **Caricamento**: `Network\Network.xml` dopo `Domain\Domain.xml` (che da S.3 ha anche `Codec`), nell'ordine Comm, Router, Discovery, `Sync/`. In `embeds.xml`, con M4.3, `ChatThrottleLib.lua` di Ace3 prima di `AzerothLib-Comm-1.0`.
 - **`ProfileStore`** (M4.4). `Detail` riceve tutto il `data` del `PRF`, subito dopo `Head`: le sezioni valgono solo per la testata salvata, e C8 ha bisogno dei `pts`. Ragioni: `OFF` switch spento, `KEY` chiave sbagliata o diversa da quella nei dati, `MINE` un nostro personaggio, `TIME` un'ora o una versione impossibile, `DATA` un campo che non sta nel formato, `OLD` c'è già di più nuovo, `FULL` niente posto, `HEAD` sezioni di un'altra testata, e per `Relay` anche `RELAY` (chi non può fare da relay), `FIRST`, `LOWER`, `DISAGREE`.
 - **Il profilo che dà `Get`**: `key`, `src`, `seen`, i campi dell'ultimo beacon (`v`, `rv`, `gp`, `peak`, `fc`, `vr`, `h`, `fl`, `av`), `head` (i campi della testata, o `nil`), `stale` (la testata manca o non è quella del beacon: è ciò che chiede un `PRQ`), `flagged`, `why` (il numero del controllo), `markedUntil` (fine di un segno di C4–C6), `sections` e `sectionsV` se il dettaglio è arrivato in questa sessione.
-- **`Sync`** (M4.5). Il proprio profilo non è pubblico: si costruisce a pezzi, quindi chi lo usa lo aspetta, e solo `Sync` lo manda. `Want` risponde `true` se il giocatore è in fila; ciò che arriva lo dice `PROFILE_CHANGED`. Ragioni: `OFF`, `LEVEL`, `KEY`, `MINE`, `UNHEARD` (non sentito da poco), `FRESH` (c'è già), `SILENT` (non ha risposto poco fa); da M4.11 `TRIAL` (il nostro account non può inviare) e `LOW` (traffico "Basso": si chiede solo un profilo aperto).
+- **`Sync`** (M4.5). Il proprio profilo non è pubblico: si costruisce a pezzi, quindi chi lo usa lo aspetta, e solo le parti di `Sync` lo mandano. `Want` risponde `true` se il giocatore è in fila; ciò che arriva lo dice `PROFILE_CHANGED`. Ragioni: `OFF`, `LEVEL`, `KEY`, `MINE`, `UNHEARD` (non sentito da poco), `FRESH` (c'è già), `SILENT` (non ha risposto poco fa); da M4.11 `TRIAL` (il nostro account non può inviare) e `LOW` (traffico "Basso": si chiede solo un profilo aperto).
 - **`Attestation`** (M4.6). Non conosce i messaggi: `Sync:Start` le dà una tabella `link` con tre funzioni, `tell(data, dist, done)` per un `ATT`, `reach(key)` (il giocatore è stato sentito da poco) e `ask(key, data, done)` per un `ATQ`; `Sync` registra `ATT` e `ATQ` presso `Router`, passa i dati e decide se e quante volte rispondere. Parte solo con lo switch `network` acceso. I punti di contatto per M4.11: `Verified(key)` per il profilo di un altro, che si aggiorna con `PROFILE_CHANGED`, e `Ratio` per il proprio.
 - **Una lettura del riassunto durante un evento** (M4.6): `LEDGER_APPENDED`, `POINTS_CHANGED` e `PROMOTION` partono mentre punti e `peak` si stanno ancora aggiornando, e chi leggeva `Ledger:Summary` in quel momento lo lasciava salvato a metà. Ora `Append` e `Recompute` lo buttano via anche alla fine.
-- **La riga salvata ha i campi del `Codec`** (scelta di M4.4): `Codec.lua` è un formato, puro, senza stato né messaggi, e averne un secondo uguale li farebbe divergere. Per questo da S.3 sta in `Domain/`, caricato prima di `ProfileStore`. Un test controlla che non nomini `Net`, `Router`, `Discovery` e `Sync`.
+- **La riga salvata ha i campi del `Codec`** (scelta di M4.4): `Codec.lua` è un formato, puro, senza stato né messaggi, e averne un secondo uguale li farebbe divergere. Per questo da S.3 sta in `Domain/`, caricato prima di `Domain/Profiles/`. Un test controlla che non nomini `Net`, `Router`, `Discovery` e `Sync`.
 - **La chiave di un nome** si legge in un posto solo, `Config.KeyOfName(nome)`: la usano `Router.KeyOf` per i mittenti e `ProfileStore` per gilda e amici (M4.4). `Config.IsCharKey(testo)` dice se un testo ha la forma di una chiave.
 - `Network/` e `Domain/` non si chiamano in cerchio: `Domain` non sa dei messaggi, e `Sync` e `Router` chiamano `Domain`. `Attestation` riceve e manda attraverso funzioni che `Sync` le dà.
 - **Nuovi eventi del bus**, che ogni step aggiunge a §9.8: `PROFILE_CHANGED(charKey)`, subito e poi al più uno per profilo al secondo, per badge e pagine (M4.4; non quando cambia solo `seen`, né quando un profilo esce); `LEDGER_WITNESSED(id, tl)` quando un evento sale a livello 3 (M4.6).

@@ -42,7 +42,7 @@ api(300, {
 	{ id = "Group.Channel", path = "IsInRaid" },
 })
 api(320, {
-	-- M4.4: who is never evicted from the known profiles (Domain/ProfileStore.lua), 🔍
+	-- M4.4: who is never evicted from the known profiles (Domain/Profiles/ProfileStore.lua), 🔍
 	{ id = "Guild.Size", path = "IsInGuild" },
 	{ id = "Guild.Size", path = "GetNumGuildMembers", note = "0 until the client has the list 🔍" },
 	{ id = "Guild.Member", path = "GetGuildRosterInfo", note = "who is offline too, and with the surname? 🔍" },
@@ -211,7 +211,7 @@ function Compat.Auras.Watch(fn)
 end
 
 ---------------------------------------------------------------------------------------------------------------------
--- The guild and the friends (M4.4, Domain/ProfileStore.lua) 🔍. The names are as the client writes them:
+-- The guild and the friends (M4.4, Domain/Profiles/ProfileStore.lua) 🔍. The names are as the client writes them:
 -- Config.KeyOfName reads them. One name for each call.
 ---------------------------------------------------------------------------------------------------------------------
 Compat.Guild, Compat.Friends = {}, {}

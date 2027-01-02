@@ -1,4 +1,4 @@
--- Network/Sync.lua (M4.5, SPEC-06 §12.2, §12.3, §12.7): the player's own profile, the beacons, the questions and the answers.
+-- Network/Sync/ (M4.5, SPEC-06 §12.2, §12.3, §12.7): the player's own profile, the beacons, the questions and the answers.
 -- Two clients run in turns (T.newClient, Tests/lib/harness.lua) and `run` carries the messages from one to the other.
 
 local NOW = 1798761600   -- 2027-01-01 00:00 UTC, a Friday

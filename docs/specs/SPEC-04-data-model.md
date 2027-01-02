@@ -214,7 +214,7 @@ Nomi riservati: `profiles` (M4, forma definita da M4.1), `snapshots` (M6, §13.3
   },
 ```
 
-**Una riga di `profiles`** (M4.1, corretta in M4.4). Una tabella Lua per profilo, con 20 000 profili, supererebbe da sola il budget di memoria di [§17](SPEC-01-platform-architecture.md); una riga di testo di circa 230 byte (al massimo 348) ci sta. Si scrive con le sigle di [SPEC-06 §12.1.2](SPEC-06-network-protocol.md) e si legge solo quando serve, con una piccola cache dei profili aperti (`Domain/ProfileStore.lua`).
+**Una riga di `profiles`** (M4.1, corretta in M4.4). Una tabella Lua per profilo, con 20 000 profili, supererebbe da sola il budget di memoria di [§17](SPEC-01-platform-architecture.md); una riga di testo di circa 230 byte (al massimo 348) ci sta. Si scrive con le sigle di [SPEC-06 §12.1.2](SPEC-06-network-protocol.md) e si legge solo quando serve, con una piccola cache dei profili aperti (`Domain/Profiles/`: la riga è in `Line.lua`, da S.8).
 
 | Campo | Byte | Contenuto |
 | --- | --- | --- |

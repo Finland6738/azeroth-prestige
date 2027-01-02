@@ -74,7 +74,7 @@ vr = PP(livello ≥ 2) / PP_totali          -- in percento, arrotondato per dife
 
 ### 11.5 Controlli di plausibilità
 
-Ogni peer li esegue alla ricezione di un profilo di prima mano, dopo i controlli di forma di [SPEC-06 §12.6](SPEC-06-network-protocol.md). Le costanti stanno in un punto solo (`ProfileStore.LIMITS`) e sono 🟡: si tarano con [Q16](SPEC-11-risks-open-questions.md).
+Ogni peer li esegue alla ricezione di un profilo di prima mano, dopo i controlli di forma di [SPEC-06 §12.6](SPEC-06-network-protocol.md). Da S.8 sono un elenco, `CHECKS` in `Domain/Profiles/Plausibility.lua`: un controllo nuovo è una voce in più, con il suo numero. L'ordine conta: si salva il primo che fallisce. Le costanti stanno in un punto solo (`ProfileStore.LIMITS`, scritto nello stesso file) e sono 🟡: si tarano con [Q16](SPEC-11-risks-open-questions.md).
 
 | # | Controllo | Serve | Caso di prova (`Tests/test_profile_store.lua`, M4.4) |
 | --- | --- | --- | --- |

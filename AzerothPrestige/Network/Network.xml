@@ -3,5 +3,11 @@
 	<Script file="Comm.lua"/>
 	<Script file="Router.lua"/>
 	<Script file="Discovery.lua"/>
-	<Script file="Sync.lua"/>
+	<Script file="Sync\Common.lua"/>
+	<Script file="Sync\Profile.lua"/>
+	<Script file="Sync\Beacons.lua"/>
+	<Script file="Sync\Questions.lua"/>
+	<Script file="Sync\Answers.lua"/>
+	<Script file="Sync\Witnesses.lua"/>
+	<Script file="Sync\Sync.lua"/>
 </Ui>

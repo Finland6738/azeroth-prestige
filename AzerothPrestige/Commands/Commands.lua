@@ -160,7 +160,7 @@ end
 -- /azp privacy
 ---------------------------------------------------------------------------------------------------------------------
 -- The other characters that a question about this one would name, as they are shown; only with the detail shared and with
--- this character public too (Network/Sync.lua, SPEC-06 §12.2.3).
+-- this character public too (Network/Sync/Profile.lua, SPEC-06 §12.2.3).
 local function publishedAlts()
 	local names, current = {}, false
 	if ns.Config:Setting("net.detail") == false then return names end

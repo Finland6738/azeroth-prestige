@@ -25,11 +25,11 @@
 --   LEDGER_COMPACTED(moved)               Domain/Ledger/Ledger.lua.
 --   LEDGER_WITNESSED(id, tl)              Domain/Attestation.lua; somebody who was there confirmed an event of ours, which
 --                                         rose to this trust level (M4.6). Its points are the same.
---   PROFILE_CHANGED(charKey)              Domain/ProfileStore.lua; the profile of another player is new or changed, or its
---                                         flag; at most once a second for each (M4.4). And Domain/Attestation.lua, when a
---                                         witness says yes (M4.6).
---   PROFILE_QUESTION_ENDED(charKey, why)  Network/Sync.lua; a question about another player's profile ended: no why when the
---                                         answer came, else why there is none ("TIMEOUT", "UNSENT", ...) (M4.11).
+--   PROFILE_CHANGED(charKey)              Domain/Profiles/ProfileStore.lua; the profile of another player is new or changed,
+--                                         or its flag; at most once a second for each (M4.4). And Domain/Attestation.lua, when
+--                                         a witness says yes (M4.6).
+--   PROFILE_QUESTION_ENDED(charKey, why)  Network/Sync/Questions.lua; a question about another player's profile ended: no why
+--                                         when the answer came, else why there is none ("TIMEOUT", "UNSENT", ...) (M4.11).
 --   SETTINGS_CHANGED(key)                 UI/Settings.lua; the player changed a setting, "cel.duration" (M3.7).
 --   THEME_CHANGED(themeId)                UI/Theme.lua; after Theme.Apply has repainted (M3.2).
 --   BACKFILL_DONE(n, points)              Trackers/Backfill.lua; the end of the import of the first start: the events

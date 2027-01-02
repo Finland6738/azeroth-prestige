@@ -6,7 +6,7 @@
 -- text that arrives can never grow when it is read.
 --
 -- A pure module: no game API, no state, no event, no timer. It sends nothing (Network/Comm.lua does, M4.3) and the
--- time is an argument. It is in Domain/ because the saved lines of Domain/ProfileStore.lua have its fields too (SPEC-01
+-- time is an argument. It is in Domain/ because the saved lines of Domain/Profiles/Line.lua have its fields too (SPEC-01
 -- §9.19). Loaded whatever the switch "network" says; with the switch off nobody calls it.
 --
 -- Everything that arrives is hostile. Decode never raises an error, whatever the text: every read is inside the text,
@@ -430,10 +430,12 @@ end
 ---------------------------------------------------------------------------------------------------------------------
 -- The checks that need the time
 ---------------------------------------------------------------------------------------------------------------------
--- Written so that a comparison with NaN refuses.
+-- Whether a profile may have this version now: one from the future would close the door to the true ones. The store asks it too,
+-- for what is saved. Written so that a comparison with NaN refuses.
 local function versionIsPossible(v, now)
 	return v <= (now - Codec.VERSION_EPOCH) / 60 + Codec.VERSION_AHEAD
 end
+Codec.VersionIsPossible = versionIsPossible
 
 local TIMED = {
 	HEL = function(data, now)
@@ -514,7 +516,7 @@ function Codec.Decode(s, now)
 	return { ver = Codec.PROTOCOL, type = kind, seq = seq, data = data }
 end
 
--- The fields of a type of message without the envelope, the sections and the checksum: what Domain/ProfileStore.lua keeps
+-- The fields of a type of message without the envelope, the sections and the checksum: what Domain/Profiles/ keeps
 -- of a beacon ("HEL", 42 bytes) and of the head of a profile ("PRF", 288 at most) in its saved lines (SPEC-04 §10.2).
 -- WriteFields refuses what Encode refuses. ReadFields reads from the byte `at` to `last` and gives the data and the byte
 -- after them; it makes the checks of each field, not those that need the time.

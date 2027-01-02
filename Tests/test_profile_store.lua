@@ -1,4 +1,4 @@
--- Domain/ProfileStore.lua (M4.4): the merge (SPEC-06 §12.4), the plausibility checks (SPEC-05 §11.5), the size and the
+-- Domain/Profiles/ (M4.4): the merge (SPEC-06 §12.4), the plausibility checks (SPEC-05 §11.5), the size and the
 -- eviction (SPEC-04 §10.3). The names of the cases are the ones of the specification. G17 is in test_router.lua.
 
 local NOW = 1798761600   -- 2027-01-01 00:00 UTC
@@ -795,9 +795,11 @@ describe("the report", function()
 	end)
 
 	it("the module knows nothing of the messages", function()
-		local source = Mock.ReadSource("AzerothPrestige/Domain/ProfileStore.lua"):gsub("%-%-[^\n]*", "")
-		for _, name in ipairs({ "ns.Net", "ns.Router", "ns.Discovery", "ns.Sync", "ns.Comm", "Codec.Encode", "Codec.Decode" }) do
-			falsy(source:find(name, 1, true), name)
+		for _, part in ipairs({ "Plausibility", "Line", "Eviction", "ProfileStore" }) do
+			local source = Mock.ReadSource("AzerothPrestige/Domain/Profiles/" .. part .. ".lua"):gsub("%-%-[^\n]*", "")
+			for _, name in ipairs({ "ns.Net", "ns.Router", "ns.Discovery", "ns.Sync", "ns.Comm", "Codec.Encode", "Codec.Decode" }) do
+				falsy(source:find(name, 1, true), part .. " " .. name)
+			end
 		end
 	end)
 end)

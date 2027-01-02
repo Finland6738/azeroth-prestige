@@ -88,8 +88,8 @@ Config.rules = {
 	["account.schema"] = { type = "number", minimum = 0, integer = true },
 	["account.myChars"] = { type = "table" },
 	["account.settings"] = { type = "table" },
-	-- M4.4: the profiles of the other players, [charKey] = one line of text (Domain/ProfileStore.lua, which checks each
-	-- line when it reads it). Absent until the first one and with the switch "network" off, so it has no default (ADR 0017).
+	-- M4.4: the profiles of the other players, [charKey] = one line of text (Domain/Profiles/Line.lua, which checks
+	-- it when it is read). Absent until the first one and with the switch "network" off, so it has no default (ADR 0017).
 	["account.profiles"] = { type = "table", optional = true },
 	["char.schema"] = { type = "number", minimum = 0, integer = true },
 	-- The two forms of Config.CharKey: "Name-Realm", and "Name-Surname-Forever" of a WoW Forever character
@@ -117,8 +117,8 @@ Config.rules = {
 	-- M3.8: the celebrations that wait (Celebrations/Queue.lua, which checks the entries); absent while none does and
 	-- with the switch "celebrations" off, so it has no default (ADR 0017).
 	["char.celebrationQueue"] = { type = "table", optional = true, keepBad = true },
-	-- M4.5: the version of the player's own profile and the hash it had (Network/Sync.lua); absent until the first one and
-	-- with the switch "network" off, so they have no default (ADR 0017).
+	-- M4.5: the version of the player's own profile and the hash it had (Network/Sync/Profile.lua); absent until the first one
+	-- and with the switch "network" off, so they have no default (ADR 0017).
 	["char.profileVersion"] = { type = "number", optional = true, minimum = 1, maximum = 64 ^ 4 - 1, integer = true },
 	["char.profileHash"] = { type = "number", optional = true, minimum = 0, maximum = 2 ^ 32 - 1, integer = true },
 	-- M4.6: the witnesses of our events and the confirmations we sent (Domain/Attestation.lua, which checks the entries);

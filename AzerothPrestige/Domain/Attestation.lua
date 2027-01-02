@@ -16,7 +16,7 @@
 --   Attestation:Verified(key) -> { asked, yes } | nil   what they said in this session. Silence and a no mean nothing
 --   Attestation:Start(link)   .Stats()   :DebugLines()
 --
--- It knows nothing of the messages: Network/Sync.lua calls Start with three functions, and only with the switch "network" on:
+-- It knows nothing of the messages: Network/Sync/ calls Start with three functions, and only with the switch "network" on:
 --   link.tell(data, dist, done) -> ok, reason   an ATT to the group; done(nil) when it has left, else done(reason)
 --   link.reach(key) -> true | false             this player was heard lately, so a question can go to them
 --   link.ask(key, data, done) -> ok, reason     an ATQ; done(answer) or done(nil, reason)

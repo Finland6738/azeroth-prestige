@@ -1,6 +1,6 @@
 # S — The structure of the code
 
-> **Opened by the owner on 2027-01-02, all ten steps** ([Q46](../specs/SPEC-11-risks-open-questions.md), [D-64](../specs/SPEC-00-vision-scope.md)). Until the kit's turn comes, the first unticked step here is the next one; S.9 waits for K.8. **S.1 to S.7 are done; the next one is S.8.**
+> **Opened by the owner on 2027-01-02, all ten steps** ([Q46](../specs/SPEC-11-risks-open-questions.md), [D-64](../specs/SPEC-00-vision-scope.md)). **S.1 to S.8 are done.** S.9 waits for K.8 and S.10 comes before M5.1, so the next work is [the kit](K-azeroth-kit.md), which the owner opens.
 
 **Goal:** the code that stays ours is in parts of one job each, each part uses only what is under it, and a check says so when it is no longer true. A design pattern is used where it answers a problem named here, not for its own sake.
 
@@ -8,7 +8,7 @@
 
 **Release:** none of its own. **The player sees no change.**
 
-**When:** S.1 to S.8 do not touch the interface and can be done while Prestige waits for its turn with [the kit](K-azeroth-kit.md). S.9 comes after K.8 and before K.9, so that the evaluation of the modules looks at the finished structure. S.10 closes it, before M5.1: the trackers, the leaderboards and the relays of M5 and M6 are then written once, in the right place.
+**When:** S.1 to S.8 do not touch the interface and were done while Prestige waited for its turn with [the kit](K-azeroth-kit.md). S.9 comes after K.8 and before K.9, so that the evaluation of the modules looks at the finished structure. S.10 closes it, before M5.1: the trackers, the leaderboards and the relays of M5 and M6 are then written once, in the right place.
 
 Written on 2027-01-01 from `c590b1f`. The code was read and measured on the computer; nothing was changed and nothing was tried in the game. **Each step counts again before it starts.**
 
@@ -23,7 +23,7 @@ The code was not built without a design. These patterns are in place and work: n
 | Registry | a part adds itself and the list does not know it beforehand | `Trackers.Register`, `Router:On`, `MainFrame.AddView` and `AddPage`, the pages others may ask for in `Core/Pages.lua`, the words of `/azp` in `Core/Init.lua` |
 | Rules as data | the points change by version, and every client must count the same | `Data/Ruleset_v1.lua`, `Domain/Ruleset.lua` ([ADR 0003](../adr/0003-points-recomputed-from-events.md)) |
 | Event log | points that can always be counted again from what happened | `Domain/Ledger/` |
-| Pure core | rules that can be tested without the game | `Domain/Scoring.lua`, `Domain/Boost/Rule.lua` |
+| Pure core | rules that can be tested without the game | `Domain/Scoring.lua`, `Domain/Boost/Rule.lua`, the parts of `Domain/Profiles/` but the door |
 | Model and view apart | what to show can be tested without a window | `UI/OtherProfile.lua`, which draws nothing |
 | One place for a dangerous rule | a protected frame must not be touched in a fight | `Badges/Overlay.lua` |
 | Work in slices | a long job must not stop the game | azeroth-lib's *Jobs*; `Trackers/Backfill.lua` has its own ([L.10](L-azeroth-lib.md)) |
@@ -151,8 +151,8 @@ S.1 is first, always. S.2 to S.4 are small and independent. S.6 comes after S.2 
 | S.6 | `APEX_MIN_VR`; the steps and the gap that `Scoring` uses when a ruleset gives none | `test_ruleset`, `test_scoring` |
 | S.7 | In `refresh`, the last reading of the quests and of the reputation before the state changes is done in two places. Either of the two can go and no play says it: keep both, or show why one is enough. S.7 kept both | since S.7 `test_boost_parts` and `test_boost`, which find each of the four if it goes |
 | S.8 | The size of the store: `TARGET`, `TRIGGER`, `DETAILS`. The play *when there is no room for all* makes the store small, so it sees the rules and not these numbers | `test_profile_store` |
-| S.8 | `CEILING`, `TOPS`, `OPENED`, `LOGIN_WAIT` of the store and `KEPT` of `Sync`: the numbers alone | **nobody** |
-| S.8 | In `Sync`, the 50 pieces a minute are counted when a question comes and again when the answer leaves: either count can go and no play says it | `test_sync` sees the limit, not which count holds it |
+| S.8 | `CEILING`, `TOPS`, `OPENED`, `LOGIN_WAIT` of the store and `KEPT` of `Sync`: the numbers alone | since S.8 `test_profile_parts` and `test_sync_parts` |
+| S.8 | In `Sync`, the 50 pieces a minute are counted when a question comes and again when the answer leaves: either count can go and no play says it. S.8 kept both: the first keeps those we remember few, the second knows how many pieces there are | since S.8 `test_sync_parts`, which finds each of the two if it goes |
 | – | The weight of a witness, `NAMES`, `LOG`, `LOG_NAMES`, `ROWS`, `QUEUE`, `EARLY` of `Attestation`, which no step moves | `test_attestation` |
 | – | `LOG_AGE` (90 days) and `PROFILES` (50) of `Attestation` | **nobody** |
 
@@ -170,7 +170,7 @@ Where it says *nobody*, read the number in the diff: a step that only moves code
 - Real client: nothing.
 - *Done (2027-01-02)*: `Core/Values.lua` (pure: only *Safe*) and `Core/Clock.lua` (the time, through `Compat`), with `Tests/test_values.lua` on the awkward inputs; SPEC-01 §9.7.16 lists the functions. azeroth-lib's *Safe* had none of them.
 - **Counted again**, on `e93cebb`: `finite` 9 copies of the plain one (`Config.isFinite` among them) and `Boost`'s, which refuses a secret value; `serverNow`, under four names, had three meanings; `whole` three, and the two `isWhole` differ from each other on infinity; `copy` 4 and `Config`'s; `sortedKeys` 3 and the ledger's, in pieces. Also written twice: the counter `list[name] + 1` (5), the entries of a table (2 and 2, by what they say of a value that is not a table), the counters as a text (2, and `Attestation`'s, which writes a fraction), `positive`, `part` (the sub-table), the four readings of the time and `epoch`. What differs stayed in its file under a name of its own.
-- **Left as they are**, written more than once and not a value helper of `Core`: `versionIsPossible` (`Codec` and `ProfileStore`, the same rule of the protocol: S.8), the listeners of `Overlay`, `OtherProfile` and `BoostIndicator` (S.3), the repeated functions of the views and of their cards (S.9 and the kit), the one-line loggers of each file; and names shared by unrelated functions: `num` (`Compat`, `Ruleset_v1`), `part` (`Diagnostics`, `Base`), `isUncovered` (`ProfileStore`, `Sync`).
+- **Left as they are**, written more than once and not a value helper of `Core`: `versionIsPossible` (`Codec` and `ProfileStore`, the same rule of the protocol: in one place since S.8), the listeners of `Overlay`, `OtherProfile` and `BoostIndicator` (S.3), the repeated functions of the views and of their cards (S.9 and the kit), the one-line loggers of each file; and names shared by unrelated functions: `num` (`Compat`, `Ruleset_v1`), `part` (`Diagnostics`, `Base`), `isUncovered` (`ProfileStore`, `Sync`).
 
 ### S.3 — No name goes up
 - Branch: `step/s-3-no-name-up`
@@ -313,11 +313,33 @@ Where it says *nobody*, read the number in the diff: a step that only moves code
 - Spec: SPEC-04 §10.3, SPEC-05 §11.5, SPEC-06 §12.3
 - Scope: `ProfileStore` by job: how a line is written and read, what is believed, what stays when there is no room, and the door. `Sync` by job: what we say, what we ask, what we answer. The plausibility checks become a list with their numbers, so M6 adds one without touching the others. [D-61](../specs/SPEC-00-vision-scope.md) does not change: data is asked only when it is needed.
 - Done when:
-  - [ ] The simulator gives the same messages in the same order, and the same store at the end.
-  - [ ] The cost of reading a full store is not higher than before.
+  - [x] The simulator gives the same messages in the same order, and the same store at the end.
+  - [x] The cost of reading a full store is not higher than before.
 - Tests: codec, profile store, attestation, sync, simulator with `--long`; the comparison of S.1.
 - Docs: SPEC-01 §9.19, CHANGELOG.
 - Real client: nothing new; the network is off.
+- *Done (2027-01-02)*: `Domain/ProfileStore.lua` (814 lines) is `Domain/Profiles/`, and `Network/Sync.lua` (746) is `Network/Sync/`. `ns.ProfileStore` and `ns.Sync` have the same functions and values, and no caller changed:
+
+  | File | Lines | Its job |
+  |---|---|---|
+  | `Domain/Profiles/Plausibility.lua` | 201 | what is believed: the checks C1 to C10 as a list, and their numbers; **pure** |
+  | `Domain/Profiles/Line.lua` | 91 | how a saved line is written and read; **pure** |
+  | `Domain/Profiles/Eviction.lua` | 121 | who goes when there is no room; **pure** |
+  | `Domain/Profiles/ProfileStore.lua` | 534 | the door: which version stays (G1 to G18), what is written, told and answered |
+  | `Network/Sync/Common.lua` | 48 | the rates, the numbers of the session, what the parts share |
+  | `Network/Sync/Profile.lua` | 218 | our own profile: the one file that decides what is told of the player |
+  | `Network/Sync/Beacons.lua` | 182 | when it is announced, and where; sends `HEL` |
+  | `Network/Sync/Questions.lua` | 197 | whom we ask, and when; sends `PRQ` |
+  | `Network/Sync/Answers.lua` | 71 | who is answered, and how much in a minute; sends `PRF` |
+  | `Network/Sync/Witnesses.lua` | 48 | the confirmations of `Attestation`; sends `ATT`, `ATQ`, `ATA` |
+  | `Network/Sync/Sync.lua` | 130 | the door: starts the parts, tells them what changed, reports |
+
+- **A check is an entry of `CHECKS`**, with its number, what it looks at and its function, in the order of before: the first that fails is the one saved. A test adds a C11 with one entry and nothing else.
+- **The merge stays in the door**: the rules G1 to G18 use the count, who relayed, the sections of the session and the saved table together.
+- **What leaves this computer is checked in one file**, as before: `Network/Sync/Profile.lua`. A test says that nobody else there reads the data of the player, and that in the whole addon only four files send, each the messages that the head of `Sync.lua` names.
+- **Checked**: the comparison of S.1 finds no difference in its 11 plays (54 scenes, 52,118 lines), and a store of 22,000 profiles made with a fixed seed, which reaches every check, an eviction and every way to read, has the same lines at the end and gives the same answers (79,060 lines recorded). `Tests/test_profile_parts.lua` and `Tests/test_sync_parts.lua` hold the shape of the two doors, the sizes that nobody looked at and the two counts of the 50 pieces, all written on the code of before; then the pure parts run with the Lua library and the names of `PURE` alone: every mix of checks that fail together, a line cut at each byte and with each byte changed, and an eviction against a plain sort in 200 stores made at random.
+- **75 changes were made on purpose**, one at a time: 71 are found. Three are two guards of the same thing (the detail that is not shared is left out when the profile is built and again when an answer leaves; a profile of another character is forgotten and not used), found when both go. One changes nothing (who relayed, remembered after first hand came). For 15 of them a test was added, among them **another character that the player keeps hidden, or a name of before a rename, told in an answer**: in the test of before twelve public characters came first and the list ends at ten. The code was right; it has its test now.
+- **The cost**, before and after, on the same computer with the same script, the versions in turn (lowest and median of five, in seconds): 20,200 profiles read 3.22 and 3.26, now 3.21 and 3.29; the same asked for their state 2.24 and 2.29, now 2.27 and 2.29; 6,000 beacons 0.560 and 0.577, now 0.570 and 0.588; 3,000 heads 0.676 and 0.687, now 0.691 and 0.702; an eviction of 1,200 0.336 and 0.342, now 0.334 and 0.343. A head may take 5 millionths of a second more, for the list of the checks.
 
 ### S.9 — What the kit left: pages and celebrations
 - Branch: `step/s-9-pages`
