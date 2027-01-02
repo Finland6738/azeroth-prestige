@@ -122,13 +122,15 @@ azeroth-prestige/
 │  │                                 # AceLocale), ChatThrottleLib (M4, da Ace3), LibDataBroker, LibDBIcon, AzerothLib
 │  ├─ Locales/  Locales.xml enUS.lua itIT.lua ...   # una lingua = un file (ADR 0010)
 │  ├─ Core/     Core.xml Init.lua Features.lua Values.lua Pages.lua HiddenChannel.lua Log.lua EventBus.lua
-│  │            Compat/ (Common Player Units Instances Quests Maps Professions Time Sound Chat Frames Close)
+│  │            Compat/ (Common Player Units Instances Quests Maps Professions Time Sound Chat Frames
+│  │            Encoding Close)
 │  │            Clock.lua Timers.lua Restrictions.lua Hash.lua
 │  │            Config/ (Rules Repair Migrations Load Access Character Report)
 │  │            Played.lua Diagnostics.lua                       # §9.7
 │  ├─ Data/     Ladder.lua Ruleset_v1.lua Encounters.lua Quests.lua Zones.lua Secrets.lua Professions.lua
 │  ├─ Domain/   Ruleset.lua Scoring.lua Boost/ (Rule Boost) Ledger/ (Events Windows Compaction Index Digest Ledger)
-│  │            Codec.lua Profiles/ (Plausibility Line Eviction ProfileStore) Attestation.lua Leaderboard.lua
+│  │            Codec.lua Profiles/ (Plausibility Line Eviction ProfileStore) Attestation.lua
+│  │            Backup/ (Text Backup) Leaderboard.lua
 │  ├─ Trackers/ Base.lua Vanguard.lua Delver.lua Pathfinder.lua Adventurer.lua
 │  │            Diplomat.lua Artisan.lua Merchant.lua Steward.lua Backfill.lua
 │  ├─ Network/  Comm.lua Router.lua Discovery.lua
@@ -211,7 +213,7 @@ Scritto nello step M1.1, prima del codice: ogni step da M1.2 a M1.10 implementa 
 
 - Ogni file inizia con `local ADDON, ns = ...`. Il modulo è una tabella `ns.<Nome>`, registrata anche in `ns.modules.<Nome>` (per i test e per `/azp debug`). In M1 l'addon **non crea globali**: le sole globali sono le due SavedVariables. Da M3.2, con lo switch `ui` o `celebrations` acceso, si aggiungono gli oggetti con nome dell'interfaccia (`AzerothPrestige…`, [ui-style §1](ui-style.md)) e il pulsante della minimappa, che LibDBIcon chiama `LibDBIcon10_AzerothPrestige`. La globale `AzerothPrestige` arriva con l'API pubblica in M7, dietro lo switch `api` (§9.9).
 - Le funzioni senza stato si chiamano con il punto (`Scoring.Rank(pp)`), quelle che usano lo stato del modulo con i due punti (`Ledger:Append(ev)`), come in Azeroth Accord.
-- **Moduli puri**: `Core/Hash`, `Core/Values`, `Data/*`, `Domain/Ruleset`, `Domain/Scoring`, le parti di `Domain/Ledger/` tranne `Ledger.lua`, `Domain/Boost/Rule` e le parti di `Domain/Profiles/` tranne `ProfileStore.lua` non toccano le API di WoW né `_G`, e ricevono il tempo come argomento (`now`, `t`). Le parti che ascoltano il gioco sono gli adattatori `:Start()`, che leggono il client solo tramite `Compat` e `Restrictions`. Che cosa può nominare un file puro è scritto in `PURE` di `tools/check_layers.py` (oggi `Hash`, `Values`, `Data/*`, `Scoring`, `Codec`, da S.5 `Repair` e `Migrations` di `Core/Config/`, da S.6 le cinque parti del ledger, da S.7 la regola dell'anti-boost, da S.8 le tre parti dei profili).
+- **Moduli puri**: `Core/Hash`, `Core/Values`, `Data/*`, `Domain/Ruleset`, `Domain/Scoring`, le parti di `Domain/Ledger/` tranne `Ledger.lua`, `Domain/Boost/Rule` e le parti di `Domain/Profiles/` tranne `ProfileStore.lua` e `Domain/Backup/Text` (E.2) non toccano le API di WoW né `_G`, e ricevono il tempo come argomento (`now`, `t`). Le parti che ascoltano il gioco sono gli adattatori `:Start()`, che leggono il client solo tramite `Compat` e `Restrictions`. Che cosa può nominare un file puro è scritto in `PURE` di `tools/check_layers.py` (oggi `Hash`, `Values`, `Data/*`, `Scoring`, `Codec`, da S.5 `Repair` e `Migrations` di `Core/Config/`, da S.6 le cinque parti del ledger, da S.7 la regola dell'anti-boost, da S.8 le tre parti dei profili, da E.2 il testo dell'export).
 - Una funzione pubblica **non solleva mai errori** per un input sbagliato: restituisce `nil` (o `false`) e un motivo, un codice breve in `UPPER_SNAKE` (`"DUP"`, `"READONLY"`).
 - Ogni modulo con stato ha `:DebugLines()`, che restituisce righe in inglese senza nomi di giocatori per `/azp debug` ([ADR 0010](../adr/0010-interface-and-documentation-languages.md) punto 7).
 - Avvio: ogni adattatore registra la sua funzione con `ns.OnEnable(fn)`. `Core/Init.lua` le chiama al `PLAYER_LOGIN`, nell'ordine del TOC, ciascuna in `pcall`, poi emette `CORE_READY`.
@@ -229,7 +231,8 @@ Core\Core.xml             Init, Features, Values (S.2), Pages, HiddenChannel (S.
                           Restrictions, Hash, Config, Diagnostics
 Data\Data.xml             Ladder, Ruleset_v1
 Domain\Domain.xml         Ruleset, Scoring, Boost/ (S.7: Rule, poi Boost), Ledger/ (S.6: le parti, poi Ledger), Codec (M4.2),
-                          Profiles/ (M4.4; S.8: le parti, poi ProfileStore), Attestation (M4.6)
+                          Profiles/ (M4.4; S.8: le parti, poi ProfileStore), Attestation (M4.6),
+                          Backup/ (E.2: Text, poi Backup)
 Network\Network.xml       Comm, Router, Discovery (M4.3), Sync/ (M4.5; S.8: le parti, poi Sync)
 Commands\Commands.xml     Export, Commands: dopo tutte le altre (S.3)
 ```
@@ -262,6 +265,7 @@ Commands\Commands.xml     Export, Commands: dopo tutte le altre (S.3)
 | M1.10 | `Diagnostics` | `Core/Diagnostics.lua` | Report di `/azp debug`, errori dell'addon |
 | M1.10 | `Commands` | `Commands/Commands.lua` | `/azp stats`, `/azp debug`, `/azp sim` |
 | S.2 | `Values`, `Clock` | `Core/Values.lua`, `Core/Clock.lua` | Le piccole funzioni su valori e tabelle, e le letture del tempo (§9.7.16) |
+| E.2 | `BackupText`, `Backup` | `Domain/Backup/Text.lua`, `Domain/Backup/Backup.lua` | Il testo dell'export, puro; `/azp export` ([SPEC-04 §10.9](SPEC-04-data-model.md)) |
 | S.3 | `Pages`, `HiddenChannel` | `Core/Pages.lua`, `Core/HiddenChannel.lua` | Chi vuole una pagina la chiede per id; il nome del nostro canale nascosto (§9.7.17) |
 
 #### 9.7.1 `Core/Init.lua` (M1.2)
@@ -275,7 +279,9 @@ addon:Version() -> string                  -- la versione del TOC; "dev" in un c
 addon:Print(text)                          -- una riga in chat con il prefisso dell'addon
 addon:RegisterCommand(name, fn, helpKey, opts)   -- sottocomando di /azp e /prestige; fn(args) con args = elenco di parole;
                                            -- opts.dev = true: solo nelle build di sviluppo (Config.DEV, Q22);
-                                           -- opts.switch = nome: c'è solo con quello switch acceso, letto quando serve (S.3)
+                                           -- opts.switch = nome: c'è solo con quello switch acceso, letto quando serve (S.3);
+                                           -- opts.open = nome, con dev: finché quello switch è acceso il comando è di tutti, e
+                                           -- l'aiuto ha in più la riga L[opts.openHelp]; che cosa resta di sviluppo lo dice fn (E.2)
 addon:OnSlashCommand(input)                -- primo token in minuscolo = sottocomando; vuoto o "help" → PrintHelp
 addon:OnWindowCommand(input)               -- /prestige (M3.4): senza parole chiede la pagina "window" (§9.7.17), che apre o
                                            -- chiude la finestra; se la risposta è no, è OnSlashCommand
@@ -416,6 +422,9 @@ Compat.Chat.Mute(evento) -> fn              -- (D-66) le finestre della chat non
 Compat.Channel.Join(name)  .Leave(name) -> bool       -- (M4.3) true se il client ha preso la richiesta 🔍 V4
 Compat.Channel.Number(name) -> n | nil      -- (M4.3) il numero del canale in cui siamo; cambia 🔍 V4
 Compat.Channel.Hide(name) -> bool           -- (M4.3) lo toglie da tutti i riquadri della chat 🔍 V4
+Compat.Encoding.Pack(testo) -> base64 | nil, codice   -- (E.2) Deflate e Base64 del gioco (C_EncodingUtil 🔍); "MISSING" se il
+                                            -- client non ha le funzioni o non le lascia usare, "BAD" se non danno un testo
+Compat.Encoding.Unpack(base64) -> testo | nil, codice -- (E.2) il contrario; "BAD" anche per un testo rovinato
 Compat.Errors.Handler() -> fn | nil   Compat.Errors.SetHandler(fn) -> bool            -- (M1.10) l'error handler Lua
 Compat.UI.CreateFrame(kind, parent, template) -> frame | nil   Compat.UI.Parent()     -- (M1.10) frame senza nome
 Compat.UI.GameFrame(name)  .Part(frame, key) -> frame | nil   -- (M4.9) un frame del gioco per nome, o una sua parte; nil se
@@ -788,6 +797,9 @@ Diagnostics.Show() -> bool                   -- ns.Report:Text() in un riquadro 
 Diagnostics.ShowText(testo, titolo) -> bool, n -- lo stesso per un testo qualsiasi (l'export dei contenuti, M2.10); senza il
                                              -- riquadro al più CHAT_LINES = 30 righe in chat, poi una che dice quante ne restano
                                              -- fuori (n)
+Diagnostics.Open(testo, titolo, riga, perso) -> bool -- (E.2) un testo nel riquadro, con una riga sopra; senza riquadro false, e
+                                             -- niente in chat. perso() si chiama una volta, quando il riquadro si chiude o
+                                             -- prende il testo di un altro; chi riapre con la stessa funzione non l'ha perso
 Diagnostics.Box() -> frame | nil             -- il riquadro, dopo il primo Show
 
 ns.Report                                    -- AzerothLib-Report-1.0 (L.7), chiamato direttamente:
@@ -815,6 +827,7 @@ Il rapporto è del modulo `AzerothLib-Report-1.0` di azeroth-lib (L.7, [ADR 0020
 | `/azp stats <categoria>` | La riga della categoria (rank, PP, divisione successiva) e i suoi ultimi `LAST_EVENTS` eventi del ledger, dal più recente: età relativa, nome della regola (lo stesso della Cronologia, `Ruleset.RuleName`), PP, motivo di quelli a 0 punti; quelli del backfill sono segnati come importati. `<categoria>` è l'id (`DEL`) o il nome (`Delver`). Un nome sconosciuto, o più parole, risponde con l'elenco delle categorie (M2.8) | tutti |
 | `/azp debug` | Report: versione, client, Interface, locale, tipo di realm, switch, ultimi errori, restrizioni, schemi e sola lettura, dimensioni, stato BOOSTED, listener del bus, timer, ultimi avvisi. Nessun nome | tutti |
 | `/azp sim <ruleId> [n]` | `n` eventi (1–50, default 1) della regola, registrati con `Ledger:Record` (quindi con verdetto anti-boost, DR e limiti veri), ciascuno con un soggetto diverso (`sim:<ora>-<numero>`), il contesto `sample` della regola, `tl = 0`, `src = "SIM"`, mai trasmessi. Risponde con eventi aggiunti e PP, il motivo di quelli a 0 punti (`WHY_<MOTIVO>`) e il codice di quelli rifiutati | solo build di sviluppo (Q22) |
+| `/azp export` | Il testo con i punti e la storia del personaggio, da copiare ([SPEC-04 §10.9.10](SPEC-04-data-model.md)); `content` e `cancel` restano delle build di sviluppo | tutti, con lo switch `backup` (E.2) |
 | `/azp sim clear` | Toglie dal ledger gli eventi `SIM` e ricalcola | solo build di sviluppo (Q22) |
 
 #### 9.7.16 `Core/Values.lua` e `Core/Clock.lua` (S.2)
@@ -828,6 +841,8 @@ Values.WholeOrNil(v) -> v | nil            -- intero >= 0 e leggibile: rifiuta i
 Values.PositiveWholeOrNil(v) -> v | nil    -- intero >= 1 e leggibile: un id; rifiuta i secret
 Values.Copy(v) -> copia                    -- copia profonda dei valori, non delle chiavi; una tabella che contiene sé stessa esaurisce lo stack
 Values.SortedKeys(t) -> list               -- le chiavi in ordine, in una lista nuova
+Values.SortedKeysInPieces(t, piece, pause) -> list | nil -- lo stesso a pezzi di `piece` chiavi, con pause() tra l'uno e l'altro;
+                                           -- nil se pause() risponde true (da `Ledger/Digest` in E.2)
 Values.Entries(t) -> n                     -- quante voci; ciò che non è una tabella solleva un errore
 Values.EntriesOrZero(t) -> n               -- lo stesso, 0 per ciò che non è una tabella (dati salvati)
 Values.Tally(list, name)                   -- un contatore in più
@@ -842,7 +857,7 @@ Clock.Steady() -> secondi                  -- per misurare un'attesa: l'orologio
 Clock.Precise() -> millisecondi            -- per le fette di un lavoro lungo
 ```
 
-Le funzioni di significato vicino ma **diverso** restano nel loro file, con un nome loro e la differenza scritta accanto: `Config.Copy` (copia anche le chiavi e regge i cicli); in `Boost`, `readableFinite` (rifiuta prima i secret) e `finiteNow` (l'ora del server, anche frazionaria o negativa); in `Ledger`, `floorOrZero` e `sortedKeysInPieces`; in `Attestation`, `isExactCount` (intero sotto 2^53) e `plainTallies` (i numeri come sono, non con `%d`); in `Sync`, `wholeWithin`, e in `Celebrations/Queue`, `finiteWholeWithin` (che a differenza della prima rifiuta l'infinito).
+Le funzioni di significato vicino ma **diverso** restano nel loro file, con un nome loro e la differenza scritta accanto: `Config.Copy` (copia anche le chiavi e regge i cicli); in `Boost`, `readableFinite` (rifiuta prima i secret) e `finiteNow` (l'ora del server, anche frazionaria o negativa); in `Ledger`, `floorOrZero`; in `Attestation`, `isExactCount` (intero sotto 2^53) e `plainTallies` (i numeri come sono, non con `%d`); in `Sync`, `wholeWithin`, e in `Celebrations/Queue`, `finiteWholeWithin` (che a differenza della prima rifiuta l'infinito).
 
 #### 9.7.17 `Core/Pages.lua` e `Core/HiddenChannel.lua` (S.3)
 
@@ -911,7 +926,7 @@ Le callback dell'API pubblica di §19.2 (`PROMOTION`, `PROFILE_UPDATED`, `LEGEND
 | `hardcore` | M5 | Memoriale Hardcore e sigillo "Caduto" |
 | `leaderboards` | M6 | Classifiche, `RLY`, `LBD`, snapshot |
 | `apex` | M6 | Posti apex, albo dei titoli, Hall of Prestige |
-| `backup` | E | **Previsto, non ancora nel codice** (nasce in E.2): `/azp export`, `/azp import`, `/azp import undo` e il segno "importato" ([SPEC-04 §10.9](SPEC-04-data-model.md)). Spento fino a E.3; `/azp export content` delle build di sviluppo non ne dipende |
+| `backup` | E | `/azp export` (E.2); con E.3 anche `/azp import`, `/azp import undo` e il segno "importato" ([SPEC-04 §10.9](SPEC-04-data-model.md)). Spento fino a E.3; `/azp export content` delle build di sviluppo non ne dipende |
 | `api` · `contracts` · `adapters` · `lists` | M7 | API pubblica, Prestige Contracts, adapter per altri addon, liste gilda e amici |
 
 `Features.IMPLIES`: `network` è acceso anche quando lo sono `badges` (**confermato da M4.1**), `leaderboards`, `apex` o `contracts`; `leaderboards` anche quando lo è `apex` (proposte, confermate dallo step `.1` della loro milestone). `On` non segue le implicazioni a catena (come in Accord), perciò `apex` compare in entrambe le liste.

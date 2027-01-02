@@ -1,7 +1,7 @@
 -- Diagnostics: the report behind /azp debug (SPEC-01 §9.7.15, SPEC-10 §20.2). Lua 5.1. AzerothLib-Report-1.0 (MIT,
 -- ADR 0020) keeps the errors, hides paths and names and makes the text; here are what is ours: the names to hide, the
 -- "Client" section, the wrapped error handler and the copy box (plain, the theme arrives in M3; since M2.10 it also
--- shows the content export of development builds). The handler and the box are adapted from Azeroth Accord
+-- shows the content export of development builds, and since E.2 the character's data). The handler and the box are adapted from Azeroth Accord
 -- (Core/Diagnostics.lua), same owner, GPL-3.0 (ADR 0013). Every client call goes through Core/Compat/.
 --
 -- The report is English and is not translated (ADR 0010 point 7). ns.Report is the library's object, called directly:
@@ -17,6 +17,7 @@ local concat = table.concat
 
 local installed, inside = false, false
 local box                   -- the copy box, built at the first Show
+local holder                -- called once when the text of the box is no longer there (Diag.Open)
 
 Diag.CHAT_LINES = 30        -- lines of a text the chat gets when the copy box cannot be built
 
@@ -141,6 +142,20 @@ end
 ---------------------------------------------------------------------------------------------------------------------
 -- The copy box
 ---------------------------------------------------------------------------------------------------------------------
+-- Who had the box loses it: it was closed, or it takes another text.
+local function release()
+	local fn = holder
+	holder = nil
+	if fn then fn() end
+end
+
+-- The place of the text in the box: down to its bottom, from `top`.
+local function placeText(frame, top)
+	frame.scroll:ClearAllPoints()
+	frame.scroll:SetPoint("TOPLEFT", 12, top)
+	frame.scroll:SetPoint("BOTTOMRIGHT", -32, 12)
+end
+
 -- A plain window with a scrolling edit box: the player selects nothing, only presses Ctrl+C. Raises when the client
 -- lacks a piece (Show then uses the chat). No named frame: the addon creates no global.
 local function buildBox()
@@ -167,8 +182,8 @@ local function buildBox()
 
 	local scroll = assert(UI.CreateFrame("ScrollFrame", frame, "UIPanelScrollFrameTemplate")
 		or UI.CreateFrame("ScrollFrame", frame))
-	scroll:SetPoint("TOPLEFT", 12, -32)
-	scroll:SetPoint("BOTTOMRIGHT", -32, 12)
+	frame.scroll = scroll
+	placeText(frame, -32)
 
 	local edit = assert(UI.CreateFrame("EditBox", scroll))
 	edit:SetMultiLine(true)
@@ -186,11 +201,30 @@ local function buildBox()
 	end)
 	scroll:SetScrollChild(edit)
 	frame.edit = edit
+	-- hidden with the whole interface (Alt+Z) the box is still there, and so is its text
+	frame:SetScript("OnHide", function(self) if not self:IsShown() then release() end end)
 	return frame
 end
 
-local function openBox(text, title)
+-- The line between the title and the text, nil for none. It is made for the first text that has one.
+local NOTE_HEIGHT = 30
+local function setNote(frame, text)
+	if not frame.note then
+		if not text then return end
+		frame.note = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		frame.note:SetPoint("TOPLEFT", 12, -30)
+		frame.note:SetSize(576, NOTE_HEIGHT)
+		frame.note:SetJustifyH("LEFT")
+	end
+	frame.note:SetText(text or "")
+	placeText(frame, text and -34 - NOTE_HEIGHT or -32)
+end
+
+local function openBox(text, title, note, lost)
 	box = box or buildBox()
+	if holder ~= lost then release() end
+	holder = lost
+	setNote(box, note)
 	box.title:SetText(title or ns.L["CMD_DEBUG_TITLE"])
 	box.report = text
 	box.edit:SetText(text)
@@ -202,6 +236,15 @@ end
 
 -- The copy box, nil before the first Show.
 function Diag.Box() return box end
+
+-- A text in the copy box, with its title and a line above it, and nothing in the chat when the box cannot be made: then false.
+-- `lost` is called once, when the box is closed or takes the text of somebody else; who opens it again with the same function
+-- has never lost it. For the export of the character's data (Domain/Backup/Backup.lua).
+function Diag.Open(text, title, note, lost)
+	local ok, why = pcall(openBox, text, title, note, lost)
+	if not ok then ns.Log.Warn("Diagnostics", "copy box failed: %s", ns.Report:Clean(why)) end
+	return ok
+end
 
 -- /azp debug: the report in the copy box, else in the chat. Returns what ShowText returns.
 function Diag.Show()

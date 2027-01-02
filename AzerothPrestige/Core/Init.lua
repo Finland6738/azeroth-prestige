@@ -53,7 +53,7 @@ addon.commands = {}
 function addon:RegisterCommand(name, fn, helpKey, opts)
 	if type(name) ~= "string" or name == "" or type(fn) ~= "function" then return false, "BAD_COMMAND" end
 	local command = { name = name:lower(), fn = fn, helpKey = helpKey, dev = (opts and opts.dev) == true,
-		switch = opts and opts.switch }
+		switch = opts and opts.switch, open = opts and opts.open, openHelp = opts and opts.openHelp }
 	for i, other in ipairs(self.commands) do
 		if other.name == command.name then
 			self.commands[i] = command
@@ -71,14 +71,18 @@ end
 
 -- A command appears with its switch (ADR 0017), which is read when the command is used and not while the files load.
 local function isOn(command) return command.switch == nil or ns.Features.On(command.switch) end
+-- A development command that is for everybody too while its switch `open` is on, with the help line `openHelp` for what it does then.
+local function isOpen(command) return command.open ~= nil and ns.Features.On(command.open) end
 
 function addon:PrintHelp()
 	self:Print(L["HELP_HEADER"])
+	local function line(command, helpKey)
+		local help = helpKey and L[helpKey]
+		self:Print("/azp " .. command.name .. (help and (" - " .. help) or ""))
+	end
 	for _, command in ipairs(self.commands) do
-		if isOn(command) and (not command.dev or isDev()) then
-			local help = command.helpKey and L[command.helpKey]
-			self:Print("/azp " .. command.name .. (help and (" - " .. help) or ""))
-		end
+		if isOpen(command) then line(command, command.openHelp) end
+		if isOn(command) and (not command.dev or isDev()) then line(command, command.helpKey) end
 	end
 end
 
@@ -92,7 +96,7 @@ function addon:OnSlashCommand(input)
 	if name ~= "debug" and notLoaded() then return self:Print(L["WARN_NOT_LOADED"]) end
 	for _, command in ipairs(self.commands) do
 		if command.name == name and isOn(command) then
-			if command.dev and not isDev() then
+			if command.dev and not isDev() and not isOpen(command) then
 				return self:Print(L["CMD_DEV_ONLY"]:format(name))
 			end
 			return command.fn(words)

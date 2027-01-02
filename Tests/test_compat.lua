@@ -104,6 +104,8 @@ local function accessors()
 		{ "UI.Cursor", C.UI.Cursor }, { "UI.InLockdown", C.UI.InLockdown },
 		{ "UI.AddToCompartment", function() return C.UI.AddToCompartment({ text = "x" }) end },
 		{ "UI.RegisterSettingsPanel", function() return C.UI.RegisterSettingsPanel({}, "x") end },
+		{ "Encoding.Pack", function() return C.Encoding.Pack("aaaa") end },
+		{ "Encoding.Unpack", function() return C.Encoding.Unpack("S0xMTAQA") end },
 		-- M4.3
 		{ "Group.Channel", C.Group.Channel },
 		{ "Channel.Join", function() return C.Channel.Join("Hidden") end },
@@ -718,6 +720,30 @@ describe("the accessors of the trackers (M2.2, all 🔍)", function()
 		eq(C.PvP.LifetimeHK(), 812)
 		Mock.HideReturns("GetPVPLifetimeStats")
 		isNil(C.PvP.LifetimeHK())
+	end)
+end)
+
+describe("Deflate and Base64 (plan E)", function()
+	local function E() return NS.Compat.Encoding end
+
+	it("compat: encoding functions, there and back", function()
+		for _, text in ipairs({ "a", ("abc \0\255"):rep(5000), '{"a":1}' }) do
+			local packed = E().Pack(text)
+			falsy(packed:find("[^%w+/=]"))
+			eq(E().Unpack(packed), text)
+		end
+	end)
+
+	it("compat: encoding functions missing or raising", function()
+		for _, text in ipairs({ "", "####", "abc", C_EncodingUtil.EncodeBase64("not a deflate") }) do
+			local out, why = E().Unpack(text)
+			isNil(out)
+			eq(why, "BAD", text)
+		end
+		C_EncodingUtil = nil
+		eq(select(2, E().Pack("a")), "MISSING")
+		eq(select(2, E().Unpack("S0xMTAQA")), "MISSING")
+		eq(#Mock.errors, 0)
 	end)
 end)
 
@@ -1364,6 +1390,13 @@ local CASES = {
 	{ "UI.AfterGame", "base", 'true',
 		{ "hooksecurefunc", missing = 'false', raises = 'false', secret = 'true' },
 		{ "CompactUnitFrame_SetUnit", missing = 'false', raises = 'true', secret = 'true' }, },
+	-- plan E (SPEC-04 §10.9.5): a function that is missing, or that the client does not let run, is not a broken text
+	{ "Encoding.Pack", "base", '"S0xMTAQA"',
+		{ "C_EncodingUtil.CompressString", missing = 'nil, "MISSING"', raises = 'nil, "BAD"', secret = 'nil, "BAD"', blocked = 'nil, "MISSING"' },
+		{ "C_EncodingUtil.EncodeBase64", missing = 'nil, "MISSING"', raises = 'nil, "BAD"', secret = 'nil, "BAD"', blocked = 'nil, "MISSING"' }, },
+	{ "Encoding.Unpack", "base", '"aaaa"',
+		{ "C_EncodingUtil.DecodeBase64", missing = 'nil, "MISSING"', raises = 'nil, "BAD"', secret = 'nil, "BAD"', blocked = 'nil, "MISSING"' },
+		{ "C_EncodingUtil.DecompressString", missing = 'nil, "MISSING"', raises = 'nil, "BAD"', secret = 'nil, "BAD"', blocked = 'nil, "MISSING"' }, },
 	{ "UI.InLockdown", "base", 'false',
 		{ "InCombatLockdown", missing = 'false', raises = 'false', secret = 'false' }, },
 	{ "UI.Parent", "base", 'true',

@@ -323,6 +323,57 @@ describe("/azp sim", function()
 	end)
 end)
 
+describe("commands: export (plan E, SPEC-04 §10.9.10)", function()
+	local USAGE = "Usage: /azp export content [encounters, observed, zones or recipes], or /azp export cancel"
+	local HELP = "/azp export - this character's points and history as a text"
+	local CONTENT = "/azp export - content [encounters, observed"
+	local function onlyDev(name) return "Azeroth Prestige: The command '" .. name .. "' exists only in development builds." end
+	-- The values of the switch and of the build as the four cases want them; the switch is read when a command runs.
+	local function set(on, dev) NS.Features.backup, NS.Config.DEV = on, dev end
+
+	it("with the switch off, in a development build: the content export alone", function()
+		contains(run("/azp export"), USAGE)
+		contains(run("/azp export cancel"), "No export is running.")
+		contains(run("/azp export content encounters"), "Reading the content from the game")
+		local help = run("/azp help")
+		contains(help, CONTENT)
+		falsy(help:find(HELP, 1, true))
+	end)
+
+	it("with the switch off, in a release: nothing", function()
+		set(false, false)
+		for _, line in ipairs({ "/azp export", "/azp export content", "/azp export cancel" }) do eq(run(line), onlyDev("export")) end
+		falsy(run("/azp help"):find("/azp export", 1, true))
+		isNil(NS.Diagnostics.Box())
+	end)
+
+	it("with the switch on, in a development build: both", function()
+		set(true, true)
+		local help = run("/azp help")
+		contains(help, HELP)
+		contains(help, CONTENT)
+		eq(run("/azp export"), "")
+		truthy(NS.Diagnostics.Box():IsShown())
+		contains(run("/azp export cancel"), "No export is running.")
+		contains(run("/azp export zzz"), USAGE)
+		contains(run("/azp export content encounters"), "Reading the content from the game")
+	end)
+
+	it("with the switch on, in a release: the character's data for everybody, the content for nobody", function()
+		set(true, false)
+		local help = run("/azp help")
+		contains(help, HELP)
+		falsy(help:find(CONTENT, 1, true))
+		eq(run("/azp export"), "")
+		truthy(NS.Diagnostics.Box():IsShown())
+		eq(run("/azp export content"), onlyDev("export content"))
+		eq(run("/azp export cancel"), onlyDev("export cancel"))
+		run("/azp export |cffff0000x")
+		contains(table.concat(Mock.output), "'export ||cffff0000x'", "what was typed cannot be a colour")
+		eq(run("/azp sim"), onlyDev("sim"), "the other development commands stay closed")
+	end)
+end)
+
 describe("/azp debug", function()
 	it("opens the copy box with the report and says so", function()
 		contains(run("/azp debug"), "Diagnostic report opened: press Ctrl+C to copy it. It holds no character or realm names.")

@@ -11,6 +11,7 @@ local MILESTONES = {
 	M5 = { "vanguard", "merchant", "diplomat", "steward", "hardcore" },
 	M6 = { "leaderboards", "apex" },
 	M7 = { "api", "contracts", "adapters", "lists" },
+	E = { "backup" },       -- the plan of the export and the import (docs/roadmap/E-export-import.md)
 }
 
 -- The milestones that are complete: the last step of a milestone adds it here when it turns its switches on
@@ -31,7 +32,7 @@ local function output() return table.concat(Mock.PlainOutput(), "\n") end
 describe("the switches", function()
 	it("are exactly the ones of the specification, listed in alphabetical order", function()
 		deepEq(NS.Features.Names(), allSwitches())
-		eq(#NS.Features.Names(), 20)
+		eq(#NS.Features.Names(), 21)
 		eq(NS.modules.Features, NS.Features)
 	end)
 
@@ -110,6 +111,22 @@ describe("IMPLIES", function()
 		NS.Features.adapters = true
 		truthy(NS.Features.On("badges"))
 		falsy(NS.Features.On("network"))
+	end)
+end)
+
+describe("features: backup", function()
+	it("is off, implies nothing and nothing implies it: no event, no timer, no field saved", function()
+		eq(NS.Features.backup, false)
+		isNil(NS.Features.IMPLIES.backup)
+		for _, others in pairs(NS.Features.IMPLIES) do
+			for _, other in ipairs(others) do truthy(other ~= "backup") end
+		end
+		local function state()
+			return { NS.Bus:Count("CHARACTER_REGISTERED"), NS.Bus:Count("LEDGER_APPENDED"), Mock.PendingTimers(), NS.Config.Copy(AzerothPrestigeCharDB), NS.Config.Copy(AzerothPrestigeDB) }
+		end
+		local off = state()
+		T.boot(function(M) M.features = { backup = true } end)
+		deepEq(state(), off, "on, it does nothing until somebody asks")
 	end)
 end)
 
@@ -307,6 +324,10 @@ local function m1Behaviour()
 					.. "for the content tables, to paste into an issue; cancel: stops it",
 				"Azeroth Prestige: /azp where - your map and position, for measuring a secret",
 			}
+			if NS.Features.backup then
+				table.insert(lines, 6, "Azeroth Prestige: /azp export - this character's points and history as a text, to copy "
+					.. "and keep")
+			end
 			-- the commands behind a switch: /azp privacy (M4.11) and the preview of the celebrations (M3.9)
 			if NS.Features.network then
 				lines[#lines + 1] = "Azeroth Prestige: /azp privacy - what the addon sends to other players, and what "

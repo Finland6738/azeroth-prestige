@@ -82,6 +82,9 @@ local FAMILIES = {
 	{ "SET_BADGE_", "", { "ABOVE", "LEFT", "RIGHT" } },
 	{ "SET_NET_TRAFFIC_", "", { "NORMAL", "LOW" } },
 	{ "UI_OTHER_STATE_", "", { "WAITING", "SHOWN", "PRIVATE", "UNHEARD", "NOANSWER", "TRIAL", "GONE" } },
+	-- plan E: the answers of Domain/Backup/; those of the import alone come with E.3
+	{ "IMPORT_", "", { "NOT_READY", "COMBAT", "NO_BOX", "EMPTY", "TOO_LONG", "NOT_OURS", "NEWER_TEXT", "NO_TOOLS", "CUT", "CHANGED",
+		"DAMAGED", "FAILED" } },
 	{ "UI_HIST_SUBJECT_", "", { "ENC", "INST", "QUEST", "REP", "STORY", "AREA",
 		"ZONE", "CONTINENT", "NODE", "SECRET", "SKILL", "RECIPE" } },
 }

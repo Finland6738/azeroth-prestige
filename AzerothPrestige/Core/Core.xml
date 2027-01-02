@@ -19,6 +19,7 @@
 	<Script file="Compat\Sound.lua"/>
 	<Script file="Compat\Chat.lua"/>
 	<Script file="Compat\Frames.lua"/>
+	<Script file="Compat\Encoding.lua"/>
 	<Script file="Compat\Close.lua"/>
 	<Script file="Clock.lua"/>
 	<Script file="Timers.lua"/>

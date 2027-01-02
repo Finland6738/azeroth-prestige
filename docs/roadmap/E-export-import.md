@@ -1,6 +1,6 @@
 # E — Export and import of the player's data
 
-> **In the plan since 2027-01-02**, decided by the owner ([D-67](../specs/SPEC-00-vision-scope.md)). The owner opened E.1 the same day: the specification is done, and nothing is built yet.
+> **In the plan since 2027-01-02**, decided by the owner ([D-67](../specs/SPEC-00-vision-scope.md)). The owner opened E.1 the same day: the specification is done. Since E.2 the text and `/azp export` are built, behind the switch `backup`, which is off: the player sees nothing yet.
 
 **Goal:** a player can copy the points and the history of a character as JSON, keep the text where they want, and bring it back if the game loses the saved file.
 
@@ -53,9 +53,10 @@ The behaviour is in [SPEC-04 §10.9](../specs/SPEC-04-data-model.md); what is st
 - Depends on: E.1
 - Scope: a pure part that writes the text from the saved data and reads it back, with the check code, and refuses what is not valid (SPEC-04 §10.9.1 to §10.9.5, rows 5 to 13); the game's Deflate and Base64 behind `Compat`; `/azp export` in the copy box that exists, behind the switch `backup`, in slices. `/azp export content`, of the development builds, stays.
 - Done when:
-  - [ ] What is written and read back is equal to what was saved, simulated events left out.
-  - [ ] A text cut, or with one value changed, is refused, and never raises an error.
-  - [ ] Nothing that §10.9 leaves out is in the text.
+  - [x] What is written and read back is equal to what was saved, simulated events left out.
+  - [x] A text cut, or with one value changed, is refused, and never raises an error.
+  - [x] Nothing that §10.9 leaves out is in the text.
+- *Done (2027-01-02)*: `Domain/Backup/Text.lua` (pure: writes, checks and reads the text, one list of fields), `Core/Compat/Encoding.lua`, and the export in `Domain/Backup/Backup.lua`. What goes out is copied in one frame, so the text is of one moment even if an event or a compaction comes while it is made; a fight makes it wait, a closed box ends it, the command given twice makes one text. Corrected in SPEC-04 §10.9: the reading is not under `pcall`, which slices do not allow; the export can also answer `FAILED`; our own data is put right before it is written. The messages of the refusals that only an import gives come with E.3.
 - Tests: T1 to T20 of SPEC-04 §10.9.11; commands, compat, features, privacy; `tools/compare_play.py` with no difference.
 - Docs: SPEC-01 §9.7, SPEC-04 §10.9, CHANGELOG.
 - Real client: the text of a real character can be copied whole, and the game does not stop while it is written.

@@ -79,6 +79,31 @@ describe("copies and keys", function()
 	end)
 end)
 
+describe("SortedKeysInPieces", function()
+	it("gives the keys in order whatever the piece, and pauses after each", function()
+		local t = {}
+		for i = 1, 257 do t["k" .. i * 7919 % 1000] = true end
+		local want = V().SortedKeys(t)
+		for _, piece in ipairs({ 1, 2, 10, 256, 257, 1000 }) do
+			local pauses = 0
+			deepEq(V().SortedKeysInPieces(t, piece, function() pauses = pauses + 1 end), want, "pieces of " .. piece)
+			truthy(pauses >= math.ceil(257 / piece), "pieces of " .. piece)
+		end
+		deepEq(V().SortedKeysInPieces({}, 10, function() end), {})
+	end)
+
+	it("stops when the pause says so, whenever that is", function()
+		local t = {}
+		for i = 1, 50 do t["k" .. i] = true end
+		for stop = 1, 20 do
+			local pauses = 0
+			local keys = V().SortedKeysInPieces(t, 10, function() pauses = pauses + 1 return pauses == stop end)
+			eq(keys == nil, pauses >= stop, "stopped at " .. stop)
+			truthy(pauses <= stop)
+		end
+	end)
+end)
+
 describe("counting", function()
 	it("Entries raises on what is not a table, EntriesOrZero says 0", function()
 		eq(V().Entries({ 1, 2, a = 3 }), 3)

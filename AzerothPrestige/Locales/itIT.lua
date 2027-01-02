@@ -23,6 +23,7 @@ L["HELP_STATS"] = "i tuoi punti e i tuoi rank; con una categoria, i suoi ultimi 
 L["HELP_DEBUG"] = "un rapporto da copiare in una segnalazione"
 L["HELP_SIM"] = "aggiunge eventi simulati: <ruleId> [1-50], oppure clear"
 L["HELP_EXPORT"] = "content [encounters, observed, zones o recipes]: ciò che il gioco dà per le tabelle dei contenuti, da incollare in un issue; cancel: lo ferma"
+L["HELP_BACKUP"] = "i punti e la storia di questo personaggio in un testo da copiare e conservare"
 L["HELP_WHERE"] = "la tua mappa e la tua posizione, per misurare un segreto"
 L["HELP_PRIVACY"] = "cosa l'addon manda agli altri giocatori, e cosa non manda mai"
 L["HELP_CELEBRATE"] = "test <livello>: anteprima di una celebrazione (division, material, family, apex, legend o demotion)"
@@ -69,6 +70,23 @@ L["CMD_CELEBRATE_USAGE"] = "Uso: /azp celebrate test <division, material, family
 L["CMD_CELEBRATE_COMBAT"] = "Niente celebrazioni durante il combattimento: riprova quando lo scontro è finito."
 L["CMD_CELEBRATE_BUSY"] = "C'è una celebrazione sullo schermo: l'anteprima può partire quando finisce."
 L["CMD_CELEBRATE_FAILED"] = "L'anteprima non è partita: il motivo è in /azp debug."
+
+-- The export and the import of the character's data (SPEC-04 §10.9.5): IMPORT_<CODE> says why one did not start
+L["BACKUP_TITLE"] = "I tuoi dati (Ctrl+C per copiare, Esc per chiudere)"
+L["BACKUP_NOTE"] = "Incolla questo testo in un file e conservalo. Nomina i giocatori che hanno confermato i tuoi eventi: pensa a loro prima di condividerlo."
+L["BACKUP_PREPARING"] = "Preparo il testo…"
+L["IMPORT_NOT_READY"] = "Il gioco non ha ancora detto chi sei. Riprova tra un momento."
+L["IMPORT_COMBAT"] = "Non durante un combattimento."
+L["IMPORT_NO_BOX"] = "Non si può aprire la finestra."
+L["IMPORT_EMPTY"] = "Incolla prima il testo di un export."
+L["IMPORT_TOO_LONG"] = "Questo testo è troppo lungo per essere un export."
+L["IMPORT_NOT_OURS"] = "Questo non è un export di Azeroth Prestige."
+L["IMPORT_NEWER_TEXT"] = "Questo testo viene da una versione più nuova: aggiorna l'addon."
+L["IMPORT_NO_TOOLS"] = "Questo client non può aprire un testo compresso."
+L["IMPORT_CUT"] = "Il testo è incompleto: copialo di nuovo, tutto."
+L["IMPORT_CHANGED"] = "Il testo è stato modificato dopo l'export."
+L["IMPORT_DAMAGED"] = "Il testo non contiene dati validi."
+L["IMPORT_FAILED"] = "Qualcosa è andato storto. Non è cambiato nulla."
 
 -- /azp stats
 L["STATS_HEADER"] = "Il tuo Prestigio:"

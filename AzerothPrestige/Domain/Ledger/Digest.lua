@@ -10,9 +10,9 @@ ns.LedgerDigest, ns.modules = Digest, ns.modules or {}
 ns.modules.LedgerDigest = Digest
 
 local type, pairs, ipairs, tostring = type, pairs, ipairs, tostring
-local mathFloor, mathMax, mathMin = math.floor, math.max, math.min
-local concat, tsort = table.concat, table.sort
-local finite, epoch, copy = ns.Values.Finite, ns.Values.IsEpoch, ns.Values.Copy
+local mathFloor, mathMax, mathMin, concat = math.floor, math.max, math.min, table.concat
+local Values = ns.Values
+local finite, epoch, copy = Values.Finite, Values.IsEpoch, Values.Copy
 local Events, Hash, Ladder, Scoring = ns.LedgerEvents, ns.Hash, ns.Ladder, ns.Scoring
 local categoryOf, dayOf, ruleOf = Events.CategoryOf, Events.DayOf, ns.LedgerCompaction.RuleOf
 local DAY = Events.DAY
@@ -53,37 +53,6 @@ local function keysOf(compact)
 	return keys, n
 end
 
--- The same in order, nil when the ledger changed. In pieces too: one sort of 10 000 texts would be seen.
-local function sortedKeysInPieces(compact, piece, pause)
-	local keys, count = keysOf(compact)
-	local runs = {}
-	for first = 1, mathMax(count, 1), piece do
-		local run = {}
-		for i = first, mathMin(first + piece - 1, count) do run[#run + 1] = keys[i] end
-		tsort(run)
-		runs[#runs + 1] = run
-		if pause() then return nil end
-	end
-	while #runs > 1 do
-		local merged = {}
-		for i = 1, #runs, 2 do
-			local a, b = runs[i], runs[i + 1]
-			if b then
-				local out, x, y = {}, 1, 1
-				for n = 1, #a + #b do
-					if b[y] == nil or (a[x] ~= nil and a[x] < b[y]) then out[n], x = a[x], x + 1
-					else out[n], y = b[y], y + 1 end
-					if n % piece == 0 and pause() then return nil end
-				end
-				a = out
-			end
-			merged[#merged + 1] = a
-		end
-		runs = merged
-	end
-	return runs[1]
-end
-
 -- The digest { n, h } of the sorted ledger and of compact, nil when the ledger changed meanwhile: n = the events plus the keys
 -- of compact; h = Hash.Short (16 hex, nil without the bit library) of one line for each UTC day, "day:events:block", and
 -- "c:keys:block" for compact; a block is Hash.Fast of its lines, "id:pp" in (t, id) order and "key:n:pp" in key order.
@@ -114,7 +83,7 @@ function Digest.Of(ledger, compact, blocks, piece, pause)
 	end
 	local block = blocks.aggregates
 	if not block then
-		local keys = sortedKeysInPieces(compact, piece, pause)
+		local keys = Values.SortedKeysInPieces(compact, piece, pause)
 		if not keys then return nil end
 		local new = newBlock(piece)
 		for _, key in ipairs(keys) do

@@ -15,7 +15,7 @@ ns.modules.Values = Values
 
 local Safe = LibStub("AzerothLib-Safe-1.0")
 local type, pairs, tostring = type, pairs, tostring
-local mathFloor, huge, tsort, concat = math.floor, math.huge, table.sort, table.concat
+local mathFloor, mathMax, mathMin, huge, tsort, concat = math.floor, math.max, math.min, math.huge, table.sort, table.concat
 
 -- Whether v is a number that is neither NaN nor infinite. Negative numbers and fractions are; a number as text is not.
 local function finite(v) return type(v) == "number" and v == v and v > -huge and v < huge end
@@ -52,6 +52,43 @@ function Values.SortedKeys(t)
 	for k in pairs(t) do keys[#keys + 1] = k end
 	tsort(keys)
 	return keys
+end
+
+-- The same for a table of thousands of texts, one sort of which would be seen: `piece` keys at a time. After each piece it calls
+-- `pause`, which may give the frame back to the game; when that answers true the keys are worth nothing any more, and it stops
+-- and returns nil. The keys are read at the start, in one go: a table that may get new ones cannot be walked in pieces.
+function Values.SortedKeysInPieces(t, piece, pause)
+	local keys, count = {}, 0
+	for key in pairs(t) do
+		count = count + 1
+		keys[count] = key
+	end
+	local runs = {}
+	for first = 1, mathMax(count, 1), piece do
+		local run = {}
+		for i = first, mathMin(first + piece - 1, count) do run[#run + 1] = keys[i] end
+		tsort(run)
+		runs[#runs + 1] = run
+		if pause() then return nil end
+	end
+	while #runs > 1 do
+		local merged = {}
+		for i = 1, #runs, 2 do
+			local a, b = runs[i], runs[i + 1]
+			if b then
+				local out, x, y = {}, 1, 1
+				for n = 1, #a + #b do
+					if b[y] == nil or (a[x] ~= nil and a[x] < b[y]) then out[n], x = a[x], x + 1
+					else out[n], y = b[y], y + 1 end
+					if n % piece == 0 and pause() then return nil end
+				end
+				a = out
+			end
+			merged[#merged + 1] = a
+		end
+		runs = merged
+	end
+	return runs[1]
 end
 
 -- How many entries a table has. Anything that is not a table raises.

@@ -1,6 +1,6 @@
--- Commands: /azp stats [category], /azp debug, /azp privacy (with the switch "network" on) and, in development builds,
--- /azp sim, /azp export content and /azp where (SPEC-01 §9.7.15, SPEC-10 §20.2, SPEC-11 Q22, Q28, Q29). Lua 5.1. New in
--- Azeroth Prestige.
+-- Commands: /azp stats [category], /azp debug, /azp privacy (with the switch "network" on), /azp export (with the switch
+-- "backup" on) and, in development builds, /azp sim, /azp export content and /azp where (SPEC-01 §9.7.15, SPEC-04 §10.9.10,
+-- SPEC-10 §20.2, SPEC-11 Q22, Q28, Q29). Lua 5.1. New in Azeroth Prestige.
 --
 -- Every answer is localized (Locales/); category and tier names are English proper names (ADR 0010 point 3). The
 -- file loads last, and reads the other parts only when a command runs.
@@ -329,9 +329,12 @@ local function exportDone(parts, text, stats)
 	end
 end
 
--- /azp export content [encounters|observed|zones|recipes] and /azp export cancel. args = the words after "export".
+-- /azp export alone, with the switch `backup` on: the character's data, to copy (Domain/Backup/Backup.lua). In development builds
+-- also /azp export content [encounters|observed|zones|recipes] and /azp export cancel. args = the words after "export".
 function Commands.Export(args)
-	if devOnly("export") then return end
+	local open = ns.Features.On("backup")
+	if open and not args[1] then return ns.Backup:Export() end
+	if devOnly(open and "export " .. typed(args[1]) or "export") then return end
 	local Export = ns.Export
 	local verb = (args[1] or ""):lower()
 	if verb == "cancel" and #args == 1 then
@@ -364,6 +367,6 @@ end
 addon:RegisterCommand("stats", Commands.Stats, "HELP_STATS")
 addon:RegisterCommand("debug", Commands.Debug, "HELP_DEBUG")
 addon:RegisterCommand("sim", Commands.Sim, "HELP_SIM", { dev = true })
-addon:RegisterCommand("export", Commands.Export, "HELP_EXPORT", { dev = true })
+addon:RegisterCommand("export", Commands.Export, "HELP_EXPORT", { dev = true, open = "backup", openHelp = "HELP_BACKUP" })
 addon:RegisterCommand("where", Commands.Where, "HELP_WHERE", { dev = true })
 addon:RegisterCommand("privacy", Commands.Privacy, "HELP_PRIVACY", { switch = "network" })

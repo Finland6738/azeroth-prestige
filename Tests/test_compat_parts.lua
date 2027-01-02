@@ -10,6 +10,7 @@ local FUNCTIONS = {
 	Cinematic = "Playing",
 	Client = "Build Interface Locale RealmType",
 	Creature = "Class Race",
+	Encoding = "Pack Unpack",
 	Errors = "Handler SetHandler",
 	Friends = "Name Size",
 	Group = "Channel InGroup InRaid MemberLevels Units",
@@ -219,6 +220,10 @@ local API = {
 	{ "UI.GameFrame", "PartyMemberFrame1", "FrameXML frames, 1 to 4, where there is no PartyFrame 🔍", true },
 	{ "Chat.AddFilter", "ChatFrameUtil.AddMessageEventFilter", "FrameXML 🔍 V12", true },
 	{ "Chat.AddFilter", "ChatFrame_AddMessageEventFilter", "the older way, in the dump 🔍 V12" },
+	{ "Encoding.Pack", "C_EncodingUtil.CompressString", "Deflate, when no method is given 🔍" },
+	{ "Encoding.Pack", "C_EncodingUtil.EncodeBase64", "the standard alphabet 🔍" },
+	{ "Encoding.Unpack", "C_EncodingUtil.DecodeBase64", "raises on a broken text? 🔍" },
+	{ "Encoding.Unpack", "C_EncodingUtil.DecompressString", "raises on a broken text? 🔍" },
 }
 
 describe("the shape of Compat (S.4)", function()
@@ -268,7 +273,7 @@ describe("the shape of Compat (S.4)", function()
 end)
 
 -- The files of Core/Compat/ (S.4): Common and Close around the parts.
-local PARTS = { "Player", "Units", "Instances", "Quests", "Maps", "Professions", "Time", "Sound", "Chat", "Frames" }
+local PARTS = { "Player", "Units", "Instances", "Quests", "Maps", "Professions", "Time", "Sound", "Chat", "Frames", "Encoding" }
 
 -- What one part asks of another, each time when called and never as the files load.
 local ACROSS = { Units = { "Player.Realm", "UI.CreateFrame" } }

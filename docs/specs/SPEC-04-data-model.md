@@ -481,11 +481,11 @@ Per ogni categoria: se il totale è **più basso** del valore salvato, il valore
 
 ### 10.9 Export e import dei dati (piano E)
 
-Deciso dal proprietario il 2027-01-02 ([D-67](SPEC-00-vision-scope.md)); **non c'è ancora codice**. Questa sezione è esatta dal passo E.1 ([piano](../roadmap/E-export-import.md)): E.2 scrive il testo (§10.9.1–10.9.4), E.3 l'import (§10.9.5–10.9.9). I punti 🟡 sono in [Q51](SPEC-11-risks-open-questions.md); ognuno si cambia in un posto solo, detto accanto.
+Deciso dal proprietario il 2027-01-02 ([D-67](SPEC-00-vision-scope.md)); **E.2 è fatto** (il testo, la sua lettura e `/azp export`, dietro lo switch spento), l'import no. Questa sezione è esatta dal passo E.1 ([piano](../roadmap/E-export-import.md)); dove E.2 l'ha corretta, lo dice. E.2 scrive il testo (§10.9.1–10.9.4), E.3 l'import (§10.9.5–10.9.9). I punti 🟡 sono in [Q51](SPEC-11-risks-open-questions.md); ognuno si cambia in un posto solo, detto accanto.
 
 **In breve.** `/azp export` apre un riquadro con un testo JSON da copiare; `/azp import` ne apre uno in cui incollarlo, dice che cosa cambierebbe e aspetta un sì. Un addon non può scrivere né leggere file, e una riga di chat è troppo corta: per questo servono due riquadri.
 
-| Pezzo | File proposto | Passo |
+| Pezzo | File | Passo |
 | --- | --- | --- |
 | Scrivere, controllare e leggere il testo; la forma dei campi | `Domain/Backup/Text.lua` (puro) | E.2 |
 | Deflate e Base64 del gioco | `Core/Compat/Encoding.lua` | E.2 |
@@ -517,12 +517,12 @@ Il testo è JSON valido, **scritto e letto da codice nostro**, non da `C_Encodin
 - Nessuno spazio, nessun a capo, nessun `null`. I campi della busta nell'ordine della tabella; dentro `data` le chiavi in ordine di byte, a ogni livello. In lettura l'ordine non conta.
 - **Tabelle**: chiavi esattamente 1…n con n ≥ 1 → `[…]`; ogni altra, e ogni tabella **vuota**, → `{}`. In Lua una lista vuota e una mappa vuota sono la stessa cosa: si rileggono entrambe come tabella vuota.
 - **Chiavi numeriche**: le loro cifre come testo (`"69":6`). In lettura una chiave fatta di sole cifre torna un numero. Oggi nessun campo esportato ne ha; la regola vale per quelli che verranno, e nessuna chiave di testo salvata è fatta di sole cifre.
-- **Numeri**: interi con `%.0f` (`%d` in alcuni client si ferma a 32 bit); gli altri con `%.17g`, che si rilegge identico, togliendo all'esponente il `+` e gli zeri iniziali. NaN e infinito non si scrivono.
+- **Numeri**: interi sotto 2⁵³ con `%.0f` (`%d` in alcuni client si ferma a 32 bit); gli altri, e gli interi più grandi, con `%.17g` (**corretto in E.2**: un intero enorme scritto per esteso supererebbe i 32 caratteri che la lettura accetta), che si rilegge identico, togliendo all'esponente il `+` e gli zeri iniziali. NaN e infinito non si scrivono.
 - **Testi**: i byte 0–32 e 127, `"`, `\` e `|` diventano `\u00xx`, con cifre minuscole; ogni altro byte resta com'è, quindi le lettere accentate restano leggibili. Lo spazio è scritto `\u0020` perché la lettura toglie tutti gli spazi; `|` perché il gioco lo usa per i colori.
 
-**Come si legge**: prima si tolgono spazi, tabulazioni e a capo (`[ \t\r\n]`, non `%s`, che in alcuni client mangia byte delle lettere accentate), che un programma di posta può aggiungere. Poi la lettura è stretta: solo ciò che noi scriviamo. Si rifiutano `null`, le altre sequenze con `\`, le chiavi ripetute, più di **8** livelli, un numero oltre 32 caratteri o infinito, qualunque cosa dopo la fine. Gira in `pcall`: un testo ostile dà un rifiuto, mai un errore.
+**Come si legge**: prima si tolgono spazi, tabulazioni e a capo (`[ \t\r\n]`, non `%s`, che in alcuni client mangia byte delle lettere accentate), che un programma di posta può aggiungere. Poi la lettura è stretta: solo ciò che noi scriviamo. Si rifiutano `null`, ogni sequenza con `\` che noi non scriviamo, le chiavi ripetute, più di **8** livelli (tabelle una dentro l'altra, busta compresa), un numero oltre 32 caratteri o infinito, qualunque cosa dopo la fine. Un testo ostile dà un rifiuto, mai un errore: chi legge risponde `nil` e non solleva niente. **Non gira in `pcall`** (corretto in E.2): in Lua 5.1 un lavoro a fette non può cedere il passo da dentro un `pcall`. Un errore nostro lo prende il lavoro (`onError` di *Jobs*) e diventa `FAILED`.
 
-**La forma compressa.** Se il JSON supera **30 000 byte** 🟡 (`Text.PLAIN_MAX`), nel riquadro va `AZP1:` seguito dal Base64 del Deflate dello stesso JSON. 1 è la versione del formato, `v`. 30 000 byte è il limite che il riquadro di `/azp debug` ha già; sono circa 180 eventi. Sotto, il testo si legge a occhio.
+**La forma compressa.** Se il JSON supera **30 000 byte** 🟡 (`Text.PLAIN_MAX`), nel riquadro va `AZP1:` seguito dal Base64 del Deflate dello stesso JSON. 1 è la versione del formato, `v`. Dentro la forma compressa non ci sono spazi da togliere: se ce ne sono, il codice di controllo non torna. 30 000 byte è il limite che il riquadro di `/azp debug` ha già; sono circa 180 eventi. Sotto, il testo si legge a occhio.
 
 **Limiti in ingresso**: testo incollato ≤ 1 048 576 byte; JSON dopo l'apertura ≤ 4 194 304 byte. Il ledger più grande che l'addon può fare sta a metà di entrambi (§10.9.9). Limite dichiarato: `DecompressString` non si può fermare a metà, quindi un testo compresso fatto apposta può occupare per un momento fino a circa 100 MB nel client di chi lo incolla. Nessuno può mandarlo: lo si deve incollare da soli.
 
@@ -545,6 +545,8 @@ Un campo sconosciuto si ignora e non si salva. Un campo noto con il tipo sbaglia
 | `ledger` | lista di eventi | sì | Il ledger senza gli eventi `SIM` |
 | `compact` | mappa `ruleId:soggetto` → `n`, `pp`, `pv`, `t1`, `t2` | sì | `compact`. Interi ≥ 0, `t1 ≤ t2`; `pv` può mancare |
 | `oneTime` | mappa `ruleId:soggetto` → momento | sì | `oneTime`, senza le chiavi che ha consumato un evento `SIM` |
+
+**I dati nostri si mettono a posto prima di scriverli** (aggiunto in E.2). La riparazione al login accetta nei dati salvati qualcosa in più di ciò che il testo ammette; senza questo passo l'addon potrebbe scrivere un testo che poi rifiuta. Vale solo per i dati nostri: in lettura un campo sbagliato rifiuta il testo. Che cosa si fa: un evento che non passa `Config.ValidateEvent` resta fuori; un `src` sconosciuto si toglie; di `c` restano solo i valori piatti con una chiave di testo non fatta di sole cifre; di `w` le prime 5 chiavi valide; di `joined` gli ultimi 20 id validi; una riga di `compact` senza momenti o con frazioni prende interi con `t1 ≤ t2`; un momento sbagliato di `oneTime` diventa 0; una chiave di `compact` o `oneTime` senza `:` o oltre 129 byte resta fuori; `createdAt` non supera `at`. Se manca un campo obbligatorio che non si può mettere a posto l'export risponde `FAILED`.
 
 **Un evento** ha i campi di §10.4 (`id`, `t`, `r`, `k`, `c`, `pp`, `rv`, `tl`, `w`, `why`, `src`) e passa `Config.ValidateEvent`. In più: `c` è piatto (numeri finiti, testi, booleani), `w` ha al più 5 chiavi di personaggio, `src` è assente o `"BF"`.
 
@@ -598,14 +600,14 @@ Numeri: 0,5 → `0.5`; 0,1 → `0.10000000000000001`; 10⁻⁷ → `9.9999999999
 | --- | --- |
 | `v` (o il numero di `AZP<n>:`) più alto di quello che conosco | `NEWER_TEXT`. Si guarda **prima** del codice di controllo: un formato nuovo può calcolarlo in un altro modo |
 | `v` più basso | Un formato nuovo tiene il lettore di quello vecchio. Oggi non ce n'è |
-| `schema` più alto, o `rv` oltre `Ruleset.Current()` | `NEWER_TEXT` |
+| `schema` più alto, o `rv` oltre `Ruleset.Current()` | `NEWER_TEXT`. Si guardano dopo il JSON e la busta e **prima** degli altri campi (chiarito in E.2): un testo più nuovo può avere campi che qui sembrano sbagliati |
 | `schema` più basso | Le migrazioni di §10.6 (`Config.Migrate("char", …)`) sulla **copia**, prima del controllo dei campi. Chi scrive una migrazione la prova anche su un testo esportato |
 | `schema` < 2 | `DAMAGED`: l'export nasce dopo lo schema 2 |
 | `rv` più bassa | Va bene: ogni evento si conta con la sua `rv` (§10.7) |
 
 #### 10.9.5 I rifiuti, nell'ordine dei controlli
 
-Vale il primo che fallisce. Un rifiuto **non cambia nulla**, lascia il testo nel riquadro e non solleva mai un errore. Le chiavi dei messaggi sono `IMPORT_<CODICE>`; qui c'è il senso, le parole esatte si rifiniscono con la localizzazione.
+Vale il primo che fallisce. Un rifiuto **non cambia nulla**, lascia il testo nel riquadro e non solleva mai un errore. Le chiavi dei messaggi sono `IMPORT_<CODICE>`; qui c'è il senso, le parole esatte si rifiniscono con la localizzazione. Da E.2 ci sono le chiavi di ciò che il testo e l'export possono rispondere (righe 2, 3, 5–13 e 20, e `NO_BOX`); le altre arrivano con E.3.
 
 | # | Codice | Quando | enUS | itIT |
 | --- | --- | --- | --- | --- |
@@ -615,7 +617,7 @@ Vale il primo che fallisce. Un rifiuto **non cambia nulla**, lascia il testo nel
 | 4 | `SIMULATED` | Ci sono eventi `SIM` (solo build di sviluppo) | Remove the simulated events first. | Togli prima gli eventi simulati. |
 | 5 | `EMPTY` | Nulla, o solo spazi | Paste the text of an export first. | Incolla prima il testo di un export. |
 | 6 | `TOO_LONG` | Oltre i limiti di §10.9.1, prima o dopo l'apertura | This text is too long to be an export. | Questo testo è troppo lungo per essere un export. |
-| 7 | `NOT_OURS` | Non comincia con `{"format":"AzerothPrestige","v":` e un numero, né con `AZP<n>:` | This is not an export of Azeroth Prestige. | Questo non è un export di Azeroth Prestige. |
+| 7 | `NOT_OURS` | Non comincia con `{"format":"AzerothPrestige","v":` e un numero, né con `AZP<n>:`; oppure `v` è 0, o il testo compresso si apre e dentro c'è altro | This is not an export of Azeroth Prestige. | Questo non è un export di Azeroth Prestige. |
 | 8 | `NEWER_TEXT` | §10.9.4 | This text comes from a newer version: update the addon. | Questo testo viene da una versione più nuova: aggiorna l'addon. |
 | 9 | `NO_TOOLS` | Testo compresso, e il client non ha le funzioni per aprirlo | This game client cannot open a compressed text. | Questo client non può aprire un testo compresso. |
 | 10 | `CUT` | Base64 o Deflate non si aprono, o in fondo non c'è `,"check":"xxxxxxxx"}` | The text is incomplete: copy it again, whole. | Il testo è incompleto: copialo di nuovo, tutto. |
@@ -628,10 +630,10 @@ Vale il primo che fallisce. Un rifiuto **non cambia nulla**, lascia il testo nel
 | 17 | `NEW_CHAR` | Un'altra storia, e il personaggio ha meno livello o meno tempo giocato del testo | This character is younger than the one of the text. | Questo personaggio è più giovane di quello del testo. |
 | 18 | `IMPLAUSIBLE` | I controlli C1–C3 e C7–C10 di [SPEC-05 §11.5](SPEC-05-ledger-trust.md) sui dati del testo | The numbers of this text cannot be true. | I numeri di questo testo non possono essere veri. |
 | 19 | `NOTHING` | Non c'è nulla da aggiungere (§10.9.6) | You already have everything in this text. | Hai già tutto ciò che c'è in questo testo. |
-| 20 | `FAILED` | Un errore nostro, preso da `pcall` prima del sì o durante | Something went wrong. Nothing was changed. | Qualcosa è andato storto. Non è cambiato nulla. |
+| 20 | `FAILED` | Un errore nostro, preso da `onError` del lavoro a fette, o da `pcall` al momento del sì | Something went wrong. Nothing was changed. | Qualcosa è andato storto. Non è cambiato nulla. |
 
 - Fuori dall'elenco: `NOTHING_TO_UNDO` (§10.9.7: "There is no import to undo." / "Non c'è un import da annullare.") e `NO_BOX`, se il gioco non dà il riquadro ("The window cannot be opened." / "Non si può aprire la finestra.").
-- L'**export** può rispondere solo `NOT_READY`, `COMBAT`, `NO_BOX`. Se il testo è lungo e il client non ha le funzioni per comprimerlo, mostra il JSON intero. In sola lettura l'export è permesso.
+- L'**export** può rispondere solo `NOT_READY`, `COMBAT`, `NO_BOX` e, **corretto in E.2**, `FAILED`: un errore nostro, o dati in sola lettura rimasti a uno `schema` < 2 dopo una migrazione non riuscita, che nessun testo può avere. Se il testo è lungo e il client non ha le funzioni per comprimerlo, mostra il JSON intero. In sola lettura l'export è permesso; senza un `id` resta `NOT_READY`.
 - **`IMPLAUSIBLE`**: i controlli sono quelli di un profilo da solo, sugli stessi numeri che il personaggio manderebbe (`Digest.Summary` dei dati del testo, `Plausibility.OfHead` e `OfSections`). Il calcolo del bit "punti non coperti", oggi dentro `Network/Sync/Profile.lua`, passa in `Plausibility` perché lo usino entrambi. C4–C6 confrontano due versioni e qui non servono.
 
 #### 10.9.6 Di chi è il testo, e come si uniscono due storie
@@ -742,10 +744,20 @@ Fuori dal gioco (Lua 5.1, ledger inventati, 2027-01-02). Byte del testo e millis
 
 | Comando | Che cosa fa |
 | --- | --- |
-| `/azp export` | Il riquadro da copiare che c'è già (`Diag.ShowText`), con sopra la riga sui nomi dei testimoni. Dietro `backup` |
+| `/azp export` | Il riquadro da copiare che c'è già (`Diag.Open`, che a differenza di `ShowText` non passa alla chat), con sopra la riga sui nomi dei testimoni. Dietro `backup` |
 | `/azp export content` · `cancel` | Restano come oggi: solo nelle build di sviluppo, anche con `backup` spento |
 | `/azp import` | Un riquadro uguale, in cui si può scrivere, con **Controlla**; poi l'anteprima con **Importa** e **Annulla**. Dietro `backup` |
 | `/azp import undo` | §10.9.7 |
+
+**Che cosa succede se qualcosa cambia mentre il testo si prepara** (aggiunto in E.2). Un ledger pieno chiede un paio di secondi, e intanto si gioca. Il testo è sempre la fotografia di **un solo momento**:
+
+| Mentre si prepara | Che cosa succede |
+| --- | --- |
+| arriva un evento, un testimone, un ricalcolo, una compattazione | Ciò che esce si copia in **un solo frame**, subito dopo `Ledger:Summary`, che riparte da sé se il ledger cambia: punti, picchi, `ledger`, `compact` e `oneTime` sono dello stesso momento, che è anche `at`. Ciò che arriva prima della copia c'è tutto, ciò che arriva dopo non c'è. La copia di un ledger pieno costa circa 45 ms, una volta |
+| i dati passano in `former` (`SetAsideFormer`) | Il testo sarebbe del personaggio cancellato: si ricomincia con quello di adesso. Se non si sa più di chi sono i dati, il riquadro si chiude e la risposta è `NOT_READY` |
+| comincia un combattimento | Il lavoro si ferma e riprende da solo alla fine; il riquadro resta aperto. Un altro `/azp export` intanto risponde `COMBAT` e non tocca quello cominciato |
+| il giocatore chiude il riquadro, o lo prende un altro testo (`/azp debug`) | Il lavoro si annulla, niente si riapre e la chat non dice nulla. Nascondere tutta l'interfaccia (Alt+Z) non è chiudere |
+| si ripete `/azp export` | Non cambia niente: il riquadro è già lì, e il testo è uno solo. Quando è pronto, un altro comando ne prepara uno nuovo |
 
 I riquadri sono semplici come quello di `/azp debug`: le pagine con il kit sono del passo E.4. Il testo incollato non si salva e non va nel log.
 
