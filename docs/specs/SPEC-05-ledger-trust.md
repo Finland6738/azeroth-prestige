@@ -11,6 +11,8 @@ Senza un server, **chiunque può modificare i propri SavedVariables** e il codic
 1. **Il nome del mittente di `CHAT_MSG_ADDON` lo garantisce il server.** Un messaggio arrivato direttamente da "Jaina" è davvero partito dal client di Jaina.
 2. **Alcuni dati di gioco sono interrogabili e autorevoli**: livello e classe di un'unità visibile, gilda, a volte statistiche ispezionabili 🔍.
 
+**L'import di un export (piano E) non aggiunge un modo nuovo di barare**: chi sa ricalcolare il codice di controllo sa anche modificare i SavedVariables. Contro di lui ci sono i controlli C1–C3 e C7–C10 (§11.5), fatti sul testo prima di accettarlo; il segno "importato" che gli altri vedono; i testimoni che non contano finché c'è il segno 🟡 ([Q51](SPEC-11-risks-open-questions.md)); e le conferme di chi aveva già visto quei punti (E.5). Limite dichiarato: un client modificato può non mettere il segno.
+
 ### 11.2 Livelli di fiducia di un evento
 
 | tl | Nome | Condizione |

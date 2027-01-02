@@ -101,7 +101,7 @@ Le dimensioni comprendono l'envelope. Chi riceve rifiuta un messaggio più lungo
 | `fc` | `N1` | Categoria in evidenza, 1…8; 0 = la più alta | 0…8 |
 | `vr` | `N2` | Verified ratio in percento ([§11.4](SPEC-05-ledger-trust.md)) | 0…100 |
 | `h` | `N6` | Hash del profilo: `Hash.Fast` della testata da `rv` in poi | ≤ 2³² − 1 |
-| `fl` | `F` | 1 = riservato, si scrive 0 e non si legge · 2 = il dettaglio è condiviso · 4 = punti non coperti dal ledger · gli altri bit sono riservati | i bit riservati si ignorano, ma restano nel numero letto: `h` li copre |
+| `fl` | `F` | 1 = riservato, si scrive 0 e non si legge · 2 = il dettaglio è condiviso · 4 = punti non coperti dal ledger · 8 = ha importato i suoi dati (**previsto**, E.3, [SPEC-04 §10.9.8](SPEC-04-data-model.md); oggi si scrive 0) · gli altri bit sono riservati | i bit riservati si ignorano, ma restano nel numero letto: `h` li copre |
 | `av` | 3 × `N1` | Versione dell'addon (maggiore, minore, correzione); `000` = build di sviluppo | — |
 
 Totale 42 + 6 = **48 byte**. Con `HEL` un client sa già tutto per il badge di §14.3: rank Global e categoria in evidenza. `av` serve alla diagnostica e all'avviso di versione nuova ([#176](https://github.com/Finland6738/azeroth-prestige/issues/176)), che M4 non mostra.
@@ -323,6 +323,8 @@ Ciò che non si può impedire, e si dichiara: un client modificato può mandare 
 | GUID, account, BattleTag, gli altri personaggi, i nomi vecchi (`renamedTo`) | **mai** | — |
 | Oro, prezzi, controparti di scambi, aste e duelli, posizione | **mai** | — |
 | ContextKey degli eventi non confermati, motivi degli eventi a 0 PP, stato anti-boost, eventi `SIM`, `bad` | **mai** | — |
+| "Ha importato i suoi dati" | sì, **previsto** (E.3) | un bit di `fl` in `HEL` e testata: né quando, né quanti punti |
+| Il testo di `/azp export` (piano E) | **mai** dall'addon | lo copia il giocatore, e lo dà a chi vuole. Contiene storia, punti e nomi di chi ha confermato; non GUID, impostazioni, altri personaggi ([SPEC-04 §10.9.2](SPEC-04-data-model.md)) |
 | Impostazioni, rapporto di `/azp debug`, profili di altri (fino a `RLY`, M6) | **mai** | — |
 
 - **Gli alt** si dichiarano un personaggio alla volta in Impostazioni (M4.11): viaggiano solo se sono accesi sia il personaggio in gioco sia l'altro, solo con il dettaglio, e l'elenco si legge quando parte la risposta, quindi un cambio vale subito.
@@ -345,7 +347,7 @@ Il probe di M0 non è stato eseguito e nessuno step lo aspetta: il gioco si prov
 | V4-d | Il canale regge migliaia di membri | Non provato | `Discovery.SHARDS = 4`: si scrive sul canale del proprio hash e si ascoltano tutti |
 | V5-a | Il lockdown vale per gli encounter e poco più, e finisce mentre il gruppo c'è ancora | Non provato. La coda non si basa su nessun evento | Se dura **tutta l'istanza**, gli `ATT` partono all'uscita; chi si separa prima li perde. Si alza la vita in coda degli `ATT` (una costante); il badge nel gruppo arriva dal `HEL` mandato all'ingresso, che va anticipato |
 | V5-b | Il client dice se c'è il lockdown | Un `nil` conta come chiuso | Se rispondesse **sempre** `nil` non partirebbe nulla: si userebbe solo l'esito 11 dell'invio, una riga della coda |
-| V14 | `C_EncodingUtil` esiste | Visto dalla libreria su Forever (2026-12-27) | **Non cambia nulla**: M4 non lo usa. Se un giorno i messaggi crescessero si aggiunge la compressione con `ver = 2`; LibSerialize e LibDeflate non servono |
+| V14 | `C_EncodingUtil` esiste | Visto dalla libreria su Forever (2026-12-27) | **Non cambia nulla**: M4 non lo usa. Lo userà solo l'export ([ADR 0024](../adr/0024-the-export-text-is-written-by-our-own-code.md)), che senza mostra il testo non compresso. Se un giorno i messaggi crescessero si aggiunge la compressione con `ver = 2`; LibSerialize e LibDeflate non servono |
 | Nome | Il mittente arriva con il cognome, in una forma che `Client.SavedName` riconosce | Mai visto il messaggio di un altro giocatore | Cambia solo `Router.KeyOf`. Se arrivasse **solo il nome**, `HEL` e `ATT` avrebbero la chiave in coda e si controllerebbe solo il nome: due omonimi potrebbero scambiarsi, e andrebbe dichiarato |
 | Whisper | Un whisper addon al testo del mittente arriva, anche dopo una schermata di caricamento | Accord ha visto nomi che smettono di funzionare | La risposta manca e si riprova dopo 10 min; il rimedio vero è chiesto alla libreria ([L, richiesta 13](../roadmap/L-azeroth-lib.md#what-prestige-asks-of-the-library)) |
 

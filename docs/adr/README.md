@@ -31,3 +31,4 @@ They record *why* the project is built a certain way. A decision that changes is
 | [0021](0021-the-character-key-keeps-its-form-and-waits-for-the-client.md) | The character key keeps its form and waits for the client | accepted |
 | [0022](0022-the-kit-enters-fetched-not-loaded-and-not-shipped.md) | The kit enters first: fetched, not loaded and not shipped; one fetcher (applies 0020, amends 0006) | accepted (the owner's yes of 2027-01-01) |
 | [0023](0023-layers-checked-and-behaviour-compared.md) | Layers that are checked, and behaviour that is compared | accepted |
+| [0024](0024-the-export-text-is-written-by-our-own-code.md) | The export text is written and read by our own code; the game only compresses | accepted |

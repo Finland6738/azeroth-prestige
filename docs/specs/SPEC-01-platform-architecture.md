@@ -911,6 +911,7 @@ Le callback dell'API pubblica di §19.2 (`PROMOTION`, `PROFILE_UPDATED`, `LEGEND
 | `hardcore` | M5 | Memoriale Hardcore e sigillo "Caduto" |
 | `leaderboards` | M6 | Classifiche, `RLY`, `LBD`, snapshot |
 | `apex` | M6 | Posti apex, albo dei titoli, Hall of Prestige |
+| `backup` | E | **Previsto, non ancora nel codice** (nasce in E.2): `/azp export`, `/azp import`, `/azp import undo` e il segno "importato" ([SPEC-04 §10.9](SPEC-04-data-model.md)). Spento fino a E.3; `/azp export content` delle build di sviluppo non ne dipende |
 | `api` · `contracts` · `adapters` · `lists` | M7 | API pubblica, Prestige Contracts, adapter per altri addon, liste gilda e amici |
 
 `Features.IMPLIES`: `network` è acceso anche quando lo sono `badges` (**confermato da M4.1**), `leaderboards`, `apex` o `contracts`; `leaderboards` anche quando lo è `apex` (proposte, confermate dallo step `.1` della loro milestone). `On` non segue le implicazioni a catena (come in Accord), perciò `apex` compare in entrambe le liste.

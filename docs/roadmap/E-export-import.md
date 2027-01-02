@@ -1,6 +1,6 @@
 # E — Export and import of the player's data
 
-> **In the plan since 2027-01-02**, decided by the owner ([D-67](../specs/SPEC-00-vision-scope.md)). Nothing is built yet: the steps are written, and the owner says when E.1 starts.
+> **In the plan since 2027-01-02**, decided by the owner ([D-67](../specs/SPEC-00-vision-scope.md)). The owner opened E.1 the same day: the specification is done, and nothing is built yet.
 
 **Goal:** a player can copy the points and the history of a character as JSON, keep the text where they want, and bring it back if the game loses the saved file.
 
@@ -40,8 +40,9 @@ The behaviour is in [SPEC-04 §10.9](../specs/SPEC-04-data-model.md); what is st
 - Depends on: the owner's word to start
 - Scope: make SPEC-04 §10.9 exact: every field of the text, how the check code is counted whatever order the game gives to the keys, every reason of refusal, what a restore and a merge write, the way back, the bit of the mark in `HEL` and `PRF`. Measure on the computer how long the text of a full ledger is, and decide from which size it is compressed. Write the cases of test.
 - Done when:
-  - [ ] E.2 and E.3 can be written without deciding anything else.
-  - [ ] Each refusal and each case of §10.9 has a test with a name.
+  - [x] E.2 and E.3 can be written without deciding anything else.
+  - [x] Each refusal and each case of §10.9 has a test with a name.
+- *Done (2027-01-02)*: [SPEC-04 §10.9](../specs/SPEC-04-data-model.md) is exact, with worked examples, the refusals in order, and the tests of E.2 (T1–T20) and E.3 (I1–I24). The text is written and read by our own code, not by the game's JSON functions ([ADR 0024](../adr/0024-the-export-text-is-written-by-our-own-code.md)); the check code is taken on the text; the baselines of the trackers stay out; who notices the loss after months can still restore. A full ledger is 1.15 MB of JSON and 0.28 MB compressed; it is compressed above 30,000 bytes. The rules that join two histories were tried on the real functions of the ledger, outside the repository.
 - Tests: none (documents); the measure is written in the specification.
 - Docs: SPEC-01 §9.9 (switch `backup`), SPEC-04 §10.9, SPEC-05 §11.1, SPEC-06 §12.2 and §12.7, SPEC-11 Q51; an ADR if the form of the text needs one.
 - Real client: nothing.
@@ -50,12 +51,12 @@ The behaviour is in [SPEC-04 §10.9](../specs/SPEC-04-data-model.md); what is st
 - Branch: `step/e-2-export`
 - Model: Opus · high
 - Depends on: E.1
-- Scope: a pure part that writes the text from the saved data and reads it back, with the check code; the game's JSON functions behind `Compat`; `/azp export` in the copy box that exists, behind the switch `backup`. `/azp export content`, of the development builds, stays.
+- Scope: a pure part that writes the text from the saved data and reads it back, with the check code, and refuses what is not valid (SPEC-04 §10.9.1 to §10.9.5, rows 5 to 13); the game's Deflate and Base64 behind `Compat`; `/azp export` in the copy box that exists, behind the switch `backup`, in slices. `/azp export content`, of the development builds, stays.
 - Done when:
   - [ ] What is written and read back is equal to what was saved, simulated events left out.
   - [ ] A text cut, or with one value changed, is refused, and never raises an error.
   - [ ] Nothing that §10.9 leaves out is in the text.
-- Tests: a new file for the text, commands, compat, features, privacy; `tools/compare_play.py` with no difference.
+- Tests: T1 to T20 of SPEC-04 §10.9.11; commands, compat, features, privacy; `tools/compare_play.py` with no difference.
 - Docs: SPEC-01 §9.7, SPEC-04 §10.9, CHANGELOG.
 - Real client: the text of a real character can be copied whole, and the game does not stop while it is written.
 
@@ -63,13 +64,13 @@ The behaviour is in [SPEC-04 §10.9](../specs/SPEC-04-data-model.md); what is st
 - Branch: `step/e-3-import`
 - Model: Opus · high
 - Depends on: E.2
-- Scope: the box where the text is pasted; the preview (whose data, of when, points now and after) and the explicit yes; the restore of the whole copy for who lost the data; the merge of the missing recent events for who still has it; the data before the import kept, with a way back; the mark saved and sent. The switch `backup` goes on, and the manual says how to use it.
+- Scope: the box where the text is pasted; the preview (whose data, of when, points now and after) and the explicit yes; the restore of the whole copy for who lost the data; the merge of the missing recent events for who still has it; the data before the import kept for 7 days, with `/azp import undo`; the mark saved and sent, bit 8 of `fl`. The rules are in SPEC-04 §10.9.5 to §10.9.8. The count of the points that the ledger does not explain moves from `Network/Sync/Profile.lua` to `Plausibility`. The switch `backup` goes on, and the manual says how to use it.
 - Done when:
   - [ ] A character with no data gets back points, peaks, history and id, and keeps what it earned since.
   - [ ] The same text twice adds nothing.
   - [ ] The text of another character, or of a deleted one with the same name, is refused.
-  - [ ] No import lowers points, and the way back gives the data of before, byte for byte.
-- Tests: the cases of §10.9, recreated characters, ledger, config parts, codec, sync, profile store; `tools/compare_play.py` with no difference for who does not import.
+  - [ ] No import lowers points, and the way back gives the data of before, field by field, with what was earned since.
+- Tests: I1 to I24 of SPEC-04 §10.9.11; recreated characters, ledger, config parts, codec, sync, profile store; `tools/compare_play.py` with no difference for who does not import.
 - Docs: SPEC-04 §10.1 and §10.9, SPEC-06 §12.2, wiki in both languages, the in-game checklist, READMEs, CHANGELOG.
 - Real client: export, log out, move the saved file away with the game closed, log in, import: the same `/azp stats`.
 
