@@ -95,7 +95,7 @@ python -X utf8 tools/compare_play.py --self-test         # after a change to the
 - It says *the same*, never *right*: that is the work of the tests. It does not see what the windows draw, the sounds or the real client.
 - A planned difference is left out with `--expect <regex>`, which drops the matching lines of both versions and counts them: say in the pull request which ones and why.
 - The plays, the mock client and the libraries of the working tree are used for both versions; the tool says when they differ from the base. Change the mock in a pull request of its own, before the code.
-- A new tracker, message or saved field gets its place in a play: what no play reaches, the comparison cannot see. The names of the addon that the plays need are together in `Tests/play/record.lua`.
+- A new tracker, message, saved field or limit gets its place in a play: what no play reaches, the comparison cannot see. The limits that no play sees are listed in [the plan](docs/roadmap/S-code-structure.md), with the test that looks at each. The names of the addon that the plays need are together in `Tests/play/record.lua`.
 
 ### The offline tests
 

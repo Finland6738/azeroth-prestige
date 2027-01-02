@@ -40,7 +40,7 @@ RECORD = "record.lua"
 LOADED = (".lua", ".xml", ".toc")
 PROCESSES = 3
 # The longest first, so that the last process does not wait for one of them alone.
-LONGEST = ("meet", "history", "saved", "commands")
+LONGEST = ("limits", "boost", "meet", "saved", "others", "history", "commands")
 SHARED = ("Tests/mock", "Tests/lib", "Tests/sim", "Tests/play", "Tests/fixtures", "Tests/run_tests.py")
 
 
@@ -366,6 +366,10 @@ CHANGES = (
      "local PLACES = { \"CHANNEL\", \"GUILD\", \"GROUP\" }", r"- .* sent .* GUILD .*\n.*\+ .* sent .* CHANNEL "),
     ("a lost event", "newcomer", "if ns.Bus then ns.Bus:Emit(\"BACKFILL_DONE\", total, copy(bf.points)) end", "",
      r"- .* bus .*BACKFILL_DONE"),
+    ("a daily cap", "limits", "cap = 300", "cap = 299", r"\+ .* POINTS_CHANGED \"MER\" \d+ 499"),
+    ("a wait", "others", "WAIT = { 30, 120 }", "WAIT = { 31, 120 }", r"- .* PROFILE_QUESTION_ENDED .*TIMEOUT"),
+    ("a check left out", "boost", "if type(rule) == \"table\" and rule.boost == \"quest\" then settleQuests() end", "",
+     r"- .* LEDGER_APPENDED .*ADV_QUEST.*BOOST:"),
     ("an error", "boost", "entry.lastSeen = now", "entry.lastSeen = now + nil", "fails on the new version only"),
 )
 MOVED = "Codec.lua"   # a file moved to another folder, in the load list too: no difference
@@ -405,7 +409,8 @@ def self_test():
     here = files_of(None)
     versions = {"itself": here, "a moved file": moved(here)}
     versions.update({name: changed(here, name, old, new) for name, _, old, new, _ in CHANGES})
-    tasks = {(play, name): (name, f"play_{play}.lua") for play in ("meet", "newcomer", "boost") for name in ("base", "itself")}
+    tasks = {(c[1], "base"): ("base", f"play_{c[1]}.lua") for c in CHANGES}
+    tasks.update({(play, "itself"): ("itself", f"play_{play}.lua") for play in ("meet", "newcomer", "boost")})
     tasks["meet", "a moved file"] = ("a moved file", "play_meet.lua")
     tasks.update({(play, name): (name, f"play_{play}.lua") for name, play, _, _, _ in CHANGES})
     with tempfile.TemporaryDirectory(prefix="azpres-") as temp:

@@ -7,7 +7,7 @@ local JUNK = { "", "x", "1HEL", "1HEL\t0\tgarbage", "1PRQ\t5\t{}", "9HEL\t0\t1",
 local function look(c, text, who)
 	local out = c.Mock.chatFilters.Show("CHAT_MSG_GUILD", text, who, "Common", "", who, "", 0, 0, "", 7, 42, "Player-1-00000001", 0,
 		false, false, false, false, nil)
-	play.note("see", c.who .. "reads " .. (out and tostring(out[1]) or "nothing"))
+	play.note("see", "reads " .. (out and tostring(out[1]) or "nothing"), c)
 end
 
 local function history(c)

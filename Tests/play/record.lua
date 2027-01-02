@@ -70,9 +70,10 @@ local function inline(v, depth)
 	return "{" .. concat(parts, ",") .. "}"
 end
 
--- A value with one line for each field: "<path> = <value>".
+-- A value with one line for each field: "<path> = <value>". An event of the ledger is one line: there are hundreds.
 local function spread(out, path, v, depth)
 	if type(v) ~= "table" then out(path .. " = " .. scalar(v)) return end
+	if path:find("[%.\"]ledger%[%d+%]$") then out(path .. " = " .. inline(v, 0)) return end
 	if depth > 12 then out(path .. " = <deep>") return end
 	local keys = sortedKeys(v)
 	if #keys == 0 then out(path .. " = {}") end
@@ -130,10 +131,79 @@ function play.rules(ns)
 	return ids
 end
 
-function play.ask(c, key) c.ns.Sync:Want(key, 2) end   -- a profile opened by the player
+function play.rule(ns, id) return ns.Ruleset.Rule(1, id) end
 
--- The setting as the Settings page writes it.
-function play.set(ns, key, value) ns.Config:Set("account.settings." .. key, value) end
+-- A profile opened by the player (2), or a row of a page (1), and what came of it at once.
+function play.ask(c, key, level)
+	local ok, why = c.ns.Sync:Want(key, level or 2)
+	play.note("see", ("asks %s for %d: %s"):format(key, level or 2, ok and "yes" or tostring(why)), c)
+end
+
+function play.asking(c, key) return c.ns.Sync:Asking(key) end
+
+-- The head that an honest player with these points would send at the time `at` (default: where the simulator starts), and its
+-- beacon. fields: other values; up, global: steps added to the rank of DEL and of the Global.
+local digests = 0
+function play.profile(c, key, points, fields, at)
+	local ns, zero, peak, all = c.ns, {}, {}, {}
+	at, digests = at or 1798761600, digests + 1
+	for _, cat in ipairs(ns.Ladder.CATEGORIES) do
+		zero[cat], all[cat] = 0, points[cat] or 0
+		peak[cat] = ns.Ladder.StepOf(all[cat])
+	end
+	local gp = ns.Scoring.GlobalPrestige(all)
+	peak.GP = ns.Ladder.StepOf(gp, true)
+	local head = { key = key, v = math.floor((at - 1767225600) / 60), rv = 1, cr = 1798761600 - 20 * 86400, pts = all, peak = peak,
+		gp = gp, fc = 0, vr = 50, vrc = zero, cls = 8, race = 25, lvl = 60, fac = "H", gld = "Dawn", fl = 2, av = { 0, 4, 0 }, dn = 3,
+		dh = ("%016x"):format(digests), sections = {} }
+	for name, value in pairs(fields or {}) do head[name] = value end
+	peak.DEL, peak.GP, head.up, head.global = peak.DEL + (head.up or 0), peak.GP + (head.global or 0), nil, nil
+	return head
+end
+
+function play.beacon(c, head)
+	return { v = head.v, rv = head.rv, gp = head.gp, peak = head.peak, fc = head.fc, vr = head.vr, h = c.ns.Codec.HeadHash(head),
+		fl = head.fl, av = head.av }
+end
+
+-- What the store of the profiles does with it (what: Head, Beacon, Detail, Relay), and what it says of the player then.
+function play.store(c, label, what, key, data, at, relay)
+	local S = c.ns.ProfileStore
+	at = at or 1798761600
+	local ok, why
+	if what == "Relay" then ok, why = S:Relay(key, data, relay, at) else ok, why = S[what](S, key, data, at) end
+	local p = S:Get(key) or {}
+	play.note("see", ("%s, %s: %s %s; flagged %s, src %s, v %s, gp %s, seen %s, stale %s, until %s"):format(label, what,
+		tostring(ok), tostring(why), tostring(p.why), tostring(p.src), tostring(p.v), tostring(p.gp), tostring(p.seen), tostring(p.stale),
+		tostring(p.markedUntil)), c)
+end
+
+-- The compaction, as if it were another time.
+function play.compact(ns, now) play.note("see", ("compacted: %s, %s"):format(ns.Ledger:Compact(now), #ns.Config:Char().ledger)) end
+
+-- The same rules with a small memory: 20,000 profiles would take minutes.
+function play.small(c, target, trigger, ceiling, tops)
+	local S = c.ns.ProfileStore
+	S.TARGET, S.TRIGGER, S.CEILING, S.TOPS = target, trigger, ceiling, tops
+end
+
+-- A message of somebody who is not among the simulated players.
+function play.hear(c, kind, data, channel, sender, seq)
+	local text, why = c.ns.Codec.Encode(kind, seq, data)
+	c.Mock.chat.Receive("AZPRES", assert(text, why), channel, sender)
+end
+
+-- What the indicator of the boost says.
+function play.reason(ns) play.note("see", "the boost: " .. inline(ns.Boost:Reason(), 0)) end
+
+-- The profile's page asks its witnesses.
+function play.verify(c, key)
+	c.ns.Attestation:Verify(key)
+	play.note("see", ("witnesses of %s: %s"):format(key, inline(c.ns.Attestation:Verified(key), 0)), c)
+end
+
+-- The setting as the Settings page writes it: of the account, or of the character with its whole path.
+function play.set(ns, key, value) ns.Config:Set(key:find("^char%.") and key or "account.settings." .. key, value) end
 
 local function boxLines(ns)
 	local box = ns.Diagnostics.Box()
@@ -173,7 +243,10 @@ function play.watch(M, who)
 	return note
 end
 
-function play.note(kind, text) write("", Mock.clock, kind, text) end
+-- client: one of the simulator, or none.
+function play.note(kind, text, client)
+	write(client and client.who or "", client and client.Mock.clock or Mock.clock, kind, text)
+end
 
 -- The name of what comes next: the tool says it with the first difference.
 function play.step(name) lines[#lines + 1] = "== " .. name end
@@ -350,9 +423,4 @@ function play.found(saved)
 		M.player.level = 55
 		M.SetSavedVariables(saved)
 	end
-end
-
--- Any function of the client that answers nothing but secret values from now on.
-function play.hide(...)
-	for _, path in ipairs({ ... }) do Mock.HideReturns(path) end
 end

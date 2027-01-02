@@ -120,7 +120,8 @@ S.1 is first, always. S.2 to S.4 are small and independent. S.6 comes after S.2 
 - Tests: the self-tests, `check_docs.py`, `check_addon.py`.
 - Docs: the ADR and its index, SPEC-01, CONTRIBUTING, CHANGELOG.
 - Real client: nothing.
-- *Done (2027-01-02)*: `tools/check_layers.py` (with `tools/lua_names.py`, a parser) and `tools/compare_play.py` (with `Tests/play/`), [ADR 0023](../adr/0023-layers-checked-and-behaviour-compared.md). The check takes three seconds, the comparison 35 to 56 (8 plays, 22 scenes, 34 000 lines, three processes). Its self-test changes a point, a saved field, a message, a chat line, the order of two messages and an event on purpose, and finds each; a moved file and a version against itself give nothing.
+- *Done (2027-01-02)*: `tools/check_layers.py` (with `tools/lua_names.py`, a parser) and `tools/compare_play.py` (with `Tests/play/`), [ADR 0023](../adr/0023-layers-checked-and-behaviour-compared.md). The check takes three seconds, the comparison 45 to 60 (10 plays, 44 scenes, 41,000 lines, three processes). Its self-test makes ten changes on purpose, among them a point, a saved field, a message, a chat line, the order of two messages, a cap and a wait, and finds each; a moved file and a version against itself give nothing.
+- *The limits (S.1b, 2027-01-02)*: two more plays, `limits` and `others`, and new scenes in `boost` and `saved`. Seven changes that no play found (the eight days of `Ledger.KEEP`, the hour of the realm's day, a daily cap, the quests read before a verdict, the two waits of a question, the hour of `SEEN_STEP`) are all found now. About 750 more were tried, one at a time; *What no play sees*, below, says what is left.
 - **Counted again**, on `4c956b3`: 78 files, 26,600 lines, 20,700 without comments and empty lines.
   - Problem 2, by name and not by line: three files are not in the folder of their layer (`Commands.lua`, `Export.lua`, `Codec.lua`). With these in their place, **five names go up or across**: `Init.lua`, `UnitMenu.lua` and `ToastView.lua` name `MainFrame`, `UnitMenu.lua` names `OtherProfile`, `OtherProfile.lua` names `Viewer`.
   - Problem 3: what `UI` names of `Badges` is `Provider.lua`, which is Look, and once `Viewer`.
@@ -134,7 +135,25 @@ S.1 is first, always. S.2 to S.4 are small and independent. S.6 comes after S.2 
 - **S.3**: change `PLACES` when the three files move, and take the five lines away. The pages of the window are one part and name each other 13 times: the check allows it, K.5 and S.9 look at it.
 - **S.4**: `Core/Compat/` needs its entry in `DOORS`; a folder is enough.
 - **S.6 and S.7**: each pure part gets its line in `PURE`. That is how the check enforces that the rule of the boost names nothing but *Safe*: its line is `("AzerothLib-Safe-1.0",)`.
+- **All, and S.5 to S.8 above all**: *What no play sees* is the code to read twice, with the tests that look at it.
 - **All**: what the comparison says is *the same*, not *right*. When only the order of the listeners of a game event changes it says *the same lines, in another order*: the game promises no order there either.
+
+**What no play sees** (S.1b). Each rule and limit of these files was changed on a copy, and every play near it was played. Besides what is here, what is left changes nothing that leaves the addon: a guard against data that cannot come, two events of the very same second, a reading done twice.
+
+| Step | What | Who looks at it |
+|---|---|---|
+| S.5 | The limits of the settings: seconds of a celebration, size of a badge | `test_settings`, `test_config` |
+| S.5 | `MAX_ISSUES` (50 notes on bad data) | **nobody** |
+| S.6 | `Ledger.PIECE`, and how the digest is shared among frames | `test_ledger`, `test_attestation` |
+| S.6 | `APEX_MIN_VR`; the steps and the gap that `Scoring` uses when a ruleset gives none | `test_ruleset`, `test_scoring` |
+| S.7 | In `refresh`, the last reading of the quests and of the reputation before the state changes is done in two places. Either of the two can go and no play says it: keep both, or show why one is enough | `test_boost` |
+| S.8 | The size of the store: `TARGET`, `TRIGGER`, `DETAILS`. The play *when there is no room for all* makes the store small, so it sees the rules and not these numbers | `test_profile_store` |
+| S.8 | `CEILING`, `TOPS`, `OPENED`, `LOGIN_WAIT` of the store and `KEPT` of `Sync`: the numbers alone | **nobody** |
+| S.8 | In `Sync`, the 50 pieces a minute are counted when a question comes and again when the answer leaves: either count can go and no play says it | `test_sync` sees the limit, not which count holds it |
+| – | The weight of a witness, `NAMES`, `LOG`, `LOG_NAMES`, `ROWS`, `QUEUE`, `EARLY` of `Attestation`, which no step moves | `test_attestation` |
+| – | `LOG_AGE` (90 days) and `PROFILES` (50) of `Attestation` | **nobody** |
+
+Where it says *nobody*, read the number in the diff: a step that only moves code does not change it.
 
 ### S.2 — One home for the small helpers
 - Branch: `step/s-2-helpers`

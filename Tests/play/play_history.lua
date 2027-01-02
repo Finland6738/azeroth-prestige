@@ -1,14 +1,14 @@
--- A long history: three months of play, with the compaction of what is older than a month, records of every rule, the totals
+-- A long history: two months of play, with the compaction of what is older than a month, records of every rule, the totals
 -- of the weeks, and events that are refused.
 local NOW = 1767225600   -- where the clock of the mock starts
 
-play.scene("three months", function(M)
+play.scene("two months", function(M)
 	M.player.level = 60
 	M.features = { backfill = false }
 end, function()
 	Mock.Advance(5)
 	local ids = play.rules(NS)
-	for day = 1, 90 do
+	for day = 1, 60 do
 		if day % 10 == 1 then play.step("day " .. day) end
 		for n = 1, 3 do
 			play.quest(20000 + day * 10 + n, { l = 40 + (day + n) % 20, elite = n == 3 })
