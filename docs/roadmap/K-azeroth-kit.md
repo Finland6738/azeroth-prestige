@@ -10,7 +10,7 @@
 
 Written on 2027-01-01 from Prestige `cc975d8` and the kit's `main` at `e0948af`, before it had a tag. Only its documents were read: K.1 reads the code and may change the steps after it.
 
-**State (2027-01-01):** the kit is released at `v1.0.0` and **K.0 is done**: the kit is in the repository, and the game does not load it. **K.1 to K.9, the refactor, are not started** and wait for the owner: none of them is "the next step". The names below were checked against the kit's `docs/components.md` and `docs/look.md` at `v1.0.0`.
+**State (2027-01-02):** the kit is in the repository at `v1.1.0` and **K.0 is done** (it entered at `v1.0.0`); the game does not load it. **K.1 to K.9, the refactor, are not started** and wait for the owner: none of them is "the next step". The names below were checked against the kit's `docs/components.md` and `docs/look.md` at `v1.0.0`.
 
 | Step | Title | Kind | Model | Effort |
 |---|---|---|---|---|
@@ -76,6 +76,15 @@ An order of size, measured by the kit on its mock client on 2027-01-01, not in t
 | 217 KB | 869 KB | 462 KB | 155 KB | 112 KB | 163 KB | 495 KB | 125 KB | 245 KB |
 
 With every component it is about 4 MB. K.1 reads which families Prestige needs and what they weigh with it; our own copies go away as the kit's come in.
+
+## What `v1.1.0` changes for the steps
+
+From [its changelog](https://github.com/Finland6738/azeroth-kit/blob/v1.1.0/CHANGELOG.md); nothing of it was seen in the game. K.1 confirms it.
+
+- **K.2:** the mock client has more controls: `Mock.StepClock`, `Mock.Listeners`, `Mock.FinishAnimations`, `Mock.AddMethod` and more getters.
+- **K.3:** the colour of what is on is a choice of the player, `activeColour` (teal or the theme's): our settings keep it, with its four texts in our languages.
+- **K.3 to K.6:** a name in another alphabet takes a font that draws it when it is written with `Theme.SetText`. The kit's fonts for those alphabets are one more external (9.1 MB): whether Prestige takes them is for K.1.
+- **K.3 and K.9:** a family of components may live in a second folder that the game loads when it is asked. `LineChart` has a list of its own, and `Charts.xml` wants `LineChart.xml` before it: the weights above are those of `v1.0.0`.
 
 ## Rules
 

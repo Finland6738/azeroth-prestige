@@ -18,7 +18,7 @@ Pinned in [`.pkgmeta`](../.pkgmeta) and downloaded by `tools/kit.py fetch` (or `
 | LibDBIcon-1.0 | `v8.0.4` | its own terms | the minimap button |
 | [azeroth-lib](https://github.com/Finland6738/azeroth-lib) | `v1.0.0` | MIT, Copyright (c) 2026 Finland6738; its `LICENSE` ships in the package | the internal event bus (`AzerothLib-Bus-1.0`), the timers (`AzerothLib-Timers-1.0`), the guarded calls to the game (`AzerothLib-Safe-1.0`), who the player is and whether a fight or a chat lockdown is on (`AzerothLib-Client-1.0`), the diagnostic report (`AzerothLib-Report-1.0`), the messages between players (`AzerothLib-Comm-1.0`) and long work cut into slices (`AzerothLib-Jobs-1.0`); the package holds all its modules, `embeds.xml` loads only those in use ([ADR 0020](adr/0020-shared-code-comes-from-azeroth-lib-and-the-kit.md)) |
 
-**[azeroth-kit](https://github.com/Finland6738/azeroth-kit)** (`v1.0.0`, GPL-3.0, same owner) is fetched into the same folder for development and is **not in the
+**[azeroth-kit](https://github.com/Finland6738/azeroth-kit)** (`v1.1.0`, GPL-3.0, same owner) is fetched into the same folder for development and is **not in the
 package**: nothing loads it yet ([ADR 0022](adr/0022-the-kit-enters-fetched-not-loaded-and-not-shipped.md)). Its `tools/kit.py` is copied, unchanged, into `tools/`.
 When the kit ships, its fonts and icons and their licences are added to this page.
 
