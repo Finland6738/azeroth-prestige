@@ -100,8 +100,8 @@ local function optionalString(v, maxLen) return v == nil or (type(v) == "string"
 local function optionalNumber(v) return v == nil or isFinite(v) end
 local function optionalTable(v) return v == nil or type(v) == "table" end
 
--- A ledger event of SPEC-04 §10.4: true, or false and the reason ("NOT_TABLE", "BAD_ID", ...). Domain/Ledger.lua
--- (M1.8) uses it before an append too.
+-- A ledger event of SPEC-04 §10.4: true, or false and the reason ("NOT_TABLE", "BAD_ID", ...).
+-- Domain/Ledger/Ledger.lua (M1.8) uses it before an append too.
 function Config.ValidateEvent(ev)
 	if type(ev) ~= "table" then return false, "NOT_TABLE" end
 	if type(ev.id) ~= "string" or ev.id == "" or #ev.id > 64 then return false, "BAD_ID" end

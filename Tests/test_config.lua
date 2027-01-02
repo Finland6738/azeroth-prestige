@@ -90,7 +90,7 @@ end)
 
 describe("/reload", function()
 	it("keeps what the session wrote and finds nothing to fix", function()
-		-- A whole event: the login recomputes it (Domain/Ledger.lua, M1.8), and the chain gives the same 55.
+		-- A whole event: the login recomputes it (Domain/Ledger/, M1.8), and the chain gives the same 55.
 		local ev = { id = "9f3a0c1d2b4e5f60", t = GetServerTime(), r = "DEL_BOSS", k = "enc:1234",
 			c = { l = 55, pl = 55, gmx = 55 }, pp = 55, rv = 1, tl = 1 }
 		AzerothPrestigeCharDB.ledger[1] = ev

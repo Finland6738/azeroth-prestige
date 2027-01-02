@@ -66,7 +66,7 @@ Config.defaults = {
 		schema = Config.SCHEMA,
 		-- charKey, guid, createdAt: nil until RegisterCharacter in the first session
 		rv = 1,
-		points = categories(0),   -- integers >= 0, a cache of the recompute (Domain/Ledger.lua, M1.8)
+		points = categories(0),   -- integers >= 0, a cache of the recompute (Domain/Ledger/, M1.8)
 		peak = peakDefault,       -- ladder step 1..104 per category and for the Global, never lower
 		ledger = {},              -- the events of SPEC-04 §10.4
 		compact = {},             -- ["ruleId:subject"] = { n, pp, pv, t1, t2 }

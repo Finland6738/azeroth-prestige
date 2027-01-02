@@ -3,7 +3,13 @@
 	<Script file="Ruleset.lua"/>
 	<Script file="Scoring.lua"/>
 	<Script file="Boost.lua"/>
-	<Script file="Ledger.lua"/>
+	<!-- Ledger: the pure parts, each needs those above it to load, then the door. -->
+	<Script file="Ledger\Events.lua"/>
+	<Script file="Ledger\Windows.lua"/>
+	<Script file="Ledger\Compaction.lua"/>
+	<Script file="Ledger\Index.lua"/>
+	<Script file="Ledger\Digest.lua"/>
+	<Script file="Ledger\Ledger.lua"/>
 	<Script file="Codec.lua"/>
 	<Script file="ProfileStore.lua"/>
 	<Script file="Attestation.lua"/>

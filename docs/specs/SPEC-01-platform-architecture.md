@@ -127,7 +127,8 @@ azeroth-prestige/
 │  │            Config/ (Rules Repair Migrations Load Access Character Report)
 │  │            Played.lua Diagnostics.lua                       # §9.7
 │  ├─ Data/     Ladder.lua Ruleset_v1.lua Encounters.lua Quests.lua Zones.lua Secrets.lua Professions.lua
-│  ├─ Domain/   Ruleset.lua Scoring.lua Boost.lua Ledger.lua Codec.lua ProfileStore.lua Attestation.lua Leaderboard.lua
+│  ├─ Domain/   Ruleset.lua Scoring.lua Boost.lua Ledger/ (Events Windows Compaction Index Digest Ledger)
+│  │            Codec.lua ProfileStore.lua Attestation.lua Leaderboard.lua
 │  ├─ Trackers/ Base.lua Vanguard.lua Delver.lua Pathfinder.lua Adventurer.lua
 │  │            Diplomat.lua Artisan.lua Merchant.lua Steward.lua Backfill.lua
 │  ├─ Network/  Comm.lua Router.lua Discovery.lua Sync.lua
@@ -209,7 +210,7 @@ Scritto nello step M1.1, prima del codice: ogni step da M1.2 a M1.10 implementa 
 
 - Ogni file inizia con `local ADDON, ns = ...`. Il modulo è una tabella `ns.<Nome>`, registrata anche in `ns.modules.<Nome>` (per i test e per `/azp debug`). In M1 l'addon **non crea globali**: le sole globali sono le due SavedVariables. Da M3.2, con lo switch `ui` o `celebrations` acceso, si aggiungono gli oggetti con nome dell'interfaccia (`AzerothPrestige…`, [ui-style §1](ui-style.md)) e il pulsante della minimappa, che LibDBIcon chiama `LibDBIcon10_AzerothPrestige`. La globale `AzerothPrestige` arriva con l'API pubblica in M7, dietro lo switch `api` (§9.9).
 - Le funzioni senza stato si chiamano con il punto (`Scoring.Rank(pp)`), quelle che usano lo stato del modulo con i due punti (`Ledger:Append(ev)`), come in Azeroth Accord.
-- **Moduli puri**: `Core/Hash`, `Core/Values`, `Data/*`, `Domain/Ruleset`, `Domain/Scoring` e i nuclei di `Domain/Boost` e `Domain/Ledger` non toccano le API di WoW né `_G`, e ricevono il tempo come argomento (`now`, `t`). Le parti che ascoltano il gioco sono gli adattatori `:Start()`, che leggono il client solo tramite `Compat` e `Restrictions`. Che cosa può nominare un file puro è scritto in `PURE` di `tools/check_layers.py` (oggi `Hash`, `Values`, `Data/*`, `Scoring` e `Codec`; i nuclei di `Ledger` e `Boost` quando avranno un file loro, con S.6 e S.7).
+- **Moduli puri**: `Core/Hash`, `Core/Values`, `Data/*`, `Domain/Ruleset`, `Domain/Scoring`, le parti di `Domain/Ledger/` tranne `Ledger.lua` e il nucleo di `Domain/Boost` non toccano le API di WoW né `_G`, e ricevono il tempo come argomento (`now`, `t`). Le parti che ascoltano il gioco sono gli adattatori `:Start()`, che leggono il client solo tramite `Compat` e `Restrictions`. Che cosa può nominare un file puro è scritto in `PURE` di `tools/check_layers.py` (oggi `Hash`, `Values`, `Data/*`, `Scoring`, `Codec`, da S.5 `Repair` e `Migrations` di `Core/Config/`, da S.6 le cinque parti del ledger; il nucleo di `Boost` quando avrà un file suo, con S.7).
 - Una funzione pubblica **non solleva mai errori** per un input sbagliato: restituisce `nil` (o `false`) e un motivo, un codice breve in `UPPER_SNAKE` (`"DUP"`, `"READONLY"`).
 - Ogni modulo con stato ha `:DebugLines()`, che restituisce righe in inglese senza nomi di giocatori per `/azp debug` ([ADR 0010](../adr/0010-interface-and-documentation-languages.md) punto 7).
 - Avvio: ogni adattatore registra la sua funzione con `ns.OnEnable(fn)`. `Core/Init.lua` le chiama al `PLAYER_LOGIN`, nell'ordine del TOC, ciascuna in `pcall`, poi emette `CORE_READY`.
@@ -226,7 +227,7 @@ Core\Core.xml             Init, Features, Values (S.2), Pages, HiddenChannel (S.
                           Close), Clock (S.2), Timers,
                           Restrictions, Hash, Config, Diagnostics
 Data\Data.xml             Ladder, Ruleset_v1
-Domain\Domain.xml         Ruleset, Scoring, Boost, Ledger, Codec (M4.2), ProfileStore (M4.4)
+Domain\Domain.xml         Ruleset, Scoring, Boost, Ledger/ (S.6: le parti, poi Ledger), Codec (M4.2), ProfileStore (M4.4)
 Network\Network.xml       Comm, Router, Discovery (M4)
 Commands\Commands.xml     Export, Commands: dopo tutte le altre (S.3)
 ```
@@ -254,7 +255,7 @@ Commands\Commands.xml     Export, Commands: dopo tutte le altre (S.3)
 | M1.6 | `Scoring` | `Domain/Scoring.lua` | Funzioni pure di §6.4 e §8.1 |
 | M1.7 | `Ruleset` | `Domain/Ruleset.lua`, `Data/Ruleset_v1.lua` | Ruleset versionati ([SPEC-04 §10.7](SPEC-04-data-model.md)) |
 | M1.8 | `Hash` | `Core/Hash.lua` | SHA-256 per l'`eventId` |
-| M1.8 | `Ledger` | `Domain/Ledger.lua` | Append idempotente, compattazione, ricalcolo, promozioni |
+| M1.8 | `Ledger` | `Domain/Ledger/` (un file per compito da S.6) | Append idempotente, compattazione, ricalcolo, promozioni |
 | M1.9 | `Boost` | `Domain/Boost.lua` | Stato BOOSTED e verdetti di §8.6 |
 | M1.10 | `Diagnostics` | `Core/Diagnostics.lua` | Report di `/azp debug`, errori dell'addon |
 | M1.10 | `Commands` | `Commands/Commands.lua` | `/azp stats`, `/azp debug`, `/azp sim` |
@@ -611,7 +612,24 @@ Hash.Fast(s, from) -> intero a 32 bit        -- non crittografico: solo per i di
 
 Modulo puro: la libreria `bit` del client si legge alla chiamata, quindi un client senza di essa fa fallire una chiamata (`nil, "no bit library"`), mai l'addon. `Tests/test_hash.lua` prova i vettori di FIPS 180-2. La libreria `bit` di WoW Forever ha `band`, `bor`, `bxor`, `bnot`, `lshift`, `rshift` e `arshift`, con risultati senza segno, ma **non ha `ror`, `rol` né `tobit`** (visto in gioco il 2026-11-29). Prima `Hash` pretendeva `bit.ror`, così in gioco ogni `eventId` falliva e il registro rifiutava ogni evento (`NO_HASH`). Ora, senza `ror`, la rotazione si fa con l'aritmetica (`Hash.RorArith`, esatta nei double di Lua). Il mock imita la libreria di Forever; `Mock.LuaBitOp()` dà quella completa, e il digest è lo stesso con tutte e due.
 
-#### 9.7.13 `Domain/Ledger.lua` (M1.8)
+#### 9.7.13 `Domain/Ledger/` (M1.8, in parti da S.6)
+
+Da S.6 è una cartella con un file per compito. Chi sta fuori usa un nome solo, `ns.Ledger`, con le stesse funzioni e gli stessi valori di prima. I file si caricano in quest'ordine, e ognuno usa solo quelli che lo precedono:
+
+| File | Nome | Che cosa fa |
+|---|---|---|
+| `Events.lua` | `ns.LedgerEvents` | Un evento: l'id, le chiavi, la categoria, il giorno e la settimana, l'ordine `(t, id)` del ledger. **Puro** |
+| `Windows.lua` | `ns.LedgerWindows` | I punti di un evento, con ciò che la sua finestra ha già contato: ripetizioni, `perKey`, `maxCount`, cap; l'evento che arriva in ritardo. **Puro** |
+| `Compaction.lua` | `ns.LedgerCompaction` | Quali eventi diventano righe di `compact`, e che cosa dicono quelle righe: segno d'acqua, totali, elenco. **Puro** |
+| `Index.lua` | `ns.LedgerIndex` | Ciò che si sa di tutti gli eventi insieme: chi può entrare (`DUP`, `ONCE`, `STALE`), dove va e quanto dà, il ricalcolo completo. **Puro** |
+| `Digest.lua` | `ns.LedgerDigest` | Ciò che la rete dice del ledger: l'impronta per blocchi di giorni, il riassunto, i `peak` senza SIM. **Puro** |
+| `Ledger.lua` | `ns.Ledger` | La porta: legge il client, scrive i dati salvati, emette gli eventi del bus, tiene la memoria della sessione e fa le letture |
+
+- **Puro** vuol dire che la parte riceve gli eventi, le regole e il tempo: niente gioco, orologio, impostazioni, log, dati salvati cercati da sé. Le regole sono una porta con `Rule`, `Points` e `Constant`, la stessa di `ns.Ruleset`, che `Ledger.lua` passa. Scrive solo nelle tabelle che riceve, e chi chiama sa che cosa è cambiato da ciò che torna o da una funzione che le passa (`touched`, il giorno di un evento riscritto; `aside`, un evento messo da parte). Lo controllano `tools/check_layers.py` (`PURE`) e `Tests/test_ledger_parts.lua`, che fa girare le cinque parti in un mondo con la sola libreria di Lua.
+- **Le promozioni e i `peak` restano nella porta**: scrivono nei dati salvati ed emettono un evento tra una scrittura e l'altra, e quell'ordine è ciò che gli altri vedono.
+- **La tabella del personaggio può cambiare durante la sessione** (`Config:SetAsideFormer`): `Ledger.lua` chiede `Config:Char()` a ogni chiamata, e l'indice sa di quale tabella è; con un'altra si rifà.
+- Il lavoro lungo della rete (`Digest`, `Summary`) è diviso in pezzi di `Ledger.PIECE` eventi. Le parti chiamano una pausa che ricevono; è la porta che sa se il ledger è cambiato nel frattempo e ricomincia.
+- `Tests/test_ledger_parts.lua` tiene scritte le funzioni e i valori fissi di `ns.Ledger`. `Tests/test_ledger_orders.lua` tiene scritti punti, `peak`, promozioni, impronta e riassunto di quattro sequenze di eventi in sei ordini, presi dal codice di prima di S.6: cambiano solo se cambia una regola.
 
 ```lua
 Ledger.BUCKET = 60   Ledger.HORIZON = 30 giorni   Ledger.MAX_EVENTS = 5000   Ledger.KEEP = 8 giorni

@@ -111,7 +111,7 @@ describe("the registry", function()
 		truthy(Tr().started, "started at PLAYER_LOGIN")
 		local order = {}
 		for i, file in ipairs(Mock.loadedFiles) do order[file] = i end
-		truthy(order["AzerothPrestige/Trackers/Base.lua"] > order["AzerothPrestige/Domain/Ledger.lua"])
+		truthy(order["AzerothPrestige/Trackers/Base.lua"] > order["AzerothPrestige/Domain/Ledger/Ledger.lua"])
 		truthy(order["AzerothPrestige/Data/Professions.lua"] < order["AzerothPrestige/Domain/Ruleset.lua"])
 	end)
 

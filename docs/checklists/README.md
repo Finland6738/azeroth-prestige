@@ -13,6 +13,6 @@ Report each result with the *In-game test report* issue form, using the check's 
 | [`M2.md`](M2.md) | the four objective trackers and the backfill: dungeons, quests, exploration, professions, a boosted run, assumptions I1-I22 | written (M2.9), not run yet |
 | [`M3.md`](M3.md) | the window and the celebrations: themes, profile, history, settings, every blocking condition, levels and rites, skip, sounds, boost warning | written (M3.11), not run yet |
 | [`L.md`](L.md) | the shared library: same points and history, events, celebrations, a clean report | written (L.8), not run yet |
-| [`S.md`](S.md) | the structure of the code: nothing looks different, `/azp debug` gives the same lines, the data of `v0.3.0` loads with the same points | written (S.4, S.5), not run yet |
+| [`S.md`](S.md) | the structure of the code: nothing looks different, `/azp debug` gives the same lines, the data of `v0.3.0` loads with the same points, and a real history stays the same | written (S.4, S.5, S.6), not run yet |
 | `M4.md` … `M7.md` | one per milestone | written in the checklist step of each milestone |
 | `release.md` | everything still open, before `v1.0.0` | written in step M7.9 |

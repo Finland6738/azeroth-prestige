@@ -42,7 +42,7 @@ function Config.Sanitize(scope, db, now)
 	return Config.issueCount - before
 end
 
--- Sets a value aside in char.bad. Domain/Ledger.lua sets aside the duplicates its recompute finds (M1.8).
+-- Sets a value aside in char.bad. Domain/Ledger/Ledger.lua sets aside the duplicates its recompute finds (M1.8).
 function Config.SetAside(db, from, why, value, now) Repair.SetAside(db, from, why, value, now, tell) end
 
 -- The schema of a saved table: an integer >= 0, 0 when absent, nil when damaged.

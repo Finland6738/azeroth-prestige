@@ -16,13 +16,13 @@
 --   RESTRICTIONS_CHANGED(key, value)      Core/Restrictions.lua; key: combat, encounter, chatLockdown, restrictedMap,
 --                                         trial.
 --   BOOST_CHANGED(boosted, trigger)       Domain/Boost.lua.
---   LEDGER_APPENDED(ev)                   Domain/Ledger.lua; the event table is saved data: never change it.
---   LEDGER_REJECTED(reason, ruleId)       Domain/Ledger.lua.
---   POINTS_CHANGED(cat, old, new)         Domain/Ledger.lua.
---   PROMOTION(cat, fromStep, toStep, t, src)  Domain/Ledger.lua; cat may be "GP"; src = "BF" when an event of the
---                                         backfill made the peak rise, nil otherwise (M2.7).
---   LEDGER_RECOMPUTED(points)             Domain/Ledger.lua.
---   LEDGER_COMPACTED(moved)               Domain/Ledger.lua.
+--   LEDGER_APPENDED(ev)                   Domain/Ledger/Ledger.lua; the event table is saved data: never change it.
+--   LEDGER_REJECTED(reason, ruleId)       Domain/Ledger/Ledger.lua.
+--   POINTS_CHANGED(cat, old, new)         Domain/Ledger/Ledger.lua.
+--   PROMOTION(cat, fromStep, toStep, t, src)  Domain/Ledger/Ledger.lua; cat may be "GP"; src = "BF" when an event of
+--                                         the backfill made the peak rise, nil otherwise (M2.7).
+--   LEDGER_RECOMPUTED(points)             Domain/Ledger/Ledger.lua.
+--   LEDGER_COMPACTED(moved)               Domain/Ledger/Ledger.lua.
 --   LEDGER_WITNESSED(id, tl)              Domain/Attestation.lua; somebody who was there confirmed an event of ours, which
 --                                         rose to this trust level (M4.6). Its points are the same.
 --   PROFILE_CHANGED(charKey)              Domain/ProfileStore.lua; the profile of another player is new or changed, or its

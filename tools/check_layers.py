@@ -66,6 +66,11 @@ PURE = {
     "Data/Ruleset_v1.lua": ("Rulesets",),
     "Domain/Scoring.lua": ("Ladder", "Log", "Values"),
     "Domain/Codec.lua": ("Config", "Hash", "Ladder"),
+    "Domain/Ledger/Events.lua": ("Hash", "Ladder", "Values"),
+    "Domain/Ledger/Windows.lua": ("LedgerEvents", "Scoring", "Values"),
+    "Domain/Ledger/Compaction.lua": ("Ladder", "LedgerEvents", "Values"),
+    "Domain/Ledger/Index.lua": ("LedgerCompaction", "LedgerEvents", "LedgerWindows", "Values"),
+    "Domain/Ledger/Digest.lua": ("Hash", "Ladder", "LedgerCompaction", "LedgerEvents", "Scoring", "Values"),
 }
 
 LUA = frozenset("assert error ipairs pairs next pcall xpcall select tonumber tostring type unpack rawget rawset rawequal "

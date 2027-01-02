@@ -1,4 +1,4 @@
--- Domain/Ledger.lua (M1.8, SPEC-01 §9.7.13, SPEC-02 §8.4, SPEC-04 §10.1, §10.3, §10.5, §10.7, SPEC-05 §11.2): the
+-- Domain/Ledger/ (M1.8, SPEC-01 §9.7.13, SPEC-02 §8.4, SPEC-04 §10.1, §10.3, §10.5, §10.7, SPEC-05 §11.2): the
 -- eventId and its bucket, append with duplicates dropped, the oneTime set, the day and week windows, compaction,
 -- recompute, peaks that never go down, the promotions on the bus, ClearSim (Q22) and the digest. Acceptance cases A2
 -- (no duplicate after /reload) and A12 (10 full clears at full points) of SPEC-10 §20. New in Azeroth Prestige.

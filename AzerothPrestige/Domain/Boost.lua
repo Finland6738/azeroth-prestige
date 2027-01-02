@@ -25,7 +25,7 @@
 -- still be judged by the state of its moment: BeforeChange calls it before the state changes. A group member whose level
 -- is not known is looked at again a few times (#121).
 --
--- Domain/Ledger.lua asks Boost for the context fields c.pl and c.gmx of every event and for the verdict (why
+-- Domain/Ledger/Ledger.lua asks Boost for the context fields c.pl and c.gmx of every event and for the verdict (why
 -- "BOOST:G" .. "BOOST:A4") by the rule's kind (SPEC-02 §8.6.2). A voided one-time event stays consumed (Q13): the
 -- Ledger marks its key in oneTime as for any other event.
 local _, ns = ...
@@ -797,7 +797,7 @@ function Boost:Span(from, to)
 	return Boost.WasBoosted(stateOf(), from, to)
 end
 
--- The verdict of an event on the current state: "BOOST:*" or nil (Domain/Ledger.lua, Ledger:Record).
+-- The verdict of an event on the current state: "BOOST:*" or nil (Domain/Ledger/Ledger.lua, Ledger:Record).
 function Boost:Judge(rule, ev, span)
 	if type(rule) == "table" and rule.boost == "quest" then settleQuests() end
 	return Boost.Verdict(stateOf(), rule, ev, span, live.limit)

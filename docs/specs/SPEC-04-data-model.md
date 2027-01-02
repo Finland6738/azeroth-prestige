@@ -439,6 +439,8 @@ Gli eventi annullati (`BOOST`, `ALT`, `OFF`, `BAD_POINTS`, `LIMIT`, `CAP`) non c
 
 ### 10.8 Ricalcolo, promozioni e digest (M1.8)
 
+Chi fa che cosa, da S.6 ([SPEC-01 §9.7.13](SPEC-01-platform-architecture.md)): il ricalcolo è in `Domain/Ledger/Index.lua`, la catena e le finestre in `Windows.lua`, la compattazione di §10.3 in `Compaction.lua`, digest e riassunto in `Digest.lua`; `Ledger.lua` li chiama, salva ed emette gli eventi.
+
 **Ricalcolo** (`Ledger:Recompute`, a ogni login dopo il caricamento e dopo `/azp sim clear`). Parte dai `pp` di `compact` (la categoria è il prefisso del `ruleId`) e percorre il ledger in ordine `(t, id)` con la catena di §10.7, ciascun evento con la sua `rv`:
 
 1. un `id` già visto o una chiave una tantum già vista → l'evento va in `bad` (`"DUP"`, `"ONCE"`);

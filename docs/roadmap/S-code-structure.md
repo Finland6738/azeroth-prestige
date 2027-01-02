@@ -1,6 +1,6 @@
 # S — The structure of the code
 
-> **Opened by the owner on 2027-01-02, all ten steps** ([Q46](../specs/SPEC-11-risks-open-questions.md), [D-64](../specs/SPEC-00-vision-scope.md)). Until the kit's turn comes, the first unticked step here is the next one; S.9 waits for K.8. **S.1 to S.5 are done; the next one is S.6.**
+> **Opened by the owner on 2027-01-02, all ten steps** ([Q46](../specs/SPEC-11-risks-open-questions.md), [D-64](../specs/SPEC-00-vision-scope.md)). Until the kit's turn comes, the first unticked step here is the next one; S.9 waits for K.8. **S.1 to S.6 are done; the next one is S.7.**
 
 **Goal:** the code that stays ours is in parts of one job each, each part uses only what is under it, and a check says so when it is no longer true. A design pattern is used where it answers a problem named here, not for its own sake.
 
@@ -22,7 +22,7 @@ The code was not built without a design. These patterns are in place and work: n
 | Observer | something happened and several parts want to know | `Core/EventBus.lua`, over azeroth-lib's *Bus* |
 | Registry | a part adds itself and the list does not know it beforehand | `Trackers.Register`, `Router:On`, `MainFrame.AddView` and `AddPage`, the pages others may ask for in `Core/Pages.lua`, the words of `/azp` in `Core/Init.lua` |
 | Rules as data | the points change by version, and every client must count the same | `Data/Ruleset_v1.lua`, `Domain/Ruleset.lua` ([ADR 0003](../adr/0003-points-recomputed-from-events.md)) |
-| Event log | points that can always be counted again from what happened | `Domain/Ledger.lua` |
+| Event log | points that can always be counted again from what happened | `Domain/Ledger/` |
 | Pure core | rules that can be tested without the game | `Domain/Scoring.lua`, the first half of `Domain/Boost.lua` |
 | Model and view apart | what to show can be tested without a window | `UI/OtherProfile.lua`, which draws nothing |
 | One place for a dangerous rule | a protected frame must not be touched in a fight | `Badges/Overlay.lua` |
@@ -146,7 +146,7 @@ S.1 is first, always. S.2 to S.4 are small and independent. S.6 comes after S.2 
 |---|---|---|
 | S.5 | The limits of the settings: seconds of a celebration, size of a badge | `test_settings`, `test_config` |
 | S.5 | `MAX_ISSUES` (50 notes on bad data) | `test_config`, since S.5 |
-| S.6 | `Ledger.PIECE`, and how the digest is shared among frames | `test_ledger`, `test_attestation` |
+| S.6 | `Ledger.PIECE`, and how the digest is shared among frames | `test_ledger`, `test_attestation`, since S.6 `test_ledger_parts` |
 | S.6 | `APEX_MIN_VR`; the steps and the gap that `Scoring` uses when a ruleset gives none | `test_ruleset`, `test_scoring` |
 | S.7 | In `refresh`, the last reading of the quests and of the reputation before the state changes is done in two places. Either of the two can go and no play says it: keep both, or show why one is enough | `test_boost` |
 | S.8 | The size of the store: `TARGET`, `TRIGGER`, `DETAILS`. The play *when there is no room for all* makes the store small, so it sees the rules and not these numbers | `test_profile_store` |
@@ -258,11 +258,27 @@ Where it says *nobody*, read the number in the diff: a step that only moves code
 - Spec: SPEC-02, SPEC-04 §10.3 to §10.8
 - Scope: the jobs of problem 6 in files of their own. The arithmetic (ids, windows, caps, points, compaction, summary) becomes pure: it receives the events and the time, and reads neither the game nor the settings. What is left in `Ledger.lua` is the door: it records, saves and tells. The cost of a login and of an event is written before and after, and neither gets worse.
 - Done when:
-  - [ ] Points, peaks, promotions, digest and summary are the same on every sequence of S.1, and on events that arrive in another order.
-  - [ ] The pure parts are tested without the mock client.
+  - [x] Points, peaks, promotions, digest and summary are the same on every sequence of S.1, and on events that arrive in another order.
+  - [x] The pure parts are tested without the mock client.
 - Tests: ledger, scoring, ladder, boost, every tracker, attestation, sync, profile, history; the comparison of S.1.
 - Docs: SPEC-01 §9.7, SPEC-04, CHANGELOG.
-- Real client: the history and the points of a real character before and after (checklist).
+- Real client: the history and the points of a real character before and after ([checklist S](../checklists/S.md)).
+- *Done (2027-01-02)*: `Domain/Ledger.lua` (1,135 lines) is `Domain/Ledger/`:
+
+  | File | Lines | Its job |
+  |---|---|---|
+  | `Events.lua` | 139 | one event: its id, keys, category, day and week, and the order of the ledger; **pure** |
+  | `Windows.lua` | 140 | the points of an event with what its window has counted: repeats, `perKey`, `maxCount`, cap; an event that comes late; **pure** |
+  | `Compaction.lua` | 112 | which events become lines of `compact`, and what those lines say; **pure** |
+  | `Index.lua` | 123 | what is known of all the events at once: who may enter, where it goes, the full recount; **pure** |
+  | `Digest.lua` | 210 | what the network says of the ledger: the fingerprint by days, the summary; **pure** |
+  | `Ledger.lua` | 584 | the door: it reads the client, saves, tells, keeps the memory of the session, and answers what others ask |
+
+- **What the pure parts get**: the events, the time, and the rules as a door with `Rule`, `Points` and `Constant`, which is `ns.Ruleset`. They write only in the tables they are given, and say what changed by what they return or through a function of who calls (`touched`, `aside`), as the repair of S.5 does.
+- **The promotions, the peaks and the readings stay in the door**: they write the saved data and emit an event between one write and the next, and that order is what the others see. Apart they would share all its state.
+- **Checked**: the comparison of S.1 finds no difference in its 11 plays. `Tests/test_ledger_orders.lua` holds what the code before the step gave for the events of 4 plays in 6 orders each, whole and compacted half way; 102 orders of each were also compared once between the two versions, 816 results, all the same. `Tests/test_ledger_parts.lua` holds the functions and fixed values of `ns.Ledger`, runs the pure parts with the Lua library alone, and replaces the saved table of the character during a session. 64 changes were made on purpose, one at a time: 63 are found, and the last changes nothing (a reason that comes with a new event is left out twice). Nothing saw six of them at first: the first date of a line of `compact` that is there already, the names of who is confirmed only at trust level 3, a line with more verified points than points, a summary read by a listener of the new event, and the ledger or a trust level that changes between two pieces of the digest or of the summary. They have their tests now.
+- **The cost**, before and after, on the same computer with the same script, the versions in turn, 5,000 events (milliseconds, lowest and median): a login 55 and 58, now 54 and 58; the digest 70 and 73, now 70 and 73; the summary 73 and 78, now 74 and 80; 20 events of a day already passed, each before 200 others, 56 and 65, now 58 and 66; 20 `Record` 27 and 28, the same now. One event, measured on 6,000 at a time in both turns: 0.030 ms outside every window and 0.028 inside, both before and after. The differences are within what changes from one run to the next. The memory left after a login, with digest and summary read, goes from 10,547 to 10,558 KB: 11 KB more, the code of five more files, whatever the length of the ledger.
+- **Seen, and the same before the step**: when the saved table is replaced while a digest or a summary is being made a piece at a time, that one answer is of the old table; the next is right. `Sync` asks again by itself, the ratio of `Attestation` stays old until it is read again.
 
 ### S.7 — The anti-boost: the rule and its eyes
 - Branch: `step/s-7-boost`
